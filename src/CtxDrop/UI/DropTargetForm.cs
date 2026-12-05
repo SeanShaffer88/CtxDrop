@@ -16,6 +16,7 @@ internal sealed class DropTargetForm : Form
     readonly ContextMenuStrip _menu = new();
     readonly ToolStripMenuItem _lockItem;
     readonly ToolStripMenuItem _ffmpegItem;
+    readonly ToolStripMenuItem _chooseItem, _sendToItem, _desktopItem, _settingsItem, _languageItem, _aiItem, _exitItem;
     readonly ToolTip _tip = new() { InitialDelay = 600 };
     readonly bool _elevated = IsElevated();
 
@@ -40,24 +41,36 @@ internal sealed class DropTargetForm : Form
         DoubleBuffered = true;
         SetStyle(ControlStyles.ResizeRedraw | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
 
-        _lockItem = new ToolStripMenuItem("Lock position", null, (_, _) => SetLocked(!_locked));
-        _ffmpegItem = new ToolStripMenuItem("FFmpeg", null, (_, _) => LocateFfmpeg());
+        _lockItem = new ToolStripMenuItem("", null, (_, _) => SetLocked(!_locked));
+        _ffmpegItem = new ToolStripMenuItem("FFmpeg", null, (_, _) => SetUpFfmpeg());
+        _chooseItem = new ToolStripMenuItem("", null, (_, _) => ChooseFiles());
+        _sendToItem = new ToolStripMenuItem("", null, (_, _) => MakeShortcut(ShellOps.SendToShortcut, Loc.T("target.whereSendTo", "Send To")));
+        _desktopItem = new ToolStripMenuItem("", null, (_, _) => MakeShortcut(ShellOps.DesktopShortcut, Loc.T("target.whereDesktop", "the desktop")));
+        _settingsItem = new ToolStripMenuItem("", null, (_, _) => OpenSettings());
+        _languageItem = new ToolStripMenuItem("");
+        _exitItem = new ToolStripMenuItem("", null, (_, _) => _host.ExitApp());
+        _aiItem = new ToolStripMenuItem("");
+        _aiItem.DropDown.Renderer = new ThemedMenuRenderer();
         _menu.Items.AddRange([
             _lockItem,
             new ToolStripSeparator(),
-            new ToolStripMenuItem("Choose files…", null, (_, _) => ChooseFiles()),
-            new ToolStripMenuItem("Add to Send To menu", null, (_, _) => MakeShortcut(ShellOps.SendToShortcut, "Send To")),
-            new ToolStripMenuItem("Create desktop shortcut", null, (_, _) => MakeShortcut(ShellOps.DesktopShortcut, "desktop")),
-            new ToolStripMenuItem("Open settings file", null, (_, _) => OpenSettings()),
+            _chooseItem,
+            _sendToItem,
+            _desktopItem,
+            _settingsItem,
+            _languageItem,
+            _aiItem,
             _ffmpegItem,
             new ToolStripSeparator(),
-            new ToolStripMenuItem("Exit", null, (_, _) => _host.ExitApp()),
+            _exitItem,
         ]);
         _menu.Renderer = new ThemedMenuRenderer();
         _menu.Opening += (_, _) => RefreshMenu();
         _menu.Closed += (_, _) => { _hover = ClientRectangle.Contains(PointToClient(Cursor.Position)); Invalidate(); };
 
         var (settings, _) = SettingsStore.Load();
+        _languageItem.DropDown.Renderer = _menu.Renderer;
+        RefreshLanguages(settings.Language);
         _locked = settings.DropTarget.Locked;
         RestorePosition(settings.DropTarget);
         UpdateTooltip();
@@ -122,18 +135,26 @@ internal sealed class DropTargetForm : Form
     void UpdateTooltip()
     {
         var text = _elevated
-            ? "Running as administrator: Windows blocks drops from Explorer.\nRestart CtxDrop normally, or right-click → Choose files…"
-            : "Drop files or folders here\nRight-click for options" + (_locked ? " · position locked" : " · drag to move");
+            ? Loc.T("target.tipAdmin", "Running as administrator: Windows blocks drops from Explorer.\nRestart CtxDrop normally, or right-click → Choose files…")
+            : Loc.T("target.tip", "Drop files or folders here\nRight-click for options") + (_locked ? Loc.T("target.tipLocked", " · position locked") : Loc.T("target.tipMove", " · drag to move"));
         _tip.SetToolTip(this, text);
     }
 
     void RefreshMenu()
     {
         _lockItem.Checked = _locked;
-        _lockItem.Text = _locked ? "Unlock position" : "Lock position";
+        _lockItem.Text = _locked ? Loc.T("target.unlock", "Unlock position") : Loc.T("target.lock", "Lock position");
+        _chooseItem.Text = Loc.T("target.choose", "Choose files…");
+        _sendToItem.Text = Loc.T("target.sendTo", "Add to Send To menu");
+        _desktopItem.Text = Loc.T("target.desktop", "Create desktop shortcut");
+        _settingsItem.Text = Loc.T("target.settings", "Open settings file");
+        _languageItem.Text = Loc.T("target.language", "Language");
+        _exitItem.Text = Loc.T("target.exit", "Exit");
+        RefreshAiItems();
         var (settings, _) = SettingsStore.Load();
+        RefreshLanguages(settings.Language);
         var ff = FfmpegLocator.Find(settings);
-        _ffmpegItem.Text = ff is null ? "FFmpeg not found — locate…" : "FFmpeg found ✓  (locate another…)";
+        _ffmpegItem.Text = ff is null ? Loc.T("target.ffmpegMissing", "FFmpeg not found — set up…") : Loc.T("target.ffmpegFound", "FFmpeg found ✓  (locate another…)");
         _ffmpegItem.ToolTipText = ff;
     }
 
@@ -232,7 +253,7 @@ internal sealed class DropTargetForm : Form
 
     void ChooseFiles()
     {
-        using var ofd = new OpenFileDialog { Multiselect = true, Title = "Choose files for CtxDrop" };
+        using var ofd = new OpenFileDialog { Multiselect = true, Title = Loc.T("target.chooseTitle", "Choose files for CtxDrop") };
         if (ofd.ShowDialog(this) == DialogResult.OK && ofd.FileNames.Length > 0)
             _host.OpenMenu(ofd.FileNames, Bounds);
     }
@@ -242,12 +263,12 @@ internal sealed class DropTargetForm : Form
         try
         {
             ShellOps.CreateShortcut(path);
-            MessageBox.Show(this, $"Added to {where}: {Path.GetFileName(path)}", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Loc.F("target.shortcutAdded", "Added to {0}: {1}", where, Path.GetFileName(path)), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
             Log.Error("Creating shortcut", ex);
-            MessageBox.Show(this, $"Couldn't create the shortcut: {ex.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, Loc.F("target.shortcutFailed", "Couldn't create the shortcut: {0}", ex.Message), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
@@ -257,17 +278,64 @@ internal sealed class DropTargetForm : Form
         ShellOps.OpenInNotepad(AppPaths.ConfigFile);
     }
 
-    void LocateFfmpeg()
+    void RefreshLanguages(string setting)
     {
-        using var ofd = new OpenFileDialog { Title = "Locate ffmpeg.exe", Filter = "ffmpeg.exe|ffmpeg.exe|Programs (*.exe)|*.exe" };
-        if (ofd.ShowDialog(this) != DialogResult.OK) return;
-        if (!FfmpegLocator.Validate(ofd.FileName))
+        _languageItem.DropDownItems.Clear();
+        var auto = new ToolStripMenuItem(Loc.T("target.languageAuto", "Same as Windows"), null, (_, _) => SetLanguage("auto"))
         {
-            MessageBox.Show(this, "That file didn't respond like ffmpeg.exe.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            Checked = setting == "auto",
+        };
+        _languageItem.DropDownItems.Add(auto);
+        _languageItem.DropDownItems.Add(new ToolStripSeparator());
+        foreach (var lang in Loc.Languages)
+        {
+            var code = lang.Code;
+            _languageItem.DropDownItems.Add(new ToolStripMenuItem(lang.NativeName, null, (_, _) => SetLanguage(code))
+            {
+                Checked = setting == code,
+                ToolTipText = lang.EnglishName,
+            });
         }
-        var path = ofd.FileName;
-        SettingsStore.Update(s => s.FfmpegPath = path);
+    }
+
+    void RefreshAiItems()
+    {
+        _aiItem.Text = Loc.T("target.ai", "AI tools");
+        _aiItem.DropDownItems.Clear();
+        var exe = Environment.ProcessPath ?? Path.Combine(AppPaths.ExeDir, "CtxDrop.exe");
+        _aiItem.DropDownItems.Add(Loc.T("target.aiClaudeCode", "Copy Claude Code command"), null, (_, _) => CopyNotify(AiSetup.ClaudeCode(exe)));
+        _aiItem.DropDownItems.Add(Loc.T("target.aiJson", "Copy MCP config (Claude Desktop, Cursor…)"), null, (_, _) => CopyNotify(AiSetup.McpJson(exe)));
+        _aiItem.DropDownItems.Add(Loc.T("target.aiCodex", "Copy Codex config"), null, (_, _) => CopyNotify(AiSetup.CodexToml(exe)));
+        _aiItem.DropDownItems.Add(new ToolStripSeparator());
+        _aiItem.DropDownItems.Add(Loc.T("target.aiGuide", "Open AI guide"), null, (_, _) => ShellOps.OpenUrl(AiSetup.GuideUrl));
+    }
+
+    void CopyNotify(string text)
+    {
+        try
+        {
+            ShellOps.CopyText(text);
+            _tip.Show(Loc.T("target.copied", "Copied to the clipboard"), this, 0, -S(28), 1800);
+        }
+        catch (System.Runtime.InteropServices.ExternalException ex)
+        {
+            Log.Error("Copy", ex);
+        }
+    }
+
+    void SetLanguage(string code)
+    {
+        SettingsStore.Update(s => s.Language = code);
+        Loc.Apply(code);
+        UpdateTooltip();
+        Invalidate();
+    }
+
+    void SetUpFfmpeg()
+    {
+        var (settings, _) = SettingsStore.Load();
+        if (FfmpegLocator.Find(settings) is null) FfmpegSetup.Prompt(this, Loc.T("ffmpeg.setUp", "Set up FFmpeg"));
+        else FfmpegSetup.Locate(this);
     }
 
     static bool IsElevated()
@@ -321,7 +389,7 @@ internal sealed class DropTargetForm : Form
         TextRenderer.DrawText(g, _elevated ? Theme.GlyphWarning : Theme.GlyphDownload, _glyphFont, glyphRect,
             _elevated ? Theme.Warning : glyphColor, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
-        var label = _dragOver ? "Release" : "Drop here";
+        var label = _dragOver ? Loc.T("target.release", "Release") : Loc.T("target.dropHere", "Drop here");
         var labelRect = new Rectangle(0, S(56), bounds.Width, S(20));
         TextRenderer.DrawText(g, label, _labelFont, labelRect, _dragOver ? Theme.Text : Theme.SubText,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);

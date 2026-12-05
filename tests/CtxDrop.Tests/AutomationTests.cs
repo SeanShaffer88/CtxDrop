@@ -1,0 +1,209 @@
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Text;
+using System.Text.Json.Nodes;
+using CtxDrop.Core;
+using Xunit;
+
+namespace CtxDrop.Tests;
+
+public class AutomationTests
+{
+    static string MakePng(TestDir dir, string name = "pic.png", int w = 64, int h = 48)
+    {
+        var path = System.IO.Path.Combine(dir.Path, name);
+        using var bmp = new Bitmap(w, h);
+        using (var g = Graphics.FromImage(bmp)) g.Clear(Color.CornflowerBlue);
+        bmp.Save(path, ImageFormat.Png);
+        return path;
+    }
+
+    [Theory]
+    [InlineData(new[] { "run", "video.gif" }, true)]
+    [InlineData(new[] { "--help" }, true)]
+    [InlineData(new[] { "MCP" }, true)]
+    [InlineData(new[] { @"C:\clips\run" }, false)]
+    [InlineData(new[] { "run.mp4" }, false)]
+    [InlineData(new[] { @"C:\a.png", "run" }, false)]
+    [InlineData(new string[0], false)]
+    public void Commands_are_told_apart_from_dropped_paths(string[] args, bool isCommand) =>
+        Assert.Equal(isCommand, Cli.IsCommand(args));
+
+    [Fact]
+    public void Gui_ffmpeg_install_is_recognized()
+    {
+        Assert.True(Cli.IsGuiFfmpegInstall(["ffmpeg", "install", "--gui", "--language", "de"]));
+        Assert.False(Cli.IsGuiFfmpegInstall(["ffmpeg", "install"]));
+    }
+
+    [Fact]
+    public async Task Run_resizes_into_out_dir_and_reports_outputs()
+    {
+        using var dir = new TestDir();
+        var png = MakePng(dir);
+        var outDir = System.IO.Path.Combine(dir.Path, "out");
+        var r = await Automation.RunAsync(new("image.resize", [png],
+            new Dictionary<string, string> { ["percent"] = "50" }, outDir), new Settings(), null, CancellationToken.None);
+
+        Assert.True(r["ok"]!.GetValue<bool>());
+        var output = r["outputs"]![0]!.GetValue<string>();
+        Assert.StartsWith(outDir, output);
+        using var img = Image.FromFile(output);
+        Assert.Equal(32, img.Width);
+    }
+
+    [Fact]
+    public async Task Run_never_overwrites()
+    {
+        using var dir = new TestDir();
+        var png = MakePng(dir);
+        var s = new Settings();
+        var a = await Automation.RunAsync(new("image.jpg", [png], new Dictionary<string, string>(), null), s, null, CancellationToken.None);
+        var b = await Automation.RunAsync(new("image.jpg", [png], new Dictionary<string, string>(), null), s, null, CancellationToken.None);
+        Assert.NotEqual(a["outputs"]![0]!.GetValue<string>(), b["outputs"]![0]!.GetValue<string>());
+        Assert.EndsWith("pic_2.jpg", b["outputs"]![0]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Batch_hash_returns_text()
+    {
+        using var dir = new TestDir();
+        var f = dir.File("a.txt", Encoding.ASCII.GetBytes("hello"));
+        var r = await Automation.RunAsync(new("file.hash", [f], new Dictionary<string, string>(), null), new Settings(), null, CancellationToken.None);
+        Assert.Contains("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824", r["results"]![0]!["text"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("nope", "unknown_action")]
+    [InlineData("file.copypath", "ui_only_action")]
+    [InlineData("video.gif", "not_applicable")]
+    public async Task Run_rejects_with_stable_codes(string action, string code)
+    {
+        using var dir = new TestDir();
+        var png = MakePng(dir);
+        var ex = await Assert.ThrowsAsync<AutomationException>(() =>
+            Automation.RunAsync(new(action, [png], new Dictionary<string, string>(), null), new Settings(), null, CancellationToken.None));
+        Assert.Equal(code, ex.Code);
+    }
+
+    [Theory]
+    [InlineData("fps", "999", "bad_param")]
+    [InlineData("fps", "abc", "bad_param")]
+    [InlineData("start", "1:xx", "bad_param")]
+    [InlineData("colour", "red", "unknown_param")]
+    public void Params_are_validated(string key, string value, string code)
+    {
+        var gif = ActionRegistry.Create(new Settings()).Single(a => a.Id == "video.gif.custom");
+        var ex = Assert.Throws<AutomationException>(() => Automation.ResolveParams(gif, new Dictionary<string, string> { [key] = value }));
+        Assert.Equal(code, ex.Code);
+    }
+
+    [Fact]
+    public void Params_merge_with_defaults()
+    {
+        var gif = ActionRegistry.Create(new Settings()).Single(a => a.Id == "video.gif.custom");
+        var v = Automation.ResolveParams(gif, new Dictionary<string, string> { ["FPS"] = "12", ["start"] = "0:05" });
+        Assert.Equal("12", v["fps"]);
+        Assert.Equal("480", v["width"]);
+        Assert.Equal("0:05", v["start"]);
+    }
+
+    [Fact]
+    public void Action_list_filters_by_file_and_hides_ui_only_actions()
+    {
+        using var dir = new TestDir();
+        var png = MakePng(dir);
+        var all = Automation.ListActions([], new Settings())["actions"]!.AsArray().Select(a => (string)a!["id"]!).ToList();
+        Assert.Contains("video.gif", all);
+        Assert.DoesNotContain("file.reveal", all);
+
+        var forPng = Automation.ListActions([png], new Settings())["actions"]!.AsArray();
+        var ids = forPng.Select(a => (string)a!["id"]!).ToList();
+        Assert.Contains("image.jpg", ids);
+        Assert.DoesNotContain("image.png", ids);
+        Assert.DoesNotContain("video.gif", ids);
+        Assert.Equal("no", (string)forPng.First(a => (string)a!["id"]! == "image.jpg")!["needs_ffmpeg"]!);
+    }
+
+    [Fact]
+    public async Task Cli_prints_one_json_object_and_exit_code()
+    {
+        using var dir = new TestDir();
+        var png = MakePng(dir);
+        var o = new StringWriter();
+        var e = new StringWriter();
+        int code = await Cli.RunAsync(["detect", "--json", png], o, e);
+        Assert.Equal(0, code);
+        var json = JsonNode.Parse(o.ToString())!;
+        Assert.Equal("image", (string)json["items"]![0]!["kind"]!);
+
+        o = new StringWriter();
+        code = await Cli.RunAsync(["run", "video.gif", "--json", png], o, e);
+        Assert.Equal(1, code);
+        Assert.Equal("not_applicable", (string)JsonNode.Parse(o.ToString())!["error"]!["code"]!);
+
+        code = await Cli.RunAsync(["run", "--bogus"], new StringWriter(), new StringWriter());
+        Assert.Equal(2, code);
+    }
+
+    [Fact]
+    public async Task Mcp_initialize_negotiates_and_lists_tools()
+    {
+        var init = await McpServer.HandleAsync("initialize", new JsonObject { ["protocolVersion"] = "2025-06-18" }, new Settings(), CancellationToken.None);
+        Assert.Equal("2025-06-18", (string)init["protocolVersion"]!);
+        var unknown = await McpServer.HandleAsync("initialize", new JsonObject { ["protocolVersion"] = "1999-01-01" }, new Settings(), CancellationToken.None);
+        Assert.Equal(McpServer.SupportedProtocolVersions[0], (string)unknown["protocolVersion"]!);
+
+        var tools = (await McpServer.HandleAsync("tools/list", [], new Settings(), CancellationToken.None))["tools"]!.AsArray();
+        Assert.Equal(["ctxdrop_list_actions", "ctxdrop_detect_files", "ctxdrop_run_action", "ctxdrop_ffmpeg_status", "ctxdrop_install_ffmpeg"],
+            tools.Select(t => (string)t!["name"]!));
+    }
+
+    [Fact]
+    public async Task Mcp_tool_call_runs_and_reports_errors_as_tool_errors()
+    {
+        using var dir = new TestDir();
+        var png = MakePng(dir);
+        var ok = await McpServer.HandleAsync("tools/call", new JsonObject
+        {
+            ["name"] = "ctxdrop_run_action",
+            ["arguments"] = new JsonObject { ["action"] = "image.thumb", ["paths"] = new JsonArray(png) },
+        }, new Settings(), CancellationToken.None);
+        Assert.False(ok["isError"]!.GetValue<bool>());
+        Assert.True(File.Exists((string)ok["structuredContent"]!["outputs"]![0]!));
+
+        var bad = await McpServer.HandleAsync("tools/call", new JsonObject
+        {
+            ["name"] = "ctxdrop_run_action",
+            ["arguments"] = new JsonObject { ["action"] = "image.thumb", ["paths"] = new JsonArray("relative.png") },
+        }, new Settings(), CancellationToken.None);
+        Assert.True(bad["isError"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task Mcp_stdio_loop_answers_requests_sent_before_stdin_closes()
+    {
+        var input = new MemoryStream(Encoding.UTF8.GetBytes(
+            "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}\n" +
+            "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n" +
+            "not json\n" +
+            "{\"jsonrpc\":\"2.0\",\"id\":\"b\",\"method\":\"nope\"}\n"));
+        var output = new MemoryStream();
+        await McpServer.RunAsync(input, output, new Settings(), CancellationToken.None);
+        var lines = Encoding.UTF8.GetString(output.ToArray()).Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(l => JsonNode.Parse(l)!).ToList();
+        Assert.Equal(3, lines.Count);
+        Assert.Contains(lines, l => l["id"]?.ToJsonString() == "1" && l["result"] != null);
+        Assert.Contains(lines, l => l["error"]?["code"]?.GetValue<int>() == -32700);
+        Assert.Contains(lines, l => l["id"]?.ToJsonString() == "\"b\"" && l["error"]?["code"]?.GetValue<int>() == -32601);
+    }
+
+    [Fact]
+    public void Ai_setup_snippets_are_valid()
+    {
+        var exe = @"C:\Users\A B\AppData\Local\Programs\CtxDrop\CtxDrop.exe";
+        Assert.Equal(exe, (string)JsonNode.Parse(AiSetup.McpJson(exe))!["mcpServers"]!["ctxdrop"]!["command"]!);
+        Assert.Contains($"command = '{exe}'", AiSetup.CodexToml(exe));
+        Assert.Equal($"claude mcp add ctxdrop -- \"{exe}\" mcp", AiSetup.ClaudeCode(exe));
+    }
+}

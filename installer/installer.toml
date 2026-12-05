@@ -1,0 +1,64 @@
+# CrimsonInstall manifest for CtxDrop (packed by tools/package.ps1).
+# Schema: docs/AI_PACKAGING.md in github.com/SeanShaffer88/CrimsonInstall (v0.9.0+).
+# `version` is overridden at pack time with --version.
+
+program_name = "CtxDrop"
+version = "0.0.0"
+exe_name = "CtxDrop.exe"
+publisher = "Sean Shaffer"
+license_file = "../LICENSE"
+icon_file = "../src/CtxDrop/Assets/CtxDrop.ico"
+default_scope = "user"
+default_desktop = true
+default_start_menu = true
+compression = "deflate"
+
+tagline = "Drop files on it, pick what to do with them"
+tagline.es = "Suelta archivos y elige qué hacer con ellos"
+tagline.fr = "Déposez des fichiers, choisissez quoi en faire"
+tagline.de = "Dateien ablegen, Aktion auswählen"
+tagline.it = "Trascina i file e scegli cosa farne"
+tagline.pt-BR = "Solte arquivos e escolha o que fazer com eles"
+tagline.ru = "Перетащите файлы и выберите, что с ними сделать"
+tagline.ja = "ファイルをドロップして、することを選ぶだけ"
+tagline.ko = "파일을 놓고 할 작업을 고르세요"
+tagline.zh-Hans = "拖放文件，选择要做的事"
+
+languages = "en,es,fr,de,it,pt-BR,ru,ja,ko,zh-Hans"
+
+# Always: give CtxDrop the language picked in the installer.
+[[post_install]]
+run = "CtxDrop.exe"
+args = "language {lang}"
+wait = true
+
+# Optional: FFmpeg for the video/audio actions. CtxDrop downloads the
+# pinned, SHA-256-checked build itself (the installer has no network code).
+# Hidden behind "already installed" when any of these exists.
+[[post_install]]
+run = "CtxDrop.exe"
+args = "ffmpeg install --gui --language {lang}"
+default = true
+wait = true
+detect_paths = "%LOCALAPPDATA%\\CtxDrop\\tools\\ffmpeg.exe;%LOCALAPPDATA%\\CtxDrop\\tools\\bin\\ffmpeg.exe;%LOCALAPPDATA%\\Microsoft\\WinGet\\Links\\ffmpeg.exe;C:\\ProgramData\\chocolatey\\bin\\ffmpeg.exe;%USERPROFILE%\\scoop\\shims\\ffmpeg.exe"
+detect_on_path = "ffmpeg.exe"
+label = "Download FFmpeg for video and audio (~114 MB)"
+label.es = "Descargar FFmpeg para vídeo y audio (~114 MB)"
+label.fr = "Télécharger FFmpeg pour la vidéo et l'audio (~114 Mo)"
+label.de = "FFmpeg für Video und Audio herunterladen (~114 MB)"
+label.it = "Scarica FFmpeg per video e audio (~114 MB)"
+label.pt-BR = "Baixar o FFmpeg para vídeo e áudio (~114 MB)"
+label.ru = "Скачать FFmpeg для видео и аудио (~114 МБ)"
+label.ja = "動画・音声用に FFmpeg をダウンロード (約 114 MB)"
+label.ko = "동영상·오디오용 FFmpeg 다운로드 (약 114MB)"
+label.zh-Hans = "下载用于视频和音频的 FFmpeg（约 114 MB）"
+found_label = "FFmpeg found: video and audio actions are ready"
+found_label.es = "FFmpeg encontrado: las acciones de vídeo y audio están listas"
+found_label.fr = "FFmpeg trouvé : les actions vidéo et audio sont prêtes"
+found_label.de = "FFmpeg gefunden: Video- und Audioaktionen sind bereit"
+found_label.it = "FFmpeg trovato: le azioni video e audio sono pronte"
+found_label.pt-BR = "FFmpeg encontrado: as ações de vídeo e áudio estão prontas"
+found_label.ru = "FFmpeg найден: действия с видео и аудио доступны"
+found_label.ja = "FFmpeg が見つかりました: 動画・音声の操作を使えます"
+found_label.ko = "FFmpeg 있음: 동영상·오디오 작업을 사용할 수 있습니다"
+found_label.zh-Hans = "已找到 FFmpeg：视频和音频操作可用"

@@ -17,6 +17,9 @@ public sealed class Settings
     public int JpegQuality { get; set; } = 90;
     public int MaxFolderFiles { get; set; } = 2000;
 
+    /// <summary>UI language: "auto" (Windows display language) or a code from <see cref="Loc.Languages"/>.</summary>
+    public string Language { get; set; } = "auto";
+
     public DropTargetSettings DropTarget { get; set; } = new();
     public List<CustomActionDef> CustomActions { get; set; } = [];
     public Dictionary<string, Dictionary<string, string>> LastParams { get; set; } = [];
@@ -34,6 +37,7 @@ public sealed class Settings
         DropTarget ??= new();
         CustomActions ??= [];
         LastParams ??= [];
+        Language = Loc.Normalize(Language) ?? "auto";
     }
 }
 

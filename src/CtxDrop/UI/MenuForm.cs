@@ -49,7 +49,7 @@ internal sealed class MenuForm : Form
     readonly Label _title = new() { AutoEllipsis = true, UseMnemonic = false };
     readonly Label _sub = new() { AutoEllipsis = true, UseMnemonic = false };
     readonly Panel _filterWrap = new();
-    readonly TextBox _filter = new() { BorderStyle = BorderStyle.None, PlaceholderText = "Type to filter actions" };
+    readonly TextBox _filter = new() { BorderStyle = BorderStyle.None, PlaceholderText = Loc.T("menu.filter", "Type to filter actions") };
     readonly ThinBar _bar = new() { Dock = DockStyle.Top, Visible = false };
     readonly ListBox _list = new()
     {
@@ -122,7 +122,7 @@ internal sealed class MenuForm : Form
                 _host.OpenMenu(paths, null);
         };
 
-        SetListItems([new Row { Info = $"Inspecting {Fmt.Plural(_raw.Count, "item")}…" }]);
+        SetListItems([new Row { Info = Loc.N("menu.inspecting", _raw.Count, "Inspecting {0} item…", "Inspecting {0} items…") }]);
     }
 
     int S(double v) => (int)Math.Round(v * DeviceDpi / 96.0);
@@ -192,10 +192,10 @@ internal sealed class MenuForm : Form
             Log.Error("Inspecting dropped files failed", ex);
             if (IsDisposed) return;
             _phase = Phase.Done;
-            _title.Text = "Couldn't read those files";
+            _title.Text = Loc.T("menu.readFailed", "Couldn't read those files");
             _sub.Text = ex.Message;
             SetListItems([]);
-            SetFooter("Esc to close", ("Close", Close));
+            SetFooter(Loc.T("footer.escClose", "Esc to close"), (Loc.T("button.close", "Close"), Close));
             Relayout();
         }
     }
@@ -204,11 +204,11 @@ internal sealed class MenuForm : Form
     {
         _phase = Phase.Menu;
         _actions = ActionRegistry.Create(_settings);
-        _title.Text = _items.Count == 1 ? _items[0].Name : _items.Count == 0 ? "Nothing to work with" : $"{_items.Count} items";
+        _title.Text = _items.Count == 1 ? _items[0].Name : _items.Count == 0 ? Loc.T("menu.nothing", "Nothing to work with") : Loc.N("count.items", _items.Count, "{0} item", "{0} items");
         _sub.Text = Summary();
         var details = _ingest!.Problems.Concat(_items.Where(i => i.Note != null).Select(i => $"{i.Name}: {i.Note}")).Take(25).ToList();
         _tip.SetToolTip(_sub, details.Count > 0 ? string.Join(Environment.NewLine, details) : null);
-        SetFooter("↑↓ Enter  ·  1–9  ·  type to filter  ·  Esc", ("Settings", OpenSettings));
+        SetFooter(Loc.T("footer.menu", "↑↓ Enter  ·  1–9  ·  type to filter  ·  Esc"), (Loc.T("button.settings", "Settings"), OpenSettings));
         RebuildRows();
         Relayout();
         _filter.Focus();
@@ -217,19 +217,23 @@ internal sealed class MenuForm : Form
     string Summary()
     {
         var parts = _items.GroupBy(i => i.Kind).OrderByDescending(g => g.Count())
-            .Select(g => Fmt.Plural(g.Count(), KindNoun(g.Key))).ToList();
+            .Select(g => KindCount(g.Key, g.Count())).ToList();
         if (_items.Count > 0) parts.Add(Fmt.Bytes(_items.Sum(i => i.Size)));
         int missing = _ingest!.Problems.Count, unreadable = _items.Count(i => !i.Readable);
-        if (missing > 0) parts.Add($"{missing} skipped");
-        if (unreadable > 0) parts.Add($"{unreadable} unreadable");
-        if (_ingest.Truncated) parts.Add($"first {_settings.MaxFolderFiles} files only");
+        if (missing > 0) parts.Add(Loc.N("count.skipped", missing, "{0} skipped", "{0} skipped"));
+        if (unreadable > 0) parts.Add(Loc.N("count.unreadable", unreadable, "{0} unreadable", "{0} unreadable"));
+        if (_ingest.Truncated) parts.Add(Loc.F("menu.truncated", "first {0} files only", _settings.MaxFolderFiles));
         return string.Join("  ·  ", parts);
     }
 
-    static string KindNoun(FileKind k) => k switch
+    static string KindCount(FileKind k, int n) => k switch
     {
-        FileKind.Video => "video", FileKind.Image => "image", FileKind.Audio => "audio file",
-        FileKind.Archive => "archive", FileKind.Text => "text file", _ => "other file",
+        FileKind.Video => Loc.N("count.video", n, "{0} video", "{0} videos"),
+        FileKind.Image => Loc.N("count.image", n, "{0} image", "{0} images"),
+        FileKind.Audio => Loc.N("count.audio", n, "{0} audio file", "{0} audio files"),
+        FileKind.Archive => Loc.N("count.archive", n, "{0} archive", "{0} archives"),
+        FileKind.Text => Loc.N("count.text", n, "{0} text file", "{0} text files"),
+        _ => Loc.N("count.other", n, "{0} other file", "{0} other files"),
     };
 
     void RebuildRows()
@@ -250,21 +254,21 @@ internal sealed class MenuForm : Form
             if (acts.Count == 0) continue;
 
             var kind = Sections.KindOf(section);
-            rows.Add(new Row { Header = section, Count = kind is { } k ? _items.Count(i => i.Kind == k) : 0 });
+            rows.Add(new Row { Header = Loc.Section(section), Count = kind is { } k ? _items.Count(i => i.Kind == k) : 0 });
             foreach (var (a, accepted) in acts)
             {
                 rows.Add(new Row
                 {
                     Action = a,
                     Count = accepted.Count,
-                    Title = a.TitleFor(accepted.Count),
+                    Title = Loc.ActionTitle(a, accepted.Count),
                     Shortcut = shortcut <= 9 ? shortcut++ : 0,
                     FfmpegMissing = _tools.Ffmpeg is null && accepted.Any(a.NeedsFfmpeg),
                 });
             }
         }
         if (_items.Count > 0 && !rows.Any(r => r.Selectable))
-            rows.Add(new Row { Info = words.Length > 0 ? $"No actions match “{_filter.Text.Trim()}”" : "No actions for these files" });
+            rows.Add(new Row { Info = words.Length > 0 ? Loc.F("menu.noMatch", "No actions match “{0}”", _filter.Text.Trim()) : Loc.T("menu.noActions", "No actions for these files") });
 
         SetListItems(rows);
         var first = rows.FindIndex(r => r.Selectable);
@@ -275,7 +279,7 @@ internal sealed class MenuForm : Form
     static bool Matches(DropAction a, string[] words)
     {
         if (words.Length == 0) return true;
-        var hay = $"{a.Title} {a.Detail} {a.Section}";
+        var hay = $"{a.Title} {a.DetailText} {a.Section} {Loc.ActionTitle(a)} {Loc.ActionDetail(a)} {Loc.Section(a.Section)}";
         return words.All(w => hay.Contains(w, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -288,7 +292,7 @@ internal sealed class MenuForm : Form
         catch (Exception ex)
         {
             Log.Error($"Running {action.Id}", ex);
-            ShowError("That action failed", ex.Message);
+            ShowError(Loc.T("error.actionFailed", "That action failed"), ex.Message);
         }
     }
 
@@ -336,12 +340,12 @@ internal sealed class MenuForm : Form
 
         _jobs.Clear();
         for (int i = 0; i < groups.Count; i++)
-            _jobs.Add(new JobRow { Name = groups[i].Count == 1 ? groups[i][0].Name : $"{groups[i].Count} files", Index = i });
+            _jobs.Add(new JobRow { Name = groups[i].Count == 1 ? groups[i][0].Name : Loc.N("count.files", groups[i].Count, "{0} file", "{0} files"), Index = i });
 
-        _title.Text = a.TitleFor(targets.Count);
+        _title.Text = Loc.ActionTitle(a, targets.Count);
         _bar.Value = 0;
         _bar.Visible = true;
-        SetFooter("Esc to cancel", ("Cancel", () => RequestCancel()));
+        SetFooter(Loc.T("footer.escCancel", "Esc to cancel"), (Loc.T("button.cancel", "Cancel"), () => RequestCancel()));
         SetListItems(_jobs);
         UpdateRunningSubtitle();
         Relayout();
@@ -379,7 +383,7 @@ internal sealed class MenuForm : Form
     {
         if (_phase != Phase.Running) return;
         int done = _jobs.Count(j => j.Finished);
-        _sub.Text = $"{done} of {_jobs.Count} finished";
+        _sub.Text = Loc.F("run.progress", "{0} of {1} finished", done, _jobs.Count);
     }
 
     void EnterDone()
@@ -394,26 +398,26 @@ internal sealed class MenuForm : Form
         var clip = string.Join(Environment.NewLine, _jobs.Select(j => j.Result?.ClipboardText).OfType<string>());
 
         var parts = new List<string>();
-        if (outputs.Count > 0) parts.Add($"{Fmt.Plural(outputs.Count, "file")} created");
-        else if (ok > 0) parts.Add($"{ok} done");
-        if (skipped > 0) parts.Add($"{skipped} skipped");
-        if (failed > 0) parts.Add($"{failed} failed");
-        if (canceled > 0) parts.Add($"{canceled} canceled");
+        if (outputs.Count > 0) parts.Add(Loc.N("done.created", outputs.Count, "{0} file created", "{0} files created"));
+        else if (ok > 0) parts.Add(Loc.N("done.ok", ok, "{0} done", "{0} done"));
+        if (skipped > 0) parts.Add(Loc.N("count.skipped", skipped, "{0} skipped", "{0} skipped"));
+        if (failed > 0) parts.Add(Loc.N("done.failed", failed, "{0} failed", "{0} failed"));
+        if (canceled > 0) parts.Add(Loc.N("done.canceled", canceled, "{0} canceled", "{0} canceled"));
         if (clip.Length > 0)
         {
-            try { ShellOps.CopyText(clip); parts.Add("copied to clipboard"); }
-            catch (System.Runtime.InteropServices.ExternalException) { parts.Add("clipboard busy, not copied"); }
+            try { ShellOps.CopyText(clip); parts.Add(Loc.T("done.copied", "copied to clipboard")); }
+            catch (System.Runtime.InteropServices.ExternalException) { parts.Add(Loc.T("done.clipboardBusy", "clipboard busy, not copied")); }
         }
 
-        _title.Text = failed > 0 ? "Finished with errors" : canceled > 0 ? "Canceled" : "Done";
+        _title.Text = failed > 0 ? Loc.T("done.errors", "Finished with errors") : canceled > 0 ? Loc.T("status.canceled", "Canceled") : Loc.T("status.done", "Done");
         _sub.Text = string.Join("  ·  ", parts);
-        var buttons = new List<(string, Action)> { ("Close", Close) };
+        var buttons = new List<(string, Action)> { (Loc.T("button.close", "Close"), Close) };
         if (outputs.Count > 0)
         {
-            buttons.Add((outputs.Count == 1 ? "Copy path" : "Copy paths", CopyOutputs));
-            buttons.Add(("Open folder", OpenOutputFolder));
+            buttons.Add((outputs.Count == 1 ? Loc.T("button.copyPath", "Copy path") : Loc.T("button.copyPaths", "Copy paths"), CopyOutputs));
+            buttons.Add((Loc.T("button.openFolder", "Open folder"), OpenOutputFolder));
         }
-        SetFooter(outputs.Count > 0 ? "O folder  ·  C copy  ·  Esc close" : failed > 0 ? "Click a failed row for details" : "Esc to close", [.. buttons]);
+        SetFooter(outputs.Count > 0 ? Loc.T("footer.done", "O folder  ·  C copy  ·  Esc close") : failed > 0 ? Loc.T("footer.failed", "Click a failed row for details") : Loc.T("footer.escClose", "Esc to close"), [.. buttons]);
         _list.Invalidate();
         Relayout();
 
@@ -439,7 +443,7 @@ internal sealed class MenuForm : Form
         var outputs = Outputs();
         if (outputs.Count == 0) return;
         ShellOps.CopyText(string.Join(Environment.NewLine, outputs));
-        _sub.Text = $"Copied {Fmt.Plural(outputs.Count, "path")}";
+        _sub.Text = Loc.N("done.copiedPaths", outputs.Count, "Copied {0} path", "Copied {0} paths");
     }
 
     bool RequestCancel()
@@ -449,15 +453,15 @@ internal sealed class MenuForm : Form
         var page = new TaskDialogPage
         {
             Caption = "CtxDrop",
-            Heading = $"Stop {Fmt.Plural(active, "job")}?",
-            Text = "Unfinished output files are deleted. Files already finished are kept.",
-            Buttons = { new TaskDialogButton("Stop") { Tag = true }, TaskDialogButton.Cancel },
+            Heading = Loc.N("stop.heading", active, "Stop {0} job?", "Stop {0} jobs?"),
+            Text = Loc.T("stop.text", "Unfinished output files are deleted. Files already finished are kept."),
+            Buttons = { new TaskDialogButton(Loc.T("button.stop", "Stop")) { Tag = true }, TaskDialogButton.Cancel },
             Icon = TaskDialogIcon.Warning,
             AllowCancel = true,
         };
         if (!ShowTask(page, out var clicked) || clicked.Tag is not true) return false;
         _cts.Cancel();
-        _sub.Text = "Stopping…";
+        _sub.Text = Loc.T("run.stopping", "Stopping…");
         return true;
     }
 
@@ -465,38 +469,14 @@ internal sealed class MenuForm : Form
 
     bool PromptForFfmpeg()
     {
-        var locate = new TaskDialogButton("Locate ffmpeg.exe…");
-        var copy = new TaskDialogButton("Copy install command");
-        var site = new TaskDialogButton("Open download page");
-        var page = new TaskDialogPage
-        {
-            Caption = "CtxDrop",
-            Heading = "This action needs FFmpeg",
-            Text = "Video, audio, WebP and HEIC/AVIF work runs through FFmpeg, which isn't bundled (it's large and its full builds are GPL).\n\n" +
-                   "Install it and CtxDrop finds it automatically:  winget install Gyan.FFmpeg\nor point CtxDrop at an ffmpeg.exe you already have.",
-            Buttons = { locate, copy, site, TaskDialogButton.Cancel },
-            Icon = TaskDialogIcon.Information,
-            AllowCancel = true,
-        };
-        if (!ShowTask(page, out var clicked)) return false;
-
-        if (clicked == copy) { ShellOps.CopyText("winget install --id Gyan.FFmpeg -e"); return false; }
-        if (clicked == site) { ShellOps.OpenUrl("https://www.gyan.dev/ffmpeg/builds/"); return false; }
-        if (clicked != locate) return false;
-
-        using var ofd = new OpenFileDialog { Title = "Locate ffmpeg.exe", Filter = "ffmpeg.exe|ffmpeg.exe|Programs (*.exe)|*.exe", CheckFileExists = true };
+        string? path;
         _modal = true;
-        try { if (ofd.ShowDialog(this) != DialogResult.OK) return false; }
+        try { path = FfmpegSetup.Prompt(this); }
         finally { _modal = false; }
+        Activate();
+        if (path is null) return false;
 
-        if (!FfmpegLocator.Validate(ofd.FileName))
-        {
-            ShowError("That isn't a working FFmpeg", $"{ofd.FileName} didn't respond like ffmpeg.exe.");
-            return false;
-        }
-        var path = ofd.FileName;
-        _settings.FfmpegPath = path;
-        SettingsStore.Update(s => s.FfmpegPath = path);
+        if (!string.Equals(path, FfmpegInstaller.ExePath(), StringComparison.OrdinalIgnoreCase)) _settings.FfmpegPath = path;
         _tools = new Tools(path);
         RebuildRows();
         return true;
@@ -527,10 +507,10 @@ internal sealed class MenuForm : Form
         if (job.Result is not { } r) return;
         if (r.Status == JobStatus.Failed)
         {
-            var copy = new TaskDialogButton("Copy error");
+            var copy = new TaskDialogButton(Loc.T("button.copyError", "Copy error"));
             var page = new TaskDialogPage
             {
-                Caption = "CtxDrop", Heading = $"{job.Name} failed", Text = r.Message,
+                Caption = "CtxDrop", Heading = Loc.F("error.jobFailed", "{0} failed", job.Name), Text = r.Message,
                 Icon = TaskDialogIcon.Error, Buttons = { copy, TaskDialogButton.Close },
             };
             if (ShowTask(page, out var clicked) && clicked == copy) ShellOps.CopyText($"{job.Name}: {r.Message}");
@@ -828,7 +808,7 @@ internal sealed class MenuForm : Form
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 }
 
-                string tag = row.FfmpegMissing ? "needs FFmpeg" : row.Action!.Params.Count > 0 ? "…" : "";
+                string tag = row.FfmpegMissing ? Loc.T("menu.needsFfmpeg", "needs FFmpeg") : row.Action!.Params.Count > 0 ? "…" : "";
                 int tagW = tag.Length > 0 ? TextRenderer.MeasureText(g, tag, _fSmall, Size.Empty, TextFormatFlags.NoPadding).Width + S(8) : 0;
                 int x = r.X + pad + S(28);
                 int right = r.Right - pad - tagW;
@@ -837,7 +817,7 @@ internal sealed class MenuForm : Form
                 var titleRect = new Rectangle(x, r.Y, Math.Min(titleSize.Width + S(2), right - x), r.Height);
                 TextRenderer.DrawText(g, row.Title, _fBody, titleRect, textColor, OneLine | TextFormatFlags.NoPadding);
 
-                if (row.Action!.Detail is { } detail && titleRect.Right + S(12) < right)
+                if (Loc.ActionDetail(row.Action!) is { } detail && titleRect.Right + S(12) < right)
                 {
                     var detailRect = new Rectangle(titleRect.Right + S(10), r.Y, right - titleRect.Right - S(10), r.Height);
                     TextRenderer.DrawText(g, detail, _fSmall, detailRect, Theme.SubText, OneLine | TextFormatFlags.NoPadding);
@@ -860,12 +840,12 @@ internal sealed class MenuForm : Form
     {
         var (status, statusColor) = job.Status switch
         {
-            JobStatus.Queued => ("Waiting", Theme.SubText),
+            JobStatus.Queued => (Loc.T("status.waiting", "Waiting"), Theme.SubText),
             JobStatus.Running => ($"{job.Value * 100:0}%", Theme.SubText),
-            JobStatus.Done => ("Done", Theme.Success),
-            JobStatus.Skipped => ("Skipped", Theme.SubText),
-            JobStatus.Failed => ("Failed", Theme.Danger),
-            _ => ("Canceled", Theme.SubText),
+            JobStatus.Done => (Loc.T("status.done", "Done"), Theme.Success),
+            JobStatus.Skipped => (Loc.T("status.skipped", "Skipped"), Theme.SubText),
+            JobStatus.Failed => (Loc.T("status.failed", "Failed"), Theme.Danger),
+            _ => (Loc.T("status.canceled", "Canceled"), Theme.SubText),
         };
         int statusW = S(70);
         var top = new Rectangle(r.X + pad, r.Y + S(5), r.Width - pad * 2 - statusW, S(22));
@@ -884,7 +864,7 @@ internal sealed class MenuForm : Form
         else if (job.Result is { } res)
         {
             string text = res.Status == JobStatus.Failed
-                ? res.Message ?? "Failed"
+                ? res.Message ?? Loc.T("status.failed", "Failed")
                 : string.Join(", ", res.Outputs.Select(Path.GetFileName)) is { Length: > 0 } names
                     ? "→ " + names + (res.Message is { } m ? $"  ·  {m}" : "")
                     : res.Message ?? "";

@@ -1,0 +1,293 @@
+using System.Collections.Concurrent;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace CtxDrop.Core;
+
+/// <summary>
+/// Model Context Protocol server over stdio (newline-delimited JSON-RPC 2.0), started with
+/// <c>CtxDrop.exe mcp</c>. Works with any MCP client: Claude Code, Claude Desktop, Codex, ChatGPT
+/// desktop, Cursor, VS Code… Tools map one-to-one onto <see cref="Automation"/>.
+/// stdout carries only protocol messages; diagnostics go to the log file.
+/// </summary>
+public static class McpServer
+{
+    public static readonly string[] SupportedProtocolVersions = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+
+    const string Instructions =
+        "CtxDrop runs quick file conversions on the user's Windows PC: video to GIF/MP4/WebM, audio extraction and conversion, " +
+        "image convert/resize/compress/strip metadata/rotate/.ico, SHA-256 hashes, zip and unzip. " +
+        "Pass absolute Windows paths. Call ctxdrop_list_actions with the files first to see which action ids apply and their parameters, " +
+        "then ctxdrop_run_action. Outputs are written beside the inputs (or into output_dir) and never overwrite existing files; " +
+        "the result lists every created path. Video, audio, WebP and HEIC work needs FFmpeg: check ctxdrop_ffmpeg_status and, " +
+        "only if the user agrees to a ~114 MB download, call ctxdrop_install_ffmpeg.";
+
+    public static async Task RunAsync(Stream input, Stream output, Settings settings, CancellationToken ct)
+    {
+        var reader = new StreamReader(input, new UTF8Encoding(false));
+        var writeGate = new SemaphoreSlim(1, 1);
+        var inflight = new ConcurrentDictionary<string, CancellationTokenSource>();
+        var tasks = new List<Task>();
+        Log.Info("MCP server started");
+
+        async Task Send(JsonObject msg)
+        {
+            var bytes = Encoding.UTF8.GetBytes(msg.ToJsonString(Automation.Json) + "\n");
+            await writeGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                await output.WriteAsync(bytes, CancellationToken.None).ConfigureAwait(false);
+                await output.FlushAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (IOException) { /* client went away */ }
+            finally { writeGate.Release(); }
+        }
+
+        while (!ct.IsCancellationRequested)
+        {
+            string? line;
+            try { line = await reader.ReadLineAsync(ct).ConfigureAwait(false); }
+            catch (OperationCanceledException) { break; }
+            if (line is null) break; // stdin closed: the client is done
+            if (string.IsNullOrWhiteSpace(line)) continue;
+
+            JsonNode? node;
+            try { node = JsonNode.Parse(line); }
+            catch (JsonException)
+            {
+                await Send(ErrorResponse(null, -32700, "Parse error")).ConfigureAwait(false);
+                continue;
+            }
+            if (node is JsonArray batch)
+            {
+                foreach (var m in batch) if (m is JsonObject o) tasks.Add(Dispatch(o));
+                continue;
+            }
+            if (node is JsonObject msg) tasks.Add(Dispatch(msg));
+            else await Send(ErrorResponse(null, -32600, "Invalid request")).ConfigureAwait(false);
+            tasks.RemoveAll(t => t.IsCompleted);
+        }
+
+        // stdin closed: let requests already received finish and answer (a client may write and close at once).
+        if (ct.IsCancellationRequested) foreach (var cts in inflight.Values) cts.Cancel();
+        try { await Task.WhenAll(tasks).ConfigureAwait(false); }
+        catch (Exception ex) { Log.Error("MCP shutdown", ex); }
+        Log.Info("MCP server stopped");
+
+        async Task Dispatch(JsonObject msg)
+        {
+            var id = msg["id"]?.DeepClone();
+            var method = (string?)msg["method"];
+            var prms = msg["params"] as JsonObject ?? [];
+            if (method is null) return; // a response to something we never send
+            if (id is null)
+            {
+                if (method == "notifications/cancelled" && prms["requestId"] is { } rid
+                    && inflight.TryRemove(rid.ToJsonString(), out var c)) c.Cancel();
+                return;
+            }
+
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var key = id.ToJsonString();
+            inflight[key] = cts;
+            try
+            {
+                var result = await HandleAsync(method, prms, settings, cts.Token).ConfigureAwait(false);
+                if (!cts.IsCancellationRequested)
+                    await Send(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["result"] = result }).ConfigureAwait(false);
+            }
+            catch (McpError e)
+            {
+                await Send(ErrorResponse(id, e.Code, e.Message)).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"MCP {method}", ex);
+                await Send(ErrorResponse(id, -32603, ex.Message)).ConfigureAwait(false);
+            }
+            finally { inflight.TryRemove(key, out _); }
+        }
+    }
+
+    sealed class McpError(int code, string message) : Exception(message) { public int Code { get; } = code; }
+
+    static JsonObject ErrorResponse(JsonNode? id, int code, string message) => new()
+    {
+        ["jsonrpc"] = "2.0", ["id"] = id, ["error"] = new JsonObject { ["code"] = code, ["message"] = message },
+    };
+
+    /// <summary>Handles one request; returns the JSON-RPC result. Public for tests.</summary>
+    public static async Task<JsonObject> HandleAsync(string method, JsonObject prms, Settings settings, CancellationToken ct)
+    {
+        switch (method)
+        {
+            case "initialize":
+            {
+                var asked = (string?)prms["protocolVersion"];
+                var version = asked != null && SupportedProtocolVersions.Contains(asked) ? asked : SupportedProtocolVersions[0];
+                return new JsonObject
+                {
+                    ["protocolVersion"] = version,
+                    ["capabilities"] = new JsonObject { ["tools"] = new JsonObject { ["listChanged"] = false } },
+                    ["serverInfo"] = new JsonObject { ["name"] = "ctxdrop", ["title"] = "CtxDrop", ["version"] = Automation.Version },
+                    ["instructions"] = Instructions,
+                };
+            }
+            case "ping":
+                return [];
+            case "tools/list":
+                return new JsonObject { ["tools"] = ToolList() };
+            case "tools/call":
+                return await CallToolAsync((string?)prms["name"] ?? "", prms["arguments"] as JsonObject ?? [], settings, ct).ConfigureAwait(false);
+            case "resources/list":
+                return new JsonObject { ["resources"] = new JsonArray() };
+            case "prompts/list":
+                return new JsonObject { ["prompts"] = new JsonArray() };
+            default:
+                throw new McpError(-32601, $"Method not found: {method}");
+        }
+    }
+
+    static async Task<JsonObject> CallToolAsync(string name, JsonObject args, Settings settings, CancellationToken ct)
+    {
+        // Each call works on its own copy: run may redirect output for this call only.
+        var (s, _) = SettingsStore.Load();
+        if (s.LoadFailed) s = settings;
+        try
+        {
+            JsonObject result = name switch
+            {
+                "ctxdrop_list_actions" => Automation.ListActions(Paths(args, required: false), s),
+                "ctxdrop_detect_files" => Automation.Detect(Paths(args, required: true), s),
+                "ctxdrop_run_action" => await Automation.RunAsync(new Automation.RunRequest(
+                        (string?)args["action"] ?? throw new AutomationException("bad_arguments", "'action' is required.", Automation.ExitUsage),
+                        Paths(args, required: true), Params(args), (string?)args["output_dir"]), s, null, ct).ConfigureAwait(false),
+                "ctxdrop_ffmpeg_status" => Automation.FfmpegStatus(s),
+                "ctxdrop_install_ffmpeg" => await InstallFfmpeg(s, ct).ConfigureAwait(false),
+                _ => throw new McpError(-32602, $"Unknown tool: {name}"),
+            };
+            bool isError = result["ok"] is JsonValue ok && ok.GetValue<bool>() == false;
+            return ToolResult(result, isError);
+        }
+        catch (AutomationException ex)
+        {
+            return ToolResult(Automation.Error(ex.Code, ex.Message), true);
+        }
+        catch (Exception ex) when (ex is ToolException or IOException or UnauthorizedAccessException or HttpRequestException)
+        {
+            return ToolResult(Automation.Error("failed", ex.Message), true);
+        }
+    }
+
+    static async Task<JsonObject> InstallFfmpeg(Settings s, CancellationToken ct)
+    {
+        if (FfmpegLocator.Find(s) is { } existing)
+            return new JsonObject { ["ok"] = true, ["path"] = existing, ["downloaded"] = false };
+        var path = await FfmpegInstaller.InstallAsync(FfmpegInstaller.Pinned, null, ct).ConfigureAwait(false);
+        return new JsonObject { ["ok"] = true, ["path"] = path, ["downloaded"] = true, ["version"] = FfmpegInstaller.Pinned.Version };
+    }
+
+    static JsonObject ToolResult(JsonObject structured, bool isError) => new()
+    {
+        ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = structured.ToJsonString(Automation.Json) }),
+        ["structuredContent"] = structured,
+        ["isError"] = isError,
+    };
+
+    static List<string> Paths(JsonObject args, bool required)
+    {
+        var list = new List<string>();
+        switch (args["paths"])
+        {
+            case JsonArray arr:
+                foreach (var p in arr) if (p is JsonValue v && v.TryGetValue<string>(out var str) && str.Length > 0) list.Add(str);
+                break;
+            case JsonValue single when single.TryGetValue<string>(out var one) && one.Length > 0:
+                list.Add(one);
+                break;
+        }
+        if (required && list.Count == 0) throw new AutomationException("bad_arguments", "'paths' needs at least one absolute file or folder path.", Automation.ExitUsage);
+        foreach (var p in list)
+            if (!Path.IsPathFullyQualified(p))
+                throw new AutomationException("bad_arguments", $"Use absolute paths; got '{p}'.", Automation.ExitUsage);
+        return list;
+    }
+
+    static Dictionary<string, string> Params(JsonObject args)
+    {
+        var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (args["params"] is JsonObject o)
+            foreach (var (k, v) in o)
+                d[k] = v switch
+                {
+                    null => "",
+                    JsonValue jv when jv.TryGetValue<string>(out var str) => str,
+                    JsonValue jv when jv.TryGetValue<bool>(out var b) => b ? "true" : "false",
+                    _ => v.ToJsonString(),
+                };
+        return d;
+    }
+
+    static JsonArray ToolList()
+    {
+        JsonObject PathsSchema(string desc) => new()
+        {
+            ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = desc,
+        };
+        JsonObject Tool(string name, string title, string description, JsonObject properties, string[] required, bool readOnly, bool openWorld = false) => new()
+        {
+            ["name"] = name,
+            ["title"] = title,
+            ["description"] = description,
+            ["inputSchema"] = new JsonObject
+            {
+                ["type"] = "object",
+                ["properties"] = properties,
+                ["required"] = Automation.Strings(required),
+                ["additionalProperties"] = false,
+            },
+            ["annotations"] = new JsonObject
+            {
+                ["title"] = title,
+                ["readOnlyHint"] = readOnly,
+                ["destructiveHint"] = false,
+                ["idempotentHint"] = readOnly,
+                ["openWorldHint"] = openWorld,
+            },
+        };
+
+        return
+        [
+            Tool("ctxdrop_list_actions", "List CtxDrop actions",
+                "Lists the actions CtxDrop can run, with ids, parameters (type, default, range) and whether FFmpeg is needed. " +
+                "Pass paths to get only the actions that apply to those files.",
+                new JsonObject { ["paths"] = PathsSchema("Optional absolute file or folder paths.") }, [], readOnly: true),
+            Tool("ctxdrop_detect_files", "Detect file types",
+                "Identifies each file's kind (video, image, audio, archive, text, other) and format from its content (magic bytes), not just its extension. Folders are expanded.",
+                new JsonObject { ["paths"] = PathsSchema("Absolute file or folder paths.") }, ["paths"], readOnly: true),
+            Tool("ctxdrop_run_action", "Run a CtxDrop action",
+                "Runs one action (id from ctxdrop_list_actions) on the files and returns every output path. Never overwrites: collisions get _2, _3… " +
+                "Per-file actions run once per file; batch actions (zip, hash) run once for all. Hash results come back in 'text'.",
+                new JsonObject
+                {
+                    ["action"] = new JsonObject { ["type"] = "string", ["description"] = "Action id, e.g. video.gif, image.webp, audio.mp3, file.zip." },
+                    ["paths"] = PathsSchema("Absolute file or folder paths to process."),
+                    ["params"] = new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["description"] = "Optional parameter values by key (see the action's params). Times accept seconds or m:ss.",
+                        ["additionalProperties"] = new JsonObject { ["type"] = new JsonArray("string", "number", "boolean") },
+                    },
+                    ["output_dir"] = new JsonObject { ["type"] = "string", ["description"] = "Optional absolute folder for the outputs (created if missing). Default: beside each input." },
+                }, ["action", "paths"], readOnly: false),
+            Tool("ctxdrop_ffmpeg_status", "FFmpeg status",
+                "Reports whether FFmpeg is available (needed for video, audio, WebP and HEIC work) and which build ctxdrop_install_ffmpeg would download.",
+                [], [], readOnly: true),
+            Tool("ctxdrop_install_ffmpeg", "Download FFmpeg",
+                "Downloads the pinned FFmpeg build (~114 MB from github.com/GyanD/codexffmpeg), verifies its SHA-256 and installs ffmpeg.exe under %LocalAppData%\\CtxDrop\\tools. " +
+                "Ask the user before calling this. Does nothing if FFmpeg is already available.",
+                [], [], readOnly: false, openWorld: true),
+        ];
+    }
+}

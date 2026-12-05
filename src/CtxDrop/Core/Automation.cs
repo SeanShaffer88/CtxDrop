@@ -1,0 +1,316 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace CtxDrop.Core;
+
+/// <summary>A failure the caller can act on; <see cref="Code"/> is a stable snake_case identifier.</summary>
+public sealed class AutomationException(string code, string message, int exitCode = 1) : Exception(message)
+{
+    public string Code { get; } = code;
+    public int ExitCode { get; } = exitCode;
+}
+
+/// <summary>
+/// Headless operations shared by the command line and the MCP server, so scripts and AI agents get
+/// exactly what the menu does (same actions, same never-overwrite output rules) as plain JSON.
+/// All text here is English and stable; it is never localized.
+/// </summary>
+public static class Automation
+{
+    public const int ExitOk = 0, ExitFailed = 1, ExitUsage = 2, ExitNeedsFfmpeg = 3;
+
+    public static readonly JsonSerializerOptions Json = new() { WriteIndented = false, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    public static string Version =>
+        typeof(Automation).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+
+    /// <summary>Actions a script can run: everything with a background handler (UI-only ones like "Show in Explorer" are left out).</summary>
+    public static List<DropAction> RunnableActions(Settings s) =>
+        ActionRegistry.Create(s).Where(a => a.Run != null).ToList();
+
+    public static (List<InputItem> Items, List<string> Problems, bool Truncated) Inspect(IReadOnlyList<string> paths, Settings s)
+    {
+        var ingest = PathIngest.Ingest(paths, s.MaxFolderFiles);
+        Parallel.ForEach(ingest.Items, new ParallelOptions { MaxDegreeOfParallelism = 4 }, Detector.Classify);
+        return (ingest.Items, ingest.Problems, ingest.Truncated);
+    }
+
+    // ── status / detect / actions ────────────────────────────────────────────────
+
+    public static JsonObject FfmpegStatus(Settings s)
+    {
+        var path = FfmpegLocator.Find(s);
+        return new JsonObject
+        {
+            ["found"] = path != null,
+            ["path"] = path,
+            ["install_dir"] = AppPaths.ToolsDir,
+            ["download"] = new JsonObject
+            {
+                ["version"] = FfmpegInstaller.Pinned.Version,
+                ["url"] = FfmpegInstaller.Pinned.Url,
+                ["sha256"] = FfmpegInstaller.Pinned.Sha256,
+                ["size"] = FfmpegInstaller.Pinned.Size,
+            },
+        };
+    }
+
+    public static JsonObject Detect(IReadOnlyList<string> paths, Settings s)
+    {
+        if (paths.Count == 0) throw new AutomationException("no_paths", "Give at least one file or folder path.", ExitUsage);
+        var (items, problems, truncated) = Inspect(paths, s);
+        return new JsonObject
+        {
+            ["items"] = new JsonArray([.. items.Select(ItemJson)]),
+            ["problems"] = Strings(problems),
+            ["truncated"] = truncated,
+        };
+    }
+
+    static JsonObject ItemJson(InputItem i) => new()
+    {
+        ["path"] = i.Path,
+        ["kind"] = i.Kind.ToString().ToLowerInvariant(),
+        ["format"] = i.Format.Length > 0 ? i.Format : null,
+        ["size"] = i.Size,
+        ["animated"] = i.Animated,
+        ["readable"] = i.Readable,
+        ["note"] = i.Note,
+    };
+
+    /// <summary>All runnable actions, or (with paths) only those that apply to at least one of the files.</summary>
+    public static JsonObject ListActions(IReadOnlyList<string> paths, Settings s)
+    {
+        var actions = RunnableActions(s);
+        var arr = new JsonArray();
+        List<InputItem>? items = null;
+        var result = new JsonObject();
+        if (paths.Count > 0)
+        {
+            var (it, problems, _) = Inspect(paths, s);
+            items = it;
+            result["inputs"] = new JsonArray([.. it.Select(ItemJson)]);
+            result["problems"] = Strings(problems);
+        }
+
+        foreach (var a in actions)
+        {
+            var o = ActionJson(a);
+            if (items != null)
+            {
+                var accepted = items.Where(a.Accepts).ToList();
+                if (accepted.Count == 0) continue;
+                o["applies_to"] = Strings(accepted.Select(i => i.Path));
+                o["needs_ffmpeg"] = accepted.Any(a.NeedsFfmpeg) ? "yes" : "no";
+            }
+            arr.Add(o);
+        }
+        result["ffmpeg_found"] = FfmpegLocator.Find(s) != null;
+        result["actions"] = arr;
+        return result;
+    }
+
+    static JsonObject ActionJson(DropAction a)
+    {
+        var ps = new JsonArray();
+        foreach (var p in a.Params)
+        {
+            var po = new JsonObject
+            {
+                ["key"] = p.Key,
+                ["label"] = p.Label,
+                ["type"] = p.Kind switch
+                {
+                    ParamKind.Int => "integer", ParamKind.Number => "number", ParamKind.Bool => "boolean",
+                    ParamKind.Time => "time", _ => "choice",
+                },
+                ["default"] = p.Default,
+                ["optional"] = p.Optional,
+            };
+            if (p.Kind is ParamKind.Int or ParamKind.Number) { po["min"] = p.Min; po["max"] = p.Max; }
+            if (p.Kind == ParamKind.Time) po["format"] = "seconds (12.5), m:ss (1:05) or h:mm:ss";
+            if (p.Choices is { Length: > 0 }) po["choices"] = Strings(p.Choices);
+            if (p.Hint != null) po["hint"] = p.Hint;
+            ps.Add(po);
+        }
+        return new JsonObject
+        {
+            ["id"] = a.Id,
+            ["title"] = a.Title.TrimEnd('…'),
+            ["section"] = a.Section.ToLowerInvariant(),
+            ["detail"] = a.DetailText,
+            ["batch"] = a.Mode == ActionMode.Batch,
+            ["needs_ffmpeg"] = NeedsFfmpegSummary(a),
+            ["params"] = ps,
+        };
+    }
+
+    /// <summary>"yes", "no" or "depends" (image actions need FFmpeg only for formats Windows can't decode, like HEIC).</summary>
+    static string NeedsFfmpegSummary(DropAction a)
+    {
+        InputItem Probe(FileKind k, string fmt, bool animated = false) =>
+            new() { Path = "probe." + fmt, BaseDir = "", Size = 1, Kind = k, Format = fmt, Animated = animated };
+        InputItem[] probes =
+        [
+            Probe(FileKind.Video, "mp4"), Probe(FileKind.Audio, "mp3"), Probe(FileKind.Image, "png"),
+            Probe(FileKind.Image, "heic"), Probe(FileKind.Image, "gif", animated: true),
+            Probe(FileKind.Archive, "zip"), Probe(FileKind.Text, "text"), Probe(FileKind.Other, ""),
+        ];
+        var accepted = probes.Where(a.Accepts).ToList();
+        if (accepted.Count == 0) return "no";
+        int needs = accepted.Count(a.NeedsFfmpeg);
+        return needs == 0 ? "no" : needs == accepted.Count ? "yes" : "depends";
+    }
+
+    // ── run ──────────────────────────────────────────────────────────────────────
+
+    public sealed record RunRequest(string ActionId, IReadOnlyList<string> Paths,
+        IReadOnlyDictionary<string, string> Params, string? OutputDir);
+
+    public static async Task<JsonObject> RunAsync(RunRequest req, Settings s, IProgress<string>? log, CancellationToken ct)
+    {
+        if (req.Paths.Count == 0) throw new AutomationException("no_paths", "Give at least one file or folder path.", ExitUsage);
+        var all = ActionRegistry.Create(s);
+        var action = all.FirstOrDefault(a => a.Id.Equals(req.ActionId, StringComparison.OrdinalIgnoreCase));
+        if (action is null)
+            throw new AutomationException("unknown_action", $"No action '{req.ActionId}'. List them with: CtxDrop.exe actions --json", ExitUsage);
+        if (action.Run is null)
+            throw new AutomationException("ui_only_action", $"'{action.Id}' only works from the menu (it acts on the desktop, not on files).", ExitUsage);
+
+        if (!string.IsNullOrWhiteSpace(req.OutputDir))
+        {
+            var dir = Path.GetFullPath(Environment.ExpandEnvironmentVariables(req.OutputDir));
+            Directory.CreateDirectory(dir);
+            s.OutputLocation = "folder";
+            s.OutputFolder = dir;
+        }
+
+        var values = ResolveParams(action, req.Params);
+        var (items, problems, truncated) = Inspect(req.Paths, s);
+        var accepted = items.Where(action.Accepts).ToList();
+        var notApplicable = items.Where(i => !action.Accepts(i)).Select(i => i.Path).ToList();
+        if (accepted.Count == 0)
+        {
+            var kinds = string.Join(", ", items.Select(i => $"{i.Name} ({i.Kind.ToString().ToLowerInvariant()}{(i.Format.Length > 0 ? "/" + i.Format : "")})"));
+            throw new AutomationException("not_applicable",
+                items.Count == 0
+                    ? "None of the paths are readable files. " + string.Join("; ", problems)
+                    : $"'{action.Id}' doesn't apply to: {kinds}. List what does with: CtxDrop.exe actions --json <files>");
+        }
+
+        var tools = new Tools(FfmpegLocator.Find(s));
+        if (tools.Ffmpeg is null && accepted.Any(action.NeedsFfmpeg))
+            throw new AutomationException("ffmpeg_missing",
+                $"'{action.Id}' needs FFmpeg, which isn't installed. Install it with: CtxDrop.exe ffmpeg install", ExitNeedsFfmpeg);
+
+        var groups = action.Mode == ActionMode.Batch ? [accepted] : accepted.Select(i => new List<InputItem> { i }).ToList();
+        var runner = new JobRunner(s.MaxParallelJobs);
+        var results = await Task.WhenAll(groups.Select(async g =>
+        {
+            log?.Report($"{action.Id}: {(g.Count == 1 ? g[0].Name : $"{g.Count} files")}");
+            var r = await runner.RunAsync(action, g, values, s, tools, new Progress<double>(), ct).ConfigureAwait(false);
+            return (Group: g, Result: r);
+        })).ConfigureAwait(false);
+
+        var arr = new JsonArray();
+        foreach (var (g, r) in results)
+        {
+            arr.Add(new JsonObject
+            {
+                ["inputs"] = Strings(g.Select(i => i.Path)),
+                ["status"] = r.Status.ToString().ToLowerInvariant(),
+                ["outputs"] = Strings(r.Outputs),
+                ["message"] = r.Message,
+                ["text"] = r.ClipboardText,
+            });
+        }
+        bool failed = results.Any(x => x.Result.Status is JobStatus.Failed or JobStatus.Canceled);
+        return new JsonObject
+        {
+            ["ok"] = !failed,
+            ["action"] = action.Id,
+            ["params"] = new JsonObject([.. values.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)JsonValue.Create(kv.Value)))]),
+            ["results"] = arr,
+            ["outputs"] = Strings(results.SelectMany(x => x.Result.Outputs)),
+            ["not_applicable"] = Strings(notApplicable),
+            ["problems"] = Strings(problems),
+            ["truncated"] = truncated,
+        };
+    }
+
+    /// <summary>Defaults merged with the caller's values, validated the same way the options dialog does.</summary>
+    public static Dictionary<string, string> ResolveParams(DropAction action, IReadOnlyDictionary<string, string> given)
+    {
+        var values = action.Params.ToDictionary(p => p.Key, p => p.Default, StringComparer.Ordinal);
+        foreach (var (rawKey, rawValue) in given)
+        {
+            var p = action.Params.FirstOrDefault(x => x.Key.Equals(rawKey, StringComparison.OrdinalIgnoreCase))
+                ?? throw new AutomationException("unknown_param",
+                    action.Params.Count == 0
+                        ? $"'{action.Id}' takes no parameters."
+                        : $"'{action.Id}' has no parameter '{rawKey}'. Valid: {string.Join(", ", action.Params.Select(x => x.Key))}.", ExitUsage);
+            var v = rawValue.Trim();
+            switch (p.Kind)
+            {
+                case ParamKind.Bool:
+                    v = v.ToLowerInvariant() switch
+                    {
+                        "true" or "1" or "yes" or "on" => "true",
+                        "false" or "0" or "no" or "off" => "false",
+                        _ => throw Bad(p, "use true or false"),
+                    };
+                    break;
+                case ParamKind.Int:
+                    if (!long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) || n < p.Min || n > p.Max)
+                        throw Bad(p, $"use a whole number from {p.Min} to {p.Max}");
+                    break;
+                case ParamKind.Number:
+                    if (!double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) || d < p.Min || d > p.Max)
+                        throw Bad(p, $"use a number from {p.Min} to {p.Max}");
+                    break;
+                case ParamKind.Time:
+                    if (v.Length == 0 && !p.Optional) throw Bad(p, "a time is required");
+                    if (v.Length > 0 && !Ffmpeg.TryParseTime(v, out _)) throw Bad(p, "use seconds (12.5), m:ss (1:05) or h:mm:ss");
+                    break;
+                case ParamKind.Choice:
+                    if (p.Choices is { Length: > 0 } && !p.Choices.Contains(v)) throw Bad(p, "use one of " + string.Join(", ", p.Choices));
+                    break;
+            }
+            values[p.Key] = v;
+        }
+        return values;
+
+        AutomationException Bad(ParamDef p, string why) =>
+            new("bad_param", $"Parameter '{p.Key}' ({p.Label}): {why}.", ExitUsage);
+    }
+
+    // ── language ─────────────────────────────────────────────────────────────────
+
+    public static JsonObject LanguageInfo(Settings s) => new()
+    {
+        ["setting"] = s.Language,
+        ["active"] = Loc.Resolve(s.Language, CultureInfo.CurrentUICulture),
+        ["available"] = new JsonArray([.. Loc.Languages.Select(l => (JsonNode)new JsonObject
+        {
+            ["code"] = l.Code, ["name"] = l.EnglishName, ["native_name"] = l.NativeName,
+        })]),
+    };
+
+    public static JsonObject SetLanguage(string value)
+    {
+        var code = value.Trim().Equals("auto", StringComparison.OrdinalIgnoreCase) ? "auto" : Loc.Normalize(value)
+            ?? throw new AutomationException("unknown_language",
+                $"Unknown language '{value}'. Use auto or one of: {string.Join(", ", Loc.Languages.Select(l => l.Code))}.", ExitUsage);
+        SettingsStore.Update(s => s.Language = code);
+        var (s, _) = SettingsStore.Load();
+        return LanguageInfo(s);
+    }
+
+    public static JsonArray Strings(IEnumerable<string> values) => new([.. values.Select(v => (JsonNode?)JsonValue.Create(v))]);
+
+    public static JsonObject Error(string code, string message) => new()
+    {
+        ["ok"] = false,
+        ["error"] = new JsonObject { ["code"] = code, ["message"] = message },
+    };
+}

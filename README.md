@@ -2,14 +2,18 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · single portable `.exe` · no installer · current version **0.1.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or single portable `.exe` · 10 languages · works with AI tools (MCP + CLI) · current version **0.1.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 ## Install
 
-1. Download `CtxDrop-<version>-win-x64.zip` or `.7z` from [Releases](https://github.com/SeanShaffer88/CtxDrop/releases/latest). Both hold the same single `CtxDrop.exe`. Release notes list SHA-256 checksums.
+**Installer** (recommended): download `CtxDrop-v<version>-x64-Setup.exe` from [Releases](https://github.com/SeanShaffer88/CtxDrop/releases/latest) and run it. It installs for your account only (no admin), adds shortcuts and an uninstaller, asks which language you want (and sets CtxDrop to it), and offers to download FFmpeg when it isn't already on the PC. Silent install: `CtxDrop-v<version>-x64-Setup.exe --install --silent --lang de --optional all` (`--optional none` skips the FFmpeg download).
+
+**Portable**:
+
+1. Download `CtxDrop-<version>-win-x64.zip` or `.7z`. Both hold the same single `CtxDrop.exe`. Release notes list SHA-256 checksums.
 2. Put `CtxDrop.exe` anywhere, for example `%LocalAppData%\Programs\CtxDrop\`.
 3. Run it once and right-click the drop target → **Add to Send To menu** and/or **Create desktop shortcut**.
-4. Optional, for video/audio/WebP/HEIC: `winget install Gyan.FFmpeg`.
+4. Video/audio/WebP/HEIC need FFmpeg: CtxDrop offers a one-click download the first time you pick one of those actions (see [FFmpeg](#ffmpeg)).
 
 Windows SmartScreen may warn about an unsigned download on first run: **More info → Run anyway**.
 
@@ -59,7 +63,27 @@ Type detection reads the file header (magic bytes) first and only falls back to 
 
 ## FFmpeg
 
-Video, audio, WebP, HEIC and AVIF work needs FFmpeg, which isn't bundled (about 100 MB, and the full builds are GPL). Install it with `winget install Gyan.FFmpeg`, or use **Locate…**. CtxDrop looks in the configured path, next to the exe, `%LocalAppData%\CtxDrop\tools`, then PATH, WinGet, Chocolatey and Scoop. Without FFmpeg those actions still appear, marked "needs FFmpeg", and selecting one explains how to get it. PNG, JPG, GIF, BMP, TIFF and ICO are handled by Windows' built-in GDI+.
+Video, audio, WebP, HEIC and AVIF work needs FFmpeg, which isn't bundled (it's large and GPL-licensed). Those actions still appear without it, marked "needs FFmpeg". Picking one (or right-clicking the drop target → **FFmpeg not found — set up…**) offers:
+
+- **Download FFmpeg (~114 MB)**: fetches the pinned [FFmpeg 9.1 essentials build](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) from Gyan's GitHub releases over HTTPS, refuses it unless the SHA-256 and size match the values built into CtxDrop, checks that it runs, and keeps only `ffmpeg.exe` (plus its license) in `%LocalAppData%\CtxDrop\tools`. Nothing is downloaded unless you click it. To remove it, delete that folder.
+- **Locate ffmpeg.exe…**: use a copy you already have.
+- **Copy winget command**: `winget install --id Gyan.FFmpeg -e`.
+
+CtxDrop looks in the configured path, next to the exe, `%LocalAppData%\CtxDrop\tools`, then PATH, WinGet, Chocolatey and Scoop. PNG, JPG, GIF, BMP, TIFF and ICO are handled by Windows' built-in GDI+.
+
+## Languages
+
+English, Español, Français, Deutsch, Italiano, Português (Brasil), Русский, 日本語, 한국어 and 简体中文. CtxDrop follows the Windows display language by default; change it from the drop target's right-click menu → **Language**, with `CtxDrop.exe language <code>`, or with `"language"` in the settings file (`auto` = follow Windows). Command-line and MCP output stays English so scripts and AI tools can rely on it.
+
+## AI tools (Claude, Codex, ChatGPT and others)
+
+CtxDrop works from AI assistants as well as by hand:
+
+- **MCP server**: `CtxDrop.exe mcp` (stdio). Claude Code: `claude mcp add ctxdrop -- "C:\path\to\CtxDrop.exe" mcp`. The drop target's right-click menu → **AI tools** copies ready-made setup for Claude Code, Claude Desktop/Cursor/VS Code (JSON) and Codex (TOML), with the right path filled in.
+- **CLI with JSON output** for any agent that can run commands (Codex, ChatGPT with a shell, scripts): `CtxDrop.exe actions --json`, `CtxDrop.exe run video.gif clip.mp4 --set fps=12 --json`, `CtxDrop.exe detect --json`, `CtxDrop.exe ffmpeg status --json`. Stable exit codes: 0 ok, 1 failed, 2 usage, 3 FFmpeg needed.
+- `CtxDrop.exe guide` prints the full agent guide; it's also at [docs/AI.md](docs/AI.md).
+
+Outputs never overwrite existing files, and the same action ids, parameters and error codes are used by the menu, the CLI and MCP.
 
 ## Settings
 
@@ -70,6 +94,7 @@ Video, audio, WebP, HEIC and AVIF work needs FFmpeg, which isn't bundled (about 
   "outputLocation": "beside",        // beside | subfolder | folder
   "subfolderName": "CtxDrop",
   "outputFolder": null,              // used when outputLocation is "folder"
+  "language": "auto",                // auto | en es fr de it pt-BR ru ja ko zh-Hans
   "closeOnFocusLoss": true,
   "closeWhenDone": false,
   "ffmpegPath": null,
@@ -103,11 +128,15 @@ Custom commands get an argv array (`{input} {output} {inputDir} {name} {stem} {e
 ```powershell
 dotnet test CtxDrop.slnx
 ./tools/publish.ps1      # dist/CtxDrop.exe (self-contained, ~50 MB) and dist/CtxDrop-lite.exe (~0.4 MB, needs .NET 10 Desktop Runtime)
-./tools/package.ps1      # release archives: dist/CtxDrop-<version>-win-x64.zip and .7z (needs 7-Zip)
+./tools/package.ps1      # release archives (.zip, .7z; needs 7-Zip) and the installer (needs CrimsonInstall, below)
 ./tools/make-icon.ps1    # regenerates the app icon
 ```
 
 Requires the .NET 10 SDK (pinned in `global.json`). Version and metadata live in `Directory.Build.props`.
+
+The installer is packed with [CrimsonInstall](https://github.com/SeanShaffer88/CrimsonInstall) (v0.9.0+) from `installer/installer.toml`. `package.ps1` uses `-CrimsonInstall <exe>`, `%CRIMSONINSTALL_EXE%`, or a sibling `..\CrimsonInstall` build, and skips the installer with a warning when none is found. A local CrimsonInstall build made without `windres` has no resource section, so add `-NoStamp` (the installer then keeps the stub's icon and version info).
+
+Translations are `src/CtxDrop/Localization/<code>.json`; English lives inline in the code as the fallback. The tests fail if a language misses a key or a `{0}` placeholder.
 
 ## Releasing
 
@@ -119,7 +148,7 @@ Requires the .NET 10 SDK (pinned in `global.json`). Version and metadata live in
    git push origin main v0.2.0
    ```
 
-3. `.github/workflows/release.yml` runs the tests, builds the self-contained exe with that version, checks that both archives contain exactly `CtxDrop.exe` (byte-identical), and publishes a GitHub release with the `.zip`, the `.7z` and that version's changelog section plus SHA-256 checksums. A tag with a suffix (`v0.2.0-beta.1`) becomes a pre-release.
+3. `.github/workflows/release.yml` runs the tests, builds the self-contained exe with that version, checks that both archives contain exactly `CtxDrop.exe` (byte-identical), builds CrimsonInstall at the ref pinned in the workflow (`CRIMSONINSTALL_REF`), packs and verifies the installer, and publishes a GitHub release with the installer, the `.zip`, the `.7z` and that version's changelog section plus SHA-256 checksums. A tag with a suffix (`v0.2.0-beta.1`) becomes a pre-release.
 
 You can also run it from the Actions tab (**Release → Run workflow**) with a version; that creates the tag at the chosen commit.
 
@@ -127,4 +156,4 @@ Layout: `Core/` (ingest, detection, actions, jobs, FFmpeg, image ops; no UI), `P
 
 ## License
 
-[MIT](LICENSE) © 2026 Sean Shaffer. FFmpeg is not included; it is a separate program under its own license.
+[MIT](LICENSE) © 2026 Sean Shaffer. FFmpeg is not included; it is a separate program under its own license (GPL for the build CtxDrop can download), fetched only when you ask.

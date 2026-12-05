@@ -7,7 +7,10 @@ public sealed class DropAction
     public required string Id { get; init; }
     public required string Title { get; init; }
     public required string Section { get; init; }
+    /// <summary>English detail line; a format string when <see cref="DetailArgs"/> is set (so translations keep the values).</summary>
     public string? Detail { get; init; }
+    public object[]? DetailArgs { get; init; }
+    public string? DetailText => Detail is null || DetailArgs is null ? Detail : string.Format(CultureInfo.InvariantCulture, Detail, DetailArgs);
     public Func<InputItem, bool> Accepts { get; init; } = _ => true;
     public Func<InputItem, bool> NeedsFfmpeg { get; init; } = _ => false;
     public IReadOnlyList<ParamDef> Params { get; init; } = [];
@@ -95,7 +98,7 @@ public static class ActionRegistry
 
         // ── Image ────────────────────────────────────────────────────────────────
         a.Add(Image("image.png", "Convert to PNG", null, (c, ct) => Handlers.ConvertImage(c, ct, "png"), i => i.Format != "png"));
-        a.Add(Image("image.jpg", "Convert to JPG", $"Quality {s.JpegQuality}", (c, ct) => Handlers.ConvertImage(c, ct, "jpeg"), i => i.Format != "jpeg"));
+        a.Add(Image("image.jpg", "Convert to JPG", "Quality {0}", (c, ct) => Handlers.ConvertImage(c, ct, "jpeg"), i => i.Format != "jpeg", detailArgs: [s.JpegQuality]));
         a.Add(Image("image.webp", "Convert to WebP", "Quality 85", (c, ct) => Handlers.ConvertImage(c, ct, "webp"), i => i.Format != "webp", ffmpeg: Always));
         a.Add(Image("image.half", "Resize to 50%", null, (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.ScalePercent(w, h, 50))));
         a.Add(Image("image.fit1920", "Fit within 1920 px", "Never upscales", (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.FitWithin(w, h, 1920, 1920))));
@@ -180,9 +183,10 @@ public static class ActionRegistry
     };
 
     static DropAction Image(string id, string title, string? detail, Func<JobContext, CancellationToken, Task> run,
-        Func<InputItem, bool>? extra = null, IReadOnlyList<ParamDef>? ps = null, Func<InputItem, bool>? ffmpeg = null) => new()
+        Func<InputItem, bool>? extra = null, IReadOnlyList<ParamDef>? ps = null, Func<InputItem, bool>? ffmpeg = null,
+        object[]? detailArgs = null) => new()
     {
-        Id = id, Title = title, Detail = detail, Section = Sections.Image, Run = run,
+        Id = id, Title = title, Detail = detail, DetailArgs = detailArgs, Section = Sections.Image, Run = run,
         Accepts = i => IsStill(i) && (extra?.Invoke(i) ?? true),
         NeedsFfmpeg = ffmpeg ?? NotGdi, Params = ps ?? [],
     };

@@ -1,7 +1,8 @@
 name: Release
 
 # Push a tag like v0.2.0 (or run manually with a version) to build, test and publish
-# a GitHub release with CtxDrop-<version>-win-x64.zip and .7z, each containing CtxDrop.exe.
+# a GitHub release with CtxDrop-<version>-win-x64.zip and .7z, each containing CtxDrop.exe,
+# and the installer CtxDrop-v<version>-x64-Setup.exe, packed with CrimsonInstall.
 on:
   push:
     tags: ['v*.*.*']
@@ -13,6 +14,10 @@ on:
 
 permissions:
   contents: write
+
+env:
+  # CrimsonInstall release that builds the installer (needs v0.9.0+: languages, post-install steps).
+  CRIMSONINSTALL_REF: v0.9.0
 
 concurrency:
   group: release-${{ github.ref }}
@@ -28,6 +33,24 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+
+      - name: Check out CrimsonInstall
+        uses: actions/checkout@v4
+        with:
+          repository: SeanShaffer88/CrimsonInstall
+          ref: ${{ env.CRIMSONINSTALL_REF }}
+          path: _crimsoninstall
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+
+      - name: Build CrimsonInstall
+        shell: pwsh
+        run: |
+          cargo build --release --target x86_64-pc-windows-gnu --manifest-path _crimsoninstall/Cargo.toml
+          if ($LASTEXITCODE) { throw 'CrimsonInstall build failed' }
+          "CRIMSONINSTALL_EXE=$(Resolve-Path _crimsoninstall/target/x86_64-pc-windows-gnu/release/crimsoninstall.exe)" >> $env:GITHUB_ENV
 
       - name: Resolve version
         id: version
@@ -45,7 +68,7 @@ jobs:
         shell: pwsh
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: ./tools/package.ps1 -Version $env:VERSION
+        run: ./tools/package.ps1 -Version $env:VERSION -RequireInstaller
 
       - name: Keep build artifacts
         uses: actions/upload-artifact@v4
@@ -54,6 +77,7 @@ jobs:
           path: |
             dist/*.zip
             dist/*.7z
+            dist/*-Setup.exe
           if-no-files-found: error
 
       - name: Publish GitHub release
@@ -63,7 +87,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           $tag = "v$env:VERSION"
-          $ghArgs = @($tag, (Get-ChildItem dist/*.zip).FullName, (Get-ChildItem dist/*.7z).FullName,
+          $ghArgs = @($tag, (Get-ChildItem dist/*-Setup.exe).FullName, (Get-ChildItem dist/*.zip).FullName, (Get-ChildItem dist/*.7z).FullName,
                       '--title', "CtxDrop $env:VERSION", '--notes-file', 'dist/release-notes.md', '--target', $env:GITHUB_SHA)
           if ($env:VERSION -match '-') { $ghArgs += '--prerelease' }
           gh release create @ghArgs

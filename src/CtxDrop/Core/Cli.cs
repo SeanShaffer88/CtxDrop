@@ -1,0 +1,276 @@
+using System.Text.Json.Nodes;
+
+namespace CtxDrop.Core;
+
+/// <summary>
+/// The scriptable surface: <c>CtxDrop.exe &lt;command&gt; …</c>. Each command prints plain text, or one
+/// JSON object with <c>--json</c>. Exit codes: 0 ok, 1 failed, 2 usage error, 3 FFmpeg needed.
+/// </summary>
+public static class Cli
+{
+    static readonly string[] Commands = ["help", "version", "actions", "detect", "run", "ffmpeg", "language", "mcp", "guide"];
+
+    /// <summary>
+    /// True when argv is a command rather than files to open. Explorer, Send To and drops always pass
+    /// absolute paths, so a first argument that is a bare command word (or --help/--version) can't be a file.
+    /// </summary>
+    public static bool IsCommand(IReadOnlyList<string> args)
+    {
+        if (args.Count == 0) return false;
+        var a = args[0].Trim();
+        if (a is "--help" or "-h" or "/?" or "--version" or "-v") return true;
+        return Commands.Contains(a.ToLowerInvariant()) && a.IndexOfAny(['\\', '/', ':', '.']) < 0;
+    }
+
+    /// <summary>The one command that shows UI: the FFmpeg download dialog used by installers.</summary>
+    public static bool IsGuiFfmpegInstall(IReadOnlyList<string> args) =>
+        args.Count >= 2 && args[0].Equals("ffmpeg", StringComparison.OrdinalIgnoreCase)
+        && args[1].Equals("install", StringComparison.OrdinalIgnoreCase)
+        && args.Any(a => a.Equals("--gui", StringComparison.OrdinalIgnoreCase));
+
+    public static async Task<int> RunAsync(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr, CancellationToken ct = default)
+    {
+        bool json = args.Any(a => a == "--json");
+        try
+        {
+            var opts = Parse(args);
+            var (settings, warning) = SettingsStore.Load();
+            if (warning != null) stderr.WriteLine("warning: " + warning);
+            switch (opts.Command)
+            {
+                case "help" or "--help" or "-h" or "/?":
+                    stdout.Write(HelpText);
+                    return Automation.ExitOk;
+
+                case "version" or "--version" or "-v":
+                    if (json) Write(stdout, new JsonObject { ["name"] = "CtxDrop", ["version"] = Automation.Version });
+                    else stdout.WriteLine($"CtxDrop {Automation.Version}");
+                    return Automation.ExitOk;
+
+                case "guide":
+                    stdout.Write(Guide());
+                    return Automation.ExitOk;
+
+                case "detect":
+                {
+                    var r = Automation.Detect(opts.Rest, settings);
+                    if (json) Write(stdout, r);
+                    else foreach (var i in r["items"]!.AsArray())
+                        stdout.WriteLine($"{i!["kind"]}\t{i["format"] ?? "-"}\t{i["size"]}\t{i["path"]}");
+                    return Automation.ExitOk;
+                }
+
+                case "actions":
+                {
+                    var r = Automation.ListActions(opts.Rest, settings);
+                    if (json) Write(stdout, r);
+                    else
+                    {
+                        foreach (var a in r["actions"]!.AsArray())
+                        {
+                            var ps = a!["params"]!.AsArray();
+                            var p = ps.Count == 0 ? "" : "  [" + string.Join(" ", ps.Select(x => $"{x!["key"]}={x["default"]}")) + "]";
+                            var ff = (string?)a["needs_ffmpeg"] == "no" ? "" : "  (ffmpeg)";
+                            stdout.WriteLine($"{a["id"],-20} {a["title"]}{p}{ff}");
+                        }
+                        if (r["ffmpeg_found"]?.GetValue<bool>() == false)
+                            stdout.WriteLine("\nFFmpeg isn't installed; actions marked (ffmpeg) need it: CtxDrop.exe ffmpeg install");
+                    }
+                    return Automation.ExitOk;
+                }
+
+                case "run":
+                {
+                    if (opts.Rest.Count < 1) throw new AutomationException("usage", "Usage: CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json] <files…>", Automation.ExitUsage);
+                    var req = new Automation.RunRequest(opts.Rest[0], [.. opts.Rest.Skip(1)], opts.Params, opts.OutDir);
+                    var progress = json ? null : new Progress<string>(m => stderr.WriteLine(m));
+                    var r = await Automation.RunAsync(req, settings, progress, ct).ConfigureAwait(false);
+                    if (json) Write(stdout, r);
+                    else
+                    {
+                        foreach (var res in r["results"]!.AsArray())
+                        {
+                            var status = (string)res!["status"]!;
+                            foreach (var o in res["outputs"]!.AsArray()) stdout.WriteLine(o!.GetValue<string>());
+                            if (res["text"] is { } t) stdout.WriteLine(t.GetValue<string>());
+                            if (status is "failed" or "skipped" or "canceled")
+                                stderr.WriteLine($"{status}: {string.Join(", ", res["inputs"]!.AsArray().Select(x => (string?)x))}: {res["message"]}");
+                        }
+                    }
+                    return r["ok"]!.GetValue<bool>() ? Automation.ExitOk : Automation.ExitFailed;
+                }
+
+                case "ffmpeg":
+                {
+                    var sub = opts.Rest.Count > 0 ? opts.Rest[0].ToLowerInvariant() : "status";
+                    if (sub == "status")
+                    {
+                        var r = Automation.FfmpegStatus(settings);
+                        if (json) Write(stdout, r);
+                        else stdout.WriteLine(r["found"]!.GetValue<bool>() ? $"FFmpeg: {r["path"]}" : "FFmpeg isn't installed. Run: CtxDrop.exe ffmpeg install");
+                        return r["found"]!.GetValue<bool>() ? Automation.ExitOk : Automation.ExitNeedsFfmpeg;
+                    }
+                    if (sub == "install")
+                    {
+                        var existing = FfmpegLocator.Find(settings);
+                        if (existing != null && !opts.Force)
+                        {
+                            if (json) Write(stdout, new JsonObject { ["ok"] = true, ["path"] = existing, ["downloaded"] = false });
+                            else stdout.WriteLine($"FFmpeg is already installed: {existing}");
+                            return Automation.ExitOk;
+                        }
+                        long lastMb = -1;
+                        var progress = new Progress<(long Done, long Total)>(p =>
+                        {
+                            long mb = p.Done / (10 * 1024 * 1024);
+                            if (mb == lastMb) return;
+                            lastMb = mb;
+                            stderr.WriteLine($"downloading FFmpeg {FfmpegInstaller.Pinned.Version}: {Fmt.Bytes(p.Done)} of {Fmt.Bytes(p.Total)}");
+                        });
+                        var path = await FfmpegInstaller.InstallAsync(FfmpegInstaller.Pinned, progress, ct).ConfigureAwait(false);
+                        if (json) Write(stdout, new JsonObject { ["ok"] = true, ["path"] = path, ["downloaded"] = true, ["version"] = FfmpegInstaller.Pinned.Version });
+                        else stdout.WriteLine($"Installed FFmpeg {FfmpegInstaller.Pinned.Version}: {path}");
+                        return Automation.ExitOk;
+                    }
+                    throw new AutomationException("usage", "Usage: CtxDrop.exe ffmpeg [status|install] [--json]", Automation.ExitUsage);
+                }
+
+                case "language":
+                {
+                    var r = opts.Rest.Count > 0 ? Automation.SetLanguage(opts.Rest[0]) : Automation.LanguageInfo(settings);
+                    if (json) Write(stdout, r);
+                    else
+                    {
+                        stdout.WriteLine($"language: {r["setting"]} (active: {r["active"]})");
+                        if (opts.Rest.Count == 0)
+                            foreach (var l in r["available"]!.AsArray()) stdout.WriteLine($"  {l!["code"],-8} {l["native_name"]}");
+                    }
+                    return Automation.ExitOk;
+                }
+
+                case "mcp":
+                    await McpServer.RunAsync(Console.OpenStandardInput(), Console.OpenStandardOutput(), settings, ct).ConfigureAwait(false);
+                    return Automation.ExitOk;
+            }
+            throw new AutomationException("usage", $"Unknown command '{opts.Command}'. Try: CtxDrop.exe help", Automation.ExitUsage);
+        }
+        catch (AutomationException ex)
+        {
+            Fail(ex.Code, ex.Message);
+            return ex.ExitCode;
+        }
+        catch (ToolException ex)
+        {
+            Fail("failed", ex.Message);
+            return Automation.ExitFailed;
+        }
+        catch (OperationCanceledException)
+        {
+            Fail("canceled", "Canceled.");
+            return Automation.ExitFailed;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException)
+        {
+            Log.Error("CLI", ex);
+            Fail("failed", ex.Message);
+            return Automation.ExitFailed;
+        }
+
+        void Fail(string code, string message)
+        {
+            if (json) Write(stdout, Automation.Error(code, message));
+            stderr.WriteLine("error: " + message);
+        }
+    }
+
+    static void Write(TextWriter w, JsonNode node)
+    {
+        w.WriteLine(node.ToJsonString(Automation.Json));
+        w.Flush();
+    }
+
+    sealed record Options(string Command, List<string> Rest, Dictionary<string, string> Params, string? OutDir, bool Json, bool Force);
+
+    static Options Parse(IReadOnlyList<string> args)
+    {
+        var rest = new List<string>();
+        var ps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        string? outDir = null;
+        bool json = false, force = false, literal = false;
+        for (int i = 1; i < args.Count; i++)
+        {
+            var a = args[i];
+            if (literal) { rest.Add(a); continue; }
+            switch (a)
+            {
+                case "--": literal = true; break;
+                case "--json": json = true; break;
+                case "--force": force = true; break;
+                case "--gui": break;
+                case "--set" or "-p" when i + 1 < args.Count:
+                {
+                    var kv = args[++i];
+                    int eq = kv.IndexOf('=');
+                    if (eq <= 0) throw new AutomationException("usage", $"--set needs key=value, got '{kv}'.", Automation.ExitUsage);
+                    ps[kv[..eq].Trim()] = kv[(eq + 1)..];
+                    break;
+                }
+                case "--out-dir" or "-o" when i + 1 < args.Count:
+                    outDir = args[++i];
+                    break;
+                default:
+                    if (a.StartsWith("--set=", StringComparison.Ordinal) || a.StartsWith("--out-dir=", StringComparison.Ordinal))
+                    {
+                        var v = a[(a.IndexOf('=') + 1)..];
+                        if (a.StartsWith("--out-dir=", StringComparison.Ordinal)) outDir = v;
+                        else
+                        {
+                            int eq = v.IndexOf('=');
+                            if (eq <= 0) throw new AutomationException("usage", $"--set needs key=value, got '{v}'.", Automation.ExitUsage);
+                            ps[v[..eq].Trim()] = v[(eq + 1)..];
+                        }
+                    }
+                    else if (a.StartsWith("--", StringComparison.Ordinal) && a.IndexOfAny(['\\', ':']) < 0)
+                        throw new AutomationException("usage", $"Unknown option '{a}'. Try: CtxDrop.exe help", Automation.ExitUsage);
+                    else rest.Add(a);
+                    break;
+            }
+        }
+        return new Options(args.Count > 0 ? args[0].Trim().ToLowerInvariant() : "help", rest, ps, outDir, json, force);
+    }
+
+    public static string Guide()
+    {
+        using var s = typeof(Cli).Assembly.GetManifestResourceStream("CtxDrop.AI.md");
+        if (s is null) return HelpText;
+        using var r = new StreamReader(s);
+        return r.ReadToEnd();
+    }
+
+    public static string HelpText => $"""
+        CtxDrop {Automation.Version}: drop files, get actions for them.
+
+        Interactive
+          CtxDrop.exe                      floating drop target
+          CtxDrop.exe <files or folders>   action menu for those files
+
+        Scripting and AI agents (plain text, or one JSON object with --json)
+          CtxDrop.exe actions [--json] [files…]        list actions (only the ones that apply, if files are given)
+          CtxDrop.exe detect  [--json] <files…>        file type of each file (by content, not just extension)
+          CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json] <files…>
+                                                       run an action; prints the files it created
+          CtxDrop.exe ffmpeg [status|install] [--json]  check for FFmpeg, or download the pinned build
+          CtxDrop.exe language [auto|<code>] [--json]   show or set the UI language
+          CtxDrop.exe mcp                               Model Context Protocol server on stdin/stdout
+          CtxDrop.exe guide                             full guide for AI agents (Markdown)
+          CtxDrop.exe version | help
+
+        Output never overwrites anything: name collisions get _2, _3… and failed jobs leave nothing behind.
+        Exit codes: 0 ok · 1 a job failed · 2 usage error · 3 FFmpeg needed.
+        Examples:
+          CtxDrop.exe run video.gif --set fps=12 --set width=360 --json "C:\clips\demo.mp4"
+          CtxDrop.exe run file.hash --json a.iso b.iso
+        From PowerShell, pipe the output (| Out-String) so PowerShell waits for CtxDrop to finish.
+
+        """;
+}

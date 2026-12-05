@@ -12,7 +12,7 @@ internal sealed class ParamDialog : Form
     public ParamDialog(DropAction action, IReadOnlyDictionary<string, string> initial, int fileCount)
     {
         _action = action;
-        Text = action.Title.TrimEnd('…') + (fileCount > 1 ? $" ({fileCount} files)" : "");
+        Text = Loc.ActionTitle(action).TrimEnd('…') + (fileCount > 1 ? " (" + Loc.N("count.files", fileCount, "{0} file", "{0} files") + ")" : "");
         Icon = Theme.AppIcon;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
@@ -39,7 +39,7 @@ internal sealed class ParamDialog : Form
             switch (p.Kind)
             {
                 case ParamKind.Bool:
-                    input = new CheckBox { Text = p.Label, Checked = value == "true", AutoSize = true, ForeColor = Theme.Text, Margin = new Padding(3, 6, 3, 6) };
+                    input = new CheckBox { Text = Loc.ParamLabel(p), Checked = value == "true", AutoSize = true, ForeColor = Theme.Text, Margin = new Padding(3, 6, 3, 6) };
                     table.Controls.Add(input);
                     table.SetColumnSpan(input, 2);
                     _inputs[p.Key] = input;
@@ -63,13 +63,13 @@ internal sealed class ParamDialog : Form
                     input = combo;
                     break;
                 default:
-                    input = new TextBox { Text = value, Width = 160, PlaceholderText = p.Hint ?? "", BackColor = Theme.Surface, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle };
+                    input = new TextBox { Text = value, Width = 160, PlaceholderText = Loc.ParamHint(p) ?? "", BackColor = Theme.Surface, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle };
                     break;
             }
-            var label = new Label { Text = p.Label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 12, 3), ForeColor = Theme.Text, UseMnemonic = false };
+            var label = new Label { Text = Loc.ParamLabel(p), AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 12, 3), ForeColor = Theme.Text, UseMnemonic = false };
             table.Controls.Add(label);
             table.Controls.Add(input);
-            if (p.Hint != null && p.Kind is ParamKind.Int or ParamKind.Number) new ToolTip().SetToolTip(input, p.Hint);
+            if (p.Hint != null && p.Kind is ParamKind.Int or ParamKind.Number) new ToolTip().SetToolTip(input, Loc.ParamHint(p));
             _inputs[p.Key] = input;
         }
 
@@ -77,8 +77,8 @@ internal sealed class ParamDialog : Form
         table.Controls.Add(_error);
         table.SetColumnSpan(_error, 2);
 
-        var ok = Theme.MakeButton("Run", Font, (_, _) => Accept());
-        var cancel = Theme.MakeButton("Cancel", Font, (_, _) => { DialogResult = DialogResult.Cancel; Close(); });
+        var ok = Theme.MakeButton(Loc.T("button.run", "Run"), Font, (_, _) => Accept());
+        var cancel = Theme.MakeButton(Loc.T("button.cancel", "Cancel"), Font, (_, _) => { DialogResult = DialogResult.Cancel; Close(); });
         ok.MinimumSize = cancel.MinimumSize = new Size(84, 0);
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Top, WrapContents = false };
         buttons.Controls.Add(cancel);
@@ -112,8 +112,8 @@ internal sealed class ParamDialog : Form
             };
             if (p.Kind == ParamKind.Time)
             {
-                if (v.Length == 0 && !p.Optional) { Fail($"{p.Label} is required."); return; }
-                if (v.Length > 0 && !Ffmpeg.TryParseTime(v, out _)) { Fail($"{p.Label}: use seconds (12.5) or m:ss (1:05)."); return; }
+                if (v.Length == 0 && !p.Optional) { Fail(Loc.F("param.required", "{0} is required.", Loc.ParamLabel(p))); return; }
+                if (v.Length > 0 && !Ffmpeg.TryParseTime(v, out _)) { Fail(Loc.F("param.badTime", "{0}: use seconds (12.5) or m:ss (1:05).", Loc.ParamLabel(p))); return; }
             }
             values[p.Key] = v;
         }

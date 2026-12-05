@@ -45,6 +45,8 @@ Only one CtxDrop process runs per user session. Later launches pass their files 
 
 Sections per file type, the type with the most dropped files first, then Custom, then File actions. Keys: ↑↓ and Enter, number keys 1–9, typing filters, Esc closes (or clears the filter). Actions ending in `…` open a small options dialog that remembers your last values. The last action you ran is offered first under **Recent** (to repeat it on the next files). Right-click an action to **Pin to top** or **Hide** it; right-click → **Show hidden actions** brings hidden ones back. During a job you get per-file progress and Esc cancels. Afterwards: **O** opens the folder, **C** copies output paths.
 
+<img src="docs/images/menu-documents.png" width="330" alt="The CtxDrop menu for two Word documents: convert to PDF, OpenDocument, RTF, plain text or HTML, Compare documents, then file actions such as hashes, checksums and compress to zip">
+
 | Type | Actions |
 |---|---|
 | Video | GIF (preset / small / custom), MP4 H.264, compress for sharing, WebM, remux to MKV, extract MP3/WAV, remove audio, trim, resize (4K–360p), rotate, save a frame, extract frames |
@@ -56,6 +58,21 @@ Sections per file type, the type with the most dropped files first, then Custom,
 | Any | SHA-256 or another checksum (MD5, SHA-1, SHA-512, CRC-32) to clipboard, save a `.sha256` checksum file, size report, find duplicates, zip or .tar.gz, Base64/hex/URL encode and decode, program details for .exe/.dll (version, architecture, signature present, ASLR/DEP/CFG), copy path(s) / quoted paths / names, show in Explorer |
 
 Type detection reads the file header (magic bytes) first and only falls back to the extension, so misnamed and extensionless files are classified correctly.
+
+### Comparing two files
+
+Select exactly two files and the menu offers **Compare images…**, **Compare files…** (text) or **Compare documents…** (Word, OpenDocument, RTF; needs [LibreOffice](#libreoffice)). The result is saved beside the first file as `<first> vs <second>`, and a one-line summary is copied to the clipboard.
+
+Images: the first image, the differing pixels in red with a box around them, and the second image. Small color changes up to the tolerance you choose are ignored.
+
+![Two versions of a web page compared: the difference panel marks the changed text, the button whose color changed and the removed picture in red](docs/images/compare-images.png)
+
+Text and documents: a side-by-side report with changed words highlighted (follows the system's light or dark mode), or a unified `.diff` if you prefer. Documents are compared by their text only.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/compare-text-dark.png">
+  <img src="docs/images/compare-text-light.png" alt="Two drafts of a Word document compared side by side: changed lines in red and green with the changed words highlighted, and an added line">
+</picture>
 
 ## Output rules
 

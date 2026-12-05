@@ -193,7 +193,7 @@ body{font:14px/1.45 "Segoe UI",system-ui,sans-serif;margin:0;padding:16px 20px}
 h1{font-size:18px;margin:0 0 4px}.sum{color:var(--ln);margin:0 0 14px}.sum b.a{color:#1a7f37}.sum b.r{color:#cf222e}
 table{border-collapse:collapse;width:100%;table-layout:fixed;font:12.5px/1.5 Consolas,"Cascadia Mono",monospace;border:1px solid var(--bd)}
 th{font:600 13px "Segoe UI",sans-serif;text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-td{padding:0 8px;vertical-align:top;white-space:pre-wrap;word-break:break-all}
+td{padding:0 8px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}
 td.n{width:3.5em;color:var(--ln);text-align:right;user-select:none;padding-right:6px}
 tr.c td.l,tr.c td.lr{background:transparent}.del{background:var(--del)}.add{background:var(--add)}
 .del i{background:var(--delw);font-style:normal}.add i{background:var(--addw);font-style:normal}

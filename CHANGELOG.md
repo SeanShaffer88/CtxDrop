@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Comparison report: long lines wrap between words instead of splitting a word.
+
 ## [0.4.0] - 2026-12-05
 
 - **Compare**: select exactly two files. Images → a PNG with the first image, the differences in red with a box around them, and the second image (tolerance for small color changes); the summary goes to the clipboard. Text files → a side-by-side HTML report with changed words highlighted, or a unified `.diff`. Word/OpenDocument/RTF documents → their text is compared the same way (needs LibreOffice; formatting and images aren't compared). Pixels transparent in both images always match; files over 64 MB or 2 million lines and images over 100 megapixels are refused with a reason; Cancel stops a long comparison.

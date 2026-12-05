@@ -66,6 +66,59 @@ public class CompareTests
     }
 
     [Fact]
+    public void Past_the_edit_limit_the_middle_becomes_one_replaced_block()
+    {
+        // 6,001 removals + 6,001 additions minimum, well past MaxEditDistance (4,000).
+        string[] U(string p, int n) => [.. Enumerable.Range(0, n).Select(i => p + i)];
+        string[] a = ["head", .. U("a", 3000), "shared", .. U("b", 3000), "tail"];
+        string[] b = ["head", .. U("c", 3000), "shared", .. U("d", 3000), "tail"];
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var edits = TextDiff.Lines(a, b);
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(10), $"took {sw.Elapsed}");
+        var (ra, rb) = Apply(a, b, edits);
+        Assert.Equal(a, ra);
+        Assert.Equal(b, rb);
+        // Head and tail are trimmed first; the middle (including "shared") is reported as replaced.
+        var s = TextDiff.Summarize(edits);
+        Assert.Equal((6001, 6001, 2), (s.Added, s.Removed, s.Same));
+        Assert.Equal(TextDiff.Op.Same, edits[0].Op);
+        Assert.Equal(TextDiff.Op.Same, edits[^1].Op);
+        Assert.All(edits.Skip(1).Take(6001), e => Assert.Equal(TextDiff.Op.Removed, e.Op));
+
+        // Just under the limit the result is still exact.
+        string[] c = [.. U("x", 1000), "keep", .. U("y", 900)];
+        string[] d = [.. U("z", 1000), "keep", .. U("w", 900)];
+        var exact = TextDiff.Summarize(TextDiff.Lines(c, d));
+        Assert.Equal((1900, 1900, 1), (exact.Added, exact.Removed, exact.Same));
+    }
+
+    [Fact]
+    public void Diff_stops_when_canceled()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        Assert.Throws<OperationCanceledException>(() => TextDiff.Diff([1, 2, 3], [1, 4, 3], cts.Token));
+        Assert.Equal(3, TextDiff.Diff([1, 2, 3], [1, 2, 3], cts.Token).Count); // nothing to search: no wait, no throw
+    }
+
+    [Fact]
+    public async Task Oversized_text_is_refused_with_a_reason()
+    {
+        using var d = new TestDir();
+        var small = Make.Item(d.File("small.txt", "a\n"), d.Path);
+        var big = Path.Combine(d.Path, "big.txt");
+        using (var f = File.Create(big)) f.SetLength(CompareHandlers.MaxTextBytes + 1);
+        var r = await Run("text.compare", Make.NoParams, small, Make.Item(big, d.Path));
+        Assert.Equal(JobStatus.Failed, r.Status);
+        Assert.Equal("big.txt is too large to compare (64.0 MB; the limit is 64 MB).", r.Message);
+
+        var many = d.File("many.txt", string.Concat(Enumerable.Repeat("x\n", CompareHandlers.MaxLines + 1)));
+        var r2 = await Run("text.compare", Make.NoParams, small, Make.Item(many, d.Path));
+        Assert.Equal(JobStatus.Failed, r2.Status);
+        Assert.Equal("many.txt is too large to compare (2,000,001 lines; the limit is 2,000,000 lines).", r2.Message);
+    }
+
+    [Fact]
     public void Ignore_space_option()
     {
         var edits = TextDiff.Lines(["a  b", "c"], [" a b ", "c"], ignoreSpace: true);
@@ -149,6 +202,7 @@ public class CompareTests
         using (diff)
         {
             Assert.Equal(24, r.Differing);
+            Assert.Equal(1, r.Slight);
             Assert.Equal(new Rectangle(10, 5, 6, 4), r.Box);
             Assert.Equal(Color.FromArgb(255, 0xE5, 0x26, 0x2B), diff.GetPixel(12, 6));
             using var sheet = ImageDiff.Sheet(a, diff, b, r.Box, "a", "diff", "b");
@@ -157,6 +211,24 @@ public class CompareTests
         var (same, d2) = ImageDiff.Compare(a, a, 0);
         d2.Dispose();
         Assert.True(same.Identical);
+    }
+
+    [Fact]
+    public void Transparent_pixels_match_whatever_color_they_store()
+    {
+        using var a = new Bitmap(10, 10, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        using var b = new Bitmap(10, 10, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        for (int y = 0; y < 10; y++)
+            for (int x = 0; x < 10; x++)
+            {
+                a.SetPixel(x, y, Color.FromArgb(0, 0, 0, 0));
+                b.SetPixel(x, y, Color.FromArgb(0, 255, 255, 255));
+            }
+        a.SetPixel(5, 5, Color.FromArgb(255, 255, 0, 0)); // visible in one only: still a difference
+        var (r, diff) = ImageDiff.Compare(a, b, 0);
+        diff.Dispose();
+        Assert.Equal(1, r.Differing);
+        Assert.Equal(new Rectangle(5, 5, 1, 1), r.Box);
     }
 
     [Fact]
@@ -173,6 +245,22 @@ public class CompareTests
 
         var same = await Run("image.compare", Make.NoParams, a, Make.Item(d.Png("c.png", 20, 20, Color.White), d.Path));
         Assert.Equal(JobStatus.Skipped, same.Status);
+        Assert.Equal("Identical", same.Message);
+
+        var near = Make.Item(d.Png("near.png", 20, 20, Color.FromArgb(250, 250, 250)), d.Path);
+        var slight = await Run("image.compare", Make.NoParams, a, near);
+        Assert.Equal(JobStatus.Skipped, slight.Status);
+        Assert.Equal("No differences above tolerance 16 (400 pixels differ slightly)", slight.Message);
+        var strict = await Run("image.compare", new Dictionary<string, string> { ["tolerance"] = "0" }, a, near);
+        Assert.Equal(JobStatus.Done, strict.Status);
+    }
+
+    [Fact]
+    public void Percent_text_never_rounds_a_change_to_zero()
+    {
+        Assert.Equal("<0.01%", new ImageDiff.Result(3, 10_000_000, null, new Size(1, 1), new Size(1, 1)).PercentText);
+        Assert.Equal("12.5%", new ImageDiff.Result(1, 8, null, new Size(1, 1), new Size(1, 1)).PercentText);
+        Assert.Equal("0%", new ImageDiff.Result(0, 8, null, new Size(1, 1), new Size(1, 1)).PercentText);
     }
 
     [Fact]

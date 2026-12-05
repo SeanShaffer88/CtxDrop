@@ -14,7 +14,10 @@ public static partial class TextDiff
     /// <summary>One line of the edit script: A/B are 0-based line indexes (-1 when the line isn't on that side).</summary>
     public readonly record struct Edit(Op Op, int A, int B);
 
-    /// <summary>Above this many differing lines the rest is shown as one replaced block (bounds memory and time).</summary>
+    /// <summary>
+    /// Above this many differing lines, everything between the common start and end is reported as one replaced
+    /// block (bounds memory at O(D²) and time at O((N+M)·D)). Still a valid edit script, just not the shortest.
+    /// </summary>
     public const int MaxEditDistance = 4000;
 
     public static string[] SplitLines(string text)
@@ -25,7 +28,8 @@ public static partial class TextDiff
     }
 
     /// <summary>Line edit script turning <paramref name="a"/> into <paramref name="b"/>.</summary>
-    public static List<Edit> Lines(IReadOnlyList<string> a, IReadOnlyList<string> b, bool ignoreSpace = false, bool ignoreCase = false)
+    public static List<Edit> Lines(IReadOnlyList<string> a, IReadOnlyList<string> b, bool ignoreSpace = false, bool ignoreCase = false,
+        CancellationToken ct = default)
     {
         string Key(string s)
         {
@@ -34,11 +38,11 @@ public static partial class TextDiff
         }
         var ids = new Dictionary<string, int>(StringComparer.Ordinal);
         int Id(string s) { var k = Key(s); if (!ids.TryGetValue(k, out var v)) ids[k] = v = ids.Count; return v; }
-        return Diff(a.Select(Id).ToArray(), b.Select(Id).ToArray());
+        return Diff(a.Select(Id).ToArray(), b.Select(Id).ToArray(), ct);
     }
 
     /// <summary>Myers diff over symbol ids, after trimming the common prefix and suffix.</summary>
-    public static List<Edit> Diff(int[] a, int[] b)
+    public static List<Edit> Diff(int[] a, int[] b, CancellationToken ct = default)
     {
         int pre = 0;
         while (pre < a.Length && pre < b.Length && a[pre] == b[pre]) pre++;
@@ -47,12 +51,12 @@ public static partial class TextDiff
 
         var result = new List<Edit>(Math.Max(a.Length, b.Length));
         for (int i = 0; i < pre; i++) result.Add(new Edit(Op.Same, i, i));
-        Middle(a, b, pre, a.Length - suf, pre, b.Length - suf, result);
+        Middle(a, b, pre, a.Length - suf, pre, b.Length - suf, result, ct);
         for (int i = 0; i < suf; i++) result.Add(new Edit(Op.Same, a.Length - suf + i, b.Length - suf + i));
         return result;
     }
 
-    static void Middle(int[] a, int[] b, int a0, int a1, int b0, int b1, List<Edit> output)
+    static void Middle(int[] a, int[] b, int a0, int a1, int b0, int b1, List<Edit> output, CancellationToken ct)
     {
         int n = a1 - a0, m = b1 - b0;
         if (n == 0 || m == 0)
@@ -68,6 +72,7 @@ public static partial class TextDiff
         int found = -1;
         for (int d = 0; d <= max && found < 0; d++)
         {
+            ct.ThrowIfCancellationRequested(); // each pass is at most O(n + m)
             // Keep only the diagonals reachable at this d (2d+1 values) to bound memory at O(D²).
             var snap = new int[2 * d + 1];
             for (int k = -d; k <= d; k += 2)
@@ -278,18 +283,25 @@ col.n{width:3.5em}
 /// <summary>Pixel comparison of two images.</summary>
 public static class ImageDiff
 {
-    public sealed record Result(long Differing, long Compared, Rectangle? Box, Size SizeA, Size SizeB)
+    /// <param name="Slight">Pixels that differ, but only within the tolerance (not counted in <paramref name="Differing"/>).</param>
+    public sealed record Result(long Differing, long Compared, Rectangle? Box, Size SizeA, Size SizeB, long Slight = 0)
     {
-        public bool Identical => Differing == 0 && SizeA == SizeB;
+        /// <summary>Same size and every pixel the same (no tolerance needed).</summary>
+        public bool Identical => Differing == 0 && Slight == 0 && SizeA == SizeB;
+        /// <summary>Same size and nothing differs beyond the tolerance.</summary>
+        public bool NoVisibleChange => Differing == 0 && SizeA == SizeB;
         public double Percent => Compared == 0 ? 0 : 100.0 * Differing / Compared;
+        /// <summary>Percent for people: "<0.01%" rather than "0%" when a few pixels differ.</summary>
+        public string PercentText => Differing > 0 && Percent < 0.01 ? "<0.01%"
+            : Percent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
     }
 
     /// <summary>
     /// Compares the area both images cover. A pixel differs when any channel (alpha included) differs by more
-    /// than <paramref name="tolerance"/>. Returns the result and a difference image: the first image faded
+    /// than <paramref name="tolerance"/>; pixels fully transparent in both images always match. Returns the result and a difference image: the first image faded
     /// to gray with differing pixels in red.
     /// </summary>
-    public static (Result Result, Bitmap Diff) Compare(Bitmap a, Bitmap b, int tolerance)
+    public static (Result Result, Bitmap Diff) Compare(Bitmap a, Bitmap b, int tolerance, CancellationToken ct = default)
     {
         using var a32 = PixelOps.To32(a);
         using var b32 = PixelOps.To32(b);
@@ -297,15 +309,23 @@ public static class ImageDiff
         var pb = PixelOps.Read(b32);
         int w = Math.Min(a.Width, b.Width), h = Math.Min(a.Height, b.Height);
         var outPx = new int[w * h];
-        long diff = 0;
+        long diff = 0, slight = 0;
         int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1;
         for (int y = 0; y < h; y++)
         {
+            ct.ThrowIfCancellationRequested();
             for (int x = 0; x < w; x++)
             {
                 int p = pa[y * a.Width + x], q = pb[y * b.Width + x];
-                bool differs = Channel(p, q, 24) > tolerance || Channel(p, q, 16) > tolerance
-                    || Channel(p, q, 8) > tolerance || Channel(p, q, 0) > tolerance;
+                // Fully transparent in both: the stored color is invisible (tools save it as black, white, anything).
+                bool bothClear = ((p | q) & unchecked((int)0xFF000000)) == 0;
+                bool differs = false;
+                if (!bothClear && p != q)
+                {
+                    differs = Channel(p, q, 24) > tolerance || Channel(p, q, 16) > tolerance
+                        || Channel(p, q, 8) > tolerance || Channel(p, q, 0) > tolerance;
+                    if (!differs) slight++;
+                }
                 if (differs)
                 {
                     diff++;
@@ -330,7 +350,7 @@ public static class ImageDiff
             finally { bmp.UnlockBits(data); }
         }
         Rectangle? box = maxX < 0 ? null : Rectangle.FromLTRB(minX, minY, maxX + 1, maxY + 1);
-        return (new Result(diff, (long)w * h, box, a.Size, b.Size), bmp);
+        return (new Result(diff, (long)w * h, box, a.Size, b.Size, slight), bmp);
     }
 
     static int Channel(int p, int q, int shift) => Math.Abs(((p >> shift) & 0xFF) - ((q >> shift) & 0xFF));
@@ -375,6 +395,32 @@ internal static class CompareHandlers
 {
     static readonly UTF8Encoding Utf8NoBom = new(false);
 
+    /// <summary>Largest text compared (file size, or extracted document text in UTF-16 bytes).</summary>
+    public const long MaxTextBytes = 64L * 1024 * 1024;
+    public const int MaxLines = 2_000_000;
+    /// <summary>Largest image compared, in pixels (each is held about three times as 32-bit pixels).</summary>
+    public const long MaxPixels = 100_000_000;
+
+    static async Task<string> ReadText(InputItem item, CancellationToken ct)
+    {
+        long size = new FileInfo(item.Path).Length;
+        if (size > MaxTextBytes) throw TooLarge(item.Name, FormattableString.Invariant($"{size / (1024.0 * 1024):N1} MB"), TextLimit);
+        return TextOps.Decode(await File.ReadAllBytesAsync(item.Path, ct).ConfigureAwait(false)).Text;
+    }
+
+    static readonly string TextLimit = FormattableString.Invariant($"{MaxTextBytes / (1024 * 1024)} MB");
+
+    static ToolException TooLarge(string name, string actual, string limit) =>
+        new(string.Format(CultureInfo.InvariantCulture, "{0} is too large to compare ({1}; the limit is {2}).", name, actual, limit));
+
+    static void CheckPixels(InputItem item, Bitmap bmp)
+    {
+        long px = (long)bmp.Width * bmp.Height;
+        if (px > MaxPixels)
+            throw TooLarge(item.Name, string.Format(CultureInfo.InvariantCulture, "{0}×{1} px", bmp.Width, bmp.Height),
+                $"{MaxPixels / 1_000_000} megapixels");
+    }
+
     public static string? ExactlyTwo(IReadOnlyList<InputItem> items) =>
         items.Count == 2 ? null : $"needs exactly 2 files ({items.Count} given)";
 
@@ -384,24 +430,29 @@ internal static class CompareHandlers
     {
         if (ExactlyTwo(c.Items) is { } why) throw new ToolException("Compare " + why + ".");
         using var a = await ImageOps.LoadAsync(c, c.Items[0], ct).ConfigureAwait(false);
+        CheckPixels(c.Items[0], a);
         c.Progress.Report(0.25);
         using var b = await ImageOps.LoadAsync(c, c.Items[1], ct).ConfigureAwait(false);
+        CheckPixels(c.Items[1], b);
         c.Progress.Report(0.5);
-        var (r, diff) = ImageDiff.Compare(a, b, Math.Clamp(c.Int("tolerance", 16), 0, 255));
+        var (r, diff) = ImageDiff.Compare(a, b, Math.Clamp(c.Int("tolerance", 16), 0, 255), ct);
         using (diff)
         {
             var inv = CultureInfo.InvariantCulture;
-            string summary = r.Differing == 0
-                ? (r.SizeA == r.SizeB ? "Identical" : "Same pixels where they overlap")
-                : string.Format(inv, "{0:0.##}% of pixels differ ({1:N0}), changes within {2}×{3} at ({4}, {5})",
-                    r.Percent, r.Differing, r.Box!.Value.Width, r.Box.Value.Height, r.Box.Value.X, r.Box.Value.Y);
+            int tolerance = Math.Clamp(c.Int("tolerance", 16), 0, 255);
+            string summary = r.Identical ? "Identical"
+                : r.Differing == 0
+                    ? (r.SizeA == r.SizeB ? $"No differences above tolerance {tolerance}" : "Same pixels where they overlap")
+                      + (r.Slight > 0 ? string.Format(inv, " ({0:N0} pixels differ slightly)", r.Slight) : "")
+                : string.Format(inv, "{0} of pixels differ ({1:N0}), changes within {2}×{3} at ({4}, {5})",
+                    r.PercentText, r.Differing, r.Box!.Value.Width, r.Box.Value.Height, r.Box.Value.X, r.Box.Value.Y);
             if (r.SizeA != r.SizeB)
                 summary += string.Format(inv, "; sizes differ: {0}×{1} vs {2}×{3} (compared the overlapping {4}×{5})",
                     r.SizeA.Width, r.SizeA.Height, r.SizeB.Width, r.SizeB.Height, diff.Width, diff.Height);
             c.ClipboardText = $"{c.Items[0].Name} vs {c.Items[1].Name}: {summary}";
             c.Message = summary;
-            if (r.Identical) { c.Skip("Identical"); c.Message = "Identical"; return; }
-            using var sheet = ImageDiff.Sheet(a, diff, b, r.Box, c.Items[0].Name, $"Difference · {r.Percent:0.##}%", c.Items[1].Name);
+            if (r.NoVisibleChange) { c.Skip(summary); c.Message = summary; return; }
+            using var sheet = ImageDiff.Sheet(a, diff, b, r.Box, c.Items[0].Name, $"Difference · {r.PercentText}", c.Items[1].Name);
             c.Progress.Report(0.8);
             var o = c.NewOutputIn(c.Items[0].Dir, Stem(c), ".png");
             ImageOps.Save(sheet, o.TempPath, "png", 0);
@@ -411,8 +462,8 @@ internal static class CompareHandlers
     public static async Task Texts(JobContext c, CancellationToken ct)
     {
         if (ExactlyTwo(c.Items) is { } why) throw new ToolException("Compare " + why + ".");
-        var a = TextOps.Decode(await File.ReadAllBytesAsync(c.Items[0].Path, ct).ConfigureAwait(false)).Text;
-        var b = TextOps.Decode(await File.ReadAllBytesAsync(c.Items[1].Path, ct).ConfigureAwait(false)).Text;
+        var a = await ReadText(c.Items[0], ct).ConfigureAwait(false);
+        var b = await ReadText(c.Items[1], ct).ConfigureAwait(false);
         await Report(c, a, b, null, ct).ConfigureAwait(false);
     }
 
@@ -426,7 +477,7 @@ internal static class CompareHandlers
             var item = c.Items[i];
             if (item.Kind == FileKind.Text)
             {
-                texts[i] = TextOps.Decode(await File.ReadAllBytesAsync(item.Path, ct).ConfigureAwait(false)).Text;
+                texts[i] = await ReadText(item, ct).ConfigureAwait(false);
                 continue;
             }
             var tmp = ImageOps.TempFile(".txt");
@@ -434,6 +485,7 @@ internal static class CompareHandlers
             {
                 var p = new SyncProgress<double>(v => c.Progress.Report(Math.Min(0.9, (i + v) * 0.45)));
                 await Office.ConvertAsync(c.OfficeExe, item.Path, OfficeTarget.Txt, tmp, p, ct).ConfigureAwait(false);
+                if (new FileInfo(tmp).Length > MaxTextBytes) throw TooLarge(item.Name, "text over " + TextLimit, TextLimit);
                 texts[i] = TextOps.Decode(await File.ReadAllBytesAsync(tmp, ct).ConfigureAwait(false)).Text;
             }
             finally { ImageOps.TryDelete(tmp); }
@@ -445,8 +497,13 @@ internal static class CompareHandlers
     {
         var la = TextDiff.SplitLines(textA);
         var lb = TextDiff.SplitLines(textB);
+        for (int i = 0; i < 2; i++)
+        {
+            int n = i == 0 ? la.Length : lb.Length;
+            if (n > MaxLines) throw TooLarge(c.Items[i].Name, FormattableString.Invariant($"{n:N0} lines"), FormattableString.Invariant($"{MaxLines:N0} lines"));
+        }
         bool ignore = c.Bool("ignorespace");
-        var edits = TextDiff.Lines(la, lb, ignoreSpace: ignore, ignoreCase: false);
+        var edits = TextDiff.Lines(la, lb, ignoreSpace: ignore, ignoreCase: false, ct);
         var s = TextDiff.Summarize(edits);
         string nameA = c.Items[0].Name, nameB = c.Items[1].Name;
         if (s.Identical)

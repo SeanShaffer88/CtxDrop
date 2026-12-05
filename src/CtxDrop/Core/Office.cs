@@ -59,6 +59,11 @@ public sealed record OfficeTarget(string Ext, string Filter)
     public static readonly OfficeTarget Csv = new(".csv", "csv:Text - txt - csv (StarCalc):44,34,76,1");
     public static readonly OfficeTarget Pptx = new(".pptx", "pptx:Impress MS PowerPoint 2007 XML");
     public static readonly OfficeTarget Odp = new(".odp", "odp");
+    /// <summary>Flat (single-file XML) OpenDocument, read by <see cref="OfficeText"/> for comparisons.</summary>
+    public static readonly OfficeTarget Fods = new(".fods", "fods");
+    public static readonly OfficeTarget Fodp = new(".fodp", "fodp");
+    /// <summary>A PDF opens in Draw, one text box per run of text with its position.</summary>
+    public static readonly OfficeTarget Fodg = new(".fodg", "fodg");
 }
 
 public static class Office

@@ -355,5 +355,9 @@
   "param.format": "결과",
   "param.ignorespace": "공백 변경 무시",
   "choice.format.html": "나란히 보기 (.html)",
-  "choice.format.diff": "통합 diff (.diff)"
+  "choice.format.diff": "통합 diff (.diff)",
+  "action.folder.compare": "폴더 비교…",
+  "action.folder.compare.detail": "추가, 삭제 및 변경된 파일",
+  "param.content": "파일 내용 비교 (느림)",
+  "param.content.hint": "끄기: 크기와 수정 시간만"
 }

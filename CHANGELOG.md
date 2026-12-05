@@ -5,6 +5,11 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Fixed: in the dark themes, the menu item under the mouse lost its text (a white highlight behind white text).
+- Video **Resize** skips a video that's already that size or smaller instead of re-encoding it under a name like `_2160p`.
+- **Compare folders**: drop two folders to see which files were added, removed or changed (byte by byte, or by size and modified time for speed), with the changed lines of text files.
+- **Compare documents** now also takes spreadsheets (every sheet, row by row), presentations (slide text) and PDFs (page text in reading order).
+- README: comparison limits, and that the `.diff` output is meant for reading.
 - CtxDrop is no longer packaged for winget; the manifests in `packaging/winget` are removed. Install it from the GitHub releases.
 - Comparison report: long lines wrap between words instead of splitting a word.
 

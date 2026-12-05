@@ -222,11 +222,17 @@ internal static class MediaHandlers
         finally { foreach (var b in images) b.Dispose(); }
     }
 
-    public static Task ScaleVideo(JobContext c, CancellationToken ct)
+    public static async Task ScaleVideo(JobContext c, CancellationToken ct)
     {
         int h = c.Int("height", 720);
+        // Never upscales: a video already this size or smaller would only be re-encoded under a misleading name.
+        if (await Ffmpeg.VideoHeightAsync(c.FfmpegExe, c.Item.Path, ct).ConfigureAwait(false) is int src && src <= h)
+        {
+            c.Skip(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Already {0}p; it isn't enlarged", src));
+            return;
+        }
         var o = c.NewSuffixed($"_{h}p", ".mp4");
-        return Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.ScaleHeight(c.Item.Path, o.TempPath, h), c.Progress, ct);
+        await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.ScaleHeight(c.Item.Path, o.TempPath, h), c.Progress, ct).ConfigureAwait(false);
     }
 
     public static Task RotateVideo(JobContext c, CancellationToken ct)

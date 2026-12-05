@@ -52,27 +52,34 @@ Sections per file type, the type with the most dropped files first, then Custom,
 | Video | GIF (preset / small / custom), MP4 H.264, compress for sharing, WebM, remux to MKV, extract MP3/WAV, remove audio, trim, resize (4K–360p), rotate, save a frame, extract frames |
 | Image | Convert to PNG/JPG/WebP, resize 50% / fit 1920 / fit 1280 / custom, compress, strip metadata (lossless for JPG/PNG), rotate/flip, black and white, invert, trim borders, pad to square, thumbnail, .ico, to PDF (several images → one PDF), combine (side by side, stacked, contact sheet), compare two images (differences in red); animated GIF to MP4 |
 | Audio | Convert to MP3/M4A/WAV/FLAC/OGG, normalize loudness (EBU R128), convert to mono, waveform image, trim |
-| Document | Word/Excel/PowerPoint/OpenDocument/RTF to PDF; DOCX ⇄ ODT ⇄ RTF, to plain text or HTML; XLSX ⇄ ODS, to CSV; PPTX ⇄ ODP; HTML to PDF/DOCX; CSV to XLSX/ODS; compare the text of two documents side by side (needs [LibreOffice](#libreoffice)) |
+| Document | Word/Excel/PowerPoint/OpenDocument/RTF to PDF; DOCX ⇄ ODT ⇄ RTF, to plain text or HTML; XLSX ⇄ ODS, to CSV; PPTX ⇄ ODP; HTML to PDF/DOCX; CSV to XLSX/ODS; compare two documents, spreadsheets, presentations or PDFs (needs [LibreOffice](#libreoffice)) |
 | Archive | Extract .zip, .tar, .tar.gz/.tgz, .gz (blocks path-traversal entries; .zip checks free space first), copy a .zip's contents list |
 | Text | Sort and clean lines (sort, dedupe, reverse, shuffle, trim, remove empty, number), change case (UPPER, lower, Title, Sentence, camelCase, PascalCase, snake_case, kebab-case), extract emails/links/IPs/numbers, strip HTML, word count, compare two files (side by side or unified diff); SRT ⇄ WebVTT, format/minify JSON, CSV ⇄ JSON, convert to UTF-8, LF/CRLF line endings, open in Notepad |
-| Any | SHA-256 or another checksum (MD5, SHA-1, SHA-512, CRC-32) to clipboard, save a `.sha256` checksum file, size report, find duplicates, zip or .tar.gz, Base64/hex/URL encode and decode, program details for .exe/.dll (version, architecture, signature present, ASLR/DEP/CFG), copy path(s) / quoted paths / names, show in Explorer |
+| Any | SHA-256 or another checksum (MD5, SHA-1, SHA-512, CRC-32) to clipboard, save a `.sha256` checksum file, size report, find duplicates, zip or .tar.gz, Base64/hex/URL encode and decode, program details for .exe/.dll (version, architecture, signature present, ASLR/DEP/CFG), copy path(s) / quoted paths / names, show in Explorer; drop two folders to compare them |
 
 Type detection reads the file header (magic bytes) first and only falls back to the extension, so misnamed and extensionless files are classified correctly.
 
-### Comparing two files
+### Comparing two files or folders
 
-Select exactly two files and the menu offers **Compare images…**, **Compare files…** (text) or **Compare documents…** (Word, OpenDocument, RTF; needs [LibreOffice](#libreoffice)). The result is saved beside the first file as `<first> vs <second>`, and a one-line summary is copied to the clipboard.
+Select exactly two files and the menu offers **Compare images…**, **Compare files…** (text) or **Compare documents…** (Word, Excel, PowerPoint, OpenDocument, RTF and PDF; needs [LibreOffice](#libreoffice)). Drop exactly two folders for **Compare folders…**. The result is saved beside the first one as `<first> vs <second>`, and a one-line summary is copied to the clipboard.
 
 Images: the first image, the differing pixels in red with a box around them, and the second image. Small color changes up to the tolerance you choose are ignored.
 
 ![Two versions of a web page compared: the difference panel marks the changed text, the button whose color changed and the removed picture in red](docs/images/compare-images.png)
 
-Text and documents: a side-by-side report with changed words highlighted (follows the system's light or dark mode), or a unified `.diff` if you prefer. Documents are compared by their text only.
+Text and documents: a side-by-side report with changed words highlighted (follows the system's light or dark mode), or a unified `.diff` if you prefer. Documents are compared by their text only:
+
+- **Word, OpenDocument, RTF**: the text.
+- **Spreadsheets**: every sheet, one line per row with the cell values as shown (formulas, formatting and charts aren't compared).
+- **Presentations**: the text on each slide (not speaker notes).
+- **PDFs**: the text on each page in reading order. Scanned pages are pictures of text and have none to compare.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/compare-text-dark.png">
   <img src="docs/images/compare-text-light.png" alt="Two drafts of a Word document compared side by side: changed lines in red and green with the changed words highlighted, and an added line">
 </picture>
+
+Folders: files only in one folder, files that changed, and how many are the same, with the changed lines of small text files (up to 100 of them) in expandable sections. Files of the same size are compared byte by byte; turn that off to compare by size and modified time only, which is much faster on big folders. Hidden and system files are skipped, as when dropping a folder.
 
 ## Output rules
 
@@ -151,6 +158,9 @@ Custom commands get an argv array (`{input} {output} {inputDir} {name} {stem} {e
 - Explorer passes dropped files on one command line, capped at 32,767 characters. With hundreds of long paths, Windows refuses to launch. Drop the folder instead, or use the floating target, which has no such limit.
 - If CtxDrop runs as administrator, Windows blocks drops from Explorer. The drop target shows a warning; use Choose files…
 - HEIC/AVIF decoding depends on your FFmpeg build.
+- Compare folders: up to 200,000 files per folder. A drop stops after `maxFolderFiles` files (2,000 by default); if the first folder alone fills that, the second isn't seen and Compare folders isn't offered. Raise `maxFolderFiles` in the settings for very large folders.
+- Comparisons: the `.diff` output is for reading. Line endings are normalized and there's no "no newline at end of file" marker, so `patch`/`git apply` may not apply it exactly.
+- Comparisons: text up to 64 MB and 2 million lines, images up to 100 megapixels. When two texts differ in more than 4,000 lines, everything between their common start and end is shown as replaced, so the +/− counts are higher than the true minimum.
 
 ## Build
 

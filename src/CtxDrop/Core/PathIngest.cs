@@ -31,7 +31,7 @@ public static class PathIngest
 
             if (File.Exists(full))
             {
-                truncated = !Add(full, Path.GetDirectoryName(full) ?? full);
+                truncated = !Add(full, Path.GetDirectoryName(full) ?? full, null);
             }
             else if (Directory.Exists(full))
             {
@@ -47,13 +47,13 @@ public static class PathIngest
 
         return new IngestResult(items, problems, truncated);
 
-        bool Add(string path, string baseDir)
+        bool Add(string path, string baseDir, string? root)
         {
             if (!seen.Add(path)) return true;
             if (items.Count >= maxFiles) return false;
             long size = 0;
             try { size = new FileInfo(path).Length; } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-            items.Add(new InputItem { Path = path, BaseDir = baseDir, Size = size });
+            items.Add(new InputItem { Path = path, BaseDir = baseDir, Size = size, Root = root });
             return true;
         }
 
@@ -81,7 +81,7 @@ public static class PathIngest
                 }
 
                 foreach (var e in entries.OfType<FileInfo>())
-                    if (!Add(e.FullName, baseDir)) return false;
+                    if (!Add(e.FullName, baseDir, root)) return false;
 
                 foreach (var d in entries.OfType<DirectoryInfo>().Reverse())
                 {

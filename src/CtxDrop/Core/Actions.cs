@@ -211,7 +211,7 @@ public static class ActionRegistry
         {
             Id = "doc.compare", Title = "Compare documents…", Detail = "Text changes · side by side", Section = Sections.Document,
             Mode = ActionMode.Batch, NeedsOffice = true, Run = CompareHandlers.Documents,
-            Accepts = i => IsDoc(i, "word") || (Usable(i) && i.Kind == FileKind.Text),
+            Accepts = i => AnyOffice(i) || IsDoc(i, "pdf") || (Usable(i) && i.Kind == FileKind.Text),
             Selection = items => CompareHandlers.ExactlyTwo(items) ?? (items.Any(i => i.Kind == FileKind.Document) ? null : "needs a document"),
             SelectionNote = "exactly 2 files, at least one a document", Params = CompareParams,
         });
@@ -303,6 +303,14 @@ public static class ActionRegistry
         {
             Id = "file.report", Title = "Size report", Detail = "By type, largest files, folders", Section = Sections.File,
             Mode = ActionMode.Batch, Accepts = i => i.Readable, Run = ToolHandlers.Report,
+        });
+        a.Add(new DropAction
+        {
+            Id = "folder.compare", Title = "Compare folders…", Detail = "Added, removed and changed files", Section = Sections.File,
+            Mode = ActionMode.Batch, Accepts = i => i.Root != null, Run = CompareHandlers.Folders,
+            Selection = CompareHandlers.TwoFolders, SelectionNote = "exactly 2 folders",
+            Params = [new("content", "Compare file contents (slower)", ParamKind.Bool, "true",
+                Hint: "Off: size and modified time only")],
         });
         a.Add(new DropAction
         {

@@ -467,7 +467,57 @@ internal static class CompareHandlers
         await Report(c, a, b, null, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Word/OpenDocument/RTF (or a mix with a text file): extracts text with LibreOffice, then compares.</summary>
+    /// <summary>Null when the files came from exactly two dropped folders, else why not.</summary>
+    public static string? TwoFolders(IReadOnlyList<InputItem> items)
+    {
+        if (items.Any(i => i.Root == null)) return "needs exactly 2 folders";
+        int n = items.Select(i => i.Root!).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        return n == 2 ? null : $"needs exactly 2 folders ({n} given)";
+    }
+
+    /// <summary>Most changed text files whose line changes are included in a folder report.</summary>
+    public const int MaxFolderTextDiffs = 100;
+
+    public static async Task Folders(JobContext c, CancellationToken ct)
+    {
+        if (TwoFolders(c.Items) is { } why) throw new ToolException("Compare " + why + ".");
+        var roots = c.Items.Select(i => i.Root!).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        bool content = c.Bool("content");
+        var r = await FolderDiff.CompareAsync(roots[0], roots[1], content, c.Progress, ct).ConfigureAwait(false);
+        string nameA = FolderDiff.DisplayName(roots[0]), nameB = FolderDiff.DisplayName(roots[1]);
+        var inv = CultureInfo.InvariantCulture;
+        if (r.Identical)
+        {
+            var same = string.Format(inv, "No differences ({0:N0} files)", r.Entries.Count);
+            c.ClipboardText = $"{nameA} vs {nameB}: {same}";
+            c.Skip(same);
+            c.Message = same;
+            return;
+        }
+        c.Message = string.Format(inv, "{0:N0} changed, {1:N0} only in {2}, {3:N0} only in {4}",
+            r.Count(FolderDiff.Change.Changed), r.Count(FolderDiff.Change.OnlyA), nameA, r.Count(FolderDiff.Change.OnlyB), nameB);
+        c.ClipboardText = $"{nameA} vs {nameB}: {c.Message}";
+
+        var diffs = new List<(string, string, TextDiff.Summary)>();
+        foreach (var e in r.Entries.Where(e => e.Change == FolderDiff.Change.Changed))
+        {
+            if (diffs.Count >= MaxFolderTextDiffs) break;
+            ct.ThrowIfCancellationRequested();
+            var ta = FolderDiff.SmallText(Path.Combine(roots[0], e.Path));
+            var tb = ta == null ? null : FolderDiff.SmallText(Path.Combine(roots[1], e.Path));
+            if (ta == null || tb == null) continue;
+            var la = TextDiff.SplitLines(ta); var lb = TextDiff.SplitLines(tb);
+            var edits = TextDiff.Lines(la, lb, ct: ct);
+            var s = TextDiff.Summarize(edits);
+            if (s.Identical) continue; // only line endings or encoding differ
+            diffs.Add((e.Path, TextDiff.Unified(la, lb, edits, "a/" + e.Path, "b/" + e.Path), s));
+        }
+        c.Progress.Report(0.95);
+        var o = c.NewOutputIn(Path.GetDirectoryName(roots[0].TrimEnd('\\', '/')) ?? roots[0], $"{nameA} vs {nameB}", ".html");
+        await File.WriteAllTextAsync(o.TempPath, FolderDiff.Html(r, diffs, content), Utf8NoBom, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Documents, spreadsheets, slides and PDFs (or a mix with a text file): extracts text with LibreOffice, then compares.</summary>
     public static async Task Documents(JobContext c, CancellationToken ct)
     {
         if (ExactlyTwo(c.Items) is { } why) throw new ToolException("Compare " + why + ".");
@@ -475,22 +525,50 @@ internal static class CompareHandlers
         for (int i = 0; i < 2; i++)
         {
             var item = c.Items[i];
-            if (item.Kind == FileKind.Text)
+            int index = i;
+            var p = new SyncProgress<double>(v => c.Progress.Report(Math.Min(0.9, (index + v) * 0.45)));
+            texts[i] = item.Kind == FileKind.Text
+                ? await ReadText(item, ct).ConfigureAwait(false)
+                : await DocumentText(c, item, p, ct).ConfigureAwait(false);
+        }
+        var formats = c.Items.Where(i => i.Kind == FileKind.Document).Select(i => i.Format).ToHashSet();
+        var notes = new List<string>();
+        if (formats.Contains("word")) notes.Add("Documents: text only; formatting, images and layout aren't compared.");
+        if (formats.Contains("sheet")) notes.Add("Spreadsheets: every sheet's cell values as shown, one line per row; formulas, formatting and charts aren't compared.");
+        if (formats.Contains("slides")) notes.Add("Slides: the text on each slide; speaker notes, images and layout aren't compared.");
+        if (formats.Contains("pdf")) notes.Add("PDFs: the text on each page in reading order; scanned pages (pictures of text) have none.");
+        await Report(c, texts[0], texts[1], string.Join(" ", notes), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>A document's text through LibreOffice: Writer text directly, the others from flat XML.</summary>
+    static async Task<string> DocumentText(JobContext c, InputItem item, IProgress<double> progress, CancellationToken ct)
+    {
+        var target = item.Format switch
+        {
+            "sheet" => OfficeTarget.Fods,
+            "slides" => OfficeTarget.Fodp,
+            "pdf" => OfficeTarget.Fodg,
+            _ => OfficeTarget.Txt,
+        };
+        var tmp = ImageOps.TempFile(target.Ext);
+        try
+        {
+            await Office.ConvertAsync(c.OfficeExe, item.Path, target, tmp, progress, ct).ConfigureAwait(false);
+            if (target == OfficeTarget.Txt)
             {
-                texts[i] = await ReadText(item, ct).ConfigureAwait(false);
-                continue;
+                if (new FileInfo(tmp).Length > MaxTextBytes) throw TooLarge(item.Name, "text over " + TextLimit, TextLimit);
+                return TextOps.Decode(await File.ReadAllBytesAsync(tmp, ct).ConfigureAwait(false)).Text;
             }
-            var tmp = ImageOps.TempFile(".txt");
+            using var reader = new StreamReader(tmp, Encoding.UTF8);
             try
             {
-                var p = new SyncProgress<double>(v => c.Progress.Report(Math.Min(0.9, (i + v) * 0.45)));
-                await Office.ConvertAsync(c.OfficeExe, item.Path, OfficeTarget.Txt, tmp, p, ct).ConfigureAwait(false);
-                if (new FileInfo(tmp).Length > MaxTextBytes) throw TooLarge(item.Name, "text over " + TextLimit, TextLimit);
-                texts[i] = TextOps.Decode(await File.ReadAllBytesAsync(tmp, ct).ConfigureAwait(false)).Text;
+                return target == OfficeTarget.Fods ? OfficeText.Spreadsheet(reader, MaxTextBytes / 2)
+                    : OfficeText.Drawing(reader, target == OfficeTarget.Fodp ? "Slide" : "Page", MaxTextBytes / 2);
             }
-            finally { ImageOps.TryDelete(tmp); }
+            catch (OfficeText.TooLargeException) { throw TooLarge(item.Name, "text over " + TextLimit, TextLimit); }
+            catch (System.Xml.XmlException ex) { throw new ToolException($"Couldn't read the text LibreOffice extracted from {item.Name}: {ex.Message}"); }
         }
-        await Report(c, texts[0], texts[1], "Text only: formatting, images and layout aren't compared.", ct).ConfigureAwait(false);
+        finally { ImageOps.TryDelete(tmp); }
     }
 
     static async Task Report(JobContext c, string textA, string textB, string? note, CancellationToken ct)

@@ -373,5 +373,9 @@
   "param.format": "Resultado",
   "param.ignorespace": "Ignorar mudanças de espaçamento",
   "choice.format.html": "Lado a lado (.html)",
-  "choice.format.diff": "Diff unificado (.diff)"
+  "choice.format.diff": "Diff unificado (.diff)",
+  "action.folder.compare": "Comparar pastas…",
+  "action.folder.compare.detail": "Arquivos adicionados, removidos e alterados",
+  "param.content": "Comparar o conteúdo dos arquivos (mais lento)",
+  "param.content.hint": "Desativado: só tamanho e data de modificação"
 }

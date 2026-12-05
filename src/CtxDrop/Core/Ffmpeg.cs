@@ -45,7 +45,7 @@ public static class FfmpegLocator
     }
 }
 
-public static class Ffmpeg
+public static partial class Ffmpeg
 {
     static readonly string[] Prefix = ["-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats"];
 
@@ -73,6 +73,36 @@ public static class Ffmpeg
         if (result.Stalled) throw new ToolException("FFmpeg stopped responding (no output for 2 minutes).");
         if (result.ExitCode != 0) throw new ToolException(Summarize(result.StderrTail));
     }
+
+    /// <summary>
+    /// The first video stream's height as displayed (a 90° rotation flag swaps width and height), read from
+    /// <c>ffmpeg -i</c>; null when it can't be told.
+    /// </summary>
+    public static async Task<int?> VideoHeightAsync(string exe, string input, CancellationToken ct)
+    {
+        int w = 0, h = 0;
+        bool quarterTurn = false;
+        await ProcessRunner.RunAsync(exe, ["-hide_banner", "-i", input], null, line =>
+        {
+            if (h == 0 && TryParseVideoSize(line, out var ww, out var hh)) { w = ww; h = hh; }
+            else if (h > 0 && line.Contains("rotation of", StringComparison.Ordinal)
+                     && (line.Contains("90.00", StringComparison.Ordinal) || line.Contains("270.00", StringComparison.Ordinal)))
+                quarterTurn = true;
+        }, TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
+        return h == 0 ? null : quarterTurn ? w : h;
+    }
+
+    /// <summary>"Stream #0:0…: Video: h264 …, yuv420p, 1920x1080 [SAR 1:1 DAR 16:9], …" → 1920, 1080.</summary>
+    public static bool TryParseVideoSize(string line, out int width, out int height)
+    {
+        width = height = 0;
+        if (!line.Contains("Stream #", StringComparison.Ordinal)) return false;
+        var m = VideoSizeRegex().Match(line);
+        return m.Success && int.TryParse(m.Groups[1].ValueSpan, out width) && int.TryParse(m.Groups[2].ValueSpan, out height);
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@": Video: .*?[ ,](\d{2,5})x(\d{2,5})(?=[\s,\[]|$)", System.Text.RegularExpressions.RegexOptions.None, 1000)]
+    private static partial System.Text.RegularExpressions.Regex VideoSizeRegex();
 
     public static bool TryParseDuration(string line, out double seconds)
     {

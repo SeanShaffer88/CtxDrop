@@ -391,5 +391,9 @@
   "param.format": "Результат",
   "param.ignorespace": "Игнорировать изменения пробелов",
   "choice.format.html": "Рядом (.html)",
-  "choice.format.diff": "Унифицированный diff (.diff)"
+  "choice.format.diff": "Унифицированный diff (.diff)",
+  "action.folder.compare": "Сравнить папки…",
+  "action.folder.compare.detail": "Добавленные, удалённые и изменённые файлы",
+  "param.content": "Сравнивать содержимое файлов (медленнее)",
+  "param.content.hint": "Выкл.: только размер и время изменения"
 }

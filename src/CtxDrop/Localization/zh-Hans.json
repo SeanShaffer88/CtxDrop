@@ -355,5 +355,9 @@
   "param.format": "结果",
   "param.ignorespace": "忽略空白变化",
   "choice.format.html": "并排 (.html)",
-  "choice.format.diff": "统一 diff (.diff)"
+  "choice.format.diff": "统一 diff (.diff)",
+  "action.folder.compare": "比较文件夹…",
+  "action.folder.compare.detail": "新增、删除和更改的文件",
+  "param.content": "比较文件内容 (较慢)",
+  "param.content.hint": "关闭: 仅比较大小和修改时间"
 }

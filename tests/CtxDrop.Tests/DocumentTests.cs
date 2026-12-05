@@ -32,9 +32,9 @@ public class DocumentTests
 
         string[] For(InputItem i) => [.. Actions.Where(a => a.Section == Sections.Document && a.Accepts(i)).Select(a => a.Id)];
         Assert.Equal(["doc.pdf", "doc.odt", "doc.rtf", "doc.txt", "doc.html", "doc.compare"], For(docx));
-        Assert.Equal(["doc.pdf", "doc.ods", "doc.csv"], For(xlsx));
-        Assert.Equal(["doc.pdf", "doc.odp"], For(pptx));
-        Assert.Empty(For(pdf));
+        Assert.Equal(["doc.pdf", "doc.ods", "doc.csv", "doc.compare"], For(xlsx));
+        Assert.Equal(["doc.pdf", "doc.compare", "doc.odp"], For(pptx));
+        Assert.Equal(["doc.compare"], For(pdf)); // a PDF can only be compared
         Assert.All(Actions.Where(a => a.Section == Sections.Document), a => Assert.True(a.NeedsOffice));
         Assert.DoesNotContain(Actions.Where(a => a.Section != Sections.Document), a => a.NeedsOffice);
     }

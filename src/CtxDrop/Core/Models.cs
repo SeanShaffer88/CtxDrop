@@ -10,6 +10,9 @@ public sealed class InputItem
     /// <summary>The folder the user's drop was relative to; used for zip entry names.</summary>
     public required string BaseDir { get; init; }
 
+    /// <summary>The dropped folder this file was found in; null for a file dropped on its own.</summary>
+    public string? Root { get; init; }
+
     public long Size { get; init; }
     public FileKind Kind { get; set; } = FileKind.Other;
 

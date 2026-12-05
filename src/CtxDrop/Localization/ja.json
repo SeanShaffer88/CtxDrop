@@ -355,5 +355,9 @@
   "param.format": "結果",
   "param.ignorespace": "空白の違いを無視",
   "choice.format.html": "左右に表示 (.html)",
-  "choice.format.diff": "統合 diff (.diff)"
+  "choice.format.diff": "統合 diff (.diff)",
+  "action.folder.compare": "フォルダーを比較…",
+  "action.folder.compare.detail": "追加・削除・変更されたファイル",
+  "param.content": "ファイルの内容を比較 (低速)",
+  "param.content.hint": "オフ: サイズと更新日時のみ"
 }

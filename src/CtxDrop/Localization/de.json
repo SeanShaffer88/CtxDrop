@@ -373,5 +373,9 @@
   "param.format": "Ergebnis",
   "param.ignorespace": "Leerraumänderungen ignorieren",
   "choice.format.html": "Nebeneinander (.html)",
-  "choice.format.diff": "Unified Diff (.diff)"
+  "choice.format.diff": "Unified Diff (.diff)",
+  "action.folder.compare": "Ordner vergleichen…",
+  "action.folder.compare.detail": "Hinzugefügte, entfernte und geänderte Dateien",
+  "param.content": "Dateiinhalte vergleichen (langsamer)",
+  "param.content.hint": "Aus: nur Größe und Änderungszeit"
 }

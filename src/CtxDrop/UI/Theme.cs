@@ -165,6 +165,16 @@ internal sealed class ThemedMenuRenderer() : ToolStripProfessionalRenderer(new C
         public override Color CheckPressedBackground => Theme.Selection;
     }
 
+    // Painted here rather than by the base renderer, which can fill the hovered item with a system
+    // color (seen as white) that the light theme text disappears on.
+    protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+    {
+        if (!e.Item.IsOnDropDown || !e.Item.Selected || !e.Item.Enabled) { base.OnRenderMenuItemBackground(e); return; }
+        var r = new Rectangle(2, 0, e.Item.Width - 3, e.Item.Height);
+        using var b = new SolidBrush(Theme.Selection);
+        e.Graphics.FillRectangle(b, r);
+    }
+
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
         e.TextColor = Theme.Text;

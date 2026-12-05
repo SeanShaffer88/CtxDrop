@@ -2,11 +2,11 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · single portable `.exe` · no installer · current version **0.1.0** ([changelog](CHANGELOG.md))
+Windows 10/11 x64 · single portable `.exe` · no installer · current version **0.1.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 ## Install
 
-1. Download `CtxDrop-<version>-win-x64.zip` or `.7z` from the Releases page. Both hold the same single `CtxDrop.exe`. Release notes list SHA-256 checksums.
+1. Download `CtxDrop-<version>-win-x64.zip` or `.7z` from [Releases](https://github.com/SeanShaffer88/CtxDrop/releases/latest). Both hold the same single `CtxDrop.exe`. Release notes list SHA-256 checksums.
 2. Put `CtxDrop.exe` anywhere, for example `%LocalAppData%\Programs\CtxDrop\`.
 3. Run it once and right-click the drop target → **Add to Send To menu** and/or **Create desktop shortcut**.
 4. Optional, for video/audio/WebP/HEIC: `winget install Gyan.FFmpeg`.
@@ -124,3 +124,7 @@ Requires the .NET 10 SDK (pinned in `global.json`). Version and metadata live in
 You can also run it from the Actions tab (**Release → Run workflow**) with a version; that creates the tag at the chosen commit.
 
 Layout: `Core/` (ingest, detection, actions, jobs, FFmpeg, image ops; no UI), `Platform/` (Win32, single instance, shell), `UI/` (menu, drop target, options dialog, theme). The log is at `%LocalAppData%\CtxDrop\ctxdrop.log`.
+
+## License
+
+[MIT](LICENSE) © 2026 Sean Shaffer. FFmpeg is not included; it is a separate program under its own license.

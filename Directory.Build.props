@@ -7,6 +7,9 @@
     <Company>Sean Shaffer</Company>
     <Copyright>Copyright © 2026 Sean Shaffer</Copyright>
     <Description>Drop files on it and get a menu of quick actions for exactly what you dropped.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/SeanShaffer88/CtxDrop</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
     <NeutralLanguage>en</NeutralLanguage>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>

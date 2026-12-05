@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
 - **Text tools**: sort and clean lines (sort A→Z/Z→A in natural order, remove duplicates, reverse, shuffle, trim, remove empty lines, number), change case (UPPER, lower, Title, Sentence, camelCase, PascalCase, snake_case, kebab-case), extract emails, links, IP addresses or numbers, strip HTML tags, and count words and lines. The original's line endings and encoding are kept.
 - **File tools**: checksums (MD5, SHA-1, SHA-256, SHA-512, CRC-32), a `.sha256` checksum file, a size report (by type, largest files, folders), find duplicate files (lists them, deletes nothing), compress to .tar.gz, Base64/hex/URL encode and decode, details for programs and DLLs (version, architecture, .NET, signature present, ASLR/DEP/CFG), copy quoted paths and names.
 - **Archives**: extract .tar, .tar.gz/.tgz and .gz (unsafe paths are refused, links skipped); copy a .zip's list of contents.

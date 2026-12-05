@@ -5,6 +5,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- CtxDrop is no longer packaged for winget; the manifests in `packaging/winget` are removed. Install it from the GitHub releases.
 - Comparison report: long lines wrap between words instead of splitting a word.
 
 ## [0.4.0] - 2026-12-05

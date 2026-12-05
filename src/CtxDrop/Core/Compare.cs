@@ -398,8 +398,6 @@ internal static class CompareHandlers
     /// <summary>Largest text compared (file size, or extracted document text in UTF-16 bytes).</summary>
     public const long MaxTextBytes = 64L * 1024 * 1024;
     public const int MaxLines = 2_000_000;
-    /// <summary>Largest image compared, in pixels (each is held about three times as 32-bit pixels).</summary>
-    public const long MaxPixels = 100_000_000;
 
     static async Task<string> ReadText(InputItem item, CancellationToken ct)
     {
@@ -413,14 +411,6 @@ internal static class CompareHandlers
     static ToolException TooLarge(string name, string actual, string limit) =>
         new(string.Format(CultureInfo.InvariantCulture, "{0} is too large to compare ({1}; the limit is {2}).", name, actual, limit));
 
-    static void CheckPixels(InputItem item, Bitmap bmp)
-    {
-        long px = (long)bmp.Width * bmp.Height;
-        if (px > MaxPixels)
-            throw TooLarge(item.Name, string.Format(CultureInfo.InvariantCulture, "{0}×{1} px", bmp.Width, bmp.Height),
-                $"{MaxPixels / 1_000_000} megapixels");
-    }
-
     public static string? ExactlyTwo(IReadOnlyList<InputItem> items) =>
         items.Count == 2 ? null : $"needs exactly 2 files ({items.Count} given)";
 
@@ -430,10 +420,8 @@ internal static class CompareHandlers
     {
         if (ExactlyTwo(c.Items) is { } why) throw new ToolException("Compare " + why + ".");
         using var a = await ImageOps.LoadAsync(c, c.Items[0], ct).ConfigureAwait(false);
-        CheckPixels(c.Items[0], a);
         c.Progress.Report(0.25);
         using var b = await ImageOps.LoadAsync(c, c.Items[1], ct).ConfigureAwait(false);
-        CheckPixels(c.Items[1], b);
         c.Progress.Report(0.5);
         var (r, diff) = ImageDiff.Compare(a, b, Math.Clamp(c.Int("tolerance", 16), 0, 255), ct);
         using (diff)

@@ -87,7 +87,10 @@ Folders: files only in one folder, files that changed, and how many are the same
 - Never overwrites anything: on a name collision it adds `_2`, `_3`, and so on.
 - Work goes to a temp name (`name.ctxdrop-xxxxxx.partial.ext`) and is renamed only when it succeeds and isn't empty. Failed or canceled jobs leave nothing behind.
 - If the source folder is read-only, output goes to `Documents\CtxDrop Output`.
-- Stops early if the drive has less than 64 MB free.
+- Stops early if the drive has less than 64 MB free. Extracting keeps 5% of the drive free (between 64 MB and 1 GB) and stops with a message rather than filling it.
+- **Compress to .zip / .tar.gz**: a file another program has locked is left out and named in the result instead of failing the whole archive; files that are open but shared (a log being written) are still included.
+- Leftovers from a crash or forced exit (decoded images in `%TEMP%\CtxDrop`, LibreOffice work folders, unfinished FFmpeg downloads) are removed at the next start once they're a day old.
+- Online-only cloud files (OneDrive and similar) aren't downloaded just to show the menu; their type is judged from the name.
 
 ## FFmpeg
 
@@ -101,7 +104,7 @@ CtxDrop looks in the configured path, next to the exe, `%LocalAppData%\CtxDrop\t
 
 ## LibreOffice
 
-Document conversions run the free [LibreOffice](https://www.libreoffice.org) office suite in the background (headless, with a throwaway profile, so it works even while you have LibreOffice open). It isn't bundled and CtxDrop never downloads it (~350 MB): install it yourself, for example `winget install TheDocumentFoundation.LibreOffice`. Until then the document actions are marked "needs LibreOffice" and picking one explains where to get it. CtxDrop looks in `officePath`, `Program Files\LibreOffice`, Scoop and PATH. Images to PDF and all text/data conversions are built in and need nothing.
+Document conversions run the free [LibreOffice](https://www.libreoffice.org) office suite in the background (headless, with a throwaway profile, so it works even while you have LibreOffice open). It isn't bundled and CtxDrop never downloads it (~350 MB): install it yourself, for example `winget install TheDocumentFoundation.LibreOffice`. Until then the document actions are marked "needs LibreOffice" and picking one explains where to get it. CtxDrop looks in `officePath`, `Program Files\LibreOffice`, Scoop and PATH. Images to PDF and all text/data conversions are built in and need nothing. A conversion may take 5 minutes plus 2 per 10 MB of input (at most an hour) before it's stopped as stuck.
 
 ## Languages
 
@@ -158,9 +161,11 @@ Custom commands get an argv array (`{input} {output} {inputDir} {name} {stem} {e
 - Explorer passes dropped files on one command line, capped at 32,767 characters. With hundreds of long paths, Windows refuses to launch. Drop the folder instead, or use the floating target, which has no such limit.
 - If CtxDrop runs as administrator, Windows blocks drops from Explorer. The drop target shows a warning; use Choose files…
 - HEIC/AVIF decoding depends on your FFmpeg build.
+- Text actions (encoding, line endings, sort, case, extract, JSON/CSV, subtitles, word count, encode/decode) take files up to 64 MB; larger files are refused with a message instead of running out of memory.
 - Compare folders: up to 200,000 files per folder. A drop stops after `maxFolderFiles` files (2,000 by default); if the first folder alone fills that, the second isn't seen and Compare folders isn't offered. Raise `maxFolderFiles` in the settings for very large folders.
 - Comparisons: the `.diff` output is for reading. Line endings are normalized and there's no "no newline at end of file" marker, so `patch`/`git apply` may not apply it exactly.
-- Comparisons: text up to 64 MB and 2 million lines, images up to 100 megapixels. When two texts differ in more than 4,000 lines, everything between their common start and end is shown as replaced, so the +/− counts are higher than the true minimum.
+- Images: up to 100 megapixels (e.g. 12,000 × 8,000), for both the image dropped and the image made; larger ones are refused with a message.
+- Comparisons: text up to 64 MB and 2 million lines. When two texts differ in more than 4,000 lines, everything between their common start and end is shown as replaced, so the +/− counts are higher than the true minimum.
 
 ## Build
 
@@ -192,6 +197,8 @@ Translations are `src/CtxDrop/Localization/<code>.json`; English lives inline in
 You can also run it from the Actions tab (**Release → Run workflow**) with a version; that creates the tag at the chosen commit.
 
 Layout: `Core/` (ingest, detection, actions, jobs, FFmpeg, image ops; no UI), `Platform/` (Win32, single instance, shell), `UI/` (menu, drop target, options dialog, theme). The log is at `%LocalAppData%\CtxDrop\ctxdrop.log`.
+
+What's planned next is in [ROADMAP.md](ROADMAP.md).
 
 ## License
 

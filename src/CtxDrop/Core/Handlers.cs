@@ -227,7 +227,7 @@ internal static class Handlers
     static readonly UTF8Encoding Utf8NoBom = new(false);
 
     static async Task<string> ReadText(JobContext c, CancellationToken ct) =>
-        TextOps.Decode(await File.ReadAllBytesAsync(c.Item.Path, ct).ConfigureAwait(false)).Text;
+        TextOps.Decode(await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false)).Text;
 
     static Task WriteText(OutputTarget o, string text, CancellationToken ct) => File.WriteAllTextAsync(o.TempPath, text, Utf8NoBom, ct);
 
@@ -264,7 +264,7 @@ internal static class Handlers
 
     public static async Task ToUtf8(JobContext c, CancellationToken ct)
     {
-        var (text, enc) = TextOps.Decode(await File.ReadAllBytesAsync(c.Item.Path, ct).ConfigureAwait(false));
+        var (text, enc) = TextOps.Decode(await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false));
         if (enc == "UTF-8") { c.Skip("Already UTF-8"); return; }
         await WriteText(c.NewSuffixed("_utf8", c.Item.Ext), text, ct).ConfigureAwait(false);
         c.Message = $"Was {enc}";
@@ -272,7 +272,7 @@ internal static class Handlers
 
     public static async Task LineEndings(JobContext c, CancellationToken ct, string newline, string suffix)
     {
-        var bytes = await File.ReadAllBytesAsync(c.Item.Path, ct).ConfigureAwait(false);
+        var bytes = await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false);
         var (text, enc) = TextOps.Decode(bytes);
         var want = newline == "\n" ? "LF" : "CRLF";
         if (TextOps.Describe(text) is var now && (now == want || now == "none")) { c.Skip($"Already {want}"); return; }
@@ -339,23 +339,75 @@ internal static class Handlers
         var o = c.NewOutputIn(first.BaseDir, BatchStem(c), ".zip");
         long total = Math.Max(1, c.Items.Sum(i => i.Size)), done = 0;
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var skipped = new List<string>();
+        int added = 0;
         await using (var fs = new FileStream(o.TempPath, FileMode.CreateNew, FileAccess.Write))
         using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
         {
             foreach (var item in c.Items)
             {
                 ct.ThrowIfCancellationRequested();
+                await using var src = OpenForArchive(item, skipped);
+                if (src is null) { done += item.Size; continue; }
                 var name = item.RelativePath.Replace('\\', '/');
                 for (int n = 2; !names.Add(name); n++)
                     name = $"{Path.GetFileNameWithoutExtension(item.RelativePath)} ({n}){item.Ext}";
                 var level = Precompressed.Contains(item.Ext) ? CompressionLevel.NoCompression : CompressionLevel.Optimal;
-                zip.CreateEntryFromFile(item.Path, name, level);
-                done += item.Size;
-                c.Progress.Report(Math.Min(0.99, (double)done / total));
+                var entry = zip.CreateEntry(name, level);
+                entry.LastWriteTime = ZipTime(File.GetLastWriteTime(item.Path));
+                await using (var dst = entry.Open())
+                    await CopyAsync(src, dst, n => { done += n; c.Progress.Report(Math.Min(0.99, (double)done / total)); }, ct).ConfigureAwait(false);
+                added++;
             }
         }
-        c.Message = $"{Fmt.Plural(c.Items.Count, "file")} → {Fmt.Bytes(new FileInfo(o.TempPath).Length)}";
+        c.Message = ArchiveMessage(added, new FileInfo(o.TempPath).Length, skipped);
     }
+
+    /// <summary>
+    /// Opens a file to archive, sharing it with programs that have it open (a log being written still reads).
+    /// A file that can't be opened (locked, access denied, gone) is listed in <paramref name="skipped"/> and the
+    /// archive goes on without it.
+    /// </summary>
+    internal static FileStream? OpenForArchive(InputItem item, List<string> skipped)
+    {
+        try
+        {
+            return new FileStream(item.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
+                1 << 16, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Info($"Archive: skipped {item.Path}: {ex.Message}");
+            skipped.Add(item.RelativePath);
+            return null;
+        }
+    }
+
+    /// <summary>"12 files → 3.4 MB", plus which files were left out. Fails when none could be read.</summary>
+    internal static string ArchiveMessage(int added, long size, IReadOnlyList<string> skipped)
+    {
+        string Names() => string.Join(", ", skipped.Take(3)) + (skipped.Count > 3 ? $" and {skipped.Count - 3} more" : "");
+        if (added == 0)
+            throw new ToolException($"None of the files could be read (in use by another program or access denied): {Names()}");
+        var msg = $"{Fmt.Plural(added, "file")} → {Fmt.Bytes(size)}";
+        return skipped.Count == 0 ? msg : $"{msg} · {skipped.Count} left out (in use or access denied): {Names()}";
+    }
+
+    /// <summary>Copies in 1 MB steps so a large file reports progress and stops promptly on cancel.</summary>
+    internal static async Task CopyAsync(Stream src, Stream dst, Action<int> copied, CancellationToken ct)
+    {
+        var buffer = new byte[1 << 20];
+        int n;
+        while ((n = await src.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+        {
+            await dst.WriteAsync(buffer.AsMemory(0, n), ct).ConfigureAwait(false);
+            copied(n);
+        }
+    }
+
+    /// <summary>Zip dates run from 1980 to 2107.</summary>
+    static DateTimeOffset ZipTime(DateTime t) =>
+        t.Year < 1980 ? new DateTimeOffset(1980, 1, 1, 0, 0, 0, TimeSpan.Zero) : t.Year > 2107 ? new DateTimeOffset(2107, 12, 31, 0, 0, 0, TimeSpan.Zero) : t;
 
     public static Task ExtractZip(JobContext c, CancellationToken ct)
     {
@@ -363,13 +415,9 @@ internal static class Handlers
         var dest = Path.GetFullPath(o.TempPath) + Path.DirectorySeparatorChar;
         using var zip = ZipFile.OpenRead(c.Item.Path);
 
+        // Sizes come from the zip's directory; .NET also stops an entry that inflates past its stated size.
         long needed = zip.Entries.Sum(e => e.Length);
-        var root = Path.GetPathRoot(dest);
-        if (!string.IsNullOrEmpty(root) && !root.StartsWith(@"\\", StringComparison.Ordinal))
-        {
-            var free = new DriveInfo(root).AvailableFreeSpace;
-            if (needed > free) throw new ToolException($"Needs {Fmt.Bytes(needed)} but only {Fmt.Bytes(free)} is free.");
-        }
+        if (needed > OutputPlanner.ExtractBudget(dest)) throw OutputPlanner.NoRoomToExtract(dest);
 
         int i = 0;
         foreach (var entry in zip.Entries)

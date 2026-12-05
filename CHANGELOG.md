@@ -5,6 +5,19 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **Compress to .zip / .tar.gz**: a file another program locked after you opened the menu is left out and named in the result ("1 left out (in use or access denied): …") instead of failing the whole archive; it fails only when no file can be read. Files open but shared, such as a log being written, are included. Cancel now stops within a large file, and progress moves while one is added.
+- Added [ROADMAP.md](ROADMAP.md).
+
+- **Find duplicate files** is much faster on big folders: same-size files are compared by their first 64 KB, and only files whose starts match are read in full.
+- Document conversions get more time for bigger files (5 minutes plus 2 per 10 MB, at most an hour). Large documents used to be stopped after 5 minutes as "LibreOffice stopped responding", because LibreOffice prints nothing while it works; the message now says it ran out of time.
+- Dropping online-only cloud files (OneDrive and similar) no longer downloads them just to show the menu: their type is judged from the name, and only the action you pick downloads what it needs.
+- Extracting .zip, .tar, .tar.gz and .gz keeps some of the drive free (5% of it, between 64 MB and 1 GB) and stops with a message instead of filling the disk. A .gz that unpacks to far more than its size (a "gzip bomb") used to be able to fill the drive.
+- CtxDrop is no longer published to the MCP Registry: the build no longer writes `server.json`. Releases still include the `.mcpb` bundle.
+- At startup, CtxDrop removes its own leftovers from a crash or forced exit once they're a day old: decoded images in `%TEMP%\CtxDrop`, LibreOffice work folders (which held a copy of the converted document) and unfinished FFmpeg downloads.
+- Image actions refuse images over 100 megapixels, and results that would be larger, with a clear message. The size is read from the file's header, so a huge image is never loaded. They used to fail with "Parameter is not valid" or run out of memory.
+- **Make .ico icon** shrinks the image before padding it square, so a wide panorama no longer builds a huge canvas first.
+- Text actions refuse files over 64 MB up front with a clear message. A multi-gigabyte log used to fail with a .NET error or use several gigabytes of memory.
+- Screen readers now read the action menu: each action's name, detail and shortcut number, and each job's status and result (they used to hear an internal class name).
 - Fixed: in the dark themes, the menu item under the mouse lost its text (a white highlight behind white text).
 - Video **Resize** skips a video that's already that size or smaller instead of re-encoding it under a name like `_2160p`.
 - **Compare folders**: drop two folders to see which files were added, removed or changed (byte by byte, or by size and modified time for speed), with the changed lines of text files.

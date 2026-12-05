@@ -12,9 +12,40 @@ public static class ImageOps
 {
     const int OrientationTag = 0x0112;
 
-    public static Bitmap LoadGdi(string path)
+    /// <summary>
+    /// Largest image opened or made, in pixels. Each is held as 32-bit pixels (400 MB at the limit), often twice
+    /// during an operation; beyond this GDI+ fails with "Parameter is not valid" or the process runs out of memory.
+    /// </summary>
+    public const long MaxPixels = 100_000_000;
+
+    static string Megapixels => $"{MaxPixels / 1_000_000} megapixels";
+
+    /// <summary>A new 32-bit (or <paramref name="format"/>) bitmap, refused with a clear message when it would pass <see cref="MaxPixels"/>.</summary>
+    public static Bitmap NewBitmap(int w, int h, PixelFormat format = PixelFormat.Format32bppArgb)
+    {
+        if ((long)w * h > MaxPixels)
+            throw new ToolException(string.Format(CultureInfo.InvariantCulture,
+                "The result would be too large ({0}×{1} px; the limit is {2}).", w, h, Megapixels));
+        return new Bitmap(w, h, format);
+    }
+
+    /// <param name="name">The name shown in messages (the input's, when <paramref name="path"/> is a temp file).</param>
+    public static Bitmap LoadGdi(string path, string? name = null)
     {
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        // Read the size from the header before decoding, so a huge image is refused without allocating it.
+        try
+        {
+            using var probe = Image.FromStream(fs, useEmbeddedColorManagement: false, validateImageData: false);
+            if ((long)probe.Width * probe.Height > MaxPixels)
+                throw new ToolException(string.Format(CultureInfo.InvariantCulture, "{0} is too large ({1}×{2} px; the limit is {3}).",
+                    name ?? Path.GetFileName(path), probe.Width, probe.Height, Megapixels));
+        }
+        catch (Exception ex) when (ex is ArgumentException or OutOfMemoryException or ExternalException)
+        {
+            throw new ToolException("Couldn't decode this image (unsupported or corrupt).");
+        }
+        fs.Position = 0;
         Image img;
         try { img = Image.FromStream(fs, useEmbeddedColorManagement: true, validateImageData: true); }
         catch (Exception ex) when (ex is ArgumentException or OutOfMemoryException or ExternalException)
@@ -51,7 +82,7 @@ public static class ImageOps
         try
         {
             await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.DecodeImage(item.Path, tmp), null, ct).ConfigureAwait(false);
-            return LoadGdi(tmp);
+            return LoadGdi(tmp, item.Name);
         }
         finally { TryDelete(tmp); }
     }
@@ -103,7 +134,7 @@ public static class ImageOps
 
     public static Bitmap Resize(Bitmap src, int w, int h)
     {
-        var dst = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+        var dst = NewBitmap(w, h);
         if (src.HorizontalResolution > 0) dst.SetResolution(src.HorizontalResolution, src.VerticalResolution);
         using var g = Graphics.FromImage(dst);
         g.CompositingMode = CompositingMode.SourceCopy;
@@ -204,12 +235,16 @@ public static class IcoWriter
 
     public static void Write(Bitmap src, string path)
     {
-        int side = Math.Max(src.Width, src.Height);
+        // The largest icon is 256 px: shrink first, so a wide panorama doesn't become a huge square canvas.
+        var (fitW, fitH) = ImageOps.FitWithin(src.Width, src.Height, 256, 256);
+        int side = Math.Max(fitW, fitH);
         using var square = new Bitmap(side, side, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(square))
         {
             g.Clear(Color.Transparent);
-            g.DrawImage(src, new Rectangle((side - src.Width) / 2, (side - src.Height) / 2, src.Width, src.Height));
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.DrawImage(src, new Rectangle((side - fitW) / 2, (side - fitH) / 2, fitW, fitH));
         }
 
         var sizes = Sizes.Where(s => s <= Math.Max(side, 16)).ToList();

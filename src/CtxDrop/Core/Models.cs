@@ -21,6 +21,8 @@ public sealed class InputItem
 
     public bool Animated { get; set; }
     public bool Readable { get; set; } = true;
+    /// <summary>A cloud file (OneDrive and the like) not downloaded yet: classified by its name so the menu doesn't download it.</summary>
+    public bool CloudOnly { get; set; }
     public string? Note { get; set; }
 
     public string Name => System.IO.Path.GetFileName(Path);

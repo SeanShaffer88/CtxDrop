@@ -101,7 +101,7 @@ public static class PixelOps
     public static Bitmap PadSquare(Bitmap src, Color background)
     {
         int side = Math.Max(src.Width, src.Height);
-        var dst = new Bitmap(side, side, PixelFormat.Format32bppArgb);
+        var dst = ImageOps.NewBitmap(side, side);
         if (src.HorizontalResolution > 0) dst.SetResolution(src.HorizontalResolution, src.VerticalResolution);
         using var g = Graphics.FromImage(dst);
         g.Clear(background);

@@ -79,7 +79,6 @@ jobs:
             dist/*.7z
             dist/*-Setup.exe
             dist/*.mcpb
-            dist/server.json
           if-no-files-found: error
 
       - name: Publish GitHub release

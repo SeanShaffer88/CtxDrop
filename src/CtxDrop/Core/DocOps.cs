@@ -255,6 +255,19 @@ public static class TextOps
 {
     static TextOps() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
+    /// <summary>Largest file the text actions read. They hold the whole text in memory several times over.</summary>
+    public const long MaxFileBytes = 64L * 1024 * 1024;
+
+    /// <summary>Reads a file for a text action, refusing one over <see cref="MaxFileBytes"/> before reading it.</summary>
+    public static async Task<byte[]> ReadFileAsync(string path, CancellationToken ct)
+    {
+        long size = new FileInfo(path).Length;
+        if (size > MaxFileBytes)
+            throw new ToolException(string.Format(CultureInfo.InvariantCulture,
+                "{0} is too large for this action ({1}; the limit is {2}).", Path.GetFileName(path), Fmt.Bytes(size), Fmt.Bytes(MaxFileBytes)));
+        return await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
+    }
+
     /// <summary>BOM first, then strict UTF-8, then the system's legacy ANSI code page.</summary>
     public static (string Text, string Encoding) Decode(byte[] bytes)
     {

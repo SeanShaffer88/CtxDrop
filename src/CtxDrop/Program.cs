@@ -27,7 +27,15 @@ internal static class Program
 
         using var host = new AppHost();
         host.Open(args);
-        if (broker.IsPrimary) broker.StartServer(host.OpenFromRemote);
+        if (broker.IsPrimary)
+        {
+            broker.StartServer(host.OpenFromRemote);
+            _ = Task.Run(() =>
+            {
+                try { TempSweeper.Sweep(DateTime.UtcNow); }
+                catch (Exception ex) { Log.Error("Removing leftover temporary files failed", ex); }
+            });
+        }
         Application.Run(host);
         return 0;
     }

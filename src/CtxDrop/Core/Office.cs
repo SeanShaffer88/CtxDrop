@@ -81,6 +81,21 @@ public static class Office
         input,
     ];
 
+    /// <summary>
+    /// How long one conversion may take. LibreOffice prints nothing while it converts, so this is a time limit, not
+    /// a "no output" check: 5 minutes plus 2 per 10 MB of input, at most an hour. It only catches a stuck LibreOffice;
+    /// the user can cancel at any time.
+    /// </summary>
+    public static TimeSpan TimeLimit(long inputBytes)
+    {
+        double minutes = 5 + 2.0 * Math.Max(0, inputBytes) / (10 * 1024 * 1024);
+        return TimeSpan.FromMinutes(Math.Min(60, Math.Ceiling(minutes)));
+    }
+
+    public static string TimedOut(TimeSpan limit) => string.Format(CultureInfo.InvariantCulture,
+        "LibreOffice didn't finish within {0} minutes, so it was stopped. The file may be damaged, or too large to convert here.",
+        (int)limit.TotalMinutes);
+
     /// <summary>Converts <paramref name="input"/> and moves the result to <paramref name="output"/>.</summary>
     public static async Task ConvertAsync(string soffice, string input, OfficeTarget target, string output,
         IProgress<double>? progress, CancellationToken ct)
@@ -95,13 +110,14 @@ public static class Office
             // trouble with odd characters and with inputs that already have the target extension.
             var src = Path.Combine(work, "input" + Path.GetExtension(input).ToLowerInvariant());
             File.Copy(input, src);
+            var limit = TimeLimit(new FileInfo(src).Length);
             var r = await ProcessRunner.RunAsync(soffice, Args(src, outDir, target, Path.Combine(work, "profile")),
-                null, null, TimeSpan.FromMinutes(5), ct, work).ConfigureAwait(false);
+                null, null, limit, ct, work).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             var produced = Path.Combine(outDir, "input" + target.Ext);
             if (!File.Exists(produced))
             {
-                var why = r.Stalled ? "LibreOffice stopped responding."
+                var why = r.Stalled ? TimedOut(limit)
                     : r.StderrTail.Count > 0 ? string.Join(" · ", r.StderrTail.TakeLast(2))
                     : $"LibreOffice couldn't convert this file (exit code {r.ExitCode}).";
                 throw new ToolException(why);

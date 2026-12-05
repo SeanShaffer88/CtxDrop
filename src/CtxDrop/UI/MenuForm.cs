@@ -16,7 +16,22 @@ internal sealed class MenuForm : Form
         public bool FfmpegMissing, OfficeMissing, Warn, Hidden;
         public string Title = "";
         public bool Selectable => Action != null;
+
+        /// <summary>What screen readers say for the row (the list is owner-drawn, so they read this text).</summary>
+        public override string ToString()
+        {
+            if (Header != null) return Count > 0 ? $"{Header}, {Count}" : Header;
+            if (Info != null) return Info;
+            var parts = new List<string> { Shortcut > 0 ? $"{Shortcut}  {Title}" : Title };
+            if (Action != null && Loc.ActionDetail(Action) is { Length: > 0 } detail) parts.Add(detail);
+            if (RowTag(this) is { Length: > 1 } tag) parts.Add(tag); // "…" alone isn't worth reading out
+            return string.Join(", ", parts);
+        }
     }
+
+    /// <summary>The note at the right of an action row: a missing tool, or "…" when it asks for options.</summary>
+    static string RowTag(Row row) => row.OfficeMissing ? Loc.T("menu.needsOffice", "needs LibreOffice")
+        : row.FfmpegMissing ? Loc.T("menu.needsFfmpeg", "needs FFmpeg") : row.Action?.Params.Count > 0 ? "…" : "";
 
     sealed class JobRow
     {
@@ -26,7 +41,27 @@ internal sealed class MenuForm : Form
         public double Value;
         public JobResult? Result;
         public bool Finished;
+
+        public override string ToString() =>
+            ResultText(this) is { Length: > 0 } result ? $"{Name}, {StatusText(this)}, {result}" : $"{Name}, {StatusText(this)}";
     }
+
+    static string StatusText(JobRow job) => job.Status switch
+    {
+        JobStatus.Queued => Loc.T("status.waiting", "Waiting"),
+        JobStatus.Running => $"{job.Value * 100:0}%",
+        JobStatus.Done => Loc.T("status.done", "Done"),
+        JobStatus.Skipped => Loc.T("status.skipped", "Skipped"),
+        JobStatus.Failed => Loc.T("status.failed", "Failed"),
+        _ => Loc.T("status.canceled", "Canceled"),
+    };
+
+    /// <summary>The line under a finished job: its output names and message, or why it failed.</summary>
+    static string? ResultText(JobRow job) => job.Status == JobStatus.Running || job.Result is not { } res ? null
+        : res.Status == JobStatus.Failed ? res.Message ?? Loc.T("status.failed", "Failed")
+        : string.Join(", ", res.Outputs.Select(Path.GetFileName)) is { Length: > 0 } names
+            ? "→ " + names + (res.Message is { } m ? $"  ·  {m}" : "")
+            : res.Message ?? "";
 
     readonly AppHost _host;
     readonly IReadOnlyList<string> _raw;
@@ -907,8 +942,7 @@ internal sealed class MenuForm : Form
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 }
 
-                string tag = row.OfficeMissing ? Loc.T("menu.needsOffice", "needs LibreOffice")
-                    : row.FfmpegMissing ? Loc.T("menu.needsFfmpeg", "needs FFmpeg") : row.Action!.Params.Count > 0 ? "…" : "";
+                string tag = RowTag(row);
                 int tagW = tag.Length > 0 ? TextRenderer.MeasureText(g, tag, _fSmall, Size.Empty, TextFormatFlags.NoPadding).Width + S(8) : 0;
                 int x = r.X + pad + S(28);
                 int right = r.Right - pad - tagW;
@@ -938,14 +972,12 @@ internal sealed class MenuForm : Form
 
     void DrawJob(Graphics g, Rectangle r, JobRow job, int pad)
     {
-        var (status, statusColor) = job.Status switch
+        var status = StatusText(job);
+        var statusColor = job.Status switch
         {
-            JobStatus.Queued => (Loc.T("status.waiting", "Waiting"), Theme.SubText),
-            JobStatus.Running => ($"{job.Value * 100:0}%", Theme.SubText),
-            JobStatus.Done => (Loc.T("status.done", "Done"), Theme.Success),
-            JobStatus.Skipped => (Loc.T("status.skipped", "Skipped"), Theme.SubText),
-            JobStatus.Failed => (Loc.T("status.failed", "Failed"), Theme.Danger),
-            _ => (Loc.T("status.canceled", "Canceled"), Theme.SubText),
+            JobStatus.Done => Theme.Success,
+            JobStatus.Failed => Theme.Danger,
+            _ => Theme.SubText,
         };
         int statusW = S(70);
         var top = new Rectangle(r.X + pad, r.Y + S(5), r.Width - pad * 2 - statusW, S(22));
@@ -961,14 +993,9 @@ internal sealed class MenuForm : Form
             var fill = track with { Width = Math.Max(S(4), (int)(track.Width * job.Value)) };
             Theme.FillRounded(g, fill, Theme.Accent, S(2));
         }
-        else if (job.Result is { } res)
+        else if (ResultText(job) is { } text)
         {
-            string text = res.Status == JobStatus.Failed
-                ? res.Message ?? Loc.T("status.failed", "Failed")
-                : string.Join(", ", res.Outputs.Select(Path.GetFileName)) is { Length: > 0 } names
-                    ? "→ " + names + (res.Message is { } m ? $"  ·  {m}" : "")
-                    : res.Message ?? "";
-            TextRenderer.DrawText(g, text, _fSmall, lower, res.Status == JobStatus.Failed ? Theme.Danger : Theme.SubText, OneLine | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, text, _fSmall, lower, job.Result!.Status == JobStatus.Failed ? Theme.Danger : Theme.SubText, OneLine | TextFormatFlags.NoPadding);
         }
     }
 }

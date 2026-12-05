@@ -85,9 +85,27 @@ public static class Detector
         return d;
     }
 
+    // Windows file attributes that mark a file whose data isn't on this PC. Reading even its first bytes makes
+    // OneDrive (and other cloud providers) download the whole file.
+    const int Offline = 0x1000, RecallOnOpen = 0x40000, RecallOnDataAccess = 0x400000;
+
+    public static bool IsCloudOnly(FileAttributes a) => ((int)a & (Offline | RecallOnOpen | RecallOnDataAccess)) != 0;
+
     public static void Classify(InputItem item)
     {
         var ext = item.Ext;
+        FileAttributes attrs = 0;
+        try { attrs = File.GetAttributes(item.Path); } // metadata only; doesn't download anything
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        if (IsCloudOnly(attrs))
+        {
+            // Opening the menu shouldn't download every dropped file. The action the user picks downloads what it needs.
+            item.CloudOnly = true;
+            (item.Kind, item.Format) = ByExt.TryGetValue(ext, out var known) ? known : (FileKind.Other, ext.TrimStart('.'));
+            item.Note = "Online-only file, not downloaded yet; its type is judged from its name";
+            return;
+        }
+
         var buf = new byte[HeaderSize];
         int n = 0;
         try

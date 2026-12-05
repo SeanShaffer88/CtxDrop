@@ -9,7 +9,6 @@
 #   CtxDrop-<version>-win-x64.zip
 #   CtxDrop-<version>-win-x64.7z
 #   CtxDrop-<version>-mcp.mcpb          # MCP bundle (manifest.json + server/CtxDrop.exe)
-#   server.json                         # MCP Registry entry for that bundle
 #   CtxDrop-v<version>-x64-Setup.exe    # installer (CrimsonInstall v0.10.0+)
 #   release-notes.md                    # changelog section + SHA-256 checksums
 #
@@ -78,8 +77,7 @@ $check = Join-Path $stage 'verify'
 & $sevenZip e -bso0 -bsp0 "-o$check" $7z | Out-Null
 if ((Get-FileHash (Join-Path $check 'CtxDrop.exe') -Algorithm SHA256).Hash -ne $expected) { throw '7z round-trip mismatch.' }
 
-# MCP bundle (.mcpb: a zip with manifest.json + server/CtxDrop.exe) for MCP clients and the MCP
-# Registry, plus the registry's server.json pointing at the release asset. "mcp" must appear in the URL.
+# MCP bundle (.mcpb: a zip with manifest.json + server/CtxDrop.exe) for MCP clients that install bundles.
 $mcpbStage = Join-Path $stage 'mcpb'
 New-Item -ItemType Directory (Join-Path $mcpbStage 'server') -Force | Out-Null
 Copy-Item $exe (Join-Path $mcpbStage 'server\CtxDrop.exe')
@@ -90,10 +88,6 @@ $mcpb = Join-Path $dist "CtxDrop-$Version-mcp.mcpb"
 $mcpbZip = [IO.Path]::ChangeExtension($mcpb, '.zip')
 Compress-Archive -Path (Join-Path $mcpbStage '*') -DestinationPath $mcpbZip -CompressionLevel Optimal
 Move-Item $mcpbZip $mcpb
-$mcpbHash = (Get-FileHash $mcpb -Algorithm SHA256).Hash.ToLowerInvariant()
-(Get-Content (Join-Path $root 'packaging\mcpb\server.template.json') -Raw).
-    Replace('@VERSION@', $Version).Replace('@SHA256@', $mcpbHash) |
-    Set-Content (Join-Path $dist 'server.json') -Encoding utf8NoBOM
 
 # Installer: pack CtxDrop.exe with CrimsonInstall, then verify the result.
 # crimsoninstall.exe is a GUI-subsystem exe, so PowerShell's & neither waits for it reliably nor sets

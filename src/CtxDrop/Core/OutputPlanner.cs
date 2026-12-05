@@ -117,6 +117,29 @@ public sealed class OutputPlanner(Settings settings)
         return ok;
     }
 
+    /// <summary>
+    /// How many bytes extracting into <paramref name="dir"/> may write: the free space minus a reserve of 5% of the
+    /// drive (at least 64 MB, at most 1 GB), so a bad or oversized archive can't fill the disk. Unlimited for
+    /// network paths and drives that can't be measured.
+    /// </summary>
+    public static long ExtractBudget(string dir)
+    {
+        try
+        {
+            var root = Path.GetPathRoot(Path.GetFullPath(dir));
+            if (string.IsNullOrEmpty(root) || root.StartsWith(@"\\", StringComparison.Ordinal)) return long.MaxValue;
+            var drive = new DriveInfo(root);
+            if (!drive.IsReady) return long.MaxValue;
+            long reserve = Math.Clamp(drive.TotalSize / 20, MinFreeBytes, 1L << 30);
+            return Math.Max(0, drive.AvailableFreeSpace - reserve);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException) { return long.MaxValue; }
+    }
+
+    public static ToolException NoRoomToExtract(string dir) => new(string.Format(CultureInfo.InvariantCulture,
+        "Not enough free space on {0} to extract this; stopped before the drive filled up.",
+        (Path.GetPathRoot(Path.GetFullPath(dir)) ?? dir).TrimEnd('\\')));
+
     static void EnsureSpace(string dir)
     {
         try

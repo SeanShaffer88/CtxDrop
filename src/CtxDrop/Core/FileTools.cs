@@ -33,6 +33,63 @@ public static class FileTools
         return crc != null ? crc.Value.ToString("x8", CultureInfo.InvariantCulture) : Convert.ToHexString(h!.GetHashAndReset()).ToLowerInvariant();
     }
 
+    /// <summary>Bytes read from the start of each same-size file before deciding whether to read it all.</summary>
+    public const int PrefixBytes = 64 * 1024;
+
+    /// <summary>
+    /// Sets of identical files (two or more each). Only files of the same size can match; of those, only ones whose
+    /// first 64 KB match are read in full, so a folder of same-size photos costs 64 KB per photo, not every byte.
+    /// Files no larger than 64 KB are settled by that first read alone. <paramref name="onFullRead"/> is for tests.
+    /// </summary>
+    public static async Task<List<List<T>>> DuplicateGroupsAsync<T>(IReadOnlyList<T> files, Func<T, string> path, Func<T, long> size,
+        IProgress<double>? progress, CancellationToken ct, Action<T>? onFullRead = null)
+    {
+        var sameSize = files.Where(f => size(f) > 0).GroupBy(size).Where(g => g.Count() > 1).ToList();
+        var bySize = sameSize.SelectMany(g => g).ToList();
+        int prefixDone = 0;
+        var byPrefix = new List<List<T>>();
+        foreach (var g in sameSize)
+        {
+            var sets = new Dictionary<string, List<T>>();
+            foreach (var f in g)
+            {
+                var h = await HashPrefixAsync(path(f), PrefixBytes, ct).ConfigureAwait(false);
+                if (!sets.TryGetValue(h, out var list)) sets[h] = list = [];
+                list.Add(f);
+                progress?.Report(0.2 * ++prefixDone / Math.Max(1, bySize.Count));
+            }
+            byPrefix.AddRange(sets.Values.Where(l => l.Count > 1));
+        }
+
+        var result = new List<List<T>>();
+        var needFull = byPrefix.Where(l => size(l[0]) > PrefixBytes).ToList();
+        result.AddRange(byPrefix.Where(l => size(l[0]) <= PrefixBytes));
+        long total = Math.Max(1, needFull.Sum(l => l.Sum(size))), done = 0;
+        foreach (var l in needFull)
+        {
+            var sets = new Dictionary<string, List<T>>();
+            foreach (var f in l)
+            {
+                onFullRead?.Invoke(f);
+                var h = await HashFileAsync(path(f), "sha256", null, ct).ConfigureAwait(false);
+                if (!sets.TryGetValue(h, out var list)) sets[h] = list = [];
+                list.Add(f);
+                done += size(f);
+                progress?.Report(Math.Min(0.99, 0.2 + 0.8 * done / total));
+            }
+            result.AddRange(sets.Values.Where(s => s.Count > 1));
+        }
+        return result;
+    }
+
+    static async Task<string> HashPrefixAsync(string path, int bytes, CancellationToken ct)
+    {
+        var buffer = new byte[bytes];
+        await using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.Asynchronous);
+        int n = await fs.ReadAtLeastAsync(buffer, bytes, throwOnEndOfStream: false, ct).ConfigureAwait(false);
+        return Convert.ToHexString(SHA256.HashData(buffer.AsSpan(0, n)));
+    }
+
     public static string AlgoLabel(string algo) => algo switch
     {
         "sha1" => "SHA-1", "md5" => "MD5", "sha512" => "SHA-512", "crc32" => "CRC-32", _ => "SHA-256",
@@ -140,7 +197,7 @@ internal static class ToolHandlers
 
     static async Task Transform(JobContext c, CancellationToken ct, string suffix, Func<string, string> f)
     {
-        var (text, enc) = TextOps.Decode(await File.ReadAllBytesAsync(c.Item.Path, ct).ConfigureAwait(false));
+        var (text, enc) = TextOps.Decode(await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false));
         var result = f(text);
         if (result == text) { c.Skip("Nothing to change"); return; }
         await File.WriteAllTextAsync(c.NewSuffixed(suffix, c.Item.Ext).TempPath, result, SameEncoding(enc), ct).ConfigureAwait(false);
@@ -161,7 +218,7 @@ internal static class ToolHandlers
     public static async Task Extract(JobContext c, CancellationToken ct)
     {
         var what = c.Str("extract") is { Length: > 0 } s ? s : "emails";
-        var found = TextTools.Extract(TextOps.Decode(await File.ReadAllBytesAsync(c.Item.Path, ct).ConfigureAwait(false)).Text, what);
+        var found = TextTools.Extract(TextOps.Decode(await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false)).Text, what);
         if (found.Count == 0) { c.Skip("None found"); return; }
         var o = c.NewSuffixed("_" + what, ".txt");
         await File.WriteAllTextAsync(o.TempPath, string.Join(Environment.NewLine, found) + Environment.NewLine, Utf8NoBom, ct).ConfigureAwait(false);
@@ -170,13 +227,13 @@ internal static class ToolHandlers
 
     public static async Task StripHtml(JobContext c, CancellationToken ct)
     {
-        var text = TextTools.StripHtml(TextOps.Decode(await File.ReadAllBytesAsync(c.Item.Path, ct).ConfigureAwait(false)).Text);
+        var text = TextTools.StripHtml(TextOps.Decode(await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false)).Text);
         await File.WriteAllTextAsync(c.NewOutput(".txt", "_text").TempPath, text, Utf8NoBom, ct).ConfigureAwait(false);
     }
 
     public static async Task Stats(JobContext c, CancellationToken ct)
     {
-        var s = TextTools.Count(TextOps.Decode(await File.ReadAllBytesAsync(c.Item.Path, ct).ConfigureAwait(false)).Text);
+        var s = TextTools.Count(TextOps.Decode(await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false)).Text);
         var inv = CultureInfo.InvariantCulture;
         c.ClipboardText = string.Format(inv, "{0}: {1:N0} lines, {2:N0} words, {3:N0} characters ({4:N0} without spaces)",
             c.Item.Name, s.Lines, s.Words, s.Chars, s.CharsNoSpaces);
@@ -186,9 +243,8 @@ internal static class ToolHandlers
     public static async Task Codec(JobContext c, CancellationToken ct)
     {
         var op = c.Str("codec") is { Length: > 0 } s ? s : "base64";
-        if (c.Item.Size > 64L << 20) throw new ToolException("Files over 64 MB aren't supported here.");
         byte[] result;
-        try { result = TextTools.Codec(await File.ReadAllBytesAsync(c.Item.Path, ct).ConfigureAwait(false), op); }
+        try { result = TextTools.Codec(await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false), op); }
         catch (FormatException) { throw new ToolException(op.StartsWith("hex", StringComparison.Ordinal) ? "This isn't valid hex text." : "This isn't valid Base64 text."); }
         bool decode = op.EndsWith("-decode", StringComparison.Ordinal);
         string ext = !decode ? ".txt" : TextTools.LooksLikeText(result) ? ".txt" : ".bin";
@@ -251,19 +307,8 @@ internal static class ToolHandlers
 
     public static async Task Duplicates(JobContext c, CancellationToken ct)
     {
-        // Only same-size files can match; hash those.
-        var candidates = c.Items.Where(i => i.Size > 0).GroupBy(i => i.Size).Where(g => g.Count() > 1).SelectMany(g => g).ToList();
-        long total = Math.Max(1, candidates.Sum(i => i.Size)), done = 0;
-        var byHash = new Dictionary<string, List<InputItem>>();
-        foreach (var item in candidates)
-        {
-            var h = await FileTools.HashFileAsync(item.Path, "sha256", null, ct).ConfigureAwait(false);
-            if (!byHash.TryGetValue(h, out var list)) byHash[h] = list = [];
-            list.Add(item);
-            done += item.Size;
-            c.Progress.Report(Math.Min(0.99, (double)done / total));
-        }
-        var groups = byHash.Values.Where(l => l.Count > 1).OrderByDescending(l => l[0].Size * (l.Count - 1)).ToList();
+        var groups = (await FileTools.DuplicateGroupsAsync(c.Items, i => i.Path, i => i.Size, c.Progress, ct).ConfigureAwait(false))
+            .OrderByDescending(l => l[0].Size * (l.Count - 1)).ToList();
         if (groups.Count == 0) { c.Skip("No duplicates"); return; }
         long wasted = groups.Sum(g => g[0].Size * (g.Count - 1));
         var sb = new StringBuilder();
@@ -286,6 +331,8 @@ internal static class ToolHandlers
         var o = c.NewOutputIn(c.Item.BaseDir, Handlers.BatchStem(c), ".tar.gz");
         long total = Math.Max(1, c.Items.Sum(i => i.Size)), done = 0;
         var names = new HashSet<string>(StringComparer.Ordinal);
+        var skipped = new List<string>();
+        int added = 0;
         await using (var fs = new FileStream(o.TempPath, FileMode.CreateNew, FileAccess.Write))
         await using (var gz = new GZipStream(fs, CompressionLevel.Optimal))
         await using (var tar = new TarWriter(gz, TarEntryFormat.Pax, leaveOpen: false))
@@ -293,14 +340,68 @@ internal static class ToolHandlers
             foreach (var item in c.Items)
             {
                 ct.ThrowIfCancellationRequested();
+                await using var file = Handlers.OpenForArchive(item, skipped);
+                if (file is null) { done += item.Size; continue; }
                 var name = item.RelativePath.Replace('\\', '/');
                 for (int n = 2; !names.Add(name); n++) name = $"{Path.GetFileNameWithoutExtension(item.RelativePath)} ({n}){item.Ext}";
-                await tar.WriteEntryAsync(item.Path, name, ct).ConfigureAwait(false);
-                done += item.Size;
-                c.Progress.Report(Math.Min(0.99, (double)done / total));
+                await using var data = new FixedLengthStream(file, file.Length, (int k) =>
+                {
+                    done += k;
+                    c.Progress.Report(Math.Min(0.99, (double)done / total));
+                });
+                var entry = new PaxTarEntry(TarEntryType.RegularFile, name)
+                {
+                    DataStream = data,
+                    ModificationTime = File.GetLastWriteTimeUtc(item.Path),
+                };
+                await tar.WriteEntryAsync(entry, ct).ConfigureAwait(false);
+                added++;
             }
         }
-        c.Message = $"{Fmt.Plural(c.Items.Count, "file")} → {Fmt.Bytes(new FileInfo(o.TempPath).Length)}";
+        c.Message = Handlers.ArchiveMessage(added, new FileInfo(o.TempPath).Length, skipped);
+    }
+
+    /// <summary>
+    /// Reads exactly <c>length</c> bytes for a tar entry, whose size is written before its data: a file that grows
+    /// while it's read (a log) is cut at that size and one that shrinks is padded with zeros, so the archive stays
+    /// valid. Reports each read so a large file shows progress.
+    /// </summary>
+    sealed class FixedLengthStream(Stream inner, long length, Action<int> read) : Stream
+    {
+        long _pos;
+        public override bool CanRead => true;
+        public override bool CanSeek => true;
+        public override bool CanWrite => false;
+        public override long Length => length;
+        public override long Position { get => _pos; set { if (value != _pos) throw new NotSupportedException(); } }
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+        public override int Read(Span<byte> buffer)
+        {
+            int want = (int)Math.Min(buffer.Length, length - _pos);
+            if (want <= 0) return 0;
+            int n = inner.Read(buffer[..want]);
+            return Advance(buffer[..want], n);
+        }
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+        {
+            int want = (int)Math.Min(buffer.Length, length - _pos);
+            if (want <= 0) return 0;
+            int n = await inner.ReadAsync(buffer[..want], ct).ConfigureAwait(false);
+            return Advance(buffer.Span[..want], n);
+        }
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) =>
+            ReadAsync(buffer.AsMemory(offset, count), ct).AsTask();
+        int Advance(Span<byte> want, int n)
+        {
+            if (n == 0) { want.Clear(); n = want.Length; } // the file shrank: pad
+            _pos += n;
+            read(n);
+            return n;
+        }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void Flush() { }
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     /// <summary>.tar, .tar.gz/.tgz into a new folder; a plain .gz decompresses to its inner file.</summary>
@@ -314,37 +415,65 @@ internal static class ToolHandlers
             await using var src = File.OpenRead(c.Item.Path);
             await using var unzip = new GZipStream(src, CompressionMode.Decompress);
             await using var dst = new FileStream(o.TempPath, FileMode.CreateNew, FileAccess.Write);
-            await unzip.CopyToAsync(dst, ct).ConfigureAwait(false);
+            await CopyWithinAsync(unzip, dst, OutputPlanner.ExtractBudget(o.TempPath), o.TempPath, ct).ConfigureAwait(false);
             return;
         }
         var stem = c.Item.Stem.EndsWith(".tar", StringComparison.OrdinalIgnoreCase) ? Path.GetFileNameWithoutExtension(c.Item.Stem) : c.Item.Stem;
         var folder = c.NewOutputIn(c.Item.Dir, stem, "", folder: true);
-        var dest = Path.GetFullPath(folder.TempPath) + Path.DirectorySeparatorChar;
-        Directory.CreateDirectory(dest);
         await using var file = File.OpenRead(c.Item.Path);
         Stream s = gz ? new GZipStream(file, CompressionMode.Decompress) : file;
         await using (s)
         {
-            using var reader = new TarReader(s);
-            int n = 0;
-            while (await reader.GetNextEntryAsync(copyData: false, ct).ConfigureAwait(false) is { } e)
+            var progress = new SyncProgress<int>(_ => c.Progress.Report(Math.Min(0.99, (double)file.Position / Math.Max(1, c.Item.Size))));
+            await ExtractTarAsync(s, folder.TempPath, OutputPlanner.ExtractBudget(folder.TempPath), progress, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Extracts a tar stream into <paramref name="destDir"/>, writing at most <paramref name="budget"/> bytes.
+    /// Paths that would land outside it are refused; links and devices are skipped.
+    /// </summary>
+    public static async Task ExtractTarAsync(Stream tar, string destDir, long budget, IProgress<int>? progress, CancellationToken ct)
+    {
+        var dest = Path.GetFullPath(destDir) + Path.DirectorySeparatorChar;
+        Directory.CreateDirectory(dest);
+        using var reader = new TarReader(tar);
+        long written = 0;
+        int n = 0;
+        while (await reader.GetNextEntryAsync(copyData: false, ct).ConfigureAwait(false) is { } e)
+        {
+            var full = Path.GetFullPath(Path.Combine(dest, e.Name));
+            if (!full.StartsWith(dest, StringComparison.OrdinalIgnoreCase))
+                throw new ToolException($"Blocked unsafe path in archive: {e.Name}");
+            switch (e.EntryType)
             {
-                var full = Path.GetFullPath(Path.Combine(dest, e.Name));
-                if (!full.StartsWith(dest, StringComparison.OrdinalIgnoreCase))
-                    throw new ToolException($"Blocked unsafe path in archive: {e.Name}");
-                switch (e.EntryType)
-                {
-                    case TarEntryType.Directory:
-                        Directory.CreateDirectory(full);
-                        break;
-                    case TarEntryType.RegularFile or TarEntryType.V7RegularFile or TarEntryType.ContiguousFile:
-                        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-                        await e.ExtractToFileAsync(full, overwrite: false, ct).ConfigureAwait(false);
-                        break;
-                    default: continue; // links and devices are skipped on purpose
-                }
-                if (++n % 20 == 0) c.Progress.Report(Math.Min(0.99, (double)file.Position / Math.Max(1, c.Item.Size)));
+                case TarEntryType.Directory:
+                    Directory.CreateDirectory(full);
+                    break;
+                case TarEntryType.RegularFile or TarEntryType.V7RegularFile or TarEntryType.ContiguousFile:
+                    // The entry's size is in its header, so an oversized one is refused before any of it is written.
+                    written += e.Length;
+                    if (written > budget) throw OutputPlanner.NoRoomToExtract(dest);
+                    Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+                    await e.ExtractToFileAsync(full, overwrite: false, ct).ConfigureAwait(false);
+                    break;
+                default: continue; // links and devices are skipped on purpose
             }
+            if (++n % 20 == 0) progress?.Report(n);
+        }
+    }
+
+    /// <summary>Copies a stream whose length isn't known ahead (a decompressor), stopping once it passes <paramref name="budget"/> bytes.</summary>
+    public static async Task CopyWithinAsync(Stream src, Stream dst, long budget, string destPath, CancellationToken ct)
+    {
+        var buffer = new byte[1 << 16];
+        long written = 0;
+        int n;
+        while ((n = await src.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+        {
+            written += n;
+            if (written > budget) throw OutputPlanner.NoRoomToExtract(destPath);
+            await dst.WriteAsync(buffer.AsMemory(0, n), ct).ConfigureAwait(false);
         }
     }
 

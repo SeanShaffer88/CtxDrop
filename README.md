@@ -146,7 +146,7 @@ dotnet test CtxDrop.slnx
 
 Requires the .NET 10 SDK (pinned in `global.json`). Version and metadata live in `Directory.Build.props`.
 
-The installer is packed with [CrimsonInstall](https://github.com/SeanShaffer88/CrimsonInstall) (v0.9.0+) from `installer/installer.toml`. `package.ps1` uses `-CrimsonInstall <exe>`, `%CRIMSONINSTALL_EXE%`, or a sibling `..\CrimsonInstall` build, and skips the installer with a warning when none is found. A local CrimsonInstall build made without `windres` has no resource section, so add `-NoStamp` (the installer then keeps the stub's icon and version info).
+The installer is packed with [CrimsonInstall](https://github.com/SeanShaffer88/CrimsonInstall) (v0.10.0+) from `installer/installer.toml`. `package.ps1` uses `-CrimsonInstall <exe>`, `%CRIMSONINSTALL_EXE%`, or a sibling `..\CrimsonInstall` build, and skips the installer with a warning when none is found. A local CrimsonInstall build made without `windres` has no resource section, so add `-NoStamp` (the installer then keeps the stub's icon and version info).
 
 Translations are `src/CtxDrop/Localization/<code>.json`; English lives inline in the code as the fallback. The tests fail if a language misses a key or a `{0}` placeholder.
 

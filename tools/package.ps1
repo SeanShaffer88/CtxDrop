@@ -10,7 +10,7 @@
 #   CtxDrop-<version>-win-x64.7z
 #   CtxDrop-<version>-mcp.mcpb          # MCP bundle (manifest.json + server/CtxDrop.exe)
 #   server.json                         # MCP Registry entry for that bundle
-#   CtxDrop-v<version>-x64-Setup.exe    # installer (CrimsonInstall v0.9.0+)
+#   CtxDrop-v<version>-x64-Setup.exe    # installer (CrimsonInstall v0.10.0+)
 #   release-notes.md                    # changelog section + SHA-256 checksums
 #
 # The CrimsonInstall exe is both the pack tool and the installer stub. Looked up in order:

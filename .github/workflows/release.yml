@@ -16,8 +16,8 @@ permissions:
   contents: write
 
 env:
-  # CrimsonInstall release that builds the installer (needs v0.9.0+: languages, post-install steps).
-  CRIMSONINSTALL_REF: v0.9.0  # bump to v0.10.0 once released (close_running, data_dirs, uninstall_remove)
+  # CrimsonInstall release that builds the installer (needs v0.10.0+: close_running, data_dirs, uninstall_remove).
+  CRIMSONINSTALL_REF: v0.10.0
 
 concurrency:
   group: release-${{ github.ref }}

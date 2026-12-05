@@ -10,9 +10,6 @@
     <RootNamespace>CtxDrop</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\CtxDrop.ico</ApplicationIcon>
-    <Version>0.1.0</Version>
-    <Product>CtxDrop</Product>
-    <Description>Drop files on it, get a menu of quick actions.</Description>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <TieredPGO>true</TieredPGO>
     <!-- P/Invoke via DllImport is deliberate; keep the analyzer suggestion quiet. -->

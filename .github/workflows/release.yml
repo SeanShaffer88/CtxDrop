@@ -1,0 +1,70 @@
+name: Release
+
+# Push a tag like v0.2.0 (or run manually with a version) to build, test and publish
+# a GitHub release with CtxDrop-<version>-win-x64.zip and .7z, each containing CtxDrop.exe.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, e.g. 0.2.0 (creates tag v<version> at this commit)'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $v = if ($env:EVENT -eq 'push') { $env:REF_NAME.TrimStart('v') } else { $env:INPUT_VERSION.Trim().TrimStart('v') }
+          if ($v -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Not a semantic version: '$v'" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Test and package
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./tools/package.ps1 -Version $env:VERSION
+
+      - name: Keep build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CtxDrop-${{ steps.version.outputs.version }}
+          path: |
+            dist/*.zip
+            dist/*.7z
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $tag = "v$env:VERSION"
+          $ghArgs = @($tag, (Get-ChildItem dist/*.zip).FullName, (Get-ChildItem dist/*.7z).FullName,
+                      '--title', "CtxDrop $env:VERSION", '--notes-file', 'dist/release-notes.md', '--target', $env:GITHUB_SHA)
+          if ($env:VERSION -match '-') { $ghArgs += '--prerelease' }
+          gh release create @ghArgs
+          if ($LASTEXITCODE) { throw 'gh release create failed' }

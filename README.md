@@ -2,6 +2,17 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
+Windows 10/11 x64 · single portable `.exe` · no installer · current version **0.1.0** ([changelog](CHANGELOG.md))
+
+## Install
+
+1. Download `CtxDrop-<version>-win-x64.zip` or `.7z` from the Releases page. Both hold the same single `CtxDrop.exe`. Release notes list SHA-256 checksums.
+2. Put `CtxDrop.exe` anywhere, for example `%LocalAppData%\Programs\CtxDrop\`.
+3. Run it once and right-click the drop target → **Add to Send To menu** and/or **Create desktop shortcut**.
+4. Optional, for video/audio/WebP/HEIC: `winget install Gyan.FFmpeg`.
+
+Windows SmartScreen may warn about an unsigned download on first run: **More info → Run anyway**.
+
 ## Ways in
 
 All of these feed the same pipeline (ingest → detect type → contextual menu → run):
@@ -92,7 +103,24 @@ Custom commands get an argv array (`{input} {output} {inputDir} {name} {stem} {e
 ```powershell
 dotnet test CtxDrop.slnx
 ./tools/publish.ps1      # dist/CtxDrop.exe (self-contained, ~50 MB) and dist/CtxDrop-lite.exe (~0.4 MB, needs .NET 10 Desktop Runtime)
+./tools/package.ps1      # release archives: dist/CtxDrop-<version>-win-x64.zip and .7z (needs 7-Zip)
 ./tools/make-icon.ps1    # regenerates the app icon
 ```
+
+Requires the .NET 10 SDK (pinned in `global.json`). Version and metadata live in `Directory.Build.props`.
+
+## Releasing
+
+1. Move the `[Unreleased]` notes in `CHANGELOG.md` under a new `## [x.y.z] - date` heading, and bump `<Version>` in `Directory.Build.props`.
+2. Commit, then tag and push:
+
+   ```powershell
+   git tag v0.2.0
+   git push origin main v0.2.0
+   ```
+
+3. `.github/workflows/release.yml` runs the tests, builds the self-contained exe with that version, checks that both archives contain exactly `CtxDrop.exe` (byte-identical), and publishes a GitHub release with the `.zip`, the `.7z` and that version's changelog section plus SHA-256 checksums. A tag with a suffix (`v0.2.0-beta.1`) becomes a pre-release.
+
+You can also run it from the Actions tab (**Release → Run workflow**) with a version; that creates the tag at the chosen commit.
 
 Layout: `Core/` (ingest, detection, actions, jobs, FFmpeg, image ops; no UI), `Platform/` (Win32, single instance, shell), `UI/` (menu, drop target, options dialog, theme). The log is at `%LocalAppData%\CtxDrop\ctxdrop.log`.

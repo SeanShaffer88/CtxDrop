@@ -379,7 +379,7 @@ internal sealed class MenuForm : Form
         if (_settings.LastAction != actionId)
         {
             _settings.LastAction = actionId;
-            SettingsStore.Update(s => s.LastAction = actionId);
+            Remember(s => s.LastAction = actionId);
         }
 
         var values = a.Params.ToDictionary(p => p.Key, p => p.Default);
@@ -398,7 +398,7 @@ internal sealed class MenuForm : Form
             var id = a.Id;
             var saved = new Dictionary<string, string>(values);
             _settings.LastParams[id] = saved;
-            SettingsStore.Update(s => s.LastParams[id] = saved);
+            Remember(s => s.LastParams[id] = saved);
         }
 
         if (a.Instant != null)
@@ -892,8 +892,17 @@ internal sealed class MenuForm : Form
     void ChangeLists(Action<Settings> change)
     {
         change(_settings);
-        SettingsStore.Update(change);
+        Remember(change);
         RebuildRows();
+    }
+
+    /// <summary>
+    /// Saves a change made in the menu. If it can't be saved, the reason shows as the menu's warning row (a dialog
+    /// would take focus and close the menu); a config.json with errors already shows one.
+    /// </summary>
+    void Remember(Action<Settings> change)
+    {
+        if (SettingsStore.Update(change) is { } why) _settingsWarning ??= why;
     }
 
     void InvalidateJob(JobRow job)

@@ -132,18 +132,21 @@ public static class SettingsStore
         catch (JsonException ex)
         {
             return (new Settings { LoadFailed = true },
-                $"config.json has an error (line {ex.LineNumber + 1}); using defaults until it's fixed.");
+                $"config.json has an error (line {ex.LineNumber + 1}): using defaults, and changes aren't saved until it's fixed.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return (new Settings { LoadFailed = true }, $"Couldn't read config.json: {ex.Message}");
+            return (new Settings { LoadFailed = true }, $"Couldn't read config.json ({ex.Message}): using defaults, and changes aren't saved.");
         }
     }
 
     /// <summary>Atomic write (temp file + replace). Never overwrites a config we failed to parse.</summary>
-    public static bool TrySave(Settings s, string? path = null)
+    public static bool TrySave(Settings s, string? path = null) => Save(s, path) is null;
+
+    /// <summary>Like <see cref="TrySave"/>, but says why the settings weren't written (null when they were).</summary>
+    static string? Save(Settings s, string? path)
     {
-        if (s.LoadFailed) return false;
+        if (s.LoadFailed) return "config.json has an error, so CtxDrop won't write over it.";
         path ??= AppPaths.ConfigFile;
         lock (Gate)
         {
@@ -153,24 +156,27 @@ public static class SettingsStore
                 var tmp = path + ".tmp";
                 File.WriteAllText(tmp, JsonSerializer.Serialize(s, Options));
                 File.Move(tmp, path, overwrite: true);
-                return true;
+                return null;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 Log.Error("Saving settings failed", ex);
-                return false;
+                return $"Couldn't write config.json: {ex.Message}";
             }
         }
     }
 
-    /// <summary>Re-reads the file and applies one change, so concurrent windows don't clobber each other.</summary>
-    public static void Update(Action<Settings> change, string? path = null)
+    /// <summary>
+    /// Re-reads the file and applies one change, so concurrent windows don't clobber each other. Returns why the
+    /// change wasn't saved (config.json has an error, or can't be written), or null when it was.
+    /// </summary>
+    public static string? Update(Action<Settings> change, string? path = null)
     {
         lock (Gate)
         {
-            var (s, _) = Load(path);
+            var (s, warning) = Load(path);
             change(s);
-            TrySave(s, path);
+            return s.LoadFailed ? warning : Save(s, path);
         }
     }
 }

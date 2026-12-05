@@ -161,6 +161,8 @@
   "target.settings": "설정 파일 열기",
   "target.shortcutAdded": "{0}에 추가됨: {1}",
   "target.shortcutFailed": "바로 가기를 만들지 못했습니다: {0}",
+  "settings.notSaved": "이 변경 내용은 저장되지 않습니다",
+  "settings.notSavedText": "CtxDrop을 닫을 때까지 적용됩니다. {0}",
   "target.tip": "여기에 파일이나 폴더를 놓으세요\n마우스 오른쪽 버튼으로 옵션 보기",
   "target.tipAdmin": "관리자 권한으로 실행 중: Windows가 파일 탐색기에서 끌어 놓기를 차단합니다.\nCtxDrop을 일반 권한으로 다시 시작하거나 마우스 오른쪽 버튼 → 파일 선택…을 사용하세요",
   "target.tipLocked": " · 위치 고정됨",

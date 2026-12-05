@@ -161,6 +161,8 @@
   "target.settings": "Apri file delle impostazioni",
   "target.shortcutAdded": "Collegamento aggiunto ({0}): {1}",
   "target.shortcutFailed": "Impossibile creare il collegamento: {0}",
+  "settings.notSaved": "Questa modifica non viene salvata",
+  "settings.notSavedText": "Resta valida fino alla chiusura di CtxDrop. {0}",
   "target.tip": "Rilascia qui file o cartelle\nClic destro per le opzioni",
   "target.tipAdmin": "In esecuzione come amministratore: Windows blocca il trascinamento da Esplora file.\nRiavvia CtxDrop normalmente, oppure clic destro → Scegli file…",
   "target.tipLocked": " · posizione bloccata",

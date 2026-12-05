@@ -4,7 +4,6 @@ What's next for CtxDrop, roughly in priority order. Finished work moves to the [
 
 ## Next
 
-- **Settings that can't be saved**: while `config.json` has errors, changes made from the menu (theme, pins, drop target position) are quietly not saved. Say so when a change is made, and offer to open the file.
 - **Photo metadata**: image conversions drop EXIF data (camera, date taken, GPS, orientation). Decide per action what to keep: likely keep date and orientation, drop GPS unless asked.
 
 ## Later
@@ -19,4 +18,5 @@ These changes are covered by tests but haven't been tried in these real situatio
 - Dropping a real OneDrive online-only file (tests set the Offline attribute instead).
 - A LibreOffice conversion that runs into its time limit.
 - **Find duplicates** timing on a large real folder.
+- The "This change isn't saved" notice on the drop target, shown on screen (the CLI side was checked).
 - A full release build since the MCP Registry `server.json` was removed from packaging.

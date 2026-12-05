@@ -100,8 +100,32 @@ public class SettingsTests
         Assert.NotNull(warning);
         Assert.True(s.LoadFailed);
         Assert.False(SettingsStore.TrySave(s, file));
-        SettingsStore.Update(x => x.DropTarget.Locked = true, file);
+        Assert.Equal("config.json has an error (line 1): using defaults, and changes aren't saved until it's fixed.",
+            SettingsStore.Update(x => x.DropTarget.Locked = true, file));
         Assert.Contains("oops", File.ReadAllText(file));
+    }
+
+    [Fact]
+    public void Update_says_whether_the_change_was_saved()
+    {
+        using var d = new TestDir();
+        var file = d.File("config.json", "{}");
+        Assert.Null(SettingsStore.Update(x => x.Theme = "dark", file));
+        Assert.Equal("dark", SettingsStore.Load(file).Settings.Theme);
+
+        // A file that can't be written (read-only) is reported, not ignored.
+        File.SetAttributes(file, FileAttributes.ReadOnly);
+        try
+        {
+            var why = SettingsStore.Update(x => x.Theme = "light", file);
+            Assert.StartsWith("Couldn't write config.json: ", why);
+            Assert.Equal("dark", SettingsStore.Load(file).Settings.Theme);
+        }
+        finally { File.SetAttributes(file, FileAttributes.Normal); }
+
+        // Once the file is fixed, saving works again.
+        Assert.Null(SettingsStore.Update(x => x.Theme = "light", file));
+        Assert.Equal("light", SettingsStore.Load(file).Settings.Theme);
     }
 
     [Fact]

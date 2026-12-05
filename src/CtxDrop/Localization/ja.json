@@ -161,6 +161,8 @@
   "target.settings": "設定ファイルを開く",
   "target.shortcutAdded": "{0} に追加しました: {1}",
   "target.shortcutFailed": "ショートカットを作成できませんでした: {0}",
+  "settings.notSaved": "この変更は保存されません",
+  "settings.notSavedText": "CtxDrop を閉じるまで有効です。{0}",
   "target.tip": "ここにファイルやフォルダーをドロップ\n右クリックでオプション",
   "target.tipAdmin": "管理者として実行中: Windows はエクスプローラーからのドロップをブロックします。\nCtxDrop を通常どおり起動し直すか、右クリック → ファイルを選択… を使ってください",
   "target.tipLocked": " · 位置は固定中",

@@ -161,6 +161,8 @@
   "target.settings": "Einstellungsdatei öffnen",
   "target.shortcutAdded": "Verknüpfung hinzugefügt ({0}): {1}",
   "target.shortcutFailed": "Die Verknüpfung konnte nicht erstellt werden: {0}",
+  "settings.notSaved": "Diese Änderung wird nicht gespeichert",
+  "settings.notSavedText": "Sie gilt, bis CtxDrop geschlossen wird. {0}",
   "target.tip": "Dateien oder Ordner hier ablegen\nRechtsklick für Optionen",
   "target.tipAdmin": "Läuft als Administrator: Windows blockiert Ablegen aus dem Explorer.\nCtxDrop normal neu starten oder Rechtsklick → Dateien auswählen…",
   "target.tipLocked": " · Position gesperrt",

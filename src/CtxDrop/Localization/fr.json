@@ -161,6 +161,8 @@
   "target.settings": "Ouvrir le fichier de paramètres",
   "target.shortcutAdded": "Raccourci ajouté ({0}) : {1}",
   "target.shortcutFailed": "Impossible de créer le raccourci : {0}",
+  "settings.notSaved": "Cette modification n'est pas enregistrée",
+  "settings.notSavedText": "Elle s'applique jusqu'à la fermeture de CtxDrop. {0}",
   "target.tip": "Déposez des fichiers ou dossiers ici\nClic droit pour les options",
   "target.tipAdmin": "Exécuté en administrateur : Windows bloque les dépôts depuis l’Explorateur.\nRelancez CtxDrop normalement, ou clic droit → Choisir des fichiers…",
   "target.tipLocked": " · position verrouillée",

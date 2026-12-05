@@ -152,13 +152,13 @@ internal sealed class DropTargetForm : Form
     void SavePosition()
     {
         var p = Location;
-        SettingsStore.Update(s => { s.DropTarget.X = p.X; s.DropTarget.Y = p.Y; });
+        SettingsNotice.Remember(this, s => { s.DropTarget.X = p.X; s.DropTarget.Y = p.Y; });
     }
 
     void SetLocked(bool locked)
     {
         _locked = locked;
-        SettingsStore.Update(s => s.DropTarget.Locked = locked);
+        SettingsNotice.Remember(this, s => s.DropTarget.Locked = locked);
         UpdateTooltip();
         Invalidate();
     }
@@ -380,7 +380,7 @@ internal sealed class DropTargetForm : Form
 
     void SetLanguage(string code)
     {
-        SettingsStore.Update(s => s.Language = code);
+        SettingsNotice.Remember(this, s => s.Language = code);
         Loc.Apply(code);
         UpdateTooltip();
         Invalidate();
@@ -403,7 +403,7 @@ internal sealed class DropTargetForm : Form
 
     void SetTheme(string id)
     {
-        SettingsStore.Update(s => s.Theme = id);
+        SettingsNotice.Remember(this, s => s.Theme = id);
         Theme.Apply(id);
         BackColor = Theme.Bg;
         if (IsHandleCreated) Native.ApplyChrome(Handle, Theme.Dark, rounded: true, border: Theme.Border);
@@ -413,19 +413,19 @@ internal sealed class DropTargetForm : Form
     void SetTopMost(bool on)
     {
         TopMost = on;
-        SettingsStore.Update(s => s.DropTarget.AlwaysOnTop = on);
+        SettingsNotice.Remember(this, s => s.DropTarget.AlwaysOnTop = on);
     }
 
     void SetSnap(bool on)
     {
         _snap = on;
-        SettingsStore.Update(s => s.DropTarget.SnapToEdges = on);
+        SettingsNotice.Remember(this, s => s.DropTarget.SnapToEdges = on);
     }
 
     void SetOpacity(int pct)
     {
         Opacity = pct / 100.0;
-        SettingsStore.Update(s => s.DropTarget.Opacity = pct);
+        SettingsNotice.Remember(this, s => s.DropTarget.Opacity = pct);
     }
 
     static bool ClipboardHasContent()

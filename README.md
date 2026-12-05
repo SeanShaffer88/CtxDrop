@@ -122,7 +122,7 @@ Outputs never overwrite existing files, and the same action ids, parameters and 
 
 ## Settings
 
-`%AppData%\CtxDrop\config.json` (comments and trailing commas allowed). If you put a file named `CtxDrop.portable` next to the exe, everything is kept beside the exe instead. A config file with errors is never overwritten; CtxDrop uses defaults and says so in the menu.
+`%AppData%\CtxDrop\config.json` (comments and trailing commas allowed). If you put a file named `CtxDrop.portable` next to the exe, everything is kept beside the exe instead. A config file with errors is never overwritten; CtxDrop uses defaults and says so in the menu. While it has errors (or can't be written), a setting you change still applies but isn't remembered: the drop target says so once and offers to open the file, the menu shows it as a warning, and `CtxDrop.exe language` fails with `settings_not_saved` (exit 1).
 
 ```jsonc
 {

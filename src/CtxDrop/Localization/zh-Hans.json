@@ -161,6 +161,8 @@
   "target.settings": "打开设置文件",
   "target.shortcutAdded": "已添加到{0}：{1}",
   "target.shortcutFailed": "无法创建快捷方式：{0}",
+  "settings.notSaved": "此更改不会保存",
+  "settings.notSavedText": "在关闭 CtxDrop 之前有效。{0}",
   "target.tip": "将文件或文件夹拖放到这里\n右键单击查看选项",
   "target.tipAdmin": "正在以管理员身份运行：Windows 会阻止从资源管理器拖放。\n请以普通方式重新启动 CtxDrop，或右键单击 → 选择文件…",
   "target.tipLocked": " · 位置已锁定",

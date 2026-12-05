@@ -161,6 +161,8 @@
   "target.settings": "Abrir arquivo de configurações",
   "target.shortcutAdded": "Atalho adicionado ({0}): {1}",
   "target.shortcutFailed": "Não foi possível criar o atalho: {0}",
+  "settings.notSaved": "Esta alteração não é salva",
+  "settings.notSavedText": "Ela vale até o CtxDrop ser fechado. {0}",
   "target.tip": "Solte arquivos ou pastas aqui\nClique com o botão direito para opções",
   "target.tipAdmin": "Executando como administrador: o Windows bloqueia arrastar do Explorador de Arquivos.\nReinicie o CtxDrop normalmente ou clique com o botão direito → Escolher arquivos…",
   "target.tipLocked": " · posição travada",

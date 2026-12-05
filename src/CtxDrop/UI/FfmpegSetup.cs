@@ -100,7 +100,7 @@ internal static class FfmpegSetup
             return null;
         }
         var path = ofd.FileName;
-        SettingsStore.Update(s => s.FfmpegPath = path);
+        SettingsNotice.Remember(owner, s => s.FfmpegPath = path);
         return path;
     }
 }

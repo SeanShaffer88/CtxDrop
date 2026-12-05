@@ -161,6 +161,8 @@
   "target.settings": "Abrir archivo de configuración",
   "target.shortcutAdded": "Acceso directo añadido ({0}): {1}",
   "target.shortcutFailed": "No se pudo crear el acceso directo: {0}",
+  "settings.notSaved": "Este cambio no se guarda",
+  "settings.notSavedText": "Se aplica hasta que se cierre CtxDrop. {0}",
   "target.tip": "Suelta archivos o carpetas aquí\nClic derecho para ver opciones",
   "target.tipAdmin": "Ejecutándose como administrador: Windows bloquea lo que se arrastra desde el Explorador.\nReinicia CtxDrop normalmente o haz clic derecho → Elegir archivos…",
   "target.tipLocked": " · posición bloqueada",

@@ -326,7 +326,8 @@ public static class Automation
         var code = value.Trim().Equals("auto", StringComparison.OrdinalIgnoreCase) ? "auto" : Loc.Normalize(value)
             ?? throw new AutomationException("unknown_language",
                 $"Unknown language '{value}'. Use auto or one of: {string.Join(", ", Loc.Languages.Select(l => l.Code))}.", ExitUsage);
-        SettingsStore.Update(s => s.Language = code);
+        if (SettingsStore.Update(s => s.Language = code) is { } notSaved)
+            throw new AutomationException("settings_not_saved", $"The language wasn't changed. {notSaved}", ExitFailed);
         var (s, _) = SettingsStore.Load();
         return LanguageInfo(s);
     }

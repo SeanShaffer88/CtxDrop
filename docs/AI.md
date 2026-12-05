@@ -107,6 +107,7 @@ A `run` result looks like this:
 - **Selection rules.** `image.compare`, `text.compare` and `doc.compare` need exactly 2 files (`doc.compare`: at least one a document; Word, Excel, PowerPoint, OpenDocument, RTF or PDF), and `folder.compare` needs exactly 2 folders; action lists show this as `selection`, and other counts fail with code `not_applicable` (exit 2). Identical inputs give `status: skipped`. The summary (`+X −Y lines`, or percent of pixels differing and the changed area) is in `message`. Limits: text up to 64 MB and 2,000,000 lines, images up to 100 megapixels; larger inputs fail with a `message` saying which file and why.
 - **FFmpeg.** Video, audio, WebP and HEIC/AVIF actions need it; `needs_ffmpeg` says which. Without it they fail with code `ffmpeg_missing` (exit 3).
 - **LibreOffice.** `doc.*` actions need it (`needs_libreoffice: true`). Without it they fail with code `libreoffice_missing` (exit 4); tell the user to install it (`winget install TheDocumentFoundation.LibreOffice`), don't try to download it yourself.
+- **Settings.** `CtxDrop.exe language <code>` fails with code `settings_not_saved` (exit 1) when `config.json` has an error or can't be written; tell the user to fix or check the file, don't rewrite it yourself.
 - **Machine output is English** whatever UI language the user chose.
 
 ## Common action ids

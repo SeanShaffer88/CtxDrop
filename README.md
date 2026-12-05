@@ -2,7 +2,7 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or single portable `.exe` · 10 languages · works with AI tools (MCP + CLI) · current version **0.3.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or single portable `.exe` · 10 languages · works with AI tools (MCP + CLI) · current version **0.4.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 ## Install
 

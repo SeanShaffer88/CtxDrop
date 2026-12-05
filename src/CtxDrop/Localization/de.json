@@ -361,5 +361,17 @@
   "theme.amoled": "AMOLED-Schwarz",
   "theme.neon": "Neon",
   "theme.industrial": "Industrie",
-  "theme.contrast": "Hoher Kontrast"
+  "theme.contrast": "Hoher Kontrast",
+  "action.image.compare": "Bilder vergleichen…",
+  "action.image.compare.detail": "Hebt abweichende Pixel hervor",
+  "action.text.compare": "Dateien vergleichen…",
+  "action.text.compare.detail": "Hinzugefügte und entfernte Zeilen",
+  "action.doc.compare": "Dokumente vergleichen…",
+  "action.doc.compare.detail": "Textänderungen · nebeneinander",
+  "param.tolerance": "Abweichungen ignorieren bis (0–255)",
+  "param.tolerance.hint": "0 = jede Änderung zählt",
+  "param.format": "Ergebnis",
+  "param.ignorespace": "Leerraumänderungen ignorieren",
+  "choice.format.html": "Nebeneinander (.html)",
+  "choice.format.diff": "Unified Diff (.diff)"
 }

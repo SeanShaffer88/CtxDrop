@@ -343,5 +343,17 @@
   "theme.amoled": "AMOLED 纯黑",
   "theme.neon": "霓虹",
   "theme.industrial": "工业",
-  "theme.contrast": "高对比度"
+  "theme.contrast": "高对比度",
+  "action.image.compare": "比较图像…",
+  "action.image.compare.detail": "突出显示不同的像素",
+  "action.text.compare": "比较文件…",
+  "action.text.compare.detail": "新增和删除的行",
+  "action.doc.compare": "比较文档…",
+  "action.doc.compare.detail": "文本更改 · 并排",
+  "param.tolerance": "忽略不超过此值的差异 (0–255)",
+  "param.tolerance.hint": "0 = 任何变化都算",
+  "param.format": "结果",
+  "param.ignorespace": "忽略空白变化",
+  "choice.format.html": "并排 (.html)",
+  "choice.format.diff": "统一 diff (.diff)"
 }

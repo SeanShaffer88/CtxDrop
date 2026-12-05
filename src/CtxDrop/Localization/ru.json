@@ -379,5 +379,17 @@
   "theme.amoled": "AMOLED-чёрная",
   "theme.neon": "Неон",
   "theme.industrial": "Индастриал",
-  "theme.contrast": "Высокая контрастность"
+  "theme.contrast": "Высокая контрастность",
+  "action.image.compare": "Сравнить изображения…",
+  "action.image.compare.detail": "Выделяет различающиеся пиксели",
+  "action.text.compare": "Сравнить файлы…",
+  "action.text.compare.detail": "Добавленные и удалённые строки",
+  "action.doc.compare": "Сравнить документы…",
+  "action.doc.compare.detail": "Изменения текста · рядом",
+  "param.tolerance": "Игнорировать различия до (0–255)",
+  "param.tolerance.hint": "0 = учитывать любое изменение",
+  "param.format": "Результат",
+  "param.ignorespace": "Игнорировать изменения пробелов",
+  "choice.format.html": "Рядом (.html)",
+  "choice.format.diff": "Унифицированный diff (.diff)"
 }

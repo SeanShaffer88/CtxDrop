@@ -264,7 +264,7 @@ internal sealed class MenuForm : Form
         int shortcut = 1;
         var hidden = _settings.HiddenActions.ToHashSet();
         var usable = _actions
-            .Select(a => (Action: a, Accepted: _items.Where(a.Accepts).ToList()))
+            .Select(a => (Action: a, Accepted: a.Targets(_items)))
             .Where(x => x.Accepted.Count > 0 && Matches(x.Action, words) && (_showHidden || !hidden.Contains(x.Action.Id)))
             .ToList();
         void AddGroup(string header, int count, IEnumerable<(DropAction Action, List<InputItem> Accepted)> acts)
@@ -335,7 +335,7 @@ internal sealed class MenuForm : Form
 
     async Task RunActionAsync(DropAction a)
     {
-        var targets = _items.Where(a.Accepts).ToList();
+        var targets = a.Targets(_items);
         if (targets.Count == 0) return;
         if (_tools.Office is null && a.NeedsOffice) { ExplainOffice(); return; }
         if (_tools.Ffmpeg is null && targets.Any(a.NeedsFfmpeg) && !PromptForFfmpeg()) return;

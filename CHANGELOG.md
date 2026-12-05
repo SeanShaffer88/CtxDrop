@@ -5,6 +5,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **Compare**: select exactly two files. Images → a PNG with the first image, the differences in red with a box around them, and the second image (tolerance for small color changes); the summary goes to the clipboard. Text files → a side-by-side HTML report with changed words highlighted, or a unified `.diff`. Word/OpenDocument/RTF documents → their text is compared the same way (needs LibreOffice; formatting and images aren't compared).
 - Drop target: when snapping, it keeps a wider gap (48 px) from the taskbar so the taskbar's own tooltips (such as "Show desktop") no longer cover it; a saved spot inside that gap moves out of it at startup.
 
 ## [0.3.0] - 2026-12-05

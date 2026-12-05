@@ -343,5 +343,17 @@
   "theme.amoled": "AMOLED 블랙",
   "theme.neon": "네온",
   "theme.industrial": "인더스트리얼",
-  "theme.contrast": "고대비"
+  "theme.contrast": "고대비",
+  "action.image.compare": "이미지 비교…",
+  "action.image.compare.detail": "다른 픽셀을 강조 표시",
+  "action.text.compare": "파일 비교…",
+  "action.text.compare.detail": "추가 및 삭제된 줄",
+  "action.doc.compare": "문서 비교…",
+  "action.doc.compare.detail": "텍스트 변경 · 나란히",
+  "param.tolerance": "무시할 차이 한도 (0–255)",
+  "param.tolerance.hint": "0 = 모든 변화를 셈",
+  "param.format": "결과",
+  "param.ignorespace": "공백 변경 무시",
+  "choice.format.html": "나란히 보기 (.html)",
+  "choice.format.diff": "통합 diff (.diff)"
 }

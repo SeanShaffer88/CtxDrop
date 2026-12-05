@@ -361,5 +361,17 @@
   "theme.amoled": "Noir AMOLED",
   "theme.neon": "Néon",
   "theme.industrial": "Industriel",
-  "theme.contrast": "Contraste élevé"
+  "theme.contrast": "Contraste élevé",
+  "action.image.compare": "Comparer des images…",
+  "action.image.compare.detail": "Met en évidence les pixels différents",
+  "action.text.compare": "Comparer des fichiers…",
+  "action.text.compare.detail": "Lignes ajoutées et supprimées",
+  "action.doc.compare": "Comparer des documents…",
+  "action.doc.compare.detail": "Modifications du texte · côte à côte",
+  "param.tolerance": "Ignorer les écarts jusqu’à (0–255)",
+  "param.tolerance.hint": "0 = tout changement compte",
+  "param.format": "Résultat",
+  "param.ignorespace": "Ignorer les changements d’espacement",
+  "choice.format.html": "Côte à côte (.html)",
+  "choice.format.diff": "Diff unifié (.diff)"
 }

@@ -18,6 +18,21 @@ public sealed class DropAction
     public IReadOnlyList<ParamDef> Params { get; init; } = [];
     public ActionMode Mode { get; init; } = ActionMode.PerFile;
 
+    /// <summary>
+    /// Rule for the accepted files as a whole (e.g. "exactly two"): returns null when they qualify, otherwise
+    /// an English reason. The menu hides the action; the command line refuses with the reason.
+    /// </summary>
+    public Func<IReadOnlyList<InputItem>, string?>? Selection { get; init; }
+    /// <summary>Short English description of <see cref="Selection"/> for action listings, e.g. "exactly 2 files".</summary>
+    public string? SelectionNote { get; init; }
+
+    /// <summary>The files this action would run on, or none when the selection rule fails.</summary>
+    public List<InputItem> Targets(IEnumerable<InputItem> items)
+    {
+        var accepted = items.Where(Accepts).ToList();
+        return accepted.Count > 0 && Selection?.Invoke(accepted) is not null ? [] : accepted;
+    }
+
     /// <summary>Background work that produces files (or clipboard text).</summary>
     public Func<JobContext, CancellationToken, Task>? Run { get; init; }
 
@@ -67,6 +82,13 @@ public static class ActionRegistry
     static bool IsHtml(InputItem i) => IsText(i, ".html", ".htm");
     static bool IsCsv(InputItem i) => IsText(i, ".csv", ".tsv");
     static bool IsJson(InputItem i) => IsText(i, ".json", ".jsonc");
+
+    static IReadOnlyList<ParamDef> CompareParams =>
+    [
+        new("format", "Result", ParamKind.Choice, "html", Choices: ["html", "diff"],
+            ChoiceLabels: ["Side by side (.html)", "Unified diff (.diff)"]),
+        new("ignorespace", "Ignore spacing changes", ParamKind.Bool, "false"),
+    ];
 
     static ParamDef Start => new("start", "Start time", ParamKind.Time, "0", Hint: "e.g. 0:05 or 12.5");
 
@@ -149,6 +171,13 @@ public static class ActionRegistry
         });
         a.Add(new DropAction
         {
+            Id = "image.compare", Title = "Compare images…", Detail = "Highlights the differing pixels", Section = Sections.Image,
+            Mode = ActionMode.Batch, Accepts = IsStill, NeedsFfmpeg = NotGdi, Run = CompareHandlers.Images,
+            Selection = CompareHandlers.ExactlyTwo, SelectionNote = "exactly 2 files",
+            Params = [new("tolerance", "Ignore differences up to (0–255)", ParamKind.Int, "16", 0, 255, Hint: "0 = any change counts")],
+        });
+        a.Add(new DropAction
+        {
             Id = "image.gif2mp4", Title = "Animated GIF to MP4", Detail = "Much smaller, same look", Section = Sections.Image,
             Accepts = IsAnimatedGif, NeedsFfmpeg = Always, Run = Handlers.GifToMp4,
         });
@@ -178,6 +207,14 @@ public static class ActionRegistry
         a.Add(Doc("doc.ods", "Convert to OpenDocument (.ods)", null, OfficeTarget.Ods, i => (IsDoc(i, "sheet") && i.Ext != ".ods") || IsCsv(i)));
         a.Add(Doc("doc.csv", "Convert to CSV", "First sheet · UTF-8", OfficeTarget.Csv, i => IsDoc(i, "sheet")));
         a.Add(Doc("doc.pptx", "Convert to PowerPoint (.pptx)", null, OfficeTarget.Pptx, i => IsDoc(i, "slides") && i.Ext != ".pptx"));
+        a.Add(new DropAction
+        {
+            Id = "doc.compare", Title = "Compare documents…", Detail = "Text changes · side by side", Section = Sections.Document,
+            Mode = ActionMode.Batch, NeedsOffice = true, Run = CompareHandlers.Documents,
+            Accepts = i => IsDoc(i, "word") || (Usable(i) && i.Kind == FileKind.Text),
+            Selection = items => CompareHandlers.ExactlyTwo(items) ?? (items.Any(i => i.Kind == FileKind.Document) ? null : "needs a document"),
+            SelectionNote = "exactly 2 files, at least one a document", Params = CompareParams,
+        });
         a.Add(Doc("doc.odp", "Convert to OpenDocument (.odp)", null, OfficeTarget.Odp, i => IsDoc(i, "slides") && i.Ext != ".odp"));
 
         // ── Text and data ────────────────────────────────────────────────────────
@@ -200,6 +237,12 @@ public static class ActionRegistry
         a.Add(Text("text.extract", "Extract…", "Emails, links, IP addresses or numbers to a list", ToolHandlers.Extract, AnyText,
             [new("extract", "Find", ParamKind.Choice, "emails", Choices: TextTools.ExtractOps, ChoiceLabels:
                 ["Email addresses", "Links (URLs)", "IP addresses", "Numbers"])]));
+        a.Add(new DropAction
+        {
+            Id = "text.compare", Title = "Compare files…", Detail = "Added and removed lines", Section = Sections.Text,
+            Mode = ActionMode.Batch, Accepts = AnyText, Run = CompareHandlers.Texts,
+            Selection = CompareHandlers.ExactlyTwo, SelectionNote = "exactly 2 files", Params = CompareParams,
+        });
         a.Add(Text("text.striphtml", "Strip HTML tags", "Plain text", ToolHandlers.StripHtml, IsHtml));
         a.Add(Text("text.stats", "Count words and lines", "Copied to the clipboard", ToolHandlers.Stats, AnyText));
 

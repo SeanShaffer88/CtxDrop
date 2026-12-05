@@ -115,7 +115,7 @@ public static class Automation
             var o = ActionJson(a);
             if (items != null)
             {
-                var accepted = items.Where(a.Accepts).ToList();
+                var accepted = a.Targets(items);
                 if (accepted.Count == 0) continue;
                 o["applies_to"] = Strings(accepted.Select(i => i.Path));
                 o["needs_ffmpeg"] = accepted.Any(a.NeedsFfmpeg) ? "yes" : "no";
@@ -151,7 +151,7 @@ public static class Automation
             if (p.Hint != null) po["hint"] = p.Hint;
             ps.Add(po);
         }
-        return new JsonObject
+        var json = new JsonObject
         {
             ["id"] = a.Id,
             ["title"] = a.Title.TrimEnd('…'),
@@ -162,6 +162,8 @@ public static class Automation
             ["needs_libreoffice"] = a.NeedsOffice,
             ["params"] = ps,
         };
+        if (a.SelectionNote != null) json["selection"] = a.SelectionNote;
+        return json;
     }
 
     /// <summary>"yes", "no" or "depends" (image actions need FFmpeg only for formats Windows can't decode, like HEIC).</summary>
@@ -208,6 +210,8 @@ public static class Automation
         var (items, problems, truncated) = Inspect(req.Paths, s);
         var accepted = items.Where(action.Accepts).ToList();
         var notApplicable = items.Where(i => !action.Accepts(i)).Select(i => i.Path).ToList();
+        if (accepted.Count > 0 && action.Selection?.Invoke(accepted) is { } why)
+            throw new AutomationException("not_applicable", $"'{action.Id}' {why}.", ExitUsage);
         if (accepted.Count == 0)
         {
             var kinds = string.Join(", ", items.Select(i => $"{i.Name} ({i.Kind.ToString().ToLowerInvariant()}{(i.Format.Length > 0 ? "/" + i.Format : "")})"));

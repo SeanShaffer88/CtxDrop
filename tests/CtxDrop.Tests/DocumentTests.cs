@@ -31,7 +31,7 @@ public class DocumentTests
         Assert.Equal((FileKind.Document, "pdf"), (pdf.Kind, pdf.Format));
 
         string[] For(InputItem i) => [.. Actions.Where(a => a.Section == Sections.Document && a.Accepts(i)).Select(a => a.Id)];
-        Assert.Equal(["doc.pdf", "doc.odt", "doc.rtf", "doc.txt", "doc.html"], For(docx));
+        Assert.Equal(["doc.pdf", "doc.odt", "doc.rtf", "doc.txt", "doc.html", "doc.compare"], For(docx));
         Assert.Equal(["doc.pdf", "doc.ods", "doc.csv"], For(xlsx));
         Assert.Equal(["doc.pdf", "doc.odp"], For(pptx));
         Assert.Empty(For(pdf));

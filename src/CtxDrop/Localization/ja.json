@@ -343,5 +343,17 @@
   "theme.amoled": "AMOLED ブラック",
   "theme.neon": "ネオン",
   "theme.industrial": "インダストリアル",
-  "theme.contrast": "ハイ コントラスト"
+  "theme.contrast": "ハイ コントラスト",
+  "action.image.compare": "画像を比較…",
+  "action.image.compare.detail": "異なるピクセルを強調表示",
+  "action.text.compare": "ファイルを比較…",
+  "action.text.compare.detail": "追加・削除された行",
+  "action.doc.compare": "文書を比較…",
+  "action.doc.compare.detail": "テキストの変更 · 左右に表示",
+  "param.tolerance": "無視する差の上限 (0–255)",
+  "param.tolerance.hint": "0 = すべての変化を数える",
+  "param.format": "結果",
+  "param.ignorespace": "空白の違いを無視",
+  "choice.format.html": "左右に表示 (.html)",
+  "choice.format.diff": "統合 diff (.diff)"
 }

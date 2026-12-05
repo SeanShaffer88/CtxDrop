@@ -17,11 +17,14 @@ public static class McpServer
 
     const string Instructions =
         "CtxDrop runs quick file conversions on the user's Windows PC: video to GIF/MP4/WebM, audio extraction and conversion, " +
-        "image convert/resize/compress/strip metadata/rotate/.ico, SHA-256 hashes, zip and unzip. " +
+        "image convert/resize/compress/strip metadata/rotate/.ico, images to PDF, documents (Word, Excel, PowerPoint, " +
+        "OpenDocument, RTF, HTML) to PDF and between formats, subtitles (SRT/VTT), JSON format/minify, CSV/JSON, " +
+        "text encoding and line endings, SHA-256 hashes, zip and unzip. " +
         "Pass absolute Windows paths. Call ctxdrop_list_actions with the files first to see which action ids apply and their parameters, " +
         "then ctxdrop_run_action. Outputs are written beside the inputs (or into output_dir) and never overwrite existing files; " +
         "the result lists every created path. Video, audio, WebP and HEIC work needs FFmpeg: check ctxdrop_ffmpeg_status and, " +
-        "only if the user agrees to a ~114 MB download, call ctxdrop_install_ffmpeg.";
+        "only if the user agrees to a ~114 MB download, call ctxdrop_install_ffmpeg. Document conversions need LibreOffice, " +
+        "which CtxDrop never installs: check ctxdrop_libreoffice_status and tell the user how to install it if it's missing.";
 
     public static async Task RunAsync(Stream input, Stream output, Settings settings, CancellationToken ct)
     {
@@ -164,6 +167,7 @@ public static class McpServer
                         (string?)args["action"] ?? throw new AutomationException("bad_arguments", "'action' is required.", Automation.ExitUsage),
                         Paths(args, required: true), Params(args), (string?)args["output_dir"]), s, null, ct).ConfigureAwait(false),
                 "ctxdrop_ffmpeg_status" => Automation.FfmpegStatus(s),
+                "ctxdrop_libreoffice_status" => Automation.OfficeStatus(s),
                 "ctxdrop_install_ffmpeg" => await InstallFfmpeg(s, ct).ConfigureAwait(false),
                 _ => throw new McpError(-32602, $"Unknown tool: {name}"),
             };
@@ -260,11 +264,11 @@ public static class McpServer
         return
         [
             Tool("ctxdrop_list_actions", "List CtxDrop actions",
-                "Lists the actions CtxDrop can run, with ids, parameters (type, default, range) and whether FFmpeg is needed. " +
+                "Lists the actions CtxDrop can run, with ids, parameters (type, default, range) and whether FFmpeg or LibreOffice is needed. " +
                 "Pass paths to get only the actions that apply to those files.",
                 new JsonObject { ["paths"] = PathsSchema("Optional absolute file or folder paths.") }, [], readOnly: true),
             Tool("ctxdrop_detect_files", "Detect file types",
-                "Identifies each file's kind (video, image, audio, archive, text, other) and format from its content (magic bytes), not just its extension. Folders are expanded.",
+                "Identifies each file's kind (video, image, audio, archive, text, document, other) and format from its content (magic bytes), not just its extension. Folders are expanded.",
                 new JsonObject { ["paths"] = PathsSchema("Absolute file or folder paths.") }, ["paths"], readOnly: true),
             Tool("ctxdrop_run_action", "Run a CtxDrop action",
                 "Runs one action (id from ctxdrop_list_actions) on the files and returns every output path. Never overwrites: collisions get _2, _3… " +
@@ -283,6 +287,9 @@ public static class McpServer
                 }, ["action", "paths"], readOnly: false),
             Tool("ctxdrop_ffmpeg_status", "FFmpeg status",
                 "Reports whether FFmpeg is available (needed for video, audio, WebP and HEIC work) and which build ctxdrop_install_ffmpeg would download.",
+                [], [], readOnly: true),
+            Tool("ctxdrop_libreoffice_status", "LibreOffice status",
+                "Reports whether LibreOffice is installed (needed for document conversions) and how the user can install it.",
                 [], [], readOnly: true),
             Tool("ctxdrop_install_ffmpeg", "Download FFmpeg",
                 "Downloads the pinned FFmpeg build (~114 MB from github.com/GyanD/codexffmpeg), verifies its SHA-256 and installs ffmpeg.exe under %LocalAppData%\\CtxDrop\\tools. " +

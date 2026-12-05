@@ -65,12 +65,16 @@ internal sealed class AppHost : ApplicationContext
         if (_exiting) return false;
         try
         {
-            return (bool)_ui.Invoke(new Func<bool>(() =>
+            // Never block the pipe thread on a busy UI thread: queue the work and wait a bounded time.
+            // If the UI is slow (a modal dialog, a long layout), the request is still queued and will
+            // open, so report success rather than letting the caller start a second instance.
+            var pending = _ui.BeginInvoke(new Func<bool>(() =>
             {
                 if (_exiting) return false;
                 Open(args);
                 return true;
             }));
+            return !pending.AsyncWaitHandle.WaitOne(4000) || (bool)_ui.EndInvoke(pending)!;
         }
         catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
         {

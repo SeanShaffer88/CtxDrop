@@ -126,6 +126,7 @@ public static class Loc
     public static string Section(string section) => T($"section.{section.ToLowerInvariant()}", section);
 
     public static string ParamLabel(ParamDef p) => T($"param.{p.Key}", p.Label);
+    public static string ChoiceLabel(ParamDef p, string value) => T($"choice.{p.Key}.{value}", p.ChoiceLabel(value));
     public static string? ParamHint(ParamDef p) => p.Hint is null ? null : T($"param.{p.Key}.hint", p.Hint);
 
     internal static Dictionary<string, string>? LoadTable(string code)

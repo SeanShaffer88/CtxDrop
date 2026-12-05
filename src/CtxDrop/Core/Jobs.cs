@@ -4,7 +4,13 @@ public enum ParamKind { Int, Number, Time, Bool, Choice }
 
 public sealed record ParamDef(
     string Key, string Label, ParamKind Kind, string Default,
-    double Min = 0, double Max = 0, string[]? Choices = null, bool Optional = false, string? Hint = null);
+    double Min = 0, double Max = 0, string[]? Choices = null, bool Optional = false, string? Hint = null,
+    string[]? ChoiceLabels = null)
+{
+    /// <summary>English label for a choice value (the value itself when there are no labels).</summary>
+    public string ChoiceLabel(string value) =>
+        Choices is { } c && ChoiceLabels is { } l && Array.IndexOf(c, value) is var i and >= 0 && i < l.Length ? l[i] : value;
+}
 
 /// <summary>Everything one action invocation needs: its input(s), parameters, tools and output reservations.</summary>
 public sealed class JobContext
@@ -23,6 +29,7 @@ public sealed class JobContext
     public bool Skipped { get; private set; }
 
     public string FfmpegExe => Tools.Ffmpeg ?? throw new ToolException("FFmpeg isn't installed.");
+    public string OfficeExe => Tools.Office ?? throw new ToolException("LibreOffice isn't installed.");
 
     public void Skip(string why) { Skipped = true; Message = why; }
 

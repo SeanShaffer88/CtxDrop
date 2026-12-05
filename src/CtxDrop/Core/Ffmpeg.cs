@@ -223,6 +223,27 @@ public static class FfArgs
         "-c:v", "libx264", "-crf", "20", "-an", output,
     ];
 
+    static readonly string[] H264Out =
+        ["-c:v", "libx264", "-preset", "medium", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart"];
+
+    /// <summary>Scales down to <paramref name="height"/> lines (never up), width even and in proportion.</summary>
+    public static List<string> ScaleHeight(string input, string output, int height) =>
+        ["-i", input, "-map", "0:v:0", "-map", "0:a?", "-vf", $"scale=-2:'min({height},ih)':flags=lanczos", .. H264Out, output];
+
+    public static List<string> Rotate(string input, string output, string how) =>
+        ["-i", input, "-map", "0:v:0", "-map", "0:a?", "-vf", how switch
+        {
+            "ccw" => "transpose=2",
+            "180" => "transpose=1,transpose=1",
+            _ => "transpose=1",
+        }, .. H264Out, output];
+
+    public static List<string> Mono(string input, string output) =>
+        ["-i", input, "-map", "0:a:0", "-vn", "-map_metadata", "0", "-ac", "1", .. AudioCodec(Path.GetExtension(output)), output];
+
+    public static List<string> Waveform(string input, string output) =>
+        ["-i", input, "-filter_complex", "aformat=channel_layouts=mono,showwavespic=s=1920x360:colors=0x3A86FF", "-frames:v", "1", output];
+
     public static List<string> DecodeImage(string input, string pngOutput) =>
         ["-i", input, "-frames:v", "1", "-update", "1", pngOutput];
 

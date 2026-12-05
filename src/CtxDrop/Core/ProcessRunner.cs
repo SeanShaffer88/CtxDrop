@@ -10,8 +10,6 @@ public sealed record ProcessResult(int ExitCode, IReadOnlyList<string> StderrTai
 /// </summary>
 public static class ProcessRunner
 {
-    sealed class Activity { public long Last = Environment.TickCount64; }
-
     public static async Task<ProcessResult> RunAsync(
         string exe, IEnumerable<string> args,
         Action<string>? onStdout, Action<string>? onStderr,
@@ -39,16 +37,25 @@ public static class ProcessRunner
         try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
         try { p.StandardInput.Close(); } catch (IOException) { }
 
-        var act = new Activity();
         var tail = new Queue<string>();
-        bool stalled = false;
+        int stalled = 0;
+
+        // Stall detection without polling: a one-shot timer that every line of output pushes back.
+        // It only fires if the process stays silent for the whole limit.
+        int limitMs = stallTimeout is { } lim ? (int)Math.Clamp(lim.TotalMilliseconds, 1, int.MaxValue - 1) : Timeout.Infinite;
+        using var watchdog = new System.Threading.Timer(_ =>
+        {
+            try { if (p.HasExited) return; } catch (InvalidOperationException) { return; }
+            Interlocked.Exchange(ref stalled, 1);
+            Kill(p);
+        }, null, limitMs, Timeout.Infinite);
 
         async Task Pump(StreamReader r, Action<string>? cb, bool keep)
         {
             string? line;
             while ((line = await r.ReadLineAsync().ConfigureAwait(false)) != null)
             {
-                Volatile.Write(ref act.Last, Environment.TickCount64);
+                if (limitMs != Timeout.Infinite) watchdog.Change(limitMs, Timeout.Infinite);
                 try { cb?.Invoke(line); } catch (Exception ex) { Log.Error("Output callback failed", ex); }
                 if (keep) lock (tail) { tail.Enqueue(line); if (tail.Count > 40) tail.Dequeue(); }
             }
@@ -58,38 +65,14 @@ public static class ProcessRunner
         var errTask = Pump(p.StandardError, onStderr, true);
 
         using var reg = ct.Register(() => Kill(p));
-        using var watchCts = new CancellationTokenSource();
-        Task watchdog = Task.CompletedTask;
-        if (stallTimeout is { } limit)
-        {
-            watchdog = Task.Run(async () =>
-            {
-                try
-                {
-                    while (true)
-                    {
-                        await Task.Delay(1000, watchCts.Token).ConfigureAwait(false);
-                        if (Environment.TickCount64 - Volatile.Read(ref act.Last) > limit.TotalMilliseconds)
-                        {
-                            stalled = true;
-                            Kill(p);
-                            return;
-                        }
-                    }
-                }
-                catch (OperationCanceledException) { }
-            });
-        }
-
         await p.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
         await Task.WhenAll(outTask, errTask).ConfigureAwait(false);
-        watchCts.Cancel();
-        await watchdog.ConfigureAwait(false);
+        watchdog.Change(Timeout.Infinite, Timeout.Infinite);
 
         ct.ThrowIfCancellationRequested();
         string[] t;
         lock (tail) t = tail.ToArray();
-        return new ProcessResult(p.ExitCode, t, stalled);
+        return new ProcessResult(p.ExitCode, t, Volatile.Read(ref stalled) == 1);
     }
 
     static void Kill(Process p)

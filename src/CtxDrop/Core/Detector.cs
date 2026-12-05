@@ -10,13 +10,25 @@ public static class Detector
 {
     public const int HeaderSize = 512;
 
-    static readonly Dictionary<string, (FileKind Kind, string Format)> ByExt = BuildExtMap();
 
     static readonly HashSet<string> ZipBasedDocs = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".epub", ".jar", ".apk", ".aab",
-        ".nupkg", ".vsix", ".appx", ".msix", ".xpi", ".kmz", ".3mf", ".whl",
+        ".epub", ".jar", ".apk", ".aab", ".nupkg", ".vsix", ".appx", ".msix", ".xpi", ".kmz", ".3mf", ".whl",
     };
+
+    /// <summary>Office documents LibreOffice opens, by family: "word", "sheet" or "slides".</summary>
+    public static readonly Dictionary<string, string> OfficeFormats = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [".docx"] = "word", [".docm"] = "word", [".dotx"] = "word", [".doc"] = "word", [".dot"] = "word",
+        [".odt"] = "word", [".ott"] = "word", [".rtf"] = "word", [".wpd"] = "word", [".wps"] = "word", [".fodt"] = "word",
+        [".xlsx"] = "sheet", [".xlsm"] = "sheet", [".xltx"] = "sheet", [".xls"] = "sheet", [".xlt"] = "sheet",
+        [".ods"] = "sheet", [".ots"] = "sheet", [".fods"] = "sheet",
+        [".pptx"] = "slides", [".pptm"] = "slides", [".ppsx"] = "slides", [".potx"] = "slides", [".ppt"] = "slides",
+        [".pps"] = "slides", [".odp"] = "slides", [".otp"] = "slides", [".fodp"] = "slides",
+    };
+
+    // Static fields initialize in textual order: this one reads OfficeFormats, so it comes after it.
+    static readonly Dictionary<string, (FileKind Kind, string Format)> ByExt = BuildExtMap();
 
     static Dictionary<string, (FileKind, string)> BuildExtMap()
     {
@@ -61,6 +73,9 @@ public static class Detector
         Add(FileKind.Archive, "tar", ".tar");
         Add(FileKind.Archive, "bzip2", ".bz2");
         Add(FileKind.Archive, "xz", ".xz");
+
+        foreach (var (e, fmt) in OfficeFormats) Add(FileKind.Document, fmt, e);
+        Add(FileKind.Document, "pdf", ".pdf");
 
         Add(FileKind.Text, "text",
             ".txt", ".md", ".markdown", ".json", ".jsonc", ".xml", ".csv", ".tsv", ".log", ".ini", ".cfg", ".conf",
@@ -180,7 +195,12 @@ public static class Detector
         if (h.Length > 376 && h[0] == 0x47 && h[188] == 0x47 && h[376] == 0x47) return (FileKind.Video, "mpegts");
 
         if (At(h, 0, [0x50, 0x4B, 0x03, 0x04]) || At(h, 0, [0x50, 0x4B, 0x05, 0x06]))
-            return ZipBasedDocs.Contains(ext) ? (FileKind.Other, "zipdoc") : (FileKind.Archive, "zip");
+            return OfficeFormats.TryGetValue(ext, out var zf) ? (FileKind.Document, zf)
+                : ZipBasedDocs.Contains(ext) ? (FileKind.Other, "zipdoc") : (FileKind.Archive, "zip");
+        // OLE2 compound file: legacy .doc/.xls/.ppt (also .msi and others, left as Other).
+        if (At(h, 0, [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]))
+            return OfficeFormats.TryGetValue(ext, out var of) ? (FileKind.Document, of) : (FileKind.Other, "ole");
+        if (At(h, 0, @"{\rtf"u8)) return (FileKind.Document, "word");
         if (At(h, 0, [0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C])) return (FileKind.Archive, "7z");
         if (At(h, 0, [0x52, 0x61, 0x72, 0x21, 0x1A, 0x07])) return (FileKind.Archive, "rar");
         if (At(h, 0, [0x1F, 0x8B])) return (FileKind.Archive, "gzip");
@@ -188,7 +208,7 @@ public static class Detector
         if (At(h, 0, [0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00])) return (FileKind.Archive, "xz");
         if (h.Length > 262 && At(h, 257, "ustar"u8)) return (FileKind.Archive, "tar");
 
-        if (At(h, 0, "%PDF"u8)) return (FileKind.Other, "pdf");
+        if (At(h, 0, "%PDF"u8)) return (FileKind.Document, "pdf");
         if (At(h, 0, "MZ"u8)) return (FileKind.Other, "exe");
 
         // Weak signatures last: raw ADTS AAC and MPEG audio frames.

@@ -13,6 +13,8 @@ public sealed class DropAction
     public string? DetailText => Detail is null || DetailArgs is null ? Detail : string.Format(CultureInfo.InvariantCulture, Detail, DetailArgs);
     public Func<InputItem, bool> Accepts { get; init; } = _ => true;
     public Func<InputItem, bool> NeedsFfmpeg { get; init; } = _ => false;
+    /// <summary>Document conversions run through LibreOffice.</summary>
+    public bool NeedsOffice { get; init; }
     public IReadOnlyList<ParamDef> Params { get; init; } = [];
     public ActionMode Mode { get; init; } = ActionMode.PerFile;
 
@@ -29,18 +31,18 @@ public sealed class DropAction
 public static class Sections
 {
     public const string Video = "Video", Image = "Image", Audio = "Audio", Archive = "Archive",
-        Text = "Text", Custom = "Custom", File = "File";
+        Text = "Text", Document = "Document", Custom = "Custom", File = "File";
 
     public static FileKind? KindOf(string section) => section switch
     {
         Video => FileKind.Video, Image => FileKind.Image, Audio => FileKind.Audio,
-        Archive => FileKind.Archive, Text => FileKind.Text, _ => null,
+        Archive => FileKind.Archive, Text => FileKind.Text, Document => FileKind.Document, _ => null,
     };
 
     /// <summary>Kind sections ordered by how many dropped items they cover, then Custom, then File.</summary>
     public static List<string> Ordered(IReadOnlyList<InputItem> items)
     {
-        string[] kinds = [Video, Image, Audio, Archive, Text];
+        string[] kinds = [Video, Image, Audio, Document, Archive, Text];
         var ordered = kinds
             .Select((s, i) => (s, i, n: items.Count(x => x.Kind == KindOf(s))))
             .OrderByDescending(t => t.n).ThenBy(t => t.i)
@@ -60,6 +62,11 @@ public static class ActionRegistry
     static bool IsAnimatedGif(InputItem i) => Usable(i) && i.Kind == FileKind.Image && i.Animated;
     static readonly Func<InputItem, bool> Always = _ => true;
     static readonly Func<InputItem, bool> NotGdi = i => !i.GdiDecodable;
+    static bool IsDoc(InputItem i, string family) => Usable(i) && i.Kind == FileKind.Document && i.Format == family;
+    static bool IsText(InputItem i, params string[] exts) => Usable(i) && i.Kind == FileKind.Text && exts.Contains(i.Ext);
+    static bool IsHtml(InputItem i) => IsText(i, ".html", ".htm");
+    static bool IsCsv(InputItem i) => IsText(i, ".csv", ".tsv");
+    static bool IsJson(InputItem i) => IsText(i, ".json", ".jsonc");
 
     static ParamDef Start => new("start", "Start time", ParamKind.Time, "0", Hint: "e.g. 0:05 or 12.5");
 
@@ -93,6 +100,12 @@ public static class ActionRegistry
             ]));
         a.Add(Video("video.still", "Save a frame as PNG…", null, Handlers.Still,
             [new("at", "Time", ParamKind.Time, "0", Hint: "e.g. 1:23")]));
+        a.Add(Video("video.scale", "Resize…", "4K, 1080p, 720p or 480p · MP4", MediaHandlers.ScaleVideo,
+            [new("height", "Size", ParamKind.Choice, "720", Choices: ["2160", "1440", "1080", "720", "480", "360"],
+                ChoiceLabels: ["2160p (4K)", "1440p", "1080p (Full HD)", "720p (HD)", "480p", "360p"])]));
+        a.Add(Video("video.rotate", "Rotate…", "Re-encodes to MP4", MediaHandlers.RotateVideo,
+            [new("rotate", "Direction", ParamKind.Choice, "cw", Choices: ["cw", "ccw", "180"],
+                ChoiceLabels: ["90° clockwise", "90° counter-clockwise", "180°"])]));
         a.Add(Video("video.frames", "Extract frames…", "PNG sequence into a folder", Handlers.Frames,
             [new("fps", "Frames per second", ParamKind.Number, "1", 0.01, 120)]));
 
@@ -114,8 +127,26 @@ public static class ActionRegistry
         a.Add(Image("image.rotcw", "Rotate 90° clockwise", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate90FlipNone, "_rotated")));
         a.Add(Image("image.rotccw", "Rotate 90° counter-clockwise", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate270FlipNone, "_rotated")));
         a.Add(Image("image.flip", "Flip horizontally", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.RotateNoneFlipX, "_flipped")));
+        a.Add(Image("image.gray", "Black and white", null, MediaHandlers.Grayscale));
+        a.Add(Image("image.invert", "Invert colors", null, MediaHandlers.Invert));
+        a.Add(Image("image.trim", "Trim borders", "Crops plain edges", MediaHandlers.TrimBorders));
+        a.Add(Image("image.square", "Pad to square", "Transparent or white edges", MediaHandlers.Square));
         a.Add(Image("image.thumb", "Thumbnail (256 px)", null, Handlers.Thumbnail));
         a.Add(Image("image.ico", "Make .ico icon", "16–256 px sizes", (c, ct) => Handlers.ConvertImage(c, ct, "ico"), i => i.Format != "ico"));
+        a.Add(new DropAction
+        {
+            Id = "image.pdf", Title = "Convert to PDF", Detail = "One page per image", Section = Sections.Image,
+            Mode = ActionMode.Batch, Accepts = IsStill, NeedsFfmpeg = NotGdi, Run = Handlers.ImagesToPdf,
+            TitleForCount = n => n == 1 ? "Convert to PDF" : $"Combine {n} images into one PDF",
+        });
+        a.Add(new DropAction
+        {
+            Id = "image.combine", Title = "Combine images…", Detail = "Side by side, stacked or a contact sheet", Section = Sections.Image,
+            Mode = ActionMode.Batch, Accepts = IsStill, NeedsFfmpeg = NotGdi, Run = MediaHandlers.Combine,
+            Params = [new("layout", "Layout", ParamKind.Choice, "grid", Choices: ["grid", "row", "column"],
+                ChoiceLabels: ["Contact sheet (grid)", "Side by side", "Stacked"])],
+            TitleForCount = n => n == 1 ? "Combine images…" : $"Combine {n} images…",
+        });
         a.Add(new DropAction
         {
             Id = "image.gif2mp4", Title = "Animated GIF to MP4", Detail = "Much smaller, same look", Section = Sections.Image,
@@ -130,14 +161,63 @@ public static class ActionRegistry
                 accepts: i => IsAudio(i) && !string.Equals(i.Ext, e, StringComparison.OrdinalIgnoreCase)));
         }
         a.Add(Audio("audio.normalize", "Normalize loudness", "EBU R128 · −16 LUFS", Handlers.Normalize));
+        a.Add(Audio("audio.mono", "Convert to mono", null, MediaHandlers.Mono));
+        a.Add(Audio("audio.waveform", "Waveform image", "PNG", MediaHandlers.Waveform));
         a.Add(Audio("audio.trim", "Trim…", "Cut a segment by time", Handlers.TrimAudio,
             ps: [Start, new("end", "End time", ParamKind.Time, "", Optional: true, Hint: "blank = to the end")]));
+
+        // ── Documents (LibreOffice) ──────────────────────────────────────────────
+        bool AnyOffice(InputItem i) => IsDoc(i, "word") || IsDoc(i, "sheet") || IsDoc(i, "slides");
+        a.Add(Doc("doc.pdf", "Convert to PDF", null, OfficeTarget.Pdf, i => AnyOffice(i) || IsHtml(i)));
+        a.Add(Doc("doc.docx", "Convert to Word (.docx)", null, OfficeTarget.Docx, i => (IsDoc(i, "word") && i.Ext != ".docx") || IsHtml(i)));
+        a.Add(Doc("doc.odt", "Convert to OpenDocument (.odt)", null, OfficeTarget.Odt, i => IsDoc(i, "word") && i.Ext != ".odt"));
+        a.Add(Doc("doc.rtf", "Convert to RTF", null, OfficeTarget.Rtf, i => IsDoc(i, "word") && i.Ext != ".rtf"));
+        a.Add(Doc("doc.txt", "Convert to plain text", "UTF-8", OfficeTarget.Txt, i => IsDoc(i, "word")));
+        a.Add(Doc("doc.html", "Convert to HTML", null, OfficeTarget.Html, i => IsDoc(i, "word")));
+        a.Add(Doc("doc.xlsx", "Convert to Excel (.xlsx)", null, OfficeTarget.Xlsx, i => (IsDoc(i, "sheet") && i.Ext != ".xlsx") || IsCsv(i)));
+        a.Add(Doc("doc.ods", "Convert to OpenDocument (.ods)", null, OfficeTarget.Ods, i => (IsDoc(i, "sheet") && i.Ext != ".ods") || IsCsv(i)));
+        a.Add(Doc("doc.csv", "Convert to CSV", "First sheet · UTF-8", OfficeTarget.Csv, i => IsDoc(i, "sheet")));
+        a.Add(Doc("doc.pptx", "Convert to PowerPoint (.pptx)", null, OfficeTarget.Pptx, i => IsDoc(i, "slides") && i.Ext != ".pptx"));
+        a.Add(Doc("doc.odp", "Convert to OpenDocument (.odp)", null, OfficeTarget.Odp, i => IsDoc(i, "slides") && i.Ext != ".odp"));
+
+        // ── Text and data ────────────────────────────────────────────────────────
+        a.Add(Text("text.vtt", "Convert to WebVTT (.vtt)", "Subtitles for the web", Handlers.SrtToVtt, i => IsText(i, ".srt")));
+        a.Add(Text("text.srt", "Convert to SubRip (.srt)", "Subtitles for players and editors", Handlers.VttToSrt, i => IsText(i, ".vtt")));
+        a.Add(Text("text.json.pretty", "Format JSON", "Indented, readable", (c, ct) => Handlers.Json(c, ct, minify: false), IsJson));
+        a.Add(Text("text.json.min", "Minify JSON", "One line, smallest", (c, ct) => Handlers.Json(c, ct, minify: true), IsJson));
+        a.Add(Text("text.csv2json", "Convert CSV to JSON", "First row is the header", Handlers.CsvToJson, IsCsv));
+        a.Add(Text("text.json2csv", "Convert JSON to CSV", "Array of objects to rows", Handlers.JsonToCsv, IsJson));
+        a.Add(Text("text.utf8", "Convert to UTF-8", "Without BOM", Handlers.ToUtf8, i => i.Readable && i.Kind == FileKind.Text && i.Size > 0));
+        a.Add(Text("text.lf", "Line endings: LF (Unix)", null, (c, ct) => Handlers.LineEndings(c, ct, "\n", "_lf"), i => i.Readable && i.Kind == FileKind.Text && i.Size > 0));
+        a.Add(Text("text.crlf", "Line endings: CRLF (Windows)", null, (c, ct) => Handlers.LineEndings(c, ct, "\r\n", "_crlf"), i => i.Readable && i.Kind == FileKind.Text && i.Size > 0));
+        bool AnyText(InputItem i) => Usable(i) && i.Kind == FileKind.Text;
+        a.Add(Text("text.lines", "Sort and clean lines…", "Sort, remove duplicates, trim, number…", ToolHandlers.Lines, AnyText,
+            [new("lines", "Operation", ParamKind.Choice, "sort", Choices: TextTools.LineOps, ChoiceLabels:
+                ["Sort A → Z", "Sort Z → A", "Remove duplicate lines", "Reverse order", "Shuffle", "Trim spaces", "Remove empty lines", "Number lines"])]));
+        a.Add(Text("text.case", "Change case…", "UPPER, lower, Title, camelCase, snake_case…", ToolHandlers.Case, AnyText,
+            [new("case", "Case", ParamKind.Choice, "lower", Choices: TextTools.CaseOps, ChoiceLabels:
+                ["UPPER CASE", "lower case", "Title Case", "Sentence case", "camelCase", "PascalCase", "snake_case", "kebab-case"])]));
+        a.Add(Text("text.extract", "Extract…", "Emails, links, IP addresses or numbers to a list", ToolHandlers.Extract, AnyText,
+            [new("extract", "Find", ParamKind.Choice, "emails", Choices: TextTools.ExtractOps, ChoiceLabels:
+                ["Email addresses", "Links (URLs)", "IP addresses", "Numbers"])]));
+        a.Add(Text("text.striphtml", "Strip HTML tags", "Plain text", ToolHandlers.StripHtml, IsHtml));
+        a.Add(Text("text.stats", "Count words and lines", "Copied to the clipboard", ToolHandlers.Stats, AnyText));
 
         // ── Archive / Text ───────────────────────────────────────────────────────
         a.Add(new DropAction
         {
             Id = "archive.extract", Title = "Extract here", Detail = "Into a new folder", Section = Sections.Archive,
             Accepts = i => Usable(i) && i.Format == "zip", Run = Handlers.ExtractZip,
+        });
+        a.Add(new DropAction
+        {
+            Id = "archive.extracttar", Title = "Extract here", Detail = "Into a new folder", Section = Sections.Archive,
+            Accepts = i => Usable(i) && i.Format is "tar" or "gzip", Run = ToolHandlers.ExtractTar,
+        });
+        a.Add(new DropAction
+        {
+            Id = "archive.list", Title = "Copy list of contents", Section = Sections.Archive,
+            Accepts = i => Usable(i) && i.Format == "zip", Run = ToolHandlers.ListZip,
         });
         a.Add(new DropAction
         {
@@ -155,15 +235,66 @@ public static class ActionRegistry
         });
         a.Add(new DropAction
         {
+            Id = "file.checksum", Title = "Checksum…", Detail = "MD5, SHA-1, SHA-512 or CRC-32, copied", Section = Sections.File,
+            Mode = ActionMode.Batch, Accepts = i => i.Readable, Run = ToolHandlers.Checksum,
+            Params = [new("algo", "Algorithm", ParamKind.Choice, "md5", Choices: FileTools.HashAlgorithms,
+                ChoiceLabels: ["SHA-256", "SHA-1", "MD5", "SHA-512", "CRC-32"])],
+        });
+        a.Add(new DropAction
+        {
+            Id = "file.manifest", Title = "Save checksum file (.sha256)", Detail = "To verify the files later", Section = Sections.File,
+            Mode = ActionMode.Batch, Accepts = i => i.Readable, Run = ToolHandlers.Manifest,
+        });
+        a.Add(new DropAction
+        {
             Id = "file.zip", Title = "Compress to .zip", Section = Sections.File,
             Mode = ActionMode.Batch, Accepts = i => i.Readable, Run = Handlers.Zip,
             TitleForCount = n => n == 1 ? "Compress to .zip" : $"Compress {n} files to one .zip",
         });
         a.Add(new DropAction
         {
+            Id = "file.targz", Title = "Compress to .tar.gz", Section = Sections.File,
+            Mode = ActionMode.Batch, Accepts = i => i.Readable, Run = ToolHandlers.TarGz,
+        });
+        a.Add(new DropAction
+        {
+            Id = "file.report", Title = "Size report", Detail = "By type, largest files, folders", Section = Sections.File,
+            Mode = ActionMode.Batch, Accepts = i => i.Readable, Run = ToolHandlers.Report,
+        });
+        a.Add(new DropAction
+        {
+            Id = "file.dupes", Title = "Find duplicate files", Detail = "Lists identical files; deletes nothing", Section = Sections.File,
+            Mode = ActionMode.Batch, Accepts = i => i.Readable, Run = ToolHandlers.Duplicates,
+        });
+        a.Add(new DropAction
+        {
+            Id = "file.encode", Title = "Encode or decode…", Detail = "Base64, hex, URL", Section = Sections.File,
+            Accepts = Usable, Run = ToolHandlers.Codec,
+            Params = [new("codec", "Conversion", ParamKind.Choice, "base64", Choices: TextTools.CodecOps,
+                ChoiceLabels: ["Encode Base64", "Decode Base64", "Encode hex", "Decode hex", "Encode URL (%20)", "Decode URL"])],
+        });
+        a.Add(new DropAction
+        {
+            Id = "file.peinfo", Title = "Program details", Detail = "Version, architecture, signature; copied", Section = Sections.File,
+            Accepts = i => Usable(i) && i.Ext is ".exe" or ".dll" or ".sys" or ".ocx" or ".scr" or ".cpl", Run = ToolHandlers.PeInfo,
+        });
+        a.Add(new DropAction
+        {
             Id = "file.copypath", Title = "Copy path", Section = Sections.File,
             Instant = items => ShellOps.CopyText(string.Join(Environment.NewLine, items.Select(i => i.Path))),
             TitleForCount = n => n == 1 ? "Copy path" : $"Copy {n} paths",
+        });
+        a.Add(new DropAction
+        {
+            Id = "file.copyquoted", Title = "Copy as quoted path", Detail = "For command lines", Section = Sections.File,
+            Instant = items => ShellOps.CopyText(string.Join(" ", items.Select(i => "\"" + i.Path + "\""))),
+            TitleForCount = n => n == 1 ? "Copy as quoted path" : $"Copy {n} quoted paths",
+        });
+        a.Add(new DropAction
+        {
+            Id = "file.copyname", Title = "Copy name", Section = Sections.File,
+            Instant = items => ShellOps.CopyText(string.Join(Environment.NewLine, items.Select(i => i.Name))),
+            TitleForCount = n => n == 1 ? "Copy name" : $"Copy {n} names",
         });
         a.Add(new DropAction
         {
@@ -189,6 +320,18 @@ public static class ActionRegistry
         Id = id, Title = title, Detail = detail, DetailArgs = detailArgs, Section = Sections.Image, Run = run,
         Accepts = i => IsStill(i) && (extra?.Invoke(i) ?? true),
         NeedsFfmpeg = ffmpeg ?? NotGdi, Params = ps ?? [],
+    };
+
+    static DropAction Doc(string id, string title, string? detail, OfficeTarget target, Func<InputItem, bool> accepts) => new()
+    {
+        Id = id, Title = title, Detail = detail, Section = Sections.Document,
+        Accepts = accepts, NeedsOffice = true, Run = (c, ct) => Handlers.OfficeConvert(c, ct, target),
+    };
+
+    static DropAction Text(string id, string title, string? detail, Func<JobContext, CancellationToken, Task> run,
+        Func<InputItem, bool> accepts, IReadOnlyList<ParamDef>? ps = null) => new()
+    {
+        Id = id, Title = title, Detail = detail, Section = Sections.Text, Run = run, Accepts = accepts, Params = ps ?? [],
     };
 
     static DropAction Audio(string id, string title, string? detail, Func<JobContext, CancellationToken, Task> run,

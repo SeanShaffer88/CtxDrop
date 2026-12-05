@@ -38,17 +38,19 @@ public static class ImageOps
         }
     }
 
-    public static async Task<Bitmap> LoadAsync(JobContext c, CancellationToken ct)
+    public static Task<Bitmap> LoadAsync(JobContext c, CancellationToken ct) => LoadAsync(c, c.Item, ct);
+
+    public static async Task<Bitmap> LoadAsync(JobContext c, InputItem item, CancellationToken ct)
     {
-        if (c.Item.GdiDecodable)
+        if (item.GdiDecodable)
         {
-            try { return LoadGdi(c.Item.Path); }
+            try { return LoadGdi(item.Path); }
             catch (ToolException) when (c.Tools.Ffmpeg != null) { /* e.g. CMYK JPEG: let FFmpeg try */ }
         }
         var tmp = TempFile(".png");
         try
         {
-            await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.DecodeImage(c.Item.Path, tmp), null, ct).ConfigureAwait(false);
+            await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.DecodeImage(item.Path, tmp), null, ct).ConfigureAwait(false);
             return LoadGdi(tmp);
         }
         finally { TryDelete(tmp); }
@@ -180,7 +182,7 @@ public static class ImageOps
         }
     }
 
-    static ImageCodecInfo Codec(string mime) =>
+    internal static ImageCodecInfo Codec(string mime) =>
         ImageCodecInfo.GetImageEncoders().First(e => e.MimeType == mime);
 
     public static string TempFile(string ext)

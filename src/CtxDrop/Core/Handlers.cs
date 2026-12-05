@@ -81,7 +81,7 @@ internal static class Handlers
 
     // ── Audio ────────────────────────────────────────────────────────────────────
 
-    static string SameAudioExt(InputItem i) => FfArgs.AudioExts.Contains(i.Ext) ? i.Ext : ".m4a";
+    internal static string SameAudioExt(InputItem i) => FfArgs.AudioExts.Contains(i.Ext) ? i.Ext : ".m4a";
 
     public static Task ConvertAudio(JobContext c, CancellationToken ct, string ext)
     {
@@ -190,6 +190,104 @@ internal static class Handlers
         return Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.GifToMp4(c.Item.Path, o.TempPath), c.Progress, ct);
     }
 
+    /// <summary>Every image becomes a page, in drop order; saved beside the first image.</summary>
+    public static async Task ImagesToPdf(JobContext c, CancellationToken ct)
+    {
+        var pages = new List<PdfWriter.Page>();
+        for (int i = 0; i < c.Items.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            using var bmp = await ImageOps.LoadAsync(c, c.Items[i], ct).ConfigureAwait(false);
+            using var flat = ImageOps.Flatten(bmp, Color.White);
+            using var ms = new MemoryStream();
+            using (var ep = new System.Drawing.Imaging.EncoderParameters(1))
+            {
+                ep.Param[0] = new System.Drawing.Imaging.EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)Math.Clamp(c.Settings.JpegQuality, 1, 100));
+                flat.Save(ms, ImageOps.Codec("image/jpeg"), ep);
+            }
+            pages.Add(new PdfWriter.Page(ms.ToArray(), flat.Width, flat.Height, bmp.HorizontalResolution, bmp.VerticalResolution));
+            c.Progress.Report(0.9 * (i + 1) / c.Items.Count);
+        }
+        var o = c.Items.Count == 1 ? c.NewOutput(".pdf", "_images") : c.NewOutputIn(c.Item.Dir, c.Item.Stem + "_combined", ".pdf");
+        await using (var fs = new FileStream(o.TempPath, FileMode.CreateNew, FileAccess.Write))
+            PdfWriter.Write(fs, pages);
+        if (c.Items.Count > 1) c.Message = $"{Fmt.Plural(c.Items.Count, "page")} → {Fmt.Bytes(new FileInfo(o.TempPath).Length)}";
+    }
+
+    // ── Documents ────────────────────────────────────────────────────────────────
+
+    public static Task OfficeConvert(JobContext c, CancellationToken ct, OfficeTarget target)
+    {
+        var o = c.NewOutput(target.Ext, "_converted");
+        return Office.ConvertAsync(c.OfficeExe, c.Item.Path, target, o.TempPath, c.Progress, ct);
+    }
+
+    // ── Text and data ────────────────────────────────────────────────────────────
+
+    static readonly UTF8Encoding Utf8NoBom = new(false);
+
+    static async Task<string> ReadText(JobContext c, CancellationToken ct) =>
+        TextOps.Decode(await File.ReadAllBytesAsync(c.Item.Path, ct).ConfigureAwait(false)).Text;
+
+    static Task WriteText(OutputTarget o, string text, CancellationToken ct) => File.WriteAllTextAsync(o.TempPath, text, Utf8NoBom, ct);
+
+    public static async Task SrtToVtt(JobContext c, CancellationToken ct)
+    {
+        var vtt = Subtitles.SrtToVtt(await ReadText(c, ct).ConfigureAwait(false));
+        await WriteText(c.NewOutput(".vtt", "_converted"), vtt, ct).ConfigureAwait(false);
+    }
+
+    public static async Task VttToSrt(JobContext c, CancellationToken ct)
+    {
+        var srt = Subtitles.VttToSrt(await ReadText(c, ct).ConfigureAwait(false));
+        await WriteText(c.NewOutput(".srt", "_converted"), srt, ct).ConfigureAwait(false);
+    }
+
+    public static async Task Json(JobContext c, CancellationToken ct, bool minify)
+    {
+        var text = await ReadText(c, ct).ConfigureAwait(false);
+        var result = minify ? DataOps.Minify(text) : DataOps.Pretty(text);
+        await WriteText(c.NewSuffixed(minify ? ".min" : "_pretty", c.Item.Ext), result, ct).ConfigureAwait(false);
+    }
+
+    public static async Task CsvToJson(JobContext c, CancellationToken ct)
+    {
+        var json = DataOps.CsvToJson(await ReadText(c, ct).ConfigureAwait(false));
+        await WriteText(c.NewOutput(".json", "_converted"), json, ct).ConfigureAwait(false);
+    }
+
+    public static async Task JsonToCsv(JobContext c, CancellationToken ct)
+    {
+        var csv = DataOps.JsonToCsv(await ReadText(c, ct).ConfigureAwait(false));
+        await WriteText(c.NewOutput(".csv", "_converted"), csv, ct).ConfigureAwait(false);
+    }
+
+    public static async Task ToUtf8(JobContext c, CancellationToken ct)
+    {
+        var (text, enc) = TextOps.Decode(await File.ReadAllBytesAsync(c.Item.Path, ct).ConfigureAwait(false));
+        if (enc == "UTF-8") { c.Skip("Already UTF-8"); return; }
+        await WriteText(c.NewSuffixed("_utf8", c.Item.Ext), text, ct).ConfigureAwait(false);
+        c.Message = $"Was {enc}";
+    }
+
+    public static async Task LineEndings(JobContext c, CancellationToken ct, string newline, string suffix)
+    {
+        var bytes = await File.ReadAllBytesAsync(c.Item.Path, ct).ConfigureAwait(false);
+        var (text, enc) = TextOps.Decode(bytes);
+        var want = newline == "\n" ? "LF" : "CRLF";
+        if (TextOps.Describe(text) is var now && (now == want || now == "none")) { c.Skip($"Already {want}"); return; }
+        // Keep the original encoding when it's Unicode; legacy code pages become UTF-8.
+        Encoding outEnc = enc switch
+        {
+            "UTF-8 with BOM" => new UTF8Encoding(true),
+            "UTF-16 LE" => new UnicodeEncoding(false, true),
+            "UTF-16 BE" => new UnicodeEncoding(true, true),
+            _ => Utf8NoBom,
+        };
+        var o = c.NewSuffixed(suffix, c.Item.Ext);
+        await File.WriteAllTextAsync(o.TempPath, TextOps.LineEndings(text, newline), outEnc, ct).ConfigureAwait(false);
+    }
+
     // ── Files ────────────────────────────────────────────────────────────────────
 
     public static async Task Hash(JobContext c, CancellationToken ct)
@@ -225,19 +323,20 @@ internal static class Handlers
         ".ogg", ".opus", ".flac", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".avif", ".docx", ".xlsx", ".pptx",
     };
 
+    /// <summary>Name for one output covering a batch: the file's stem, the dropped folder's name, or the parent folder's.</summary>
+    public static string BatchStem(JobContext c)
+    {
+        var first = c.Item;
+        if (c.Items.Count == 1) return first.Stem;
+        var tops = c.Items.Select(i => i.RelativePath.Split(Path.DirectorySeparatorChar)[0]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        bool oneFolder = tops.Count == 1 && c.Items.All(i => i.RelativePath.Contains(Path.DirectorySeparatorChar));
+        return oneFolder ? tops[0] : (Path.GetFileName(first.BaseDir.TrimEnd(Path.DirectorySeparatorChar)) is { Length: > 0 } d ? d : "Archive");
+    }
+
     public static async Task Zip(JobContext c, CancellationToken ct)
     {
         var first = c.Item;
-        string stem;
-        if (c.Items.Count == 1) stem = first.Stem;
-        else
-        {
-            var tops = c.Items.Select(i => i.RelativePath.Split(Path.DirectorySeparatorChar)[0]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            bool oneFolder = tops.Count == 1 && c.Items.All(i => i.RelativePath.Contains(Path.DirectorySeparatorChar));
-            stem = oneFolder ? tops[0] : (Path.GetFileName(first.BaseDir.TrimEnd(Path.DirectorySeparatorChar)) is { Length: > 0 } d ? d : "Archive");
-        }
-
-        var o = c.NewOutputIn(first.BaseDir, stem, ".zip");
+        var o = c.NewOutputIn(first.BaseDir, BatchStem(c), ".zip");
         long total = Math.Max(1, c.Items.Sum(i => i.Size)), done = 0;
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         await using (var fs = new FileStream(o.TempPath, FileMode.CreateNew, FileAccess.Write))

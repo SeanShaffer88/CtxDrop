@@ -57,9 +57,10 @@ internal sealed class ParamDialog : Form
                     input = num;
                     break;
                 case ParamKind.Choice:
-                    var combo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160, BackColor = Theme.Surface, ForeColor = Theme.Text };
-                    combo.Items.AddRange(p.Choices ?? []);
-                    combo.SelectedItem = value;
+                    var combo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, BackColor = Theme.Surface, ForeColor = Theme.Text };
+                    var choices = (p.Choices ?? []).Select(v => new Choice(v, Loc.ChoiceLabel(p, v))).ToArray();
+                    combo.Items.AddRange(choices);
+                    combo.SelectedItem = choices.FirstOrDefault(ch => ch.Value == value);
                     input = combo;
                     break;
                 default:
@@ -107,7 +108,7 @@ internal sealed class ParamDialog : Form
             {
                 CheckBox cb => cb.Checked ? "true" : "false",
                 NumericUpDown n => n.Value.ToString(CultureInfo.InvariantCulture),
-                ComboBox cb => cb.SelectedItem?.ToString() ?? p.Default,
+                ComboBox cb => (cb.SelectedItem as Choice)?.Value ?? p.Default,
                 _ => c.Text.Trim(),
             };
             if (p.Kind == ParamKind.Time)
@@ -120,6 +121,11 @@ internal sealed class ParamDialog : Form
         Values = values;
         DialogResult = DialogResult.OK;
         Close();
+    }
+
+    sealed record Choice(string Value, string Label)
+    {
+        public override string ToString() => Label;
     }
 
     void Fail(string message)

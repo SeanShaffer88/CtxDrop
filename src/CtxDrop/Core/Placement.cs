@@ -42,6 +42,20 @@ public static class Placement
         return Clamp(new Point(x, anchor.Top), size, area, gap);
     }
 
+    /// <summary>
+    /// Snaps a window to the work area's edges (and so its corners) when it is within
+    /// <paramref name="distance"/> pixels of one; otherwise returns the point unchanged.
+    /// </summary>
+    public static Point Snap(Point p, Size size, Rectangle area, int distance, int margin)
+    {
+        int x = p.X, y = p.Y;
+        if (Math.Abs(x - area.Left) <= distance) x = area.Left + margin;
+        else if (Math.Abs(area.Right - (x + size.Width)) <= distance) x = area.Right - size.Width - margin;
+        if (Math.Abs(y - area.Top) <= distance) y = area.Top + margin;
+        else if (Math.Abs(area.Bottom - (y + size.Height)) <= distance) y = area.Bottom - size.Height - margin;
+        return new Point(x, y);
+    }
+
     /// <summary>Whether a press-and-move counts as a drag (rather than a click) given the system drag threshold.</summary>
     public static bool ExceedsThreshold(Point start, Point now, Size threshold) =>
         Math.Abs(now.X - start.X) > threshold.Width / 2 || Math.Abs(now.Y - start.Y) > threshold.Height / 2;

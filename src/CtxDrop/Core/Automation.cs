@@ -17,7 +17,7 @@ public sealed class AutomationException(string code, string message, int exitCod
 /// </summary>
 public static class Automation
 {
-    public const int ExitOk = 0, ExitFailed = 1, ExitUsage = 2, ExitNeedsFfmpeg = 3;
+    public const int ExitOk = 0, ExitFailed = 1, ExitUsage = 2, ExitNeedsFfmpeg = 3, ExitNeedsOffice = 4;
 
     public static readonly JsonSerializerOptions Json = new() { WriteIndented = false, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -51,6 +51,23 @@ public static class Automation
                 ["url"] = FfmpegInstaller.Pinned.Url,
                 ["sha256"] = FfmpegInstaller.Pinned.Sha256,
                 ["size"] = FfmpegInstaller.Pinned.Size,
+            },
+        };
+    }
+
+    public static JsonObject OfficeStatus(Settings s)
+    {
+        var path = OfficeLocator.Find(s);
+        return new JsonObject
+        {
+            ["found"] = path != null,
+            ["path"] = path,
+            ["needed_for"] = "document conversions (Word, Excel, PowerPoint, OpenDocument, RTF, HTML to PDF and between formats)",
+            ["install"] = new JsonObject
+            {
+                ["winget"] = $"winget install {OfficeLocator.WingetId}",
+                ["url"] = OfficeLocator.DownloadUrl,
+                ["note"] = "LibreOffice is free (~350 MB). CtxDrop never downloads it itself; ask the user to install it.",
             },
         };
     }
@@ -106,6 +123,7 @@ public static class Automation
             arr.Add(o);
         }
         result["ffmpeg_found"] = FfmpegLocator.Find(s) != null;
+        result["libreoffice_found"] = OfficeLocator.Find(s) != null;
         result["actions"] = arr;
         return result;
     }
@@ -141,6 +159,7 @@ public static class Automation
             ["detail"] = a.DetailText,
             ["batch"] = a.Mode == ActionMode.Batch,
             ["needs_ffmpeg"] = NeedsFfmpegSummary(a),
+            ["needs_libreoffice"] = a.NeedsOffice,
             ["params"] = ps,
         };
     }
@@ -154,7 +173,7 @@ public static class Automation
         [
             Probe(FileKind.Video, "mp4"), Probe(FileKind.Audio, "mp3"), Probe(FileKind.Image, "png"),
             Probe(FileKind.Image, "heic"), Probe(FileKind.Image, "gif", animated: true),
-            Probe(FileKind.Archive, "zip"), Probe(FileKind.Text, "text"), Probe(FileKind.Other, ""),
+            Probe(FileKind.Archive, "zip"), Probe(FileKind.Text, "text"), Probe(FileKind.Document, "word"), Probe(FileKind.Other, ""),
         ];
         var accepted = probes.Where(a.Accepts).ToList();
         if (accepted.Count == 0) return "no";
@@ -198,10 +217,12 @@ public static class Automation
                     : $"'{action.Id}' doesn't apply to: {kinds}. List what does with: CtxDrop.exe actions --json <files>");
         }
 
-        var tools = new Tools(FfmpegLocator.Find(s));
+        var tools = new Tools(FfmpegLocator.Find(s), action.NeedsOffice ? OfficeLocator.Find(s) : null);
         if (tools.Ffmpeg is null && accepted.Any(action.NeedsFfmpeg))
             throw new AutomationException("ffmpeg_missing",
                 $"'{action.Id}' needs FFmpeg, which isn't installed. Install it with: CtxDrop.exe ffmpeg install", ExitNeedsFfmpeg);
+        if (action.NeedsOffice && tools.Office is null)
+            throw new AutomationException("libreoffice_missing", string.Format(CultureInfo.InvariantCulture, "'{0}' needs LibreOffice, which isn't installed. Install it (free) with: winget install TheDocumentFoundation.LibreOffice, or from https://www.libreoffice.org, then try again.", action.Id), ExitNeedsOffice);
 
         var groups = action.Mode == ActionMode.Batch ? [accepted] : accepted.Select(i => new List<InputItem> { i }).ToList();
         var runner = new JobRunner(s.MaxParallelJobs);

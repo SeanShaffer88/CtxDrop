@@ -1,0 +1,32 @@
+{
+  "manifest_version": "0.3",
+  "name": "ctxdrop",
+  "display_name": "CtxDrop",
+  "version": "0.0.0",
+  "description": "Quick file conversions on Windows: video to GIF/MP4, audio, images, documents to PDF, subtitles, JSON/CSV, hashes, zip.",
+  "long_description": "CtxDrop runs file conversions on the user's Windows PC and writes the results beside the inputs, never overwriting anything. Video and audio work needs FFmpeg (CtxDrop can download it when the user agrees); document conversions need LibreOffice. See https://github.com/SeanShaffer88/CtxDrop/blob/main/docs/AI.md.",
+  "author": { "name": "Sean Shaffer", "url": "https://github.com/SeanShaffer88" },
+  "homepage": "https://github.com/SeanShaffer88/CtxDrop",
+  "documentation": "https://github.com/SeanShaffer88/CtxDrop/blob/main/docs/AI.md",
+  "support": "https://github.com/SeanShaffer88/CtxDrop/issues",
+  "license": "MIT",
+  "keywords": ["files", "convert", "ffmpeg", "gif", "pdf", "images", "windows"],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/CtxDrop.exe",
+    "mcp_config": {
+      "command": "${__dirname}/server/CtxDrop.exe",
+      "args": ["mcp"],
+      "env": {}
+    }
+  },
+  "tools": [
+    { "name": "ctxdrop_list_actions", "description": "List the actions that apply to given files" },
+    { "name": "ctxdrop_detect_files", "description": "Detect file kinds from their content" },
+    { "name": "ctxdrop_run_action", "description": "Run an action and return the output paths" },
+    { "name": "ctxdrop_ffmpeg_status", "description": "Whether FFmpeg is available" },
+    { "name": "ctxdrop_libreoffice_status", "description": "Whether LibreOffice is available" },
+    { "name": "ctxdrop_install_ffmpeg", "description": "Download the pinned FFmpeg build (ask the user first)" }
+  ],
+  "compatibility": { "platforms": ["win32"] }
+}

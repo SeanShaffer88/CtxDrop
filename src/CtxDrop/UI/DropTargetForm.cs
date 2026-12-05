@@ -17,6 +17,8 @@ internal sealed class DropTargetForm : Form
     readonly ToolStripMenuItem _lockItem;
     readonly ToolStripMenuItem _ffmpegItem;
     readonly ToolStripMenuItem _chooseItem, _sendToItem, _desktopItem, _settingsItem, _languageItem, _aiItem, _exitItem;
+    readonly ToolStripMenuItem _pasteItem, _themeItem, _windowItem, _topItem, _snapItem, _opacityItem;
+    bool _snap = true;
     readonly ToolTip _tip = new() { InitialDelay = 600 };
     readonly bool _elevated = IsElevated();
 
@@ -35,7 +37,6 @@ internal sealed class DropTargetForm : Form
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None;
         ShowInTaskbar = false;
-        TopMost = true;
         AllowDrop = true;
         BackColor = Theme.Bg;
         DoubleBuffered = true;
@@ -51,14 +52,30 @@ internal sealed class DropTargetForm : Form
         _exitItem = new ToolStripMenuItem("", null, (_, _) => _host.ExitApp());
         _aiItem = new ToolStripMenuItem("");
         _aiItem.DropDown.Renderer = new ThemedMenuRenderer();
+        _pasteItem = new ToolStripMenuItem("", null, (_, _) => PasteFromClipboard()) { ShortcutKeyDisplayString = "Ctrl+V" };
+        _themeItem = new ToolStripMenuItem("");
+        _themeItem.DropDown.Renderer = new ThemedMenuRenderer();
+        _topItem = new ToolStripMenuItem("", null, (_, _) => SetTopMost(!TopMost));
+        _snapItem = new ToolStripMenuItem("", null, (_, _) => SetSnap(!_snap));
+        _opacityItem = new ToolStripMenuItem("");
+        _opacityItem.DropDown.Renderer = new ThemedMenuRenderer();
+        foreach (var pct in new[] { 100, 85, 70, 50, 35 })
+            _opacityItem.DropDownItems.Add(new ToolStripMenuItem($"{pct} %", null, (_, _) => SetOpacity(pct)) { Tag = pct });
+        _windowItem = new ToolStripMenuItem("");
+        _windowItem.DropDown.Renderer = new ThemedMenuRenderer();
+        _windowItem.DropDownItems.AddRange([_topItem, _snapItem, _opacityItem]);
         _menu.Items.AddRange([
             _lockItem,
             new ToolStripSeparator(),
             _chooseItem,
+            _pasteItem,
+            new ToolStripSeparator(),
             _sendToItem,
             _desktopItem,
             _settingsItem,
             _languageItem,
+            _themeItem,
+            _windowItem,
             _aiItem,
             _ffmpegItem,
             new ToolStripSeparator(),
@@ -72,6 +89,10 @@ internal sealed class DropTargetForm : Form
         _languageItem.DropDown.Renderer = _menu.Renderer;
         RefreshLanguages(settings.Language);
         _locked = settings.DropTarget.Locked;
+        _snap = settings.DropTarget.SnapToEdges;
+        TopMost = settings.DropTarget.AlwaysOnTop;
+        Opacity = settings.DropTarget.Opacity / 100.0;
+        KeyPreview = true;
         RestorePosition(settings.DropTarget);
         UpdateTooltip();
     }
@@ -151,6 +172,17 @@ internal sealed class DropTargetForm : Form
         _languageItem.Text = Loc.T("target.language", "Language");
         _exitItem.Text = Loc.T("target.exit", "Exit");
         RefreshAiItems();
+        _pasteItem.Text = Loc.T("target.paste", "Paste from clipboard");
+        _pasteItem.Enabled = ClipboardHasContent();
+        _windowItem.Text = Loc.T("target.window", "Window");
+        _topItem.Text = Loc.T("target.onTop", "Always on top");
+        _topItem.Checked = TopMost;
+        _snapItem.Text = Loc.T("target.snap", "Snap to screen edges");
+        _snapItem.Checked = _snap;
+        _opacityItem.Text = Loc.T("target.opacity", "Opacity");
+        int current = (int)Math.Round(Opacity * 100);
+        foreach (ToolStripMenuItem o in _opacityItem.DropDownItems) o.Checked = (int)o.Tag! == current;
+        RefreshThemes();
         var (settings, _) = SettingsStore.Load();
         RefreshLanguages(settings.Language);
         var ff = FfmpegLocator.Find(settings);
@@ -178,7 +210,11 @@ internal sealed class DropTargetForm : Form
         if (!_pressed || _locked) return;
         var now = Cursor.Position;
         if (!_moving && Placement.ExceedsThreshold(_pressScreen, now, SystemInformation.DragSize)) _moving = true;
-        if (_moving) Location = new Point(now.X - _pressOffset.X, now.Y - _pressOffset.Y);
+        if (!_moving) return;
+        var to = new Point(now.X - _pressOffset.X, now.Y - _pressOffset.Y);
+        if (_snap && !ModifierKeys.HasFlag(Keys.Shift)) // hold Shift to place freely
+            to = Placement.Snap(to, Size, Screen.FromPoint(now).WorkingArea, S(16), S(8));
+        Location = to;
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
@@ -216,6 +252,12 @@ internal sealed class DropTargetForm : Form
         base.OnMouseLeave(e);
         _hover = false;
         Invalidate();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.KeyData == (Keys.Control | Keys.V)) { e.Handled = true; PasteFromClipboard(); }
     }
 
     // ── File drops (OLE drag-and-drop; moving the window never triggers these) ──
@@ -329,6 +371,98 @@ internal sealed class DropTargetForm : Form
         Loc.Apply(code);
         UpdateTooltip();
         Invalidate();
+    }
+
+    void RefreshThemes()
+    {
+        _themeItem.Text = Loc.T("target.theme", "Theme");
+        _themeItem.DropDownItems.Clear();
+        foreach (var (id, english) in Theme.Names)
+        {
+            var themeId = id;
+            _themeItem.DropDownItems.Add(new ToolStripMenuItem(Loc.T("theme." + id, english), null, (_, _) => SetTheme(themeId))
+            {
+                Checked = Theme.Current == id,
+            });
+            if (id == "system") _themeItem.DropDownItems.Add(new ToolStripSeparator());
+        }
+    }
+
+    void SetTheme(string id)
+    {
+        SettingsStore.Update(s => s.Theme = id);
+        Theme.Apply(id);
+        BackColor = Theme.Bg;
+        if (IsHandleCreated) Native.ApplyChrome(Handle, Theme.Dark, rounded: true, border: Theme.Border);
+        Invalidate();
+    }
+
+    void SetTopMost(bool on)
+    {
+        TopMost = on;
+        SettingsStore.Update(s => s.DropTarget.AlwaysOnTop = on);
+    }
+
+    void SetSnap(bool on)
+    {
+        _snap = on;
+        SettingsStore.Update(s => s.DropTarget.SnapToEdges = on);
+    }
+
+    void SetOpacity(int pct)
+    {
+        Opacity = pct / 100.0;
+        SettingsStore.Update(s => s.DropTarget.Opacity = pct);
+    }
+
+    static bool ClipboardHasContent()
+    {
+        try { return Clipboard.ContainsFileDropList() || Clipboard.ContainsImage() || Clipboard.ContainsText(); }
+        catch (System.Runtime.InteropServices.ExternalException) { return false; }
+    }
+
+    /// <summary>
+    /// Opens the action menu for what's on the clipboard: copied files as they are; a copied image or
+    /// text is saved first (as "Clipboard …" .png/.txt in Downloads) so results land somewhere findable.
+    /// </summary>
+    void PasteFromClipboard()
+    {
+        try
+        {
+            if (Clipboard.ContainsFileDropList())
+            {
+                var files = Clipboard.GetFileDropList().Cast<string>().Where(p => File.Exists(p) || Directory.Exists(p)).ToArray();
+                if (files.Length > 0) _host.OpenMenu(files, Bounds);
+                return;
+            }
+            string? saved = null;
+            if (Clipboard.ContainsImage() && Clipboard.GetImage() is { } img)
+            {
+                using (img) { saved = ClipboardFile(".png"); img.Save(saved, System.Drawing.Imaging.ImageFormat.Png); }
+            }
+            else if (Clipboard.ContainsText() && Clipboard.GetText() is { Length: > 0 } text)
+            {
+                saved = ClipboardFile(".txt");
+                File.WriteAllText(saved, text, new System.Text.UTF8Encoding(false));
+            }
+            if (saved != null) _host.OpenMenu([saved], Bounds);
+            else _tip.Show(Loc.T("target.pasteEmpty", "Nothing on the clipboard to use"), this, 0, -S(28), 1800);
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Paste from clipboard", ex);
+            _tip.Show(Loc.F("target.pasteFailed", "Couldn't paste: {0}", ex.Message), this, 0, -S(28), 2500);
+        }
+    }
+
+    static string ClipboardFile(string ext)
+    {
+        var downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        var dir = Directory.Exists(downloads) ? downloads : Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        var stem = "Clipboard " + DateTime.Now.ToString("yyyy-MM-dd HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        var path = Path.Combine(dir, stem + ext);
+        for (int i = 2; File.Exists(path); i++) path = Path.Combine(dir, $"{stem} ({i}){ext}");
+        return path;
     }
 
     void SetUpFfmpeg()

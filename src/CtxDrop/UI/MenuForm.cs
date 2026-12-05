@@ -13,7 +13,7 @@ internal sealed class MenuForm : Form
         public string? Header, Info;
         public DropAction? Action;
         public int Count, Shortcut;
-        public bool FfmpegMissing, Warn;
+        public bool FfmpegMissing, OfficeMissing, Warn, Hidden;
         public string Title = "";
         public bool Selectable => Action != null;
     }
@@ -41,7 +41,23 @@ internal sealed class MenuForm : Form
     List<DropAction> _actions = [];
     readonly List<JobRow> _jobs = [];
     Phase _phase = Phase.Loading;
-    bool _activatedOnce, _modal, _closeWhenStopped;
+
+    /// <summary>The only way the phase changes: Loading → Menu | Done, Menu → Running, Running → Done.
+    /// Anything else (a late callback, a double click) is refused and logged, never applied.</summary>
+    bool TryEnter(Phase next)
+    {
+        bool ok = (_phase, next) switch
+        {
+            (Phase.Loading, Phase.Menu or Phase.Done) => true,
+            (Phase.Menu, Phase.Running) => true,
+            (Phase.Running, Phase.Done) => true,
+            _ => false,
+        };
+        if (ok) _phase = next;
+        else Log.Error($"Menu: refused phase change {_phase} → {next}");
+        return ok;
+    }
+    bool _activatedOnce, _modal, _closeWhenStopped, _showHidden;
     CancellationTokenSource? _cts;
     int _lastSel = -1, _fontDpi;
 
@@ -113,6 +129,7 @@ internal sealed class MenuForm : Form
         _list.DrawItem += DrawItem;
         _list.MouseMove += ListMouseMove;
         _list.MouseClick += ListMouseClick;
+        _list.MouseUp += ListMouseUp;
         _list.SelectedIndexChanged += (_, _) => KeepSelectionOnActions();
 
         DragEnter += (_, e) => e.Effect = e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
@@ -174,7 +191,7 @@ internal sealed class MenuForm : Form
             var (settings, warning, tools, ingest) = await Task.Run(() =>
             {
                 var (s, w) = SettingsStore.Load();
-                var t = new Tools(FfmpegLocator.Find(s));
+                var t = new Tools(FfmpegLocator.Find(s), OfficeLocator.Find(s));
                 var ing = PathIngest.Ingest(raw, s.MaxFolderFiles);
                 Parallel.ForEach(ing.Items, new ParallelOptions { MaxDegreeOfParallelism = 4 }, Detector.Classify);
                 return (s, w, t, ing);
@@ -190,8 +207,7 @@ internal sealed class MenuForm : Form
         catch (Exception ex)
         {
             Log.Error("Inspecting dropped files failed", ex);
-            if (IsDisposed) return;
-            _phase = Phase.Done;
+            if (IsDisposed || !TryEnter(Phase.Done)) return;
             _title.Text = Loc.T("menu.readFailed", "Couldn't read those files");
             _sub.Text = ex.Message;
             SetListItems([]);
@@ -202,7 +218,7 @@ internal sealed class MenuForm : Form
 
     void EnterMenu()
     {
-        _phase = Phase.Menu;
+        if (!TryEnter(Phase.Menu)) return;
         _actions = ActionRegistry.Create(_settings);
         _title.Text = _items.Count == 1 ? _items[0].Name : _items.Count == 0 ? Loc.T("menu.nothing", "Nothing to work with") : Loc.N("count.items", _items.Count, "{0} item", "{0} items");
         _sub.Text = Summary();
@@ -233,6 +249,7 @@ internal sealed class MenuForm : Form
         FileKind.Audio => Loc.N("count.audio", n, "{0} audio file", "{0} audio files"),
         FileKind.Archive => Loc.N("count.archive", n, "{0} archive", "{0} archives"),
         FileKind.Text => Loc.N("count.text", n, "{0} text file", "{0} text files"),
+        FileKind.Document => Loc.N("count.document", n, "{0} document", "{0} documents"),
         _ => Loc.N("count.other", n, "{0} other file", "{0} other files"),
     };
 
@@ -245,17 +262,17 @@ internal sealed class MenuForm : Form
             rows.AddRange(_ingest!.Problems.Take(12).Select(p => new Row { Info = p, Warn = true }));
 
         int shortcut = 1;
-        foreach (var section in Sections.Ordered(_items))
+        var hidden = _settings.HiddenActions.ToHashSet();
+        var usable = _actions
+            .Select(a => (Action: a, Accepted: _items.Where(a.Accepts).ToList()))
+            .Where(x => x.Accepted.Count > 0 && Matches(x.Action, words) && (_showHidden || !hidden.Contains(x.Action.Id)))
+            .ToList();
+        void AddGroup(string header, int count, IEnumerable<(DropAction Action, List<InputItem> Accepted)> acts)
         {
-            var acts = _actions.Where(a => a.Section == section)
-                .Select(a => (Action: a, Accepted: _items.Where(a.Accepts).ToList()))
-                .Where(x => x.Accepted.Count > 0 && Matches(x.Action, words))
-                .ToList();
-            if (acts.Count == 0) continue;
-
-            var kind = Sections.KindOf(section);
-            rows.Add(new Row { Header = Loc.Section(section), Count = kind is { } k ? _items.Count(i => i.Kind == k) : 0 });
-            foreach (var (a, accepted) in acts)
+            var list = acts.ToList();
+            if (list.Count == 0) return;
+            rows.Add(new Row { Header = header, Count = count });
+            foreach (var (a, accepted) in list)
             {
                 rows.Add(new Row
                 {
@@ -264,8 +281,28 @@ internal sealed class MenuForm : Form
                     Title = Loc.ActionTitle(a, accepted.Count),
                     Shortcut = shortcut <= 9 ? shortcut++ : 0,
                     FfmpegMissing = _tools.Ffmpeg is null && accepted.Any(a.NeedsFfmpeg),
+                    OfficeMissing = _tools.Office is null && a.NeedsOffice,
+                    Hidden = hidden.Contains(a.Id),
                 });
             }
+        }
+
+        // Recent (the last action, to repeat it) and pinned actions come first; they aren't repeated below.
+        var top = new HashSet<string>();
+        if (_settings.LastAction is { } lastId && !_settings.PinnedActions.Contains(lastId) && usable.FirstOrDefault(x => x.Action.Id == lastId) is { Action: not null } recent)
+        {
+            AddGroup(Loc.T("menu.recent", "Recent"), 0, [recent]);
+            top.Add(lastId);
+        }
+        var pinned = _settings.PinnedActions.Select(id => usable.FirstOrDefault(x => x.Action.Id == id)).Where(x => x.Action != null).ToList();
+        AddGroup(Loc.T("menu.pinned", "Pinned"), 0, pinned);
+        foreach (var p in pinned) top.Add(p.Action.Id);
+
+        foreach (var section in Sections.Ordered(_items))
+        {
+            var kind = Sections.KindOf(section);
+            AddGroup(Loc.Section(section), kind is { } k ? _items.Count(i => i.Kind == k) : 0,
+                usable.Where(x => x.Action.Section == section && !top.Contains(x.Action.Id)));
         }
         if (_items.Count > 0 && !rows.Any(r => r.Selectable))
             rows.Add(new Row { Info = words.Length > 0 ? Loc.F("menu.noMatch", "No actions match “{0}”", _filter.Text.Trim()) : Loc.T("menu.noActions", "No actions for these files") });
@@ -300,7 +337,15 @@ internal sealed class MenuForm : Form
     {
         var targets = _items.Where(a.Accepts).ToList();
         if (targets.Count == 0) return;
+        if (_tools.Office is null && a.NeedsOffice) { ExplainOffice(); return; }
         if (_tools.Ffmpeg is null && targets.Any(a.NeedsFfmpeg) && !PromptForFfmpeg()) return;
+
+        var actionId = a.Id;
+        if (_settings.LastAction != actionId)
+        {
+            _settings.LastAction = actionId;
+            SettingsStore.Update(s => s.LastAction = actionId);
+        }
 
         var values = a.Params.ToDictionary(p => p.Key, p => p.Default);
         if (_settings.LastParams.TryGetValue(a.Id, out var last))
@@ -332,7 +377,7 @@ internal sealed class MenuForm : Form
 
     async Task RunJobsAsync(DropAction a, List<InputItem> targets, IReadOnlyDictionary<string, string> values)
     {
-        _phase = Phase.Running;
+        if (!TryEnter(Phase.Running)) return;
         TopMost = false;
         var groups = a.Mode == ActionMode.Batch
             ? [targets]
@@ -388,7 +433,7 @@ internal sealed class MenuForm : Form
 
     void EnterDone()
     {
-        _phase = Phase.Done;
+        if (!TryEnter(Phase.Done)) return;
         _bar.Visible = false;
         int ok = _jobs.Count(j => j.Status == JobStatus.Done);
         int skipped = _jobs.Count(j => j.Status == JobStatus.Skipped);
@@ -477,9 +522,28 @@ internal sealed class MenuForm : Form
         if (path is null) return false;
 
         if (!string.Equals(path, FfmpegInstaller.ExePath(), StringComparison.OrdinalIgnoreCase)) _settings.FfmpegPath = path;
-        _tools = new Tools(path);
+        _tools = _tools with { Ffmpeg = path };
         RebuildRows();
         return true;
+    }
+
+    /// <summary>LibreOffice is too big to fetch for the user: say what it's for and where to get it.</summary>
+    void ExplainOffice()
+    {
+        var open = new TaskDialogButton(Loc.T("office.open", "Open download page"));
+        var copy = new TaskDialogButton(Loc.T("office.copy", "Copy winget command"));
+        var page = new TaskDialogPage
+        {
+            Caption = "CtxDrop",
+            Heading = Loc.T("office.heading", "Document conversions need LibreOffice"),
+            Text = Loc.F("office.text", "LibreOffice is a free office suite. CtxDrop uses it in the background to convert Word, Excel, PowerPoint and OpenDocument files. Install it, then try again.\n\nOr in a terminal: {0}",
+                "winget install " + OfficeLocator.WingetId),
+            Icon = TaskDialogIcon.Information,
+            Buttons = { open, copy, TaskDialogButton.Close },
+        };
+        if (!ShowTask(page, out var clicked)) return;
+        if (clicked == open) ShellOps.OpenUrl(OfficeLocator.DownloadUrl);
+        else if (clicked == copy) ShellOps.CopyText("winget install " + OfficeLocator.WingetId);
     }
 
     void OpenSettings()
@@ -762,6 +826,41 @@ internal sealed class MenuForm : Form
         }
     }
 
+    /// <summary>Right-click an action: pin/unpin, hide/unhide, show hidden actions.</summary>
+    void ListMouseUp(object? sender, MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Right || _phase != Phase.Menu) return;
+        int i = _list.IndexFromPoint(e.Location);
+        var row = i >= 0 && _list.GetItemRectangle(i).Contains(e.Location) ? _list.Items[i] as Row : null;
+        var menu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer() };
+        if (row?.Action is { } a)
+        {
+            var id = a.Id;
+            bool pinned = _settings.PinnedActions.Contains(id), hidden = _settings.HiddenActions.Contains(id);
+            menu.Items.Add(pinned ? Loc.T("menu.unpin", "Unpin") : Loc.T("menu.pin", "Pin to top"), null, (_, _) =>
+                ChangeLists(s => { s.PinnedActions.Remove(id); if (!pinned) s.PinnedActions.Add(id); }));
+            menu.Items.Add(hidden ? Loc.T("menu.unhide", "Show in menu again") : Loc.T("menu.hide", "Hide this action"), null, (_, _) =>
+                ChangeLists(s => { s.HiddenActions.Remove(id); if (!hidden) { s.HiddenActions.Add(id); s.PinnedActions.Remove(id); } }));
+            menu.Items.Add(new ToolStripSeparator());
+        }
+        int hiddenCount = _settings.HiddenActions.Count;
+        var show = new ToolStripMenuItem(Loc.F("menu.showHidden", "Show hidden actions ({0})", hiddenCount), null, (_, _) => { _showHidden = !_showHidden; RebuildRows(); })
+        {
+            Checked = _showHidden, Enabled = hiddenCount > 0 || _showHidden,
+        };
+        menu.Items.Add(show);
+        _modal = true;
+        menu.Closed += (_, _) => { _modal = false; BeginInvoke(menu.Dispose); };
+        menu.Show(_list, e.Location);
+    }
+
+    void ChangeLists(Action<Settings> change)
+    {
+        change(_settings);
+        SettingsStore.Update(change);
+        RebuildRows();
+    }
+
     void InvalidateJob(JobRow job)
     {
         if (job.Index < _list.Items.Count && ReferenceEquals(_list.Items[job.Index], job))
@@ -798,7 +897,7 @@ internal sealed class MenuForm : Form
             {
                 var inner = Rectangle.Inflate(r, -S(6), -S(1));
                 if (selected) Theme.FillRounded(g, inner, Theme.Selection, S(6));
-                var textColor = row.FfmpegMissing ? Theme.SubText : Theme.Text;
+                var textColor = row.FfmpegMissing || row.OfficeMissing || row.Hidden ? Theme.SubText : Theme.Text;
 
                 if (row.Shortcut > 0)
                 {
@@ -808,7 +907,8 @@ internal sealed class MenuForm : Form
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 }
 
-                string tag = row.FfmpegMissing ? Loc.T("menu.needsFfmpeg", "needs FFmpeg") : row.Action!.Params.Count > 0 ? "…" : "";
+                string tag = row.OfficeMissing ? Loc.T("menu.needsOffice", "needs LibreOffice")
+                    : row.FfmpegMissing ? Loc.T("menu.needsFfmpeg", "needs FFmpeg") : row.Action!.Params.Count > 0 ? "…" : "";
                 int tagW = tag.Length > 0 ? TextRenderer.MeasureText(g, tag, _fSmall, Size.Empty, TextFormatFlags.NoPadding).Width + S(8) : 0;
                 int x = r.X + pad + S(28);
                 int right = r.Right - pad - tagW;
@@ -825,7 +925,7 @@ internal sealed class MenuForm : Form
                 if (tag.Length > 0)
                 {
                     var tagRect = new Rectangle(r.Right - pad - tagW, r.Y, tagW, r.Height);
-                    TextRenderer.DrawText(g, tag, _fSmall, tagRect, row.FfmpegMissing ? Theme.Warning : Theme.SubText,
+                    TextRenderer.DrawText(g, tag, _fSmall, tagRect, row.FfmpegMissing || row.OfficeMissing ? Theme.Warning : Theme.SubText,
                         OneLine | TextFormatFlags.Right | TextFormatFlags.NoPadding);
                 }
                 break;

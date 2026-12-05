@@ -11,6 +11,7 @@ internal static class Program
 
         var (startSettings, _) = SettingsStore.Load();
         Loc.Apply(startSettings.Language);
+        Theme.Apply(startSettings.Theme);
         if (Cli.IsGuiFfmpegInstall(args)) return RunFfmpegSetup(args);
 
         using var broker = new InstanceBroker();

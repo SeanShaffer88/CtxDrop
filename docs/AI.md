@@ -52,10 +52,11 @@ The drop target's right-click menu has **AI tools**, which copies these snippets
 
 | Tool | What it does |
 |---|---|
-| `ctxdrop_list_actions` | Lists action ids with their parameters (`type`, `default`, `min`/`max`) and whether they need FFmpeg. Pass `paths` to list only the actions that apply to those files. |
+| `ctxdrop_list_actions` | Lists action ids with their parameters (`type`, `default`, `min`/`max`) and whether they need FFmpeg or LibreOffice. Pass `paths` to list only the actions that apply to those files. |
 | `ctxdrop_detect_files` | Reports each file's kind and format, detected from content (magic bytes). Folders are expanded. |
 | `ctxdrop_run_action` | Runs `action` on `paths` with optional `params` and `output_dir`. Returns every created file in `outputs`. |
 | `ctxdrop_ffmpeg_status` | Says whether FFmpeg is available. |
+| `ctxdrop_libreoffice_status` | Says whether LibreOffice is installed (needed for document conversions) and how the user can install it. CtxDrop never installs it. |
 | `ctxdrop_install_ffmpeg` | Downloads the pinned FFmpeg build (~114 MB), checks its SHA-256 and installs it. **Ask the user first.** |
 
 Paths must be absolute. Results come back as JSON in both `structuredContent` and a text block; failures set `isError` and carry `error.code` and `error.message`.
@@ -67,11 +68,12 @@ CtxDrop.exe actions [--json] [files…]
 CtxDrop.exe detect  [--json] <files…>
 CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json] <files…>
 CtxDrop.exe ffmpeg [status|install] [--json]
+CtxDrop.exe libreoffice [--json]
 CtxDrop.exe language [auto|<code>] [--json]
 CtxDrop.exe version | help | guide | mcp
 ```
 
-Exit codes: `0` ok, `1` a job failed, `2` usage error (unknown action, bad parameter), `3` FFmpeg needed.
+Exit codes: `0` ok, `1` a job failed, `2` usage error (unknown action, bad parameter), `3` FFmpeg needed, `4` LibreOffice needed.
 
 CtxDrop is a Windows GUI program, so PowerShell doesn't wait for it unless its output is captured. Pipe it: `& $exe run … --json | Out-String`. Bash (Git Bash, WSL interop), Python `subprocess` and Node `child_process` wait normally.
 
@@ -101,8 +103,9 @@ A `run` result looks like this:
 - **Atomic.** Work goes to a temp name and is renamed only on success. Failed jobs leave nothing behind.
 - **Output location.** Beside each input by default (the user's `config.json` can change that), or `--out-dir` / `output_dir`. If the folder isn't writable, output goes to `Documents\CtxDrop Output` and `message` says so.
 - **Folders** are expanded recursively (hidden/system files and links skipped, up to `maxFolderFiles`, default 2000).
-- **Per-file vs batch.** Most actions run once per file. `file.zip` and `file.hash` run once for all inputs.
+- **Per-file vs batch.** Most actions run once per file. `file.zip`, `file.targz`, `file.hash`, `file.checksum`, `file.manifest`, `file.report`, `file.dupes`, `image.pdf` and `image.combine` run once for all inputs.
 - **FFmpeg.** Video, audio, WebP and HEIC/AVIF actions need it; `needs_ffmpeg` says which. Without it they fail with code `ffmpeg_missing` (exit 3).
+- **LibreOffice.** `doc.*` actions need it (`needs_libreoffice: true`). Without it they fail with code `libreoffice_missing` (exit 4); tell the user to install it (`winget install TheDocumentFoundation.LibreOffice`), don't try to download it yourself.
 - **Machine output is English** whatever UI language the user chose.
 
 ## Common action ids
@@ -111,7 +114,9 @@ Run `actions --json` for the authoritative list, including the user's custom act
 
 | Kind | Ids |
 |---|---|
-| Video | `video.gif`, `video.gif.small`, `video.gif.custom` (fps, width, start, length), `video.mp4`, `video.compress`, `video.webm`, `video.mkv`, `video.mp3`, `video.wav`, `video.mute`, `video.trim` (start, end, precise), `video.still` (at), `video.frames` (fps) |
-| Image | `image.png`, `image.jpg`, `image.webp`, `image.half`, `image.fit1920`, `image.fit1280`, `image.resize` (percent, maxw, maxh), `image.compress`, `image.strip`, `image.rotcw`, `image.rotccw`, `image.flip`, `image.thumb`, `image.ico`, `image.gif2mp4` |
-| Audio | `audio.mp3`, `audio.m4a`, `audio.wav`, `audio.flac`, `audio.ogg`, `audio.normalize`, `audio.trim` (start, end) |
-| Files | `archive.extract`, `file.hash`, `file.zip` |
+| Video | `video.gif`, `video.gif.small`, `video.gif.custom` (fps, width, start, length), `video.mp4`, `video.compress`, `video.webm`, `video.mkv`, `video.mp3`, `video.wav`, `video.mute`, `video.trim` (start, end, precise), `video.scale` (height), `video.rotate` (rotate: cw, ccw, 180), `video.still` (at), `video.frames` (fps) |
+| Image | `image.png`, `image.jpg`, `image.webp`, `image.half`, `image.fit1920`, `image.fit1280`, `image.resize` (percent, maxw, maxh), `image.compress`, `image.strip`, `image.rotcw`, `image.rotccw`, `image.flip`, `image.gray`, `image.invert`, `image.trim`, `image.square`, `image.thumb`, `image.ico`, `image.pdf`, `image.combine` (layout: grid, row, column), `image.gif2mp4` |
+| Audio | `audio.mp3`, `audio.m4a`, `audio.wav`, `audio.flac`, `audio.ogg`, `audio.normalize`, `audio.mono`, `audio.waveform`, `audio.trim` (start, end) |
+| Document | `doc.pdf`, `doc.docx`, `doc.odt`, `doc.rtf`, `doc.txt`, `doc.html`, `doc.xlsx`, `doc.ods`, `doc.csv`, `doc.pptx`, `doc.odp` |
+| Text | `text.vtt`, `text.srt`, `text.json.pretty`, `text.json.min`, `text.csv2json`, `text.json2csv`, `text.utf8`, `text.lf`, `text.crlf`, `text.lines` (lines: sort, sortdesc, dedupe, reverse, shuffle, trim, noblank, number), `text.case` (case: upper, lower, title, sentence, camel, pascal, snake, kebab), `text.extract` (extract: emails, urls, ips, numbers), `text.striphtml`, `text.stats` |
+| Files | `archive.extract`, `archive.extracttar`, `archive.list`, `file.hash`, `file.checksum` (algo: sha256, sha1, md5, sha512, crc32), `file.manifest`, `file.zip`, `file.targz`, `file.report`, `file.dupes`, `file.encode` (codec: base64, base64-decode, hex, hex-decode, url, url-decode), `file.peinfo` |

@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+PackageIdentifier: SeanShaffer88.CtxDrop
+PackageVersion: 0.2.0
+InstallerType: exe
+Scope: user
+InstallModes:
+- interactive
+- silent
+- silentWithProgress
+InstallerSwitches:
+  # Silent installs skip the optional FFmpeg download unless --optional all is added.
+  Silent: --install --silent --optional none
+  SilentWithProgress: --install --silent --optional none
+  InstallLocation: --dir "<INSTALLPATH>"
+  Log: --log "<LOGPATH>"
+UpgradeBehavior: install
+ProductCode: CtxDrop
+ReleaseDate: 2026-12-05
+AppsAndFeaturesEntries:
+- DisplayName: CtxDrop
+  Publisher: Sean Shaffer
+  ProductCode: CtxDrop
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/SeanShaffer88/CtxDrop/releases/download/v0.2.0/CtxDrop-v0.2.0-x64-Setup.exe
+  InstallerSha256: E93980866E3DB30635CD554212BA33555B8C7BB1227311415938C6016476E5FC
+ManifestType: installer
+ManifestVersion: 1.10.0

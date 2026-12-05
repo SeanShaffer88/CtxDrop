@@ -1,6 +1,6 @@
 namespace CtxDrop.Core;
 
-public enum FileKind { Video, Image, Audio, Archive, Text, Other }
+public enum FileKind { Video, Image, Audio, Archive, Text, Document, Other }
 
 /// <summary>One file the user dropped (or that came out of a dropped folder).</summary>
 public sealed class InputItem
@@ -13,7 +13,7 @@ public sealed class InputItem
     public long Size { get; init; }
     public FileKind Kind { get; set; } = FileKind.Other;
 
-    /// <summary>Detected container/format token, e.g. "png", "jpeg", "mp4", "webp".</summary>
+    /// <summary>Detected container/format token, e.g. "png", "jpeg", "mp4", "webp"; documents are "word", "sheet", "slides" or "pdf".</summary>
     public string Format { get; set; } = "";
 
     public bool Animated { get; set; }
@@ -33,7 +33,8 @@ public sealed class InputItem
     public override string ToString() => $"{Name} [{Kind}/{Format}]";
 }
 
-public sealed record Tools(string? Ffmpeg);
+/// <summary>External programs found on this machine (null = not available).</summary>
+public sealed record Tools(string? Ffmpeg, string? Office = null);
 
 public sealed class ToolException(string message) : Exception(message);
 

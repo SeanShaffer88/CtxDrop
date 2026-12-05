@@ -3,22 +3,62 @@ using Microsoft.Win32;
 
 namespace CtxDrop.UI;
 
-/// <summary>Follows the Windows app theme (light/dark) and accent color.</summary>
+/// <summary>
+/// Colors for every window, from one palette at a time. "system" follows the Windows app theme
+/// (light/dark) and accent color; the others are fixed looks picked from the drop target's menu.
+/// </summary>
 internal static class Theme
 {
-    public static readonly bool Dark = ReadDark();
-    public static readonly Color Accent = ReadAccent();
+    public sealed record Palette(bool IsDark, int Bg, int Surface, int Hover, int Text, int SubText, int Border,
+        int Danger, int Success, int Warning, int? Accent);
 
-    public static Color Bg => Dark ? Rgb(0x202020) : Rgb(0xF9F9F9);
-    public static Color Surface => Dark ? Rgb(0x2C2C2C) : Rgb(0xFFFFFF);
-    public static Color Hover => Dark ? Rgb(0x383838) : Rgb(0xEDEDED);
+    static readonly Palette LightP = new(false, 0xF9F9F9, 0xFFFFFF, 0xEDEDED, 0x1B1B1B, 0x5F5F5F, 0xD2D2D2, 0xC42B1C, 0x0F7B0F, 0x9D5D00, null);
+    static readonly Palette DarkP = new(true, 0x202020, 0x2C2C2C, 0x383838, 0xF3F3F3, 0xA6A6A6, 0x454545, 0xFF7A7A, 0x6CCB5F, 0xF2C14E, null);
+
+    /// <summary>Theme ids in menu order; "system" first.</summary>
+    public static readonly IReadOnlyList<(string Id, string English)> Names =
+    [
+        ("system", "Same as Windows"), ("light", "Light"), ("dark", "Dark"), ("amoled", "AMOLED black"),
+        ("neon", "Neon"), ("industrial", "Industrial"), ("contrast", "High contrast"),
+    ];
+
+    public static Palette For(string? id) => id switch
+    {
+        "light" => LightP,
+        "dark" => DarkP,
+        "amoled" => new(true, 0x000000, 0x0A0A0A, 0x1A1A1A, 0xEDEDED, 0x8C8C8C, 0x262626, 0xFF6B6B, 0x5BD16A, 0xF5C451, 0x4DA3FF),
+        "neon" => new(true, 0x0B0A16, 0x15132A, 0x221E40, 0xEAF6FF, 0x9A93C9, 0x3B2F6B, 0xFF4D7A, 0x39FF9E, 0xFFE24D, 0xFF2BD6),
+        "industrial" => new(true, 0x26282A, 0x313437, 0x3C4044, 0xE6E2D8, 0xA29E94, 0x4E5257, 0xE5533C, 0x8DBE5A, 0xF2B33D, 0xFF8C1A),
+        "contrast" => new(true, 0x000000, 0x000000, 0x1F1F1F, 0xFFFFFF, 0xFFFF00, 0xFFFFFF, 0xFF6060, 0x3FF23F, 0xFFFF00, 0x1AEBFF),
+        _ => ReadDark() ? DarkP : LightP,
+    };
+
+    static Palette _p = For("system");
+    static Color _accent = ReadAccent();
+
+    /// <summary>The theme id currently applied.</summary>
+    public static string Current { get; private set; } = "system";
+
+    /// <summary>Applies a theme id (unknown ids fall back to "system"). New windows pick it up; open ones repaint on their own.</summary>
+    public static void Apply(string? id)
+    {
+        Current = Names.Any(n => n.Id == id) ? id! : "system";
+        _p = For(Current);
+        _accent = _p.Accent is { } a ? Rgb(a) : ReadAccent();
+    }
+
+    public static bool Dark => _p.IsDark;
+    public static Color Accent => _accent;
+    public static Color Bg => Rgb(_p.Bg);
+    public static Color Surface => Rgb(_p.Surface);
+    public static Color Hover => Rgb(_p.Hover);
     public static Color Selection => Blend(Bg, Accent, Dark ? 0.28 : 0.16);
-    public static Color Text => Dark ? Rgb(0xF3F3F3) : Rgb(0x1B1B1B);
-    public static Color SubText => Dark ? Rgb(0xA6A6A6) : Rgb(0x5F5F5F);
-    public static Color Border => Dark ? Rgb(0x454545) : Rgb(0xD2D2D2);
-    public static Color Danger => Dark ? Rgb(0xFF7A7A) : Rgb(0xC42B1C);
-    public static Color Success => Dark ? Rgb(0x6CCB5F) : Rgb(0x0F7B0F);
-    public static Color Warning => Dark ? Rgb(0xF2C14E) : Rgb(0x9D5D00);
+    public static Color Text => Rgb(_p.Text);
+    public static Color SubText => Rgb(_p.SubText);
+    public static Color Border => Rgb(_p.Border);
+    public static Color Danger => Rgb(_p.Danger);
+    public static Color Success => Rgb(_p.Success);
+    public static Color Warning => Rgb(_p.Warning);
 
     public static readonly string IconFont = PickIconFont();
     public const string GlyphDownload = "", GlyphLock = "", GlyphWarning = "";

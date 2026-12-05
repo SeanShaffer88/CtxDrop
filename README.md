@@ -33,23 +33,27 @@ Only one CtxDrop process runs per user session. Later launches pass their files 
 ### Floating drop target
 
 - Drag it anywhere. Its position is saved to `config.json` and restored next time. A saved spot that's no longer on any monitor falls back to the bottom-right corner.
-- Right-click it for **Lock position / Unlock position**, Choose files…, Add to Send To, Create desktop shortcut, Open settings file, FFmpeg location, and **Exit**.
+- Right-click it for **Lock position / Unlock position**, Choose files…, **Paste from clipboard**, Add to Send To, Create desktop shortcut, Open settings file, Language, **Theme**, **Window** (always on top, snap to screen edges, opacity), AI tools, FFmpeg location, and **Exit**.
+- **Paste from clipboard** (or Ctrl+V on the drop target) opens the menu for copied files; a copied image or text is first saved to Downloads as `Clipboard <date>.png`/`.txt`.
+- **Themes**: Same as Windows, Light, Dark, AMOLED black, Neon, Industrial, High contrast.
+- It snaps to screen edges and corners when dragged near them (hold Shift to place it freely).
 - When locked, dragging doesn't move it (a padlock shows); drops, clicks and right-click still work.
 - Files dragged over it highlight it ("Release"). Moving the window uses the mouse, not drag-and-drop, so it never triggers the drop highlight.
 - Exit closes everything. A menu that's still converting asks before stopping.
 
 ### The menu
 
-Sections per file type, the type with the most dropped files first, then Custom, then File actions. Keys: ↑↓ and Enter, number keys 1–9, typing filters, Esc closes (or clears the filter). Actions ending in `…` open a small options dialog that remembers your last values. During a job you get per-file progress and Esc cancels. Afterwards: **O** opens the folder, **C** copies output paths.
+Sections per file type, the type with the most dropped files first, then Custom, then File actions. Keys: ↑↓ and Enter, number keys 1–9, typing filters, Esc closes (or clears the filter). Actions ending in `…` open a small options dialog that remembers your last values. The last action you ran is offered first under **Recent** (to repeat it on the next files). Right-click an action to **Pin to top** or **Hide** it; right-click → **Show hidden actions** brings hidden ones back. During a job you get per-file progress and Esc cancels. Afterwards: **O** opens the folder, **C** copies output paths.
 
 | Type | Actions |
 |---|---|
-| Video | GIF (preset / small / custom), MP4 H.264, compress for sharing, WebM, remux to MKV, extract MP3/WAV, remove audio, trim, save a frame, extract frames |
-| Image | Convert to PNG/JPG/WebP, resize 50% / fit 1920 / fit 1280 / custom, compress, strip metadata (lossless for JPG/PNG), rotate/flip, thumbnail, .ico; animated GIF to MP4 |
-| Audio | Convert to MP3/M4A/WAV/FLAC/OGG, normalize loudness (EBU R128), trim |
-| Archive | Extract .zip (blocks path-traversal entries, checks free space first) |
-| Text | Open in Notepad |
-| Any | SHA-256 to clipboard, zip, copy path(s), show in Explorer |
+| Video | GIF (preset / small / custom), MP4 H.264, compress for sharing, WebM, remux to MKV, extract MP3/WAV, remove audio, trim, resize (4K–360p), rotate, save a frame, extract frames |
+| Image | Convert to PNG/JPG/WebP, resize 50% / fit 1920 / fit 1280 / custom, compress, strip metadata (lossless for JPG/PNG), rotate/flip, black and white, invert, trim borders, pad to square, thumbnail, .ico, to PDF (several images → one PDF), combine (side by side, stacked, contact sheet); animated GIF to MP4 |
+| Audio | Convert to MP3/M4A/WAV/FLAC/OGG, normalize loudness (EBU R128), convert to mono, waveform image, trim |
+| Document | Word/Excel/PowerPoint/OpenDocument/RTF to PDF; DOCX ⇄ ODT ⇄ RTF, to plain text or HTML; XLSX ⇄ ODS, to CSV; PPTX ⇄ ODP; HTML to PDF/DOCX; CSV to XLSX/ODS (needs [LibreOffice](#libreoffice)) |
+| Archive | Extract .zip, .tar, .tar.gz/.tgz, .gz (blocks path-traversal entries; .zip checks free space first), copy a .zip's contents list |
+| Text | Sort and clean lines (sort, dedupe, reverse, shuffle, trim, remove empty, number), change case (UPPER, lower, Title, Sentence, camelCase, PascalCase, snake_case, kebab-case), extract emails/links/IPs/numbers, strip HTML, word count; SRT ⇄ WebVTT, format/minify JSON, CSV ⇄ JSON, convert to UTF-8, LF/CRLF line endings, open in Notepad |
+| Any | SHA-256 or another checksum (MD5, SHA-1, SHA-512, CRC-32) to clipboard, save a `.sha256` checksum file, size report, find duplicates, zip or .tar.gz, Base64/hex/URL encode and decode, program details for .exe/.dll (version, architecture, signature present, ASLR/DEP/CFG), copy path(s) / quoted paths / names, show in Explorer |
 
 Type detection reads the file header (magic bytes) first and only falls back to the extension, so misnamed and extensionless files are classified correctly.
 
@@ -71,6 +75,10 @@ Video, audio, WebP, HEIC and AVIF work needs FFmpeg, which isn't bundled (it's l
 
 CtxDrop looks in the configured path, next to the exe, `%LocalAppData%\CtxDrop\tools`, then PATH, WinGet, Chocolatey and Scoop. PNG, JPG, GIF, BMP, TIFF and ICO are handled by Windows' built-in GDI+.
 
+## LibreOffice
+
+Document conversions run the free [LibreOffice](https://www.libreoffice.org) office suite in the background (headless, with a throwaway profile, so it works even while you have LibreOffice open). It isn't bundled and CtxDrop never downloads it (~350 MB): install it yourself, for example `winget install TheDocumentFoundation.LibreOffice`. Until then the document actions are marked "needs LibreOffice" and picking one explains where to get it. CtxDrop looks in `officePath`, `Program Files\LibreOffice`, Scoop and PATH. Images to PDF and all text/data conversions are built in and need nothing.
+
 ## Languages
 
 English, Español, Français, Deutsch, Italiano, Português (Brasil), Русский, 日本語, 한국어 and 简体中文. CtxDrop follows the Windows display language by default; change it from the drop target's right-click menu → **Language**, with `CtxDrop.exe language <code>`, or with `"language"` in the settings file (`auto` = follow Windows). Command-line and MCP output stays English so scripts and AI tools can rely on it.
@@ -80,7 +88,7 @@ English, Español, Français, Deutsch, Italiano, Português (Brasil), Русск
 CtxDrop works from AI assistants as well as by hand:
 
 - **MCP server**: `CtxDrop.exe mcp` (stdio). Claude Code: `claude mcp add ctxdrop -- "C:\path\to\CtxDrop.exe" mcp`. The drop target's right-click menu → **AI tools** copies ready-made setup for Claude Code, Claude Desktop/Cursor/VS Code (JSON) and Codex (TOML), with the right path filled in.
-- **CLI with JSON output** for any agent that can run commands (Codex, ChatGPT with a shell, scripts): `CtxDrop.exe actions --json`, `CtxDrop.exe run video.gif clip.mp4 --set fps=12 --json`, `CtxDrop.exe detect --json`, `CtxDrop.exe ffmpeg status --json`. Stable exit codes: 0 ok, 1 failed, 2 usage, 3 FFmpeg needed.
+- **CLI with JSON output** for any agent that can run commands (Codex, ChatGPT with a shell, scripts): `CtxDrop.exe actions --json`, `CtxDrop.exe run video.gif clip.mp4 --set fps=12 --json`, `CtxDrop.exe detect --json`, `CtxDrop.exe ffmpeg status --json`, `CtxDrop.exe libreoffice --json`. Stable exit codes: 0 ok, 1 failed, 2 usage, 3 FFmpeg needed, 4 LibreOffice needed.
 - `CtxDrop.exe guide` prints the full agent guide; it's also at [docs/AI.md](docs/AI.md).
 
 Outputs never overwrite existing files, and the same action ids, parameters and error codes are used by the menu, the CLI and MCP.
@@ -98,14 +106,18 @@ Outputs never overwrite existing files, and the same action ids, parameters and 
   "closeOnFocusLoss": true,
   "closeWhenDone": false,
   "ffmpegPath": null,
+  "officePath": null,                // soffice.com, or LibreOffice's program folder
   "maxParallelJobs": 2,
   "jpegQuality": 90,
   "maxFolderFiles": 2000,
-  "dropTarget": { "x": 1700, "y": 900, "locked": false },
+  "theme": "system",                 // system light dark amoled neon industrial contrast
+  "dropTarget": { "x": 1700, "y": 900, "locked": false, "alwaysOnTop": true, "opacity": 100, "snapToEdges": true },
+  "pinnedActions": [],               // action ids shown first, e.g. ["image.compress"]
+  "hiddenActions": [],               // action ids left out of the menu
   "customActions": [
     {
       "title": "Optimize PNG (oxipng)",
-      "appliesTo": [".png"],          // kinds: video image audio archive text any; or extensions
+      "appliesTo": [".png"],          // kinds: video image audio document archive text any; or extensions
       "exe": "C:\\tools\\oxipng.exe", // absolute path, or a name found on PATH (never the current folder)
       "args": ["-o", "4", "--out", "{output}", "{input}"],
       "outputExt": null,              // null = same as input, "" = no output file

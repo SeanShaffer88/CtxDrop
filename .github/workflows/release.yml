@@ -17,7 +17,7 @@ permissions:
 
 env:
   # CrimsonInstall release that builds the installer (needs v0.9.0+: languages, post-install steps).
-  CRIMSONINSTALL_REF: v0.9.0
+  CRIMSONINSTALL_REF: v0.9.0  # bump to v0.10.0 once released (close_running, data_dirs, uninstall_remove)
 
 concurrency:
   group: release-${{ github.ref }}
@@ -78,6 +78,8 @@ jobs:
             dist/*.zip
             dist/*.7z
             dist/*-Setup.exe
+            dist/*.mcpb
+            dist/server.json
           if-no-files-found: error
 
       - name: Publish GitHub release
@@ -87,7 +89,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           $tag = "v$env:VERSION"
-          $ghArgs = @($tag, (Get-ChildItem dist/*-Setup.exe).FullName, (Get-ChildItem dist/*.zip).FullName, (Get-ChildItem dist/*.7z).FullName,
+          $ghArgs = @($tag, (Get-ChildItem dist/*-Setup.exe).FullName, (Get-ChildItem dist/*.zip).FullName, (Get-ChildItem dist/*.7z).FullName, (Get-ChildItem dist/*.mcpb).FullName,
                       '--title', "CtxDrop $env:VERSION", '--notes-file', 'dist/release-notes.md', '--target', $env:GITHUB_SHA)
           if ($env:VERSION -match '-') { $ghArgs += '--prerelease' }
           gh release create @ghArgs

@@ -4,11 +4,11 @@ namespace CtxDrop.Core;
 
 /// <summary>
 /// The scriptable surface: <c>CtxDrop.exe &lt;command&gt; …</c>. Each command prints plain text, or one
-/// JSON object with <c>--json</c>. Exit codes: 0 ok, 1 failed, 2 usage error, 3 FFmpeg needed.
+/// JSON object with <c>--json</c>. Exit codes: 0 ok, 1 failed, 2 usage error, 3 FFmpeg needed, 4 LibreOffice needed.
 /// </summary>
 public static class Cli
 {
-    static readonly string[] Commands = ["help", "version", "actions", "detect", "run", "ffmpeg", "language", "mcp", "guide"];
+    static readonly string[] Commands = ["help", "version", "actions", "detect", "run", "ffmpeg", "libreoffice", "language", "mcp", "guide"];
 
     /// <summary>
     /// True when argv is a command rather than files to open. Explorer, Send To and drops always pass
@@ -71,10 +71,13 @@ public static class Cli
                             var ps = a!["params"]!.AsArray();
                             var p = ps.Count == 0 ? "" : "  [" + string.Join(" ", ps.Select(x => $"{x!["key"]}={x["default"]}")) + "]";
                             var ff = (string?)a["needs_ffmpeg"] == "no" ? "" : "  (ffmpeg)";
-                            stdout.WriteLine($"{a["id"],-20} {a["title"]}{p}{ff}");
+                            var lo = a["needs_libreoffice"]?.GetValue<bool>() == true ? "  (libreoffice)" : "";
+                            stdout.WriteLine($"{a["id"],-20} {a["title"]}{p}{ff}{lo}");
                         }
                         if (r["ffmpeg_found"]?.GetValue<bool>() == false)
                             stdout.WriteLine("\nFFmpeg isn't installed; actions marked (ffmpeg) need it: CtxDrop.exe ffmpeg install");
+                        if (r["libreoffice_found"]?.GetValue<bool>() == false)
+                            stdout.WriteLine($"\nLibreOffice isn't installed; actions marked (libreoffice) need it: winget install {OfficeLocator.WingetId}");
                     }
                     return Automation.ExitOk;
                 }
@@ -133,6 +136,14 @@ public static class Cli
                         return Automation.ExitOk;
                     }
                     throw new AutomationException("usage", "Usage: CtxDrop.exe ffmpeg [status|install] [--json]", Automation.ExitUsage);
+                }
+
+                case "libreoffice":
+                {
+                    var r = Automation.OfficeStatus(settings);
+                    if (json) Write(stdout, r);
+                    else stdout.WriteLine(r["found"]!.GetValue<bool>() ? $"LibreOffice: {r["path"]}" : $"LibreOffice isn't installed. Install it with: winget install {OfficeLocator.WingetId}");
+                    return r["found"]!.GetValue<bool>() ? Automation.ExitOk : Automation.ExitNeedsOffice;
                 }
 
                 case "language":
@@ -260,13 +271,14 @@ public static class Cli
           CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json] <files…>
                                                        run an action; prints the files it created
           CtxDrop.exe ffmpeg [status|install] [--json]  check for FFmpeg, or download the pinned build
+          CtxDrop.exe libreoffice [--json]              check for LibreOffice (document conversions)
           CtxDrop.exe language [auto|<code>] [--json]   show or set the UI language
           CtxDrop.exe mcp                               Model Context Protocol server on stdin/stdout
           CtxDrop.exe guide                             full guide for AI agents (Markdown)
           CtxDrop.exe version | help
 
         Output never overwrites anything: name collisions get _2, _3… and failed jobs leave nothing behind.
-        Exit codes: 0 ok · 1 a job failed · 2 usage error · 3 FFmpeg needed.
+        Exit codes: 0 ok · 1 a job failed · 2 usage error · 3 FFmpeg needed · 4 LibreOffice needed.
         Examples:
           CtxDrop.exe run video.gif --set fps=12 --set width=360 --json "C:\clips\demo.mp4"
           CtxDrop.exe run file.hash --json a.iso b.iso

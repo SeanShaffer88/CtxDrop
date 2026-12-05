@@ -8,6 +8,8 @@
 # Output (dist/):
 #   CtxDrop-<version>-win-x64.zip
 #   CtxDrop-<version>-win-x64.7z
+#   CtxDrop-<version>-mcp.mcpb          # MCP bundle (manifest.json + server/CtxDrop.exe)
+#   server.json                         # MCP Registry entry for that bundle
 #   CtxDrop-v<version>-x64-Setup.exe    # installer (CrimsonInstall v0.9.0+)
 #   release-notes.md                    # changelog section + SHA-256 checksums
 #
@@ -76,6 +78,23 @@ $check = Join-Path $stage 'verify'
 & $sevenZip e -bso0 -bsp0 "-o$check" $7z | Out-Null
 if ((Get-FileHash (Join-Path $check 'CtxDrop.exe') -Algorithm SHA256).Hash -ne $expected) { throw '7z round-trip mismatch.' }
 
+# MCP bundle (.mcpb: a zip with manifest.json + server/CtxDrop.exe) for MCP clients and the MCP
+# Registry, plus the registry's server.json pointing at the release asset. "mcp" must appear in the URL.
+$mcpbStage = Join-Path $stage 'mcpb'
+New-Item -ItemType Directory (Join-Path $mcpbStage 'server') -Force | Out-Null
+Copy-Item $exe (Join-Path $mcpbStage 'server\CtxDrop.exe')
+$manifest = Get-Content (Join-Path $root 'packaging\mcpb\manifest.json') -Raw | ConvertFrom-Json
+$manifest.version = $Version
+$manifest | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $mcpbStage 'manifest.json') -Encoding utf8NoBOM
+$mcpb = Join-Path $dist "CtxDrop-$Version-mcp.mcpb"
+$mcpbZip = [IO.Path]::ChangeExtension($mcpb, '.zip')
+Compress-Archive -Path (Join-Path $mcpbStage '*') -DestinationPath $mcpbZip -CompressionLevel Optimal
+Move-Item $mcpbZip $mcpb
+$mcpbHash = (Get-FileHash $mcpb -Algorithm SHA256).Hash.ToLowerInvariant()
+(Get-Content (Join-Path $root 'packaging\mcpb\server.template.json') -Raw).
+    Replace('@VERSION@', $Version).Replace('@SHA256@', $mcpbHash) |
+    Set-Content (Join-Path $dist 'server.json') -Encoding utf8NoBOM
+
 # Installer: pack CtxDrop.exe with CrimsonInstall, then verify the result.
 # crimsoninstall.exe is a GUI-subsystem exe, so PowerShell's & neither waits for it reliably nor sets
 # $LASTEXITCODE; run it through Process instead.
@@ -136,7 +155,7 @@ if (-not $ci) {
 $changelog = Get-Content (Join-Path $root 'CHANGELOG.md') -Raw
 $section = [regex]::Match($changelog, "(?ms)^## \[$([regex]::Escape($Version))\][^\n]*\n(.*?)(?=^## \[|\z)").Groups[1].Value.Trim()
 if (-not $section) { Write-Warning "CHANGELOG.md has no section for $Version."; $section = '_No changelog entry._' }
-$sums = foreach ($f in @($zip, $7z, $setup) | Where-Object { $_ }) { '{0}  {1}' -f (Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant(), (Split-Path $f -Leaf) }
+$sums = foreach ($f in @($zip, $7z, $setup, $mcpb) | Where-Object { $_ }) { '{0}  {1}' -f (Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant(), (Split-Path $f -Leaf) }
 @"
 $section
 
@@ -150,6 +169,7 @@ Windows 10/11 x64. Video/audio actions also need FFmpeg; CtxDrop offers to downl
 
 **AI tools**: ``CtxDrop.exe mcp`` is an MCP server for Claude Code, Claude Desktop, Codex and others; see
 [docs/AI.md](https://github.com/SeanShaffer88/CtxDrop/blob/main/docs/AI.md).
+``CtxDrop-$Version-mcp.mcpb`` is the same server as an MCP bundle for clients that install ``.mcpb`` files.
 
 ### SHA-256
 

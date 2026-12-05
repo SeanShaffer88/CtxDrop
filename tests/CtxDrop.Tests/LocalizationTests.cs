@@ -54,10 +54,13 @@ public partial class LocalizationTests
             {
                 simple[$"param.{p.Key}"] = p.Label;
                 if (p.Hint != null) simple[$"param.{p.Key}.hint"] = p.Hint;
+                if (p.ChoiceLabels != null)
+                    foreach (var v in p.Choices!) simple[$"choice.{p.Key}.{v}"] = p.ChoiceLabel(v);
             }
         }
-        foreach (var s in new[] { Sections.Video, Sections.Image, Sections.Audio, Sections.Archive, Sections.Text, Sections.Custom, Sections.File })
+        foreach (var s in new[] { Sections.Video, Sections.Image, Sections.Audio, Sections.Archive, Sections.Text, Sections.Document, Sections.Custom, Sections.File })
             simple[$"section.{s.ToLowerInvariant()}"] = s;
+        foreach (var (id, english) in CtxDrop.UI.Theme.Names) simple[$"theme.{id}"] = english; // looked up as "theme." + id
         return (simple, plural);
     }
 

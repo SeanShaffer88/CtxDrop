@@ -5,6 +5,26 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **Text tools**: sort and clean lines (sort A→Z/Z→A in natural order, remove duplicates, reverse, shuffle, trim, remove empty lines, number), change case (UPPER, lower, Title, Sentence, camelCase, PascalCase, snake_case, kebab-case), extract emails, links, IP addresses or numbers, strip HTML tags, and count words and lines. The original's line endings and encoding are kept.
+- **File tools**: checksums (MD5, SHA-1, SHA-256, SHA-512, CRC-32), a `.sha256` checksum file, a size report (by type, largest files, folders), find duplicate files (lists them, deletes nothing), compress to .tar.gz, Base64/hex/URL encode and decode, details for programs and DLLs (version, architecture, .NET, signature present, ASLR/DEP/CFG), copy quoted paths and names.
+- **Archives**: extract .tar, .tar.gz/.tgz and .gz (unsafe paths are refused, links skipped); copy a .zip's list of contents.
+- **Images**: black and white, invert colors, trim plain borders, pad to square, and combine several images side by side, stacked or as a contact sheet.
+- **Video and audio**: resize to 4K/1440p/1080p/720p/480p/360p (never upscales), rotate, convert audio to mono, waveform image.
+- **Themes**: right-click the drop target → Theme: Same as Windows, Light, Dark, AMOLED black, Neon, Industrial, High contrast.
+- **Drop target**: paste from the clipboard (copied files, or an image/text saved to Downloads first; also Ctrl+V), Window → always on top, snap to screen edges (Shift to place freely), opacity.
+- **Menu**: the last action is offered first under Recent; right-click an action to pin it to the top or hide it, and to show hidden actions again.
+- Choices in options dialogs are translated.
+- Reliability: the FFmpeg/LibreOffice stall watchdog is a one-shot timer reset by output instead of a once-a-second poll; the menu's phase changes are checked (invalid transitions are refused and logged); a second launch no longer blocks if the running window is busy.
+
+- **Documents**: Word, Excel, PowerPoint, OpenDocument and RTF files convert to PDF and between formats (DOCX, ODT, RTF, plain text, HTML, XLSX, ODS, CSV, PPTX, ODP); HTML converts to PDF or DOCX, CSV to XLSX or ODS. These use [LibreOffice](https://www.libreoffice.org) in the background when it's installed; CtxDrop never downloads it, and without it the actions say "needs LibreOffice" and explain how to get it.
+- **Images to PDF**: one page per image; several images combine into one PDF. No extra software needed.
+- **Text and data**: SRT ⇄ WebVTT subtitles, format or minify JSON, CSV ⇄ JSON, convert to UTF-8 (from UTF-16 or legacy code pages), and LF/CRLF line endings.
+- Files are detected as documents (`document` kind: `word`, `sheet`, `slides`, `pdf`), including legacy .doc/.xls/.ppt and RTF.
+- Command line: `CtxDrop.exe libreoffice [--json]`, exit code 4 when LibreOffice is needed, `needs_libreoffice` in action lists. MCP: `ctxdrop_libreoffice_status`.
+- Releases include `CtxDrop-<version>-mcp.mcpb`, an MCP bundle for clients that install `.mcpb` files, and the build writes the MCP Registry's `server.json` for it. winget manifests are in `packaging/winget`.
+- New setting `officePath` for a LibreOffice that isn't in the usual place.
+- Installer: closes a running CtxDrop before upgrading or uninstalling, and the uninstaller offers to remove CtxDrop's settings and downloaded FFmpeg and removes its Send To shortcut.
+
 ## [0.2.0] - 2026-12-04
 
 - **Installer**: `CtxDrop-v<version>-x64-Setup.exe`, built with CrimsonInstall. Per-user install with shortcuts and an uninstaller. It asks for your language and applies it to CtxDrop, and offers to download FFmpeg only when it isn't already installed (CtxDrop's own tools folder, WinGet, Chocolatey, Scoop or PATH). The release workflow builds it alongside the archives.

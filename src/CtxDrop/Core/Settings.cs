@@ -13,16 +13,26 @@ public sealed class Settings
     public bool CloseOnFocusLoss { get; set; } = true;
     public bool CloseWhenDone { get; set; }
     public string? FfmpegPath { get; set; }
+    /// <summary>LibreOffice's soffice.com/.exe (or its program folder) when it isn't in the usual place.</summary>
+    public string? OfficePath { get; set; }
     public int MaxParallelJobs { get; set; } = 2;
     public int JpegQuality { get; set; } = 90;
     public int MaxFolderFiles { get; set; } = 2000;
 
     /// <summary>UI language: "auto" (Windows display language) or a code from <see cref="Loc.Languages"/>.</summary>
     public string Language { get; set; } = "auto";
+    /// <summary>UI look: system, light, dark, amoled, neon, industrial or contrast.</summary>
+    public string Theme { get; set; } = "system";
 
     public DropTargetSettings DropTarget { get; set; } = new();
     public List<CustomActionDef> CustomActions { get; set; } = [];
     public Dictionary<string, Dictionary<string, string>> LastParams { get; set; } = [];
+    /// <summary>Action ids shown first in the menu, in this order.</summary>
+    public List<string> PinnedActions { get; set; } = [];
+    /// <summary>Action ids left out of the menu (right-click → Show hidden actions brings them back).</summary>
+    public List<string> HiddenActions { get; set; } = [];
+    /// <summary>The last action run from the menu; offered first as "Recent" when it fits the files.</summary>
+    public string? LastAction { get; set; }
 
     /// <summary>Set when config.json couldn't be parsed: we then never write over the user's file.</summary>
     [JsonIgnore] public bool LoadFailed { get; set; }
@@ -37,7 +47,11 @@ public sealed class Settings
         DropTarget ??= new();
         CustomActions ??= [];
         LastParams ??= [];
+        PinnedActions = (PinnedActions ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
+        HiddenActions = (HiddenActions ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
         Language = Loc.Normalize(Language) ?? "auto";
+        Theme = string.IsNullOrWhiteSpace(Theme) ? "system" : Theme.Trim().ToLowerInvariant();
+        DropTarget.Opacity = Math.Clamp(DropTarget.Opacity, 25, 100);
     }
 }
 
@@ -47,6 +61,11 @@ public sealed class DropTargetSettings
     public int? X { get; set; }
     public int? Y { get; set; }
     public bool Locked { get; set; }
+    public bool AlwaysOnTop { get; set; } = true;
+    /// <summary>Window opacity in percent (25–100).</summary>
+    public int Opacity { get; set; } = 100;
+    /// <summary>Snap to screen edges and corners when dragged near them.</summary>
+    public bool SnapToEdges { get; set; } = true;
 }
 
 /// <summary>A user-defined command. Arguments are passed as an argv array; no shell is ever involved.</summary>

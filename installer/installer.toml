@@ -13,6 +13,13 @@ default_desktop = true
 default_start_menu = true
 compression = "deflate"
 
+# Close a running CtxDrop (the drop target usually is) before upgrading or uninstalling.
+close_running = true
+# Settings, log and the downloaded FFmpeg: the uninstaller offers to delete them.
+data_dirs = "%APPDATA%\\CtxDrop;%LOCALAPPDATA%\\CtxDrop"
+# Shortcuts CtxDrop creates itself (right-click > Add to Send To / Create desktop shortcut).
+uninstall_remove = "%APPDATA%\\Microsoft\\Windows\\SendTo\\CtxDrop.lnk"
+
 tagline = "Drop files on it, pick what to do with them"
 tagline.es = "Suelta archivos y elige qué hacer con ellos"
 tagline.fr = "Déposez des fichiers, choisissez quoi en faire"

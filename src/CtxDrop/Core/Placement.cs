@@ -42,19 +42,38 @@ public static class Placement
         return Clamp(new Point(x, anchor.Top), size, area, gap);
     }
 
-    /// <summary>
-    /// Snaps a window to the work area's edges (and so its corners) when it is within
-    /// <paramref name="distance"/> pixels of one; otherwise returns the point unchanged.
-    /// </summary>
-    public static Point Snap(Point p, Size size, Rectangle area, int distance, int margin)
+    /// <summary>Gaps kept between a snapped window and each edge of the work area.</summary>
+    public readonly record struct Gaps(int Left, int Top, int Right, int Bottom)
     {
+        public static Gaps All(int g) => new(g, g, g, g);
+    }
+
+    /// <summary>
+    /// Snaps a window to its resting spot by each work-area edge (and so the corners) when it is within
+    /// <paramref name="distance"/> pixels of that spot or past it; otherwise returns the point unchanged.
+    /// </summary>
+    public static Point Snap(Point p, Size size, Rectangle area, int distance, Gaps gap)
+    {
+        int left = area.Left + gap.Left, right = area.Right - size.Width - gap.Right;
+        int top = area.Top + gap.Top, bottom = area.Bottom - size.Height - gap.Bottom;
         int x = p.X, y = p.Y;
-        if (Math.Abs(x - area.Left) <= distance) x = area.Left + margin;
-        else if (Math.Abs(area.Right - (x + size.Width)) <= distance) x = area.Right - size.Width - margin;
-        if (Math.Abs(y - area.Top) <= distance) y = area.Top + margin;
-        else if (Math.Abs(area.Bottom - (y + size.Height)) <= distance) y = area.Bottom - size.Height - margin;
+        if (x <= left + distance) x = left;
+        else if (x >= right - distance) x = right;
+        if (y <= top + distance) y = top;
+        else if (y >= bottom - distance) y = bottom;
         return new Point(x, y);
     }
+
+    /// <summary>
+    /// Gaps for a screen: <paramref name="gap"/> on every edge, <paramref name="taskbarGap"/> on the edge(s)
+    /// where the taskbar takes space (where the work area is smaller than the screen), so the taskbar's own
+    /// tooltips (such as "Show desktop") don't cover the window.
+    /// </summary>
+    public static Gaps GapsFor(Rectangle bounds, Rectangle area, int gap, int taskbarGap) => new(
+        area.Left > bounds.Left ? taskbarGap : gap,
+        area.Top > bounds.Top ? taskbarGap : gap,
+        area.Right < bounds.Right ? taskbarGap : gap,
+        area.Bottom < bounds.Bottom ? taskbarGap : gap);
 
     /// <summary>Whether a press-and-move counts as a drag (rather than a click) given the system drag threshold.</summary>
     public static bool ExceedsThreshold(Point start, Point now, Size threshold) =>

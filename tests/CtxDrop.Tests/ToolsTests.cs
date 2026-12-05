@@ -260,9 +260,18 @@ public class ToolsTests
     {
         var area = new Rectangle(0, 0, 1920, 1040);
         var size = new Size(92, 92);
-        Assert.Equal(new Point(8, 8), Placement.Snap(new Point(10, 12), size, area, 16, 8));
-        Assert.Equal(new Point(1920 - 92 - 8, 1040 - 92 - 8), Placement.Snap(new Point(1820, 940), size, area, 16, 8));
-        Assert.Equal(new Point(500, 400), Placement.Snap(new Point(500, 400), size, area, 16, 8));
+        var g = Placement.Gaps.All(8);
+        Assert.Equal(new Point(8, 8), Placement.Snap(new Point(10, 12), size, area, 16, g));
+        Assert.Equal(new Point(1920 - 92 - 8, 1040 - 92 - 8), Placement.Snap(new Point(1820, 940), size, area, 16, g));
+        Assert.Equal(new Point(500, 400), Placement.Snap(new Point(500, 400), size, area, 16, g));
+
+        // Taskbar at the bottom: a 48 px gap there, 8 elsewhere; dragging into the gap snaps back out of it.
+        var bottomBar = Placement.GapsFor(new Rectangle(0, 0, 1920, 1080), area, 8, 48);
+        Assert.Equal(new Placement.Gaps(8, 8, 8, 48), bottomBar);
+        Assert.Equal(new Point(1920 - 92 - 8, 1040 - 92 - 48), Placement.Snap(new Point(1825, 945), size, area, 16, bottomBar));
+        Assert.Equal(new Point(700, 1040 - 92 - 48), Placement.Snap(new Point(700, 920), size, area, 16, bottomBar));
+        // Taskbar on the left.
+        Assert.Equal(new Placement.Gaps(48, 8, 8, 8), Placement.GapsFor(new Rectangle(0, 0, 1920, 1080), new Rectangle(60, 0, 1860, 1080), 8, 48));
     }
 
     [Fact]

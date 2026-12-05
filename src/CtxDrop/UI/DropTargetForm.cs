@@ -115,6 +115,16 @@ internal sealed class DropTargetForm : Form
         base.OnHandleCreated(e);
         Native.ApplyChrome(Handle, Theme.Dark, rounded: true, border: Theme.Border);
         Resize96();
+        KeepClearOfTaskbar();
+    }
+
+    /// <summary>With snapping on, moves a saved spot that sits in the taskbar gap (or past an edge) back to the resting spot.</summary>
+    void KeepClearOfTaskbar()
+    {
+        if (!_snap) return;
+        var screen = Screen.FromRectangle(Bounds);
+        var to = Placement.Snap(Location, Size, screen.WorkingArea, 0, Placement.GapsFor(screen.Bounds, screen.WorkingArea, S(8), S(48)));
+        if (to != Location) { Location = to; SavePosition(); }
     }
 
     void Resize96()
@@ -136,7 +146,7 @@ internal sealed class DropTargetForm : Form
         var size = new Size(LogicalSize, LogicalSize);
         var areas = Screen.AllScreens.Select(s => s.WorkingArea).ToList();
         Location = Placement.RestoreSaved(saved.X, saved.Y, size, areas)
-            ?? Placement.DefaultTarget(size, Screen.PrimaryScreen?.WorkingArea ?? areas[0], 24);
+            ?? Placement.DefaultTarget(size, Screen.PrimaryScreen?.WorkingArea ?? areas[0], 48);
     }
 
     void SavePosition()
@@ -213,7 +223,10 @@ internal sealed class DropTargetForm : Form
         if (!_moving) return;
         var to = new Point(now.X - _pressOffset.X, now.Y - _pressOffset.Y);
         if (_snap && !ModifierKeys.HasFlag(Keys.Shift)) // hold Shift to place freely
-            to = Placement.Snap(to, Size, Screen.FromPoint(now).WorkingArea, S(16), S(8));
+        {
+            var screen = Screen.FromPoint(now);
+            to = Placement.Snap(to, Size, screen.WorkingArea, S(16), Placement.GapsFor(screen.Bounds, screen.WorkingArea, S(8), S(48)));
+        }
         Location = to;
     }
 

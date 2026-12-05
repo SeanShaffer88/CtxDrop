@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Drop target: when snapping, it keeps a wider gap (48 px) from the taskbar so the taskbar's own tooltips (such as "Show desktop") no longer cover it; a saved spot inside that gap moves out of it at startup.
+
 ## [0.3.0] - 2026-12-05
 
 - **Text tools**: sort and clean lines (sort A→Z/Z→A in natural order, remove duplicates, reverse, shuffle, trim, remove empty lines, number), change case (UPPER, lower, Title, Sentence, camelCase, PascalCase, snake_case, kebab-case), extract emails, links, IP addresses or numbers, strip HTML tags, and count words and lines. The original's line endings and encoding are kept.

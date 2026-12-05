@@ -1,0 +1,244 @@
+namespace CtxDrop.Core;
+
+public static class FfmpegLocator
+{
+    /// <summary>Configured path, then beside the exe, then the tools cache, then PATH and common package-manager spots.</summary>
+    public static string? Find(Settings s)
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string?[] candidates =
+        [
+            string.IsNullOrWhiteSpace(s.FfmpegPath) ? null : Environment.ExpandEnvironmentVariables(s.FfmpegPath),
+            Path.Combine(AppPaths.ExeDir, "ffmpeg.exe"),
+            Path.Combine(AppPaths.ExeDir, "ffmpeg", "bin", "ffmpeg.exe"),
+            Path.Combine(AppPaths.ToolsDir, "ffmpeg.exe"),
+            Path.Combine(AppPaths.ToolsDir, "bin", "ffmpeg.exe"),
+            ExeResolver.FromPath("ffmpeg.exe"),
+            Path.Combine(local, "Microsoft", "WinGet", "Links", "ffmpeg.exe"),
+            @"C:\ProgramData\chocolatey\bin\ffmpeg.exe",
+            Path.Combine(profile, "scoop", "shims", "ffmpeg.exe"),
+        ];
+        return candidates.FirstOrDefault(p => !string.IsNullOrEmpty(p) && File.Exists(p));
+    }
+
+    /// <summary>True when the file runs and identifies itself as FFmpeg.</summary>
+    public static bool Validate(string path)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo(path, "-hide_banner -version")
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
+                WorkingDirectory = Path.GetDirectoryName(path)!,
+            };
+            using var p = Process.Start(psi);
+            if (p is null) return false;
+            var first = p.StandardOutput.ReadLine() ?? "";
+            if (!p.WaitForExit(5000)) { p.Kill(true); return false; }
+            return first.StartsWith("ffmpeg version", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            return false;
+        }
+    }
+}
+
+public static class Ffmpeg
+{
+    static readonly string[] Prefix = ["-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats"];
+
+    sealed class Box { public double Value; }
+
+    /// <summary>Runs ffmpeg, reporting progress from -progress output against the input duration (or knownDuration).</summary>
+    public static async Task RunAsync(string exe, IReadOnlyList<string> args, IProgress<double>? progress,
+        CancellationToken ct, double? knownDuration = null)
+    {
+        var total = new Box { Value = knownDuration ?? 0 };
+        var result = await ProcessRunner.RunAsync(exe, Prefix.Concat(args),
+            onStdout: line =>
+            {
+                if (progress is null || !TryParseOutTime(line, out var sec)) return;
+                var d = Volatile.Read(ref total.Value);
+                if (d > 0) progress.Report(Math.Clamp(sec / d, 0, 0.99));
+            },
+            onStderr: line =>
+            {
+                if (Volatile.Read(ref total.Value) <= 0 && TryParseDuration(line, out var d))
+                    Volatile.Write(ref total.Value, d);
+            },
+            stallTimeout: TimeSpan.FromMinutes(2), ct, Path.GetDirectoryName(exe)).ConfigureAwait(false);
+
+        if (result.Stalled) throw new ToolException("FFmpeg stopped responding (no output for 2 minutes).");
+        if (result.ExitCode != 0) throw new ToolException(Summarize(result.StderrTail));
+    }
+
+    public static bool TryParseDuration(string line, out double seconds)
+    {
+        seconds = 0;
+        var i = line.IndexOf("Duration:", StringComparison.Ordinal);
+        if (i < 0) return false;
+        var rest = line[(i + 9)..].TrimStart();
+        var end = rest.IndexOf(',');
+        return TryParseTime(end >= 0 ? rest[..end] : rest, out seconds) && seconds > 0;
+    }
+
+    public static bool TryParseOutTime(string line, out double seconds)
+    {
+        seconds = 0;
+        // out_time_ms is (despite its name) microseconds, same as out_time_us.
+        if (line.StartsWith("out_time_us=", StringComparison.Ordinal) || line.StartsWith("out_time_ms=", StringComparison.Ordinal))
+        {
+            if (!long.TryParse(line.AsSpan(12), NumberStyles.Integer, CultureInfo.InvariantCulture, out var us) || us < 0) return false;
+            seconds = us / 1_000_000.0;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Parses "90", "1:30", "1:02:03.5" or "83.25" into seconds.</summary>
+    public static bool TryParseTime(string? text, out double seconds)
+    {
+        seconds = 0;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var parts = text.Trim().Split(':');
+        if (parts.Length > 3) return false;
+        double acc = 0;
+        foreach (var part in parts)
+        {
+            if (!double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) || v < 0 || double.IsInfinity(v))
+                return false;
+            acc = acc * 60 + v;
+        }
+        seconds = acc;
+        return true;
+    }
+
+    public static string Summarize(IReadOnlyList<string> stderr)
+    {
+        var lines = stderr.Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        string[] keys = ["error", "invalid", "unknown encoder", "no such file", "not found", "matches no streams", "does not contain", "unsupported", "permission denied", "could not"];
+        var relevant = lines.Where(l => keys.Any(k => l.Contains(k, StringComparison.OrdinalIgnoreCase))).TakeLast(3).ToList();
+        if (relevant.Count == 0) relevant = lines.TakeLast(2).ToList();
+        var msg = relevant.Count == 0 ? "FFmpeg failed without an error message." : string.Join(" · ", relevant);
+
+        if (msg.Contains("matches no streams", StringComparison.OrdinalIgnoreCase))
+            return "This file has no audio track.";
+        if (msg.Contains("Unknown encoder", StringComparison.OrdinalIgnoreCase) || msg.Contains("Encoder not found", StringComparison.OrdinalIgnoreCase))
+            return msg + " — this FFmpeg build lacks that encoder; install a full build (e.g. winget install Gyan.FFmpeg).";
+        return "FFmpeg: " + msg;
+    }
+}
+
+/// <summary>Argument lists for each FFmpeg operation. Pure functions, so they're unit-tested.</summary>
+public static class FfArgs
+{
+    public const string EvenScale = "scale=trunc(iw/2)*2:trunc(ih/2)*2";
+
+    static string F(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+
+    static List<string> In(string input, double? start, double? length)
+    {
+        var a = new List<string>();
+        if (start is > 0) { a.Add("-ss"); a.Add(F(start.Value)); }
+        a.Add("-i"); a.Add(input);
+        if (length is > 0) { a.Add("-t"); a.Add(F(length.Value)); }
+        return a;
+    }
+
+    /// <summary>One-pass palette generation + dithering: far better GIF quality than ffmpeg's default palette.</summary>
+    public static List<string> Gif(string input, string output, int fps, int width, double? start, double? length)
+    {
+        var a = In(input, start, length);
+        var scale = width > 0 ? $"scale='min({width},iw)':-1:flags=lanczos" : "scale=iw:-1:flags=lanczos";
+        a.AddRange([
+            "-vf", $"fps={fps},{scale},split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle",
+            "-loop", "0", output,
+        ]);
+        return a;
+    }
+
+    public static List<string> H264(string input, string output, int crf, int maxDim, double? start = null, double? length = null)
+    {
+        var a = In(input, start, length);
+        var vf = maxDim > 0
+            ? $"scale=w='min({maxDim},iw)':h='min({maxDim},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"
+            : EvenScale;
+        a.AddRange([
+            "-map", "0:v:0", "-map", "0:a?", "-vf", vf,
+            "-c:v", "libx264", "-preset", "medium", "-crf", crf.ToString(CultureInfo.InvariantCulture), "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", output,
+        ]);
+        return a;
+    }
+
+    public static List<string> WebM(string input, string output) =>
+    [
+        "-i", input, "-map", "0:v:0", "-map", "0:a?", "-vf", EvenScale,
+        "-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0", "-row-mt", "1", "-deadline", "good", "-cpu-used", "4",
+        "-c:a", "libopus", "-b:a", "128k", output,
+    ];
+
+    public static List<string> Remux(string input, string output) => ["-i", input, "-map", "0", "-c", "copy", output];
+
+    public static List<string> Mute(string input, string output) => ["-i", input, "-map", "0", "-map", "-0:a", "-c", "copy", output];
+
+    public static List<string> ExtractAudio(string input, string output) =>
+        ["-i", input, "-map", "0:a:0", "-vn", .. AudioCodec(Path.GetExtension(output)), output];
+
+    public static List<string> Frames(string input, string folder, double fps) =>
+        ["-i", input, "-vf", $"fps={F(fps)}", Path.Combine(folder, "frame_%05d.png")];
+
+    public static List<string> Still(string input, string output, double at)
+    {
+        var a = In(input, at, null);
+        a.AddRange(["-frames:v", "1", "-update", "1", output]);
+        return a;
+    }
+
+    public static List<string> TrimCopy(string input, string output, double start, double? length)
+    {
+        var a = In(input, start, length);
+        a.AddRange(["-map", "0", "-c", "copy", "-avoid_negative_ts", "make_zero", output]);
+        return a;
+    }
+
+    public static List<string> AudioConvert(string input, string output, double? start = null, double? length = null)
+    {
+        var a = In(input, start, length);
+        a.AddRange(["-map", "0:a:0", "-vn", "-map_metadata", "0", .. AudioCodec(Path.GetExtension(output)), output]);
+        return a;
+    }
+
+    public static List<string> Normalize(string input, string output) =>
+    [
+        "-i", input, "-map", "0:a:0", "-vn", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000",
+        .. AudioCodec(Path.GetExtension(output)), output,
+    ];
+
+    public static List<string> GifToMp4(string input, string output) =>
+    [
+        "-i", input, "-movflags", "+faststart", "-pix_fmt", "yuv420p", "-vf", EvenScale,
+        "-c:v", "libx264", "-crf", "20", "-an", output,
+    ];
+
+    public static List<string> DecodeImage(string input, string pngOutput) =>
+        ["-i", input, "-frames:v", "1", "-update", "1", pngOutput];
+
+    public static List<string> EncodeWebp(string input, string output, int quality) =>
+        ["-i", input, "-c:v", "libwebp", "-quality", quality.ToString(CultureInfo.InvariantCulture), "-frames:v", "1", output];
+
+    public static readonly string[] AudioExts = [".mp3", ".wav", ".m4a", ".flac", ".ogg", ".opus"];
+
+    public static string[] AudioCodec(string ext) => ext.ToLowerInvariant() switch
+    {
+        ".mp3" => ["-c:a", "libmp3lame", "-b:a", "192k"],
+        ".wav" => ["-c:a", "pcm_s16le"],
+        ".m4a" => ["-c:a", "aac", "-b:a", "192k"],
+        ".flac" => ["-c:a", "flac"],
+        ".ogg" => ["-c:a", "libvorbis", "-q:a", "5"],
+        ".opus" => ["-c:a", "libopus", "-b:a", "128k"],
+        _ => throw new ArgumentException($"No audio codec for {ext}"),
+    };
+}

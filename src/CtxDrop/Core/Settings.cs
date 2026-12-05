@@ -1,0 +1,153 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace CtxDrop.Core;
+
+public sealed class Settings
+{
+    /// <summary>"beside" (next to the source), "subfolder" (SubfolderName next to the source) or "folder" (OutputFolder).</summary>
+    public string OutputLocation { get; set; } = "beside";
+    public string SubfolderName { get; set; } = "CtxDrop";
+    public string? OutputFolder { get; set; }
+
+    public bool CloseOnFocusLoss { get; set; } = true;
+    public bool CloseWhenDone { get; set; }
+    public string? FfmpegPath { get; set; }
+    public int MaxParallelJobs { get; set; } = 2;
+    public int JpegQuality { get; set; } = 90;
+    public int MaxFolderFiles { get; set; } = 2000;
+
+    public DropTargetSettings DropTarget { get; set; } = new();
+    public List<CustomActionDef> CustomActions { get; set; } = [];
+    public Dictionary<string, Dictionary<string, string>> LastParams { get; set; } = [];
+
+    /// <summary>Set when config.json couldn't be parsed: we then never write over the user's file.</summary>
+    [JsonIgnore] public bool LoadFailed { get; set; }
+
+    public void Normalize()
+    {
+        OutputLocation = OutputLocation?.Trim().ToLowerInvariant() is "subfolder" or "folder" ? OutputLocation.Trim().ToLowerInvariant() : "beside";
+        if (string.IsNullOrWhiteSpace(SubfolderName)) SubfolderName = "CtxDrop";
+        MaxParallelJobs = Math.Clamp(MaxParallelJobs, 1, 16);
+        JpegQuality = Math.Clamp(JpegQuality, 1, 100);
+        MaxFolderFiles = Math.Clamp(MaxFolderFiles, 1, 100_000);
+        DropTarget ??= new();
+        CustomActions ??= [];
+        LastParams ??= [];
+    }
+}
+
+public sealed class DropTargetSettings
+{
+    /// <summary>Screen position of the floating target's top-left corner; null until the user places it.</summary>
+    public int? X { get; set; }
+    public int? Y { get; set; }
+    public bool Locked { get; set; }
+}
+
+/// <summary>A user-defined command. Arguments are passed as an argv array; no shell is ever involved.</summary>
+public sealed class CustomActionDef
+{
+    public string Title { get; set; } = "";
+    /// <summary>Kinds ("video", "image", "audio", "archive", "text", "any") and/or extensions (".png").</summary>
+    public List<string> AppliesTo { get; set; } = [];
+    public string Exe { get; set; } = "";
+    /// <summary>Placeholders: {input} {output} {inputDir} {name} {stem} {ext}.</summary>
+    public List<string> Args { get; set; } = [];
+    /// <summary>".png" etc. Null = same extension as the input. Empty string = the command writes no output file.</summary>
+    public string? OutputExt { get; set; }
+    public string OutputSuffix { get; set; } = "_custom";
+}
+
+public static class AppPaths
+{
+    public static string ExeDir => AppContext.BaseDirectory;
+
+    /// <summary>Portable mode: a file named CtxDrop.portable next to the exe keeps everything beside it.</summary>
+    public static bool Portable => File.Exists(Path.Combine(ExeDir, "CtxDrop.portable"));
+
+    public static string ConfigDir => Portable ? ExeDir
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CtxDrop");
+
+    public static string LocalDir => Portable ? ExeDir
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CtxDrop");
+
+    public static string ConfigFile => Path.Combine(ConfigDir, "config.json");
+    public static string ToolsDir => Path.Combine(LocalDir, "tools");
+    public static string LogFile => Path.Combine(LocalDir, "ctxdrop.log");
+    public static string TempDir => Path.Combine(Path.GetTempPath(), "CtxDrop");
+}
+
+public static class SettingsStore
+{
+    static readonly object Gate = new();
+
+    public static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    public static (Settings Settings, string? Warning) Load(string? path = null)
+    {
+        path ??= AppPaths.ConfigFile;
+        try
+        {
+            if (!File.Exists(path))
+            {
+                var fresh = new Settings();
+                TrySave(fresh, path);
+                return (fresh, null);
+            }
+            var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), Options) ?? new Settings();
+            s.Normalize();
+            return (s, null);
+        }
+        catch (JsonException ex)
+        {
+            return (new Settings { LoadFailed = true },
+                $"config.json has an error (line {ex.LineNumber + 1}); using defaults until it's fixed.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return (new Settings { LoadFailed = true }, $"Couldn't read config.json: {ex.Message}");
+        }
+    }
+
+    /// <summary>Atomic write (temp file + replace). Never overwrites a config we failed to parse.</summary>
+    public static bool TrySave(Settings s, string? path = null)
+    {
+        if (s.LoadFailed) return false;
+        path ??= AppPaths.ConfigFile;
+        lock (Gate)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                var tmp = path + ".tmp";
+                File.WriteAllText(tmp, JsonSerializer.Serialize(s, Options));
+                File.Move(tmp, path, overwrite: true);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Error("Saving settings failed", ex);
+                return false;
+            }
+        }
+    }
+
+    /// <summary>Re-reads the file and applies one change, so concurrent windows don't clobber each other.</summary>
+    public static void Update(Action<Settings> change, string? path = null)
+    {
+        lock (Gate)
+        {
+            var (s, _) = Load(path);
+            change(s);
+            TrySave(s, path);
+        }
+    }
+}

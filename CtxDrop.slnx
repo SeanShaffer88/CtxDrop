@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/CtxDrop/CtxDrop.csproj" />
+  <Project Path="tests/CtxDrop.Tests/CtxDrop.Tests.csproj" />
+</Solution>

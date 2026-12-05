@@ -1,0 +1,129 @@
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.Win32.SafeHandles;
+
+namespace CtxDrop.Platform;
+
+internal static class Native
+{
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(uint processId);
+    [DllImport("kernel32.dll", SetLastError = true)] public static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint processId);
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] public static extern int SetWindowTheme(IntPtr hwnd, string? appName, string? idList);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern uint GetLongPathNameW(string shortPath, StringBuilder? longPath, uint bufferLength);
+
+    public static bool IsWindows11 => Environment.OSVersion.Version.Build >= 22000;
+
+    /// <summary>Dark title bar (bordered windows) and rounded corners + border color (Windows 11).</summary>
+    public static void ApplyChrome(IntPtr hwnd, bool dark, bool rounded, Color? border = null)
+    {
+        try
+        {
+            int v = dark ? 1 : 0;
+            DwmSetWindowAttribute(hwnd, 20, ref v, sizeof(int));           // DWMWA_USE_IMMERSIVE_DARK_MODE
+            if (rounded)
+            {
+                int corner = 2;                                             // DWMWCP_ROUND
+                DwmSetWindowAttribute(hwnd, 33, ref corner, sizeof(int));  // DWMWA_WINDOW_CORNER_PREFERENCE
+            }
+            if (border is { } c)
+            {
+                int bgr = c.R | (c.G << 8) | (c.B << 16);
+                DwmSetWindowAttribute(hwnd, 34, ref bgr, sizeof(int));     // DWMWA_BORDER_COLOR
+            }
+        }
+        catch (DllNotFoundException) { }
+        catch (EntryPointNotFoundException) { }
+    }
+
+    /// <summary>Expands 8.3 short names (C:\PROGRA~1\…) so output files get readable names.</summary>
+    public static string LongPath(string path)
+    {
+        if (!path.Contains('~')) return path;
+        var sb = new StringBuilder(1024);
+        uint n = GetLongPathNameW(path, sb, (uint)sb.Capacity);
+        if (n == 0) return path;
+        if (n > sb.Capacity)
+        {
+            sb = new StringBuilder((int)n);
+            n = GetLongPathNameW(path, sb, (uint)sb.Capacity);
+            if (n == 0) return path;
+        }
+        return sb.ToString();
+    }
+
+    // ── Job object: child processes (ffmpeg) die with us, even on a crash ─────────
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern SafeFileHandle CreateJobObjectW(IntPtr attributes, string? name);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool SetInformationJobObject(SafeFileHandle job, int infoClass, ref JOBOBJECT_EXTENDED_LIMIT_INFORMATION info, int length);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool AssignProcessToJobObject(SafeFileHandle job, IntPtr process);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct JOBOBJECT_BASIC_LIMIT_INFORMATION
+    {
+        public long PerProcessUserTimeLimit;
+        public long PerJobUserTimeLimit;
+        public uint LimitFlags;
+        public UIntPtr MinimumWorkingSetSize;
+        public UIntPtr MaximumWorkingSetSize;
+        public uint ActiveProcessLimit;
+        public UIntPtr Affinity;
+        public uint PriorityClass;
+        public uint SchedulingClass;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct IO_COUNTERS
+    {
+        public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount;
+        public ulong ReadTransferCount, WriteTransferCount, OtherTransferCount;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+    {
+        public JOBOBJECT_BASIC_LIMIT_INFORMATION BasicLimitInformation;
+        public IO_COUNTERS IoInfo;
+        public UIntPtr ProcessMemoryLimit;
+        public UIntPtr JobMemoryLimit;
+        public UIntPtr PeakProcessMemoryUsed;
+        public UIntPtr PeakJobMemoryUsed;
+    }
+}
+
+internal static class ChildProcessGuard
+{
+    static readonly Lazy<SafeFileHandle?> Job = new(Create);
+
+    static SafeFileHandle? Create()
+    {
+        try
+        {
+            var h = Native.CreateJobObjectW(IntPtr.Zero, null);
+            if (h.IsInvalid) return null;
+            var info = new Native.JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
+            info.BasicLimitInformation.LimitFlags = 0x2000; // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            if (!Native.SetInformationJobObject(h, 9, ref info, Marshal.SizeOf<Native.JOBOBJECT_EXTENDED_LIMIT_INFORMATION>()))
+            {
+                h.Dispose();
+                return null;
+            }
+            return h;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return null; }
+    }
+
+    public static void Track(Process p)
+    {
+        var job = Job.Value;
+        if (job is null) return;
+        try { Native.AssignProcessToJobObject(job, p.Handle); }
+        catch (InvalidOperationException) { }
+    }
+}

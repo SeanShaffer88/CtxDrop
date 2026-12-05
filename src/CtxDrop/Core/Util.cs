@@ -1,0 +1,95 @@
+using System.Text;
+
+namespace CtxDrop.Core;
+
+public static class Template
+{
+    /// <summary>Replaces {name} placeholders inside one argument. "{{" and "}}" are literal braces. Unknown names stay as-is.</summary>
+    public static string Expand(string arg, IReadOnlyDictionary<string, string> vars)
+    {
+        var sb = new StringBuilder(arg.Length);
+        for (int i = 0; i < arg.Length; i++)
+        {
+            char c = arg[i];
+            if (c == '{' && i + 1 < arg.Length && arg[i + 1] == '{') { sb.Append('{'); i++; continue; }
+            if (c == '}' && i + 1 < arg.Length && arg[i + 1] == '}') { sb.Append('}'); i++; continue; }
+            if (c == '{')
+            {
+                int end = arg.IndexOf('}', i + 1);
+                if (end > i && vars.TryGetValue(arg[(i + 1)..end], out var v)) { sb.Append(v); i = end; continue; }
+            }
+            sb.Append(c);
+        }
+        return sb.ToString();
+    }
+}
+
+public static class ExeResolver
+{
+    /// <summary>
+    /// Resolves a program the way a careful user expects: an absolute path must exist; a bare
+    /// name is searched on PATH only — never the current or dropped-file folder.
+    /// </summary>
+    public static string? Resolve(string exe)
+    {
+        if (string.IsNullOrWhiteSpace(exe)) return null;
+        exe = Environment.ExpandEnvironmentVariables(exe.Trim().Trim('"'));
+        if (Path.IsPathFullyQualified(exe)) return File.Exists(exe) ? exe : null;
+        if (exe.IndexOfAny(['\\', '/']) >= 0) return null; // relative paths are ambiguous: refuse
+        return FromPath(exe);
+    }
+
+    public static string? FromPath(string name)
+    {
+        var names = Path.HasExtension(name) ? [name] : new[] { name + ".exe", name };
+        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var d = dir.Trim().Trim('"');
+            if (!Path.IsPathFullyQualified(d)) continue;
+            foreach (var n in names)
+            {
+                var candidate = Path.Combine(d, n);
+                if (File.Exists(candidate)) return candidate;
+            }
+        }
+        return null;
+    }
+}
+
+public static class Fmt
+{
+    public static string Bytes(long b) => b switch
+    {
+        < 1024 => $"{b} B",
+        < 1024 * 1024 => $"{b / 1024.0:0.#} KB",
+        < 1024L * 1024 * 1024 => $"{b / (1024.0 * 1024):0.#} MB",
+        _ => $"{b / (1024.0 * 1024 * 1024):0.##} GB",
+    };
+
+    public static string Plural(int n, string one, string? many = null) => n == 1 ? $"1 {one}" : $"{n} {many ?? one + "s"}";
+}
+
+public static class Log
+{
+    static readonly object Gate = new();
+
+    public static void Info(string message) => Write("INFO", message);
+    public static void Error(string message, Exception? ex = null) => Write("ERROR", ex is null ? message : $"{message}: {ex}");
+
+    static void Write(string level, string message)
+    {
+        try
+        {
+            lock (Gate)
+            {
+                var file = AppPaths.LogFile;
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                var fi = new FileInfo(file);
+                if (fi.Exists && fi.Length > 1_000_000) File.Move(file, file + ".old", overwrite: true);
+                File.AppendAllText(file,
+                    $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{level}] [{Environment.ProcessId}] {message}{Environment.NewLine}");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+}

@@ -1,0 +1,894 @@
+namespace CtxDrop.UI;
+
+/// <summary>
+/// The contextual action menu. Every entry point (drop on the exe, Send To, a drop on the
+/// floating target, a drop on this window) arrives here with raw paths.
+/// </summary>
+internal sealed class MenuForm : Form
+{
+    enum Phase { Loading, Menu, Running, Done }
+
+    sealed class Row
+    {
+        public string? Header, Info;
+        public DropAction? Action;
+        public int Count, Shortcut;
+        public bool FfmpegMissing, Warn;
+        public string Title = "";
+        public bool Selectable => Action != null;
+    }
+
+    sealed class JobRow
+    {
+        public required string Name;
+        public int Index;
+        public JobStatus Status = JobStatus.Queued;
+        public double Value;
+        public JobResult? Result;
+        public bool Finished;
+    }
+
+    readonly AppHost _host;
+    readonly IReadOnlyList<string> _raw;
+    readonly Rectangle? _anchor;
+    readonly Point _launchCursor = Cursor.Position;
+
+    Settings _settings = new();
+    string? _settingsWarning;
+    Tools _tools = new(null);
+    List<InputItem> _items = [];
+    IngestResult? _ingest;
+    List<DropAction> _actions = [];
+    readonly List<JobRow> _jobs = [];
+    Phase _phase = Phase.Loading;
+    bool _activatedOnce, _modal, _closeWhenStopped;
+    CancellationTokenSource? _cts;
+    int _lastSel = -1, _fontDpi;
+
+    readonly Panel _header = new();
+    readonly Label _title = new() { AutoEllipsis = true, UseMnemonic = false };
+    readonly Label _sub = new() { AutoEllipsis = true, UseMnemonic = false };
+    readonly Panel _filterWrap = new();
+    readonly TextBox _filter = new() { BorderStyle = BorderStyle.None, PlaceholderText = "Type to filter actions" };
+    readonly ThinBar _bar = new() { Dock = DockStyle.Top, Visible = false };
+    readonly ListBox _list = new()
+    {
+        Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, DrawMode = DrawMode.OwnerDrawVariable,
+        IntegralHeight = false, TabStop = false,
+    };
+    readonly Panel _footer = new() { Dock = DockStyle.Bottom };
+    readonly Label _hint = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
+    readonly FlowLayoutPanel _buttons = new()
+    {
+        Dock = DockStyle.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+        FlowDirection = FlowDirection.RightToLeft, WrapContents = false,
+    };
+    readonly ToolTip _tip = new();
+    Font _fTitle = null!, _fBody = null!, _fSmall = null!, _fSmallBold = null!;
+
+    public MenuForm(AppHost host, IReadOnlyList<string> rawPaths, Rectangle? anchor)
+    {
+        _host = host;
+        _raw = rawPaths;
+        _anchor = anchor;
+
+        Text = "CtxDrop";
+        Icon = Theme.AppIcon;
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.Manual;
+        AutoScaleMode = AutoScaleMode.None;
+        ShowInTaskbar = true;
+        KeyPreview = true;
+        AllowDrop = true;
+        TopMost = anchor.HasValue; // stay above the always-on-top drop target it was opened from
+        BackColor = Theme.Bg;
+        ForeColor = Theme.Text;
+        Padding = new Padding(Native.IsWindows11 ? 0 : 1);
+
+        _header.Dock = DockStyle.Top;
+        _header.BackColor = Theme.Bg;
+        _title.ForeColor = Theme.Text;
+        _sub.ForeColor = Theme.SubText;
+        _filterWrap.BackColor = Theme.Surface;
+        _filter.BackColor = Theme.Surface;
+        _filter.ForeColor = Theme.Text;
+        _filterWrap.Controls.Add(_filter);
+        _header.Controls.AddRange([_title, _sub, _filterWrap]);
+
+        _list.BackColor = Theme.Bg;
+        _list.ForeColor = Theme.Text;
+        _footer.BackColor = Theme.Bg;
+        _hint.ForeColor = Theme.SubText;
+        _footer.Controls.Add(_hint);
+        _footer.Controls.Add(_buttons);
+
+        // Dock order: the last added docks first.
+        Controls.Add(_list);
+        Controls.Add(_bar);
+        Controls.Add(_footer);
+        Controls.Add(_header);
+
+        _filter.TextChanged += (_, _) => { if (_phase == Phase.Menu) RebuildRows(); };
+        _list.MeasureItem += (_, e) => e.ItemHeight = e.Index >= 0 && e.Index < _list.Items.Count ? RowHeight(_list.Items[e.Index]) : S(30);
+        _list.DrawItem += DrawItem;
+        _list.MouseMove += ListMouseMove;
+        _list.MouseClick += ListMouseClick;
+        _list.SelectedIndexChanged += (_, _) => KeepSelectionOnActions();
+
+        DragEnter += (_, e) => e.Effect = e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
+        DragDrop += (_, e) =>
+        {
+            if (e.Data?.GetData(DataFormats.FileDrop) is string[] paths && paths.Length > 0)
+                _host.OpenMenu(paths, null);
+        };
+
+        SetListItems([new Row { Info = $"Inspecting {Fmt.Plural(_raw.Count, "item")}…" }]);
+    }
+
+    int S(double v) => (int)Math.Round(v * DeviceDpi / 96.0);
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            if (!Native.IsWindows11) cp.ClassStyle |= 0x20000; // CS_DROPSHADOW (Windows 11 gets a DWM border instead)
+            return cp;
+        }
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        Native.ApplyChrome(Handle, Theme.Dark, rounded: true, border: Theme.Border);
+        Native.SetWindowTheme(_list.Handle, Theme.Dark ? "DarkMode_Explorer" : "Explorer", null);
+    }
+
+    public void ShowNear()
+    {
+        Location = _anchor?.Location ?? _launchCursor; // create the window on the right monitor (for DPI)
+        _ = Handle;
+        Relayout();
+        Show();
+        Activate();
+        Native.SetForegroundWindow(Handle);
+        _filter.Focus();
+    }
+
+    void PlaceWindow()
+    {
+        var area = Screen.FromPoint(_anchor?.Location ?? _launchCursor).WorkingArea;
+        Location = _anchor is { } a
+            ? Placement.BesideAnchor(a, Size, area, S(8))
+            : Placement.Clamp(new Point(_launchCursor.X - S(24), _launchCursor.Y - S(16)), Size, area, S(8));
+    }
+
+    // ── Loading ──────────────────────────────────────────────────────────────────
+
+    protected override async void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        try
+        {
+            var raw = _raw;
+            var (settings, warning, tools, ingest) = await Task.Run(() =>
+            {
+                var (s, w) = SettingsStore.Load();
+                var t = new Tools(FfmpegLocator.Find(s));
+                var ing = PathIngest.Ingest(raw, s.MaxFolderFiles);
+                Parallel.ForEach(ing.Items, new ParallelOptions { MaxDegreeOfParallelism = 4 }, Detector.Classify);
+                return (s, w, t, ing);
+            });
+            if (IsDisposed) return;
+            _settings = settings;
+            _settingsWarning = warning;
+            _tools = tools;
+            _ingest = ingest;
+            _items = ingest.Items;
+            EnterMenu();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Inspecting dropped files failed", ex);
+            if (IsDisposed) return;
+            _phase = Phase.Done;
+            _title.Text = "Couldn't read those files";
+            _sub.Text = ex.Message;
+            SetListItems([]);
+            SetFooter("Esc to close", ("Close", Close));
+            Relayout();
+        }
+    }
+
+    void EnterMenu()
+    {
+        _phase = Phase.Menu;
+        _actions = ActionRegistry.Create(_settings);
+        _title.Text = _items.Count == 1 ? _items[0].Name : _items.Count == 0 ? "Nothing to work with" : $"{_items.Count} items";
+        _sub.Text = Summary();
+        var details = _ingest!.Problems.Concat(_items.Where(i => i.Note != null).Select(i => $"{i.Name}: {i.Note}")).Take(25).ToList();
+        _tip.SetToolTip(_sub, details.Count > 0 ? string.Join(Environment.NewLine, details) : null);
+        SetFooter("↑↓ Enter  ·  1–9  ·  type to filter  ·  Esc", ("Settings", OpenSettings));
+        RebuildRows();
+        Relayout();
+        _filter.Focus();
+    }
+
+    string Summary()
+    {
+        var parts = _items.GroupBy(i => i.Kind).OrderByDescending(g => g.Count())
+            .Select(g => Fmt.Plural(g.Count(), KindNoun(g.Key))).ToList();
+        if (_items.Count > 0) parts.Add(Fmt.Bytes(_items.Sum(i => i.Size)));
+        int missing = _ingest!.Problems.Count, unreadable = _items.Count(i => !i.Readable);
+        if (missing > 0) parts.Add($"{missing} skipped");
+        if (unreadable > 0) parts.Add($"{unreadable} unreadable");
+        if (_ingest.Truncated) parts.Add($"first {_settings.MaxFolderFiles} files only");
+        return string.Join("  ·  ", parts);
+    }
+
+    static string KindNoun(FileKind k) => k switch
+    {
+        FileKind.Video => "video", FileKind.Image => "image", FileKind.Audio => "audio file",
+        FileKind.Archive => "archive", FileKind.Text => "text file", _ => "other file",
+    };
+
+    void RebuildRows()
+    {
+        var words = _filter.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var rows = new List<Row>();
+        if (_settingsWarning != null) rows.Add(new Row { Info = _settingsWarning, Warn = true });
+        if (_items.Count == 0)
+            rows.AddRange(_ingest!.Problems.Take(12).Select(p => new Row { Info = p, Warn = true }));
+
+        int shortcut = 1;
+        foreach (var section in Sections.Ordered(_items))
+        {
+            var acts = _actions.Where(a => a.Section == section)
+                .Select(a => (Action: a, Accepted: _items.Where(a.Accepts).ToList()))
+                .Where(x => x.Accepted.Count > 0 && Matches(x.Action, words))
+                .ToList();
+            if (acts.Count == 0) continue;
+
+            var kind = Sections.KindOf(section);
+            rows.Add(new Row { Header = section, Count = kind is { } k ? _items.Count(i => i.Kind == k) : 0 });
+            foreach (var (a, accepted) in acts)
+            {
+                rows.Add(new Row
+                {
+                    Action = a,
+                    Count = accepted.Count,
+                    Title = a.TitleFor(accepted.Count),
+                    Shortcut = shortcut <= 9 ? shortcut++ : 0,
+                    FfmpegMissing = _tools.Ffmpeg is null && accepted.Any(a.NeedsFfmpeg),
+                });
+            }
+        }
+        if (_items.Count > 0 && !rows.Any(r => r.Selectable))
+            rows.Add(new Row { Info = words.Length > 0 ? $"No actions match “{_filter.Text.Trim()}”" : "No actions for these files" });
+
+        SetListItems(rows);
+        var first = rows.FindIndex(r => r.Selectable);
+        if (first >= 0) Select(first);
+        if (IsHandleCreated && _phase == Phase.Menu) Relayout();
+    }
+
+    static bool Matches(DropAction a, string[] words)
+    {
+        if (words.Length == 0) return true;
+        var hay = $"{a.Title} {a.Detail} {a.Section}";
+        return words.All(w => hay.Contains(w, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // ── Running actions ──────────────────────────────────────────────────────────
+
+    async void Execute(Row row)
+    {
+        if (row.Action is not { } action || _phase != Phase.Menu) return;
+        try { await RunActionAsync(action); }
+        catch (Exception ex)
+        {
+            Log.Error($"Running {action.Id}", ex);
+            ShowError("That action failed", ex.Message);
+        }
+    }
+
+    async Task RunActionAsync(DropAction a)
+    {
+        var targets = _items.Where(a.Accepts).ToList();
+        if (targets.Count == 0) return;
+        if (_tools.Ffmpeg is null && targets.Any(a.NeedsFfmpeg) && !PromptForFfmpeg()) return;
+
+        var values = a.Params.ToDictionary(p => p.Key, p => p.Default);
+        if (_settings.LastParams.TryGetValue(a.Id, out var last))
+            foreach (var (k, v) in last) if (values.ContainsKey(k)) values[k] = v;
+
+        if (a.Params.Count > 0)
+        {
+            using var dlg = new ParamDialog(a, values, targets.Count);
+            DialogResult res;
+            _modal = true;
+            try { res = dlg.ShowDialog(this); } finally { _modal = false; }
+            Activate();
+            if (res != DialogResult.OK) { _filter.Focus(); return; }
+            values = dlg.Values;
+            var id = a.Id;
+            var saved = new Dictionary<string, string>(values);
+            _settings.LastParams[id] = saved;
+            SettingsStore.Update(s => s.LastParams[id] = saved);
+        }
+
+        if (a.Instant != null)
+        {
+            a.Instant(targets);
+            Close();
+            return;
+        }
+        await RunJobsAsync(a, targets, values);
+    }
+
+    async Task RunJobsAsync(DropAction a, List<InputItem> targets, IReadOnlyDictionary<string, string> values)
+    {
+        _phase = Phase.Running;
+        TopMost = false;
+        var groups = a.Mode == ActionMode.Batch
+            ? [targets]
+            : targets.Select(t => new List<InputItem> { t }).ToList();
+
+        _jobs.Clear();
+        for (int i = 0; i < groups.Count; i++)
+            _jobs.Add(new JobRow { Name = groups[i].Count == 1 ? groups[i][0].Name : $"{groups[i].Count} files", Index = i });
+
+        _title.Text = a.TitleFor(targets.Count);
+        _bar.Value = 0;
+        _bar.Visible = true;
+        SetFooter("Esc to cancel", ("Cancel", () => RequestCancel()));
+        SetListItems(_jobs);
+        UpdateRunningSubtitle();
+        Relayout();
+
+        _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
+        await Task.WhenAll(groups.Select((g, i) => RunOneAsync(a, g, values, _jobs[i], ct)));
+        EnterDone();
+    }
+
+    async Task RunOneAsync(DropAction a, IReadOnlyList<InputItem> group, IReadOnlyDictionary<string, string> values, JobRow job, CancellationToken ct)
+    {
+        var progress = new Progress<double>(v =>
+        {
+            if (job.Finished || IsDisposed) return;
+            job.Status = JobStatus.Running;
+            job.Value = v;
+            InvalidateJob(job);
+            UpdateOverall();
+        });
+        var result = await _host.Runner.RunAsync(a, group, values, _settings, _tools, progress, ct);
+        if (IsDisposed) return;
+        job.Finished = true;
+        job.Result = result;
+        job.Status = result.Status;
+        job.Value = 1;
+        InvalidateJob(job);
+        UpdateOverall();
+        UpdateRunningSubtitle();
+    }
+
+    void UpdateOverall() => _bar.Value = _jobs.Count == 0 ? 0 : _jobs.Average(j => j.Finished ? 1 : j.Value);
+
+    void UpdateRunningSubtitle()
+    {
+        if (_phase != Phase.Running) return;
+        int done = _jobs.Count(j => j.Finished);
+        _sub.Text = $"{done} of {_jobs.Count} finished";
+    }
+
+    void EnterDone()
+    {
+        _phase = Phase.Done;
+        _bar.Visible = false;
+        int ok = _jobs.Count(j => j.Status == JobStatus.Done);
+        int skipped = _jobs.Count(j => j.Status == JobStatus.Skipped);
+        int failed = _jobs.Count(j => j.Status == JobStatus.Failed);
+        int canceled = _jobs.Count(j => j.Status == JobStatus.Canceled);
+        var outputs = Outputs();
+        var clip = string.Join(Environment.NewLine, _jobs.Select(j => j.Result?.ClipboardText).OfType<string>());
+
+        var parts = new List<string>();
+        if (outputs.Count > 0) parts.Add($"{Fmt.Plural(outputs.Count, "file")} created");
+        else if (ok > 0) parts.Add($"{ok} done");
+        if (skipped > 0) parts.Add($"{skipped} skipped");
+        if (failed > 0) parts.Add($"{failed} failed");
+        if (canceled > 0) parts.Add($"{canceled} canceled");
+        if (clip.Length > 0)
+        {
+            try { ShellOps.CopyText(clip); parts.Add("copied to clipboard"); }
+            catch (System.Runtime.InteropServices.ExternalException) { parts.Add("clipboard busy, not copied"); }
+        }
+
+        _title.Text = failed > 0 ? "Finished with errors" : canceled > 0 ? "Canceled" : "Done";
+        _sub.Text = string.Join("  ·  ", parts);
+        var buttons = new List<(string, Action)> { ("Close", Close) };
+        if (outputs.Count > 0)
+        {
+            buttons.Add((outputs.Count == 1 ? "Copy path" : "Copy paths", CopyOutputs));
+            buttons.Add(("Open folder", OpenOutputFolder));
+        }
+        SetFooter(outputs.Count > 0 ? "O folder  ·  C copy  ·  Esc close" : failed > 0 ? "Click a failed row for details" : "Esc to close", [.. buttons]);
+        _list.Invalidate();
+        Relayout();
+
+        if (_closeWhenStopped) { Close(); return; }
+        if (_settings.CloseWhenDone && failed == 0 && canceled == 0)
+        {
+            var timer = new System.Windows.Forms.Timer { Interval = 1500 };
+            timer.Tick += (_, _) => { timer.Dispose(); if (!IsDisposed && _phase == Phase.Done) Close(); };
+            timer.Start();
+        }
+    }
+
+    List<string> Outputs() => _jobs.SelectMany(j => j.Result?.Outputs ?? []).ToList();
+
+    void OpenOutputFolder()
+    {
+        var outputs = Outputs();
+        if (outputs.Count > 0) ShellOps.Reveal(outputs[0]);
+    }
+
+    void CopyOutputs()
+    {
+        var outputs = Outputs();
+        if (outputs.Count == 0) return;
+        ShellOps.CopyText(string.Join(Environment.NewLine, outputs));
+        _sub.Text = $"Copied {Fmt.Plural(outputs.Count, "path")}";
+    }
+
+    bool RequestCancel()
+    {
+        if (_phase != Phase.Running || _cts is null) return true;
+        int active = _jobs.Count(j => !j.Finished);
+        var page = new TaskDialogPage
+        {
+            Caption = "CtxDrop",
+            Heading = $"Stop {Fmt.Plural(active, "job")}?",
+            Text = "Unfinished output files are deleted. Files already finished are kept.",
+            Buttons = { new TaskDialogButton("Stop") { Tag = true }, TaskDialogButton.Cancel },
+            Icon = TaskDialogIcon.Warning,
+            AllowCancel = true,
+        };
+        if (!ShowTask(page, out var clicked) || clicked.Tag is not true) return false;
+        _cts.Cancel();
+        _sub.Text = "Stopping…";
+        return true;
+    }
+
+    // ── FFmpeg, settings, errors ─────────────────────────────────────────────────
+
+    bool PromptForFfmpeg()
+    {
+        var locate = new TaskDialogButton("Locate ffmpeg.exe…");
+        var copy = new TaskDialogButton("Copy install command");
+        var site = new TaskDialogButton("Open download page");
+        var page = new TaskDialogPage
+        {
+            Caption = "CtxDrop",
+            Heading = "This action needs FFmpeg",
+            Text = "Video, audio, WebP and HEIC/AVIF work runs through FFmpeg, which isn't bundled (it's large and its full builds are GPL).\n\n" +
+                   "Install it and CtxDrop finds it automatically:  winget install Gyan.FFmpeg\nor point CtxDrop at an ffmpeg.exe you already have.",
+            Buttons = { locate, copy, site, TaskDialogButton.Cancel },
+            Icon = TaskDialogIcon.Information,
+            AllowCancel = true,
+        };
+        if (!ShowTask(page, out var clicked)) return false;
+
+        if (clicked == copy) { ShellOps.CopyText("winget install --id Gyan.FFmpeg -e"); return false; }
+        if (clicked == site) { ShellOps.OpenUrl("https://www.gyan.dev/ffmpeg/builds/"); return false; }
+        if (clicked != locate) return false;
+
+        using var ofd = new OpenFileDialog { Title = "Locate ffmpeg.exe", Filter = "ffmpeg.exe|ffmpeg.exe|Programs (*.exe)|*.exe", CheckFileExists = true };
+        _modal = true;
+        try { if (ofd.ShowDialog(this) != DialogResult.OK) return false; }
+        finally { _modal = false; }
+
+        if (!FfmpegLocator.Validate(ofd.FileName))
+        {
+            ShowError("That isn't a working FFmpeg", $"{ofd.FileName} didn't respond like ffmpeg.exe.");
+            return false;
+        }
+        var path = ofd.FileName;
+        _settings.FfmpegPath = path;
+        SettingsStore.Update(s => s.FfmpegPath = path);
+        _tools = new Tools(path);
+        RebuildRows();
+        return true;
+    }
+
+    void OpenSettings()
+    {
+        if (!File.Exists(AppPaths.ConfigFile)) SettingsStore.TrySave(new Settings());
+        ShellOps.OpenInNotepad(AppPaths.ConfigFile);
+        Close();
+    }
+
+    void ShowError(string heading, string text)
+    {
+        var page = new TaskDialogPage { Caption = "CtxDrop", Heading = heading, Text = text, Icon = TaskDialogIcon.Error, Buttons = { TaskDialogButton.OK } };
+        ShowTask(page, out _);
+    }
+
+    bool ShowTask(TaskDialogPage page, out TaskDialogButton clicked)
+    {
+        _modal = true;
+        try { clicked = TaskDialog.ShowDialog(this, page); return true; }
+        finally { _modal = false; }
+    }
+
+    void ShowJobDetails(JobRow job)
+    {
+        if (job.Result is not { } r) return;
+        if (r.Status == JobStatus.Failed)
+        {
+            var copy = new TaskDialogButton("Copy error");
+            var page = new TaskDialogPage
+            {
+                Caption = "CtxDrop", Heading = $"{job.Name} failed", Text = r.Message,
+                Icon = TaskDialogIcon.Error, Buttons = { copy, TaskDialogButton.Close },
+            };
+            if (ShowTask(page, out var clicked) && clicked == copy) ShellOps.CopyText($"{job.Name}: {r.Message}");
+        }
+        else if (r.Outputs.Count > 0) ShellOps.Reveal(r.Outputs[0]);
+    }
+
+    // ── Window behavior ──────────────────────────────────────────────────────────
+
+    protected override void OnActivated(EventArgs e) { base.OnActivated(e); _activatedOnce = true; }
+
+    protected override void OnDeactivate(EventArgs e)
+    {
+        base.OnDeactivate(e);
+        if (_modal || !_activatedOnce || !_settings.CloseOnFocusLoss) return;
+        if (_phase is Phase.Menu or Phase.Done)
+            BeginInvoke(() => { if (!_modal && !IsDisposed && !ContainsFocus && Form.ActiveForm != this) Close(); });
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (_phase == Phase.Running && e.CloseReason != CloseReason.WindowsShutDown)
+        {
+            e.Cancel = true;
+            if (RequestCancel()) _closeWhenStopped = true;
+            else e.Cancel = true;
+            return;
+        }
+        if (_phase == Phase.Running) _cts?.Cancel();
+        base.OnFormClosing(e);
+    }
+
+    /// <summary>For Exit from the drop target: stop work (asking first) and close.</summary>
+    public void CloseForExit()
+    {
+        if (_phase == Phase.Running) { if (RequestCancel()) _closeWhenStopped = true; return; }
+        Close();
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (_modal) return base.ProcessCmdKey(ref msg, keyData);
+        switch (_phase)
+        {
+            case Phase.Menu:
+                switch (keyData)
+                {
+                    case Keys.Up: MoveSelection(-1); return true;
+                    case Keys.Down: MoveSelection(1); return true;
+                    case Keys.PageUp: MoveSelection(-6); return true;
+                    case Keys.PageDown: MoveSelection(6); return true;
+                    case Keys.Enter:
+                        if (_list.SelectedItem is Row r) Execute(r);
+                        return true;
+                    case Keys.Escape:
+                        if (_filter.TextLength > 0) _filter.Clear(); else Close();
+                        return true;
+                }
+                if (_filter.TextLength == 0 && ShortcutDigit(keyData) is int n)
+                {
+                    var row = _list.Items.OfType<Row>().FirstOrDefault(x => x.Shortcut == n);
+                    if (row != null) Execute(row);
+                    return true;
+                }
+                break;
+            case Phase.Running:
+                if (keyData == Keys.Escape) { RequestCancel(); return true; }
+                break;
+            case Phase.Done:
+            case Phase.Loading:
+                switch (keyData)
+                {
+                    case Keys.Escape or Keys.Enter: Close(); return true;
+                    case Keys.O when _phase == Phase.Done: OpenOutputFolder(); return true;
+                    case Keys.C when _phase == Phase.Done: CopyOutputs(); return true;
+                }
+                break;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    static int? ShortcutDigit(Keys k) => k switch
+    {
+        >= Keys.D1 and <= Keys.D9 => k - Keys.D0,
+        >= Keys.NumPad1 and <= Keys.NumPad9 => k - Keys.NumPad0,
+        _ => null,
+    };
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        base.OnDpiChanged(e);
+        Relayout();
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        if (Padding.All > 0)
+        {
+            using var pen = new Pen(Theme.Border);
+            e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _cts?.Dispose();
+            _tip.Dispose();
+            _fTitle?.Dispose(); _fBody?.Dispose(); _fSmall?.Dispose(); _fSmallBold?.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
+    // ── Layout & list ────────────────────────────────────────────────────────────
+
+    void SetFooter(string hint, params (string Text, Action OnClick)[] buttons)
+    {
+        _hint.Text = hint;
+        foreach (Control c in _buttons.Controls) c.Dispose();
+        _buttons.Controls.Clear();
+        foreach (var (text, onClick) in buttons)
+            _buttons.Controls.Add(Theme.MakeButton(text, _fSmall ?? Font, (_, _) => onClick()));
+        if (_fSmall != null) StyleFooterButtons();
+    }
+
+    void StyleFooterButtons()
+    {
+        foreach (Control c in _buttons.Controls)
+        {
+            c.Font = _fSmall;
+            c.Margin = new Padding(S(4), S(6), S(4), S(6));
+            c.Padding = new Padding(S(6), 0, S(6), 0);
+        }
+    }
+
+    void EnsureFonts()
+    {
+        if (_fontDpi == DeviceDpi && _fBody != null) return;
+        _fontDpi = DeviceDpi;
+        _fTitle?.Dispose(); _fBody?.Dispose(); _fSmall?.Dispose(); _fSmallBold?.Dispose();
+        _fTitle = new Font("Segoe UI Semibold", S(16), GraphicsUnit.Pixel);
+        _fBody = new Font("Segoe UI", S(14), GraphicsUnit.Pixel);
+        _fSmall = new Font("Segoe UI", S(12), GraphicsUnit.Pixel);
+        _fSmallBold = new Font("Segoe UI Semibold", S(11), GraphicsUnit.Pixel);
+        _title.Font = _fTitle;
+        _sub.Font = _fSmall;
+        _filter.Font = _fBody;
+        _hint.Font = _fSmall;
+        _list.Font = _fBody;
+        StyleFooterButtons();
+        SetListItems(_list.Items.Cast<object>().ToList()); // re-measure row heights
+    }
+
+    void Relayout()
+    {
+        EnsureFonts();
+        int w = S(440);
+        bool showFilter = _phase == Phase.Menu && _items.Count > 0;
+        _filterWrap.Visible = showFilter;
+        int headerH = showFilter ? S(100) : S(64);
+        _header.Height = headerH;
+        _title.SetBounds(S(16), S(12), w - S(32), S(24));
+        _sub.SetBounds(S(16), S(37), w - S(32), S(20));
+        _filterWrap.SetBounds(S(12), S(64), w - S(24), S(30));
+        _filter.SetBounds(S(10), (S(30) - _filter.PreferredHeight) / 2, _filterWrap.Width - S(20), _filter.PreferredHeight);
+        _bar.Height = S(3);
+        _footer.Height = S(42);
+        _hint.Padding = new Padding(S(14), 0, 0, 0);
+
+        int listH = S(6);
+        foreach (var item in _list.Items) listH += RowHeight(item);
+        var area = Screen.FromPoint(_anchor?.Location ?? _launchCursor).WorkingArea;
+        int chrome = headerH + (_bar.Visible ? _bar.Height : 0) + _footer.Height + Padding.Vertical;
+        int maxH = Math.Min(S(640), (int)(area.Height * 0.85));
+        ClientSize = new Size(w + Padding.Horizontal, Math.Clamp(chrome + listH, chrome + S(44), Math.Max(maxH, chrome + S(44))));
+        PlaceWindow();
+        Invalidate();
+    }
+
+    void SetListItems(IEnumerable<object> items)
+    {
+        var selected = _list.SelectedItem;
+        _list.BeginUpdate();
+        _list.Items.Clear();
+        foreach (var i in items) _list.Items.Add(i);
+        if (selected != null && _list.Items.Contains(selected)) _list.SelectedItem = selected;
+        _list.EndUpdate();
+    }
+
+    int RowHeight(object o) => o switch
+    {
+        Row { Header: not null } => S(30),
+        Row => S(36),
+        JobRow => S(48),
+        _ => S(30),
+    };
+
+    void Select(int index)
+    {
+        _lastSel = index;
+        _list.SelectedIndex = index;
+    }
+
+    void MoveSelection(int delta)
+    {
+        int count = _list.Items.Count;
+        if (count == 0) return;
+        int i = _list.SelectedIndex < 0 ? (delta > 0 ? -1 : count) : _list.SelectedIndex;
+        int step = Math.Sign(delta), remaining = Math.Abs(delta), target = -1;
+        while (remaining > 0)
+        {
+            i += step;
+            if (i < 0 || i >= count) break;
+            if (_list.Items[i] is Row { Selectable: true }) { target = i; remaining--; }
+        }
+        if (target >= 0) Select(target);
+    }
+
+    void KeepSelectionOnActions()
+    {
+        if (_phase != Phase.Menu) return;
+        int i = _list.SelectedIndex;
+        if (i >= 0 && _list.Items[i] is Row { Selectable: true }) { _lastSel = i; return; }
+        if (_lastSel >= 0 && _lastSel < _list.Items.Count && _list.Items[_lastSel] is Row { Selectable: true })
+            _list.SelectedIndex = _lastSel;
+        else if (i >= 0) _list.ClearSelected();
+    }
+
+    void ListMouseMove(object? sender, MouseEventArgs e)
+    {
+        if (_phase != Phase.Menu) { _list.Cursor = _phase == Phase.Done ? Cursors.Hand : Cursors.Default; return; }
+        int i = _list.IndexFromPoint(e.Location);
+        bool selectable = i >= 0 && _list.Items[i] is Row { Selectable: true };
+        _list.Cursor = selectable ? Cursors.Hand : Cursors.Default;
+        if (selectable && i != _list.SelectedIndex) Select(i);
+    }
+
+    void ListMouseClick(object? sender, MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left) return;
+        int i = _list.IndexFromPoint(e.Location);
+        if (i < 0 || !_list.GetItemRectangle(i).Contains(e.Location)) return;
+        switch (_list.Items[i])
+        {
+            case Row { Selectable: true } r when _phase == Phase.Menu: Execute(r); break;
+            case JobRow j when _phase == Phase.Done: ShowJobDetails(j); break;
+        }
+    }
+
+    void InvalidateJob(JobRow job)
+    {
+        if (job.Index < _list.Items.Count && ReferenceEquals(_list.Items[job.Index], job))
+            _list.Invalidate(_list.GetItemRectangle(job.Index));
+    }
+
+    const TextFormatFlags OneLine = TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter;
+
+    void DrawItem(object? sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || e.Index >= _list.Items.Count) return;
+        var g = e.Graphics;
+        var r = e.Bounds;
+        using (var bg = new SolidBrush(Theme.Bg)) g.FillRectangle(bg, r);
+        bool selected = (e.State & DrawItemState.Selected) != 0;
+        int pad = S(16);
+
+        switch (_list.Items[e.Index])
+        {
+            case Row { Header: { } header } row:
+            {
+                var text = header.ToUpperInvariant() + (row.Count > 0 ? $"  ·  {row.Count}" : "");
+                var rect = new Rectangle(r.X + pad, r.Y + S(8), r.Width - pad * 2, r.Height - S(8));
+                TextRenderer.DrawText(g, text, _fSmallBold, rect, Theme.SubText, OneLine);
+                break;
+            }
+            case Row { Info: { } info } row:
+            {
+                var rect = new Rectangle(r.X + pad, r.Y, r.Width - pad * 2, r.Height);
+                TextRenderer.DrawText(g, (row.Warn ? "⚠  " : "") + info, _fSmall, rect, row.Warn ? Theme.Warning : Theme.SubText, OneLine);
+                break;
+            }
+            case Row row:
+            {
+                var inner = Rectangle.Inflate(r, -S(6), -S(1));
+                if (selected) Theme.FillRounded(g, inner, Theme.Selection, S(6));
+                var textColor = row.FfmpegMissing ? Theme.SubText : Theme.Text;
+
+                if (row.Shortcut > 0)
+                {
+                    var badge = new Rectangle(r.X + pad - S(2), r.Y + (r.Height - S(20)) / 2, S(20), S(20));
+                    Theme.FillRounded(g, badge, selected ? Theme.Blend(Theme.Selection, Theme.Text, 0.12) : Theme.Surface, S(4));
+                    TextRenderer.DrawText(g, row.Shortcut.ToString(CultureInfo.InvariantCulture), _fSmall, badge, Theme.SubText,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                }
+
+                string tag = row.FfmpegMissing ? "needs FFmpeg" : row.Action!.Params.Count > 0 ? "…" : "";
+                int tagW = tag.Length > 0 ? TextRenderer.MeasureText(g, tag, _fSmall, Size.Empty, TextFormatFlags.NoPadding).Width + S(8) : 0;
+                int x = r.X + pad + S(28);
+                int right = r.Right - pad - tagW;
+
+                var titleSize = TextRenderer.MeasureText(g, row.Title, _fBody, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                var titleRect = new Rectangle(x, r.Y, Math.Min(titleSize.Width + S(2), right - x), r.Height);
+                TextRenderer.DrawText(g, row.Title, _fBody, titleRect, textColor, OneLine | TextFormatFlags.NoPadding);
+
+                if (row.Action!.Detail is { } detail && titleRect.Right + S(12) < right)
+                {
+                    var detailRect = new Rectangle(titleRect.Right + S(10), r.Y, right - titleRect.Right - S(10), r.Height);
+                    TextRenderer.DrawText(g, detail, _fSmall, detailRect, Theme.SubText, OneLine | TextFormatFlags.NoPadding);
+                }
+                if (tag.Length > 0)
+                {
+                    var tagRect = new Rectangle(r.Right - pad - tagW, r.Y, tagW, r.Height);
+                    TextRenderer.DrawText(g, tag, _fSmall, tagRect, row.FfmpegMissing ? Theme.Warning : Theme.SubText,
+                        OneLine | TextFormatFlags.Right | TextFormatFlags.NoPadding);
+                }
+                break;
+            }
+            case JobRow job:
+                DrawJob(g, r, job, pad);
+                break;
+        }
+    }
+
+    void DrawJob(Graphics g, Rectangle r, JobRow job, int pad)
+    {
+        var (status, statusColor) = job.Status switch
+        {
+            JobStatus.Queued => ("Waiting", Theme.SubText),
+            JobStatus.Running => ($"{job.Value * 100:0}%", Theme.SubText),
+            JobStatus.Done => ("Done", Theme.Success),
+            JobStatus.Skipped => ("Skipped", Theme.SubText),
+            JobStatus.Failed => ("Failed", Theme.Danger),
+            _ => ("Canceled", Theme.SubText),
+        };
+        int statusW = S(70);
+        var top = new Rectangle(r.X + pad, r.Y + S(5), r.Width - pad * 2 - statusW, S(22));
+        TextRenderer.DrawText(g, job.Name, _fBody, top, Theme.Text, OneLine | TextFormatFlags.NoPadding);
+        TextRenderer.DrawText(g, status, _fSmall, new Rectangle(r.Right - pad - statusW, top.Y, statusW, top.Height), statusColor,
+            OneLine | TextFormatFlags.Right | TextFormatFlags.NoPadding);
+
+        var lower = new Rectangle(r.X + pad, r.Y + S(27), r.Width - pad * 2, S(16));
+        if (job.Status == JobStatus.Running)
+        {
+            var track = new Rectangle(lower.X, lower.Y + S(6), lower.Width, S(4));
+            Theme.FillRounded(g, track, Theme.Surface, S(2));
+            var fill = track with { Width = Math.Max(S(4), (int)(track.Width * job.Value)) };
+            Theme.FillRounded(g, fill, Theme.Accent, S(2));
+        }
+        else if (job.Result is { } res)
+        {
+            string text = res.Status == JobStatus.Failed
+                ? res.Message ?? "Failed"
+                : string.Join(", ", res.Outputs.Select(Path.GetFileName)) is { Length: > 0 } names
+                    ? "→ " + names + (res.Message is { } m ? $"  ·  {m}" : "")
+                    : res.Message ?? "";
+            TextRenderer.DrawText(g, text, _fSmall, lower, res.Status == JobStatus.Failed ? Theme.Danger : Theme.SubText, OneLine | TextFormatFlags.NoPadding);
+        }
+    }
+}

@@ -170,7 +170,8 @@ public static class ImageOps
         _ => throw new ArgumentException($"Unknown image format {fmt}"),
     };
 
-    public static void Save(Bitmap bmp, string path, string fmt, int jpegQuality)
+    /// <param name="info">Photo details to write (see <see cref="PhotoInfo"/>); only JPEG and TIFF can hold them.</param>
+    public static void Save(Bitmap bmp, string path, string fmt, int jpegQuality, IReadOnlyList<PropertyItem>? info = null)
     {
         using var fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         switch (fmt)
@@ -179,6 +180,7 @@ public static class ImageOps
                 using (var flat = Flatten(bmp, Color.White))
                 using (var ep = new EncoderParameters(1))
                 {
+                    PhotoInfo.Apply(flat, info);
                     ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)Math.Clamp(jpegQuality, 1, 100));
                     flat.Save(fs, Codec("image/jpeg"), ep);
                 }
@@ -186,12 +188,16 @@ public static class ImageOps
             case "png": bmp.Save(fs, ImageFormat.Png); break;
             case "bmp": bmp.Save(fs, ImageFormat.Bmp); break;
             case "gif": bmp.Save(fs, ImageFormat.Gif); break;
-            case "tiff": bmp.Save(fs, ImageFormat.Tiff); break;
+            case "tiff": PhotoInfo.Apply(bmp, info); bmp.Save(fs, ImageFormat.Tiff); break;
             default: throw new ArgumentException($"GDI+ can't write {fmt}");
         }
     }
 
-    public static async Task SaveAsync(JobContext c, Bitmap bmp, string path, string fmt, CancellationToken ct, int? quality = null)
+    /// <summary>
+    /// Saves the result of a one-image action. JPG and TIFF results keep the source's photo details (date taken,
+    /// camera, exposure; never GPS) unless <paramref name="keepInfo"/> is false.
+    /// </summary>
+    public static async Task SaveAsync(JobContext c, Bitmap bmp, string path, string fmt, CancellationToken ct, int? quality = null, bool keepInfo = true)
     {
         switch (fmt)
         {
@@ -208,7 +214,8 @@ public static class ImageOps
                 IcoWriter.Write(bmp, path);
                 break;
             default:
-                Save(bmp, path, fmt, quality ?? c.Settings.JpegQuality);
+                var info = keepInfo && fmt is "jpeg" or "tiff" ? PhotoInfo.Read(c.Item.Path) : null;
+                Save(bmp, path, fmt, quality ?? c.Settings.JpegQuality, info);
                 break;
         }
     }

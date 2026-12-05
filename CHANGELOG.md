@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Photos keep their details: image actions that write a JPG or TIFF (convert, resize, compress, rotate, flip, black and white, invert, trim, pad) keep the date taken, camera and lens, exposure, author, copyright and caption. Before, all of it was lost. GPS location, maker notes and serial numbers are never copied, and the rotation stays applied to the pixels. **Strip metadata** still removes everything.
+
 - Settings changes are no longer quietly forgotten while `config.json` has an error or can't be written. The drop target says "This change isn't saved" once (it still applies until CtxDrop closes) and offers to open the file; the menu shows the reason as its warning; `CtxDrop.exe language` fails with `settings_not_saved` (exit 1) instead of reporting success.
 
 - **Compress to .zip / .tar.gz**: a file another program locked after you opened the menu is left out and named in the result ("1 left out (in use or access denied): …") instead of failing the whole archive; it fails only when no file can be read. Files open but shared, such as a log being written, are included. Cancel now stops within a large file, and progress moves while one is added.

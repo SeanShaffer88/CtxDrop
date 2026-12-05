@@ -136,7 +136,7 @@ internal static class Handlers
         var (w, h) = ImageOps.FitWithin(bmp.Width, bmp.Height, 2560, 2560);
         using var resized = (w, h) == (bmp.Width, bmp.Height) ? null : ImageOps.Resize(bmp, w, h);
         var o = c.NewSuffixed("_small", ".jpg");
-        ImageOps.Save(resized ?? bmp, o.TempPath, "jpeg", 75);
+        ImageOps.Save(resized ?? bmp, o.TempPath, "jpeg", 75, PhotoInfo.Read(c.Item.Path));
         if (new FileInfo(o.TempPath).Length >= c.Item.Size)
         {
             c.Drop(o);
@@ -162,7 +162,7 @@ internal static class Handlers
         // Rotated JPEGs and other formats: re-encode with the rotation applied.
         using var bmp = ImageOps.LoadGdi(item.Path);
         var target = c.NewSuffixed("_clean", ImageOps.KeepExt(item));
-        await ImageOps.SaveAsync(c, bmp, target.TempPath, ImageOps.KeepFormat(item), ct, quality: 95);
+        await ImageOps.SaveAsync(c, bmp, target.TempPath, ImageOps.KeepFormat(item), ct, quality: 95, keepInfo: false);
         if (item.Format == "jpeg") c.Message = "Re-encoded (quality 95) to keep the photo upright";
     }
 

@@ -90,6 +90,7 @@ Folders: files only in one folder, files that changed, and how many are the same
 - Stops early if the drive has less than 64 MB free. Extracting keeps 5% of the drive free (between 64 MB and 1 GB) and stops with a message rather than filling it.
 - **Compress to .zip / .tar.gz**: a file another program has locked is left out and named in the result instead of failing the whole archive; files that are open but shared (a log being written) are still included.
 - Leftovers from a crash or forced exit (decoded images in `%TEMP%\CtxDrop`, LibreOffice work folders, unfinished FFmpeg downloads) are removed at the next start once they're a day old.
+- Image actions that write a JPG or TIFF keep the photo's date taken, camera and lens, exposure, author, copyright and caption. They never copy GPS location, maker notes or serial numbers. The rotation is applied to the pixels so the photo stays upright. PNG, WebP, thumbnails and combined images carry none of it, and **Strip metadata** removes everything.
 - Online-only cloud files (OneDrive and similar) aren't downloaded just to show the menu; their type is judged from the name.
 
 ## FFmpeg

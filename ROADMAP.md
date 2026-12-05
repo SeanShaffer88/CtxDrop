@@ -4,7 +4,7 @@ What's next for CtxDrop, roughly in priority order. Finished work moves to the [
 
 ## Next
 
-- **Photo metadata**: image conversions drop EXIF data (camera, date taken, GPS, orientation). Decide per action what to keep: likely keep date and orientation, drop GPS unless asked.
+- **Photo details in more formats**: date taken and camera are kept in JPG and TIFF results only. Carry them into PNG (`eXIf`) and WebP too, and read them from HEIC/AVIF photos, which are decoded by FFmpeg.
 
 ## Later
 
@@ -19,4 +19,5 @@ These changes are covered by tests but haven't been tried in these real situatio
 - A LibreOffice conversion that runs into its time limit.
 - **Find duplicates** timing on a large real folder.
 - The "This change isn't saved" notice on the drop target, shown on screen (the CLI side was checked).
+- Photo details carried over from real camera and phone JPEGs, checked in Windows' file properties (tests use a generated photo).
 - A full release build since the MCP Registry `server.json` was removed from packaging.

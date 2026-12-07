@@ -4,6 +4,8 @@ Drop files on it, get a menu of quick actions for what you dropped: video to GIF
 
 Windows 10/11 x64 · installer or single portable `.exe` · 10 languages · works with AI tools (MCP + CLI) · current version **0.4.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
+<a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
+
 ## Install
 
 **Installer** (recommended): download `CtxDrop-v<version>-x64-Setup.exe` from [Releases](https://github.com/SeanShaffer88/CtxDrop/releases/latest) and run it. It installs for your account only (no admin), adds shortcuts and an uninstaller, asks which language you want (and sets CtxDrop to it), and offers to download FFmpeg when it isn't already on the PC. Silent install: `CtxDrop-v<version>-x64-Setup.exe --install --silent --lang de --optional all` (`--optional none` skips the FFmpeg download).

@@ -203,10 +203,21 @@ internal static class ToolHandlers
         await File.WriteAllTextAsync(c.NewSuffixed(suffix, c.Item.Ext).TempPath, result, SameEncoding(enc), ct).ConfigureAwait(false);
     }
 
-    public static Task Lines(JobContext c, CancellationToken ct)
+    public static async Task Lines(JobContext c, CancellationToken ct)
     {
         var op = c.Str("lines") is { Length: > 0 } s ? s : "sort";
-        return Transform(c, ct, "_" + op, t => TextTools.Lines(t, op));
+        if (TextStream.IsLarge(c.Item.Path))
+        {
+            var o = c.NewSuffixed("_" + op, c.Item.Ext);
+            await TextStream.TransformLinesAsync(c.Item.Path, o.TempPath, op, ct).ConfigureAwait(false);
+            if (await TextStream.FilesEqualAsync(c.Item.Path, o.TempPath, ct).ConfigureAwait(false))
+            {
+                c.Drop(o);
+                c.Skip("Nothing to change");
+            }
+            return;
+        }
+        await Transform(c, ct, "_" + op, t => TextTools.Lines(t, op)).ConfigureAwait(false);
     }
 
     public static Task Case(JobContext c, CancellationToken ct)
@@ -233,7 +244,9 @@ internal static class ToolHandlers
 
     public static async Task Stats(JobContext c, CancellationToken ct)
     {
-        var s = TextTools.Count(TextOps.Decode(await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false)).Text);
+        var s = TextStream.IsLarge(c.Item.Path)
+            ? await TextStream.CountAsync(c.Item.Path, ct).ConfigureAwait(false)
+            : TextTools.Count(TextOps.Decode(await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false)).Text);
         var inv = CultureInfo.InvariantCulture;
         c.ClipboardText = string.Format(inv, "{0}: {1:N0} lines, {2:N0} words, {3:N0} characters ({4:N0} without spaces)",
             c.Item.Name, s.Lines, s.Words, s.Chars, s.CharsNoSpaces);

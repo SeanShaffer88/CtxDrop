@@ -190,27 +190,32 @@ internal static class Handlers
         return Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.GifToMp4(c.Item.Path, o.TempPath), c.Progress, ct);
     }
 
-    /// <summary>Every image becomes a page, in drop order; saved beside the first image.</summary>
+    /// <summary>
+    /// Every image becomes a page, in drop order; saved beside the first image. Pages are written as they
+    /// are made (see <see cref="PdfPageWriter"/>), so a batch of large photos holds one image at a time.
+    /// </summary>
     public static async Task ImagesToPdf(JobContext c, CancellationToken ct)
     {
-        var pages = new List<PdfWriter.Page>();
-        for (int i = 0; i < c.Items.Count; i++)
-        {
-            ct.ThrowIfCancellationRequested();
-            using var bmp = await ImageOps.LoadAsync(c, c.Items[i], ct).ConfigureAwait(false);
-            using var flat = ImageOps.Flatten(bmp, Color.White);
-            using var ms = new MemoryStream();
-            using (var ep = new System.Drawing.Imaging.EncoderParameters(1))
-            {
-                ep.Param[0] = new System.Drawing.Imaging.EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)Math.Clamp(c.Settings.JpegQuality, 1, 100));
-                flat.Save(ms, ImageOps.Codec("image/jpeg"), ep);
-            }
-            pages.Add(new PdfWriter.Page(ms.ToArray(), flat.Width, flat.Height, bmp.HorizontalResolution, bmp.VerticalResolution));
-            c.Progress.Report(0.9 * (i + 1) / c.Items.Count);
-        }
         var o = c.Items.Count == 1 ? c.NewOutput(".pdf", "_images") : c.NewOutputIn(c.Item.Dir, c.Item.Stem + "_combined", ".pdf");
         await using (var fs = new FileStream(o.TempPath, FileMode.CreateNew, FileAccess.Write))
-            PdfWriter.Write(fs, pages);
+        {
+            using var pdf = new PdfPageWriter(fs, c.Items.Count);
+            for (int i = 0; i < c.Items.Count; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                using var bmp = await ImageOps.LoadAsync(c, c.Items[i], ct).ConfigureAwait(false);
+                using var flat = ImageOps.Flatten(bmp, Color.White);
+                using var ms = new MemoryStream();
+                using (var ep = new System.Drawing.Imaging.EncoderParameters(1))
+                {
+                    ep.Param[0] = new System.Drawing.Imaging.EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)Math.Clamp(c.Settings.JpegQuality, 1, 100));
+                    flat.Save(ms, ImageOps.Codec("image/jpeg"), ep);
+                }
+                pdf.AddPage(new PdfWriter.Page(ms.ToArray(), flat.Width, flat.Height, bmp.HorizontalResolution, bmp.VerticalResolution));
+                c.Progress.Report(0.9 * (i + 1) / c.Items.Count);
+            }
+            pdf.Finish();
+        }
         if (c.Items.Count > 1) c.Message = $"{Fmt.Plural(c.Items.Count, "page")} → {Fmt.Bytes(new FileInfo(o.TempPath).Length)}";
     }
 
@@ -264,18 +269,33 @@ internal static class Handlers
 
     public static async Task ToUtf8(JobContext c, CancellationToken ct)
     {
-        var (text, enc) = TextOps.Decode(await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false));
-        if (enc == "UTF-8") { c.Skip("Already UTF-8"); return; }
+        if (TextStream.IsLarge(c.Item.Path))
+        {
+            var (_, enc) = TextStream.DetectEncoding(c.Item.Path);
+            if (enc == "UTF-8") { c.Skip("Already UTF-8"); return; }
+            await TextStream.TranscodeToUtf8Async(c.Item.Path, c.NewSuffixed("_utf8", c.Item.Ext).TempPath, ct).ConfigureAwait(false);
+            c.Message = $"Was {enc}";
+            return;
+        }
+        var (text, enc2) = TextOps.Decode(await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false));
+        if (enc2 == "UTF-8") { c.Skip("Already UTF-8"); return; }
         await WriteText(c.NewSuffixed("_utf8", c.Item.Ext), text, ct).ConfigureAwait(false);
-        c.Message = $"Was {enc}";
+        c.Message = $"Was {enc2}";
     }
 
     public static async Task LineEndings(JobContext c, CancellationToken ct, string newline, string suffix)
     {
+        var want = newline == "\n" ? "LF" : "CRLF";
+        if (TextStream.IsLarge(c.Item.Path))
+        {
+            var now = await TextStream.DescribeAsync(c.Item.Path, ct).ConfigureAwait(false);
+            if (now == want || now == "none") { c.Skip($"Already {want}"); return; }
+            await TextStream.ConvertLineEndingsAsync(c.Item.Path, c.NewSuffixed(suffix, c.Item.Ext).TempPath, newline, ct).ConfigureAwait(false);
+            return;
+        }
         var bytes = await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false);
         var (text, enc) = TextOps.Decode(bytes);
-        var want = newline == "\n" ? "LF" : "CRLF";
-        if (TextOps.Describe(text) is var now && (now == want || now == "none")) { c.Skip($"Already {want}"); return; }
+        if (TextOps.Describe(text) is var now2 && (now2 == want || now2 == "none")) { c.Skip($"Already {want}"); return; }
         // Keep the original encoding when it's Unicode; legacy code pages become UTF-8.
         Encoding outEnc = enc switch
         {

@@ -101,14 +101,33 @@ public static class AppPaths
 {
     public static string ExeDir => AppContext.BaseDirectory;
 
-    /// <summary>Portable mode: a file named CtxDrop.portable next to the exe keeps everything beside it.</summary>
-    public static bool Portable => File.Exists(Path.Combine(ExeDir, "CtxDrop.portable"));
+    /// <summary>
+    /// The Data folder of a PortableApps package this exe belongs to, or null when it isn't in one.
+    /// In the package layout the exe sits in &lt;root&gt;\App\CtxDrop and Data sits at the root; that
+    /// folder is the one upgrades preserve, so it — not the App folder upgrades replace — holds the
+    /// app's state. No marker file is involved.
+    /// </summary>
+    public static string? PortableAppsDataDir => PortableAppsDataDirFor(ExeDir);
 
-    public static string ConfigDir => Portable ? ExeDir
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CtxDrop");
+    public static string? PortableAppsDataDirFor(string exeDir)
+    {
+        var appDir = Directory.GetParent(exeDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        if (appDir is null || !string.Equals(appDir.Name, "App", StringComparison.OrdinalIgnoreCase)) return null;
+        var root = appDir.Parent;
+        if (root is null) return null;
+        var data = Path.Combine(root.FullName, "Data");
+        return Directory.Exists(data) ? data : null;
+    }
 
-    public static string LocalDir => Portable ? ExeDir
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CtxDrop");
+    /// <summary>Portable mode: a file named CtxDrop.portable next to the exe keeps everything beside it,
+    /// and running inside a PortableApps package is portable too (state in its Data folder).</summary>
+    public static bool Portable => PortableAppsDataDir is not null || File.Exists(Path.Combine(ExeDir, "CtxDrop.portable"));
+
+    public static string ConfigDir => PortableAppsDataDir ?? (Portable ? ExeDir
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CtxDrop"));
+
+    public static string LocalDir => PortableAppsDataDir ?? (Portable ? ExeDir
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CtxDrop"));
 
     public static string ConfigFile => Path.Combine(ConfigDir, "config.json");
     public static string ToolsDir => Path.Combine(LocalDir, "tools");

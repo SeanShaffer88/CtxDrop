@@ -14,49 +14,79 @@ public static class PdfWriter
     public static void Write(Stream output, IReadOnlyList<Page> pages)
     {
         if (pages.Count == 0) throw new ArgumentException("No pages", nameof(pages));
-        var offsets = new List<long>();
-        var w = new BinaryWriter(output, Encoding.Latin1, leaveOpen: true);
-        void Raw(string s) => w.Write(Encoding.Latin1.GetBytes(s));
-        void Begin() { w.Flush(); offsets.Add(output.Position); Raw($"{offsets.Count} 0 obj\n"); }
+        using var writer = new PdfPageWriter(output, pages.Count);
+        foreach (var p in pages) writer.AddPage(p);
+        writer.Finish();
+    }
 
+    internal static double Pt(int px, double dpi) => px * 72.0 / (dpi is > 1 and < 10000 ? dpi : 96);
+    internal static string N(double v) => Math.Round(v, 2).ToString("0.##", CultureInfo.InvariantCulture);
+}
+
+/// <summary>
+/// <see cref="PdfWriter"/> one page at a time: each page's objects are written as it is added and only its
+/// offsets are kept, so a batch of large photos never has more than one image (and its JPEG) in memory.
+/// The bytes are exactly what <see cref="PdfWriter.Write"/> produces for the same pages.
+/// </summary>
+public sealed class PdfPageWriter : IDisposable
+{
+    readonly Stream _output;
+    readonly BinaryWriter _w;
+    readonly List<long> _offsets = [];
+    readonly int _count;
+    int _written;
+
+    public PdfPageWriter(Stream output, int pageCount)
+    {
+        if (pageCount <= 0) throw new ArgumentException("No pages", nameof(pageCount));
+        _output = output;
+        _count = pageCount;
+        _w = new BinaryWriter(output, Encoding.Latin1, leaveOpen: true);
         Raw("%PDF-1.4\n%âãÏÓ\n");
         // 1 catalog, 2 page tree, then per page: page, image, content.
         Begin(); Raw("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-        var kids = string.Join(" ", Enumerable.Range(0, pages.Count).Select(i => $"{3 + i * 3} 0 R"));
-        Begin(); Raw($"<< /Type /Pages /Kids [{kids}] /Count {pages.Count} >>\nendobj\n");
-
-        for (int i = 0; i < pages.Count; i++)
-        {
-            var p = pages[i];
-            double pw = Pt(p.Width, p.DpiX), ph = Pt(p.Height, p.DpiY);
-            int page = 3 + i * 3, img = page + 1, content = page + 2;
-            var draw = Encoding.Latin1.GetBytes($"q {N(pw)} 0 0 {N(ph)} 0 0 cm /Im0 Do Q\n");
-
-            Begin();
-            Raw($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {N(pw)} {N(ph)}] " +
-                $"/Resources << /XObject << /Im0 {img} 0 R >> >> /Contents {content} 0 R >>\nendobj\n");
-            Begin();
-            Raw($"<< /Type /XObject /Subtype /Image /Width {p.Width} /Height {p.Height} /ColorSpace /DeviceRGB " +
-                $"/BitsPerComponent 8 /Filter /DCTDecode /Length {p.Jpeg.Length} >>\nstream\n");
-            w.Write(p.Jpeg);
-            Raw("\nendstream\nendobj\n");
-            Begin();
-            Raw($"<< /Length {draw.Length} >>\nstream\n");
-            w.Write(draw);
-            Raw("endstream\nendobj\n");
-        }
-
-        w.Flush();
-        long xref = output.Position;
-        var sb = new StringBuilder($"xref\n0 {offsets.Count + 1}\n0000000000 65535 f \n");
-        foreach (var o in offsets) sb.Append(CultureInfo.InvariantCulture, $"{o:D10} 00000 n \n");
-        sb.Append(CultureInfo.InvariantCulture, $"trailer\n<< /Size {offsets.Count + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
-        Raw(sb.ToString());
-        w.Flush();
+        var kids = string.Join(" ", Enumerable.Range(0, pageCount).Select(i => $"{3 + i * 3} 0 R"));
+        Begin(); Raw($"<< /Type /Pages /Kids [{kids}] /Count {pageCount} >>\nendobj\n");
     }
 
-    static double Pt(int px, double dpi) => px * 72.0 / (dpi is > 1 and < 10000 ? dpi : 96);
-    static string N(double v) => Math.Round(v, 2).ToString("0.##", CultureInfo.InvariantCulture);
+    void Raw(string s) => _w.Write(Encoding.Latin1.GetBytes(s));
+    void Begin() { _w.Flush(); _offsets.Add(_output.Position); Raw($"{_offsets.Count} 0 obj\n"); }
+
+    public void AddPage(PdfWriter.Page p)
+    {
+        if (_written >= _count) throw new InvalidOperationException("More pages than the count given.");
+        int i = _written++;
+        double pw = PdfWriter.Pt(p.Width, p.DpiX), ph = PdfWriter.Pt(p.Height, p.DpiY);
+        int page = 3 + i * 3, img = page + 1, content = page + 2;
+        var draw = Encoding.Latin1.GetBytes($"q {PdfWriter.N(pw)} 0 0 {PdfWriter.N(ph)} 0 0 cm /Im0 Do Q\n");
+
+        Begin();
+        Raw($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PdfWriter.N(pw)} {PdfWriter.N(ph)}] " +
+            $"/Resources << /XObject << /Im0 {img} 0 R >> >> /Contents {content} 0 R >>\nendobj\n");
+        Begin();
+        Raw($"<< /Type /XObject /Subtype /Image /Width {p.Width} /Height {p.Height} /ColorSpace /DeviceRGB " +
+            $"/BitsPerComponent 8 /Filter /DCTDecode /Length {p.Jpeg.Length} >>\nstream\n");
+        _w.Write(p.Jpeg);
+        Raw("\nendstream\nendobj\n");
+        Begin();
+        Raw($"<< /Length {draw.Length} >>\nstream\n");
+        _w.Write(draw);
+        Raw("endstream\nendobj\n");
+    }
+
+    public void Finish()
+    {
+        if (_written != _count) throw new InvalidOperationException($"Only {_written} of {_count} pages were added.");
+        _w.Flush();
+        long xref = _output.Position;
+        var sb = new StringBuilder($"xref\n0 {_offsets.Count + 1}\n0000000000 65535 f \n");
+        foreach (var o in _offsets) sb.Append(CultureInfo.InvariantCulture, $"{o:D10} 00000 n \n");
+        sb.Append(CultureInfo.InvariantCulture, $"trailer\n<< /Size {_offsets.Count + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        Raw(sb.ToString());
+        _w.Flush();
+    }
+
+    public void Dispose() => _w.Dispose();
 }
 
 /// <summary>SubRip (.srt) ⇄ WebVTT (.vtt).</summary>
@@ -257,6 +287,13 @@ public static class TextOps
 
     /// <summary>Largest file the text actions read. They hold the whole text in memory several times over.</summary>
     public const long MaxFileBytes = 64L * 1024 * 1024;
+
+    /// <summary>
+    /// Largest file the line-based actions (line endings, UTF-8 conversion, line operations, counts) take.
+    /// Above <see cref="MaxFileBytes"/> they stream instead of reading (see <see cref="TextStream"/>), so the
+    /// bound is a safety valve against absurd inputs, not a memory limit: 1 TiB.
+    /// </summary>
+    public const long MaxStreamFileBytes = 1L << 40;
 
     /// <summary>Reads a file for a text action, refusing one over <see cref="MaxFileBytes"/> before reading it.</summary>
     public static async Task<byte[]> ReadFileAsync(string path, CancellationToken ct)

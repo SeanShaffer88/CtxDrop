@@ -5,7 +5,7 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.7.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.8.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -17,19 +17,18 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 > services are OS-agnostic, so Linux and macOS are a matter of implementing one
 > interface - see [ROADMAP.md](ROADMAP.md).
 
-## What's new in 0.7.0
+## What's new in 0.8.0
 
-- **Photo details travel further**: date taken, camera and exposure are now kept
-  in PNG and WebP results too, and read from HEIC/AVIF photos. GPS is never kept.
-- **Portable is a PortableApps package**: `CtxDropPortable_<version>.paf.exe`
-  replaces the portable zip/7z. Settings live in the package's `Data` folder and
-  survive upgrades.
-- **Large text files**: line endings, UTF-8 conversion, line operations and
-  counts now stream files up to 1 TB instead of stopping at 64 MB.
-- **Big photos in batches**: Images to PDF and Combine images hold one photo at
-  a time, shrunk to the size the output needs. Output is unchanged.
-- The 0.6.0 optional-tool actions, external packs and FFmpeg actions are all
-  still here - see the [changelog](CHANGELOG.md).
+- **Undo for every run**: each run records a batch in a backup folder you
+  control. `CtxDrop.exe undo` puts originals back and removes what the run
+  made. `CtxDrop.exe backups` lists, restores or deletes batches.
+- **Checks before and after**: a run first checks the files, the tool it
+  needs and the free space, then proves every output before calling it done.
+  A bad result is set aside in the batch's quarantine folder, never delivered.
+- **More for the major types**: Change volume for audio, Change speed for
+  video, Convert to AVIF for images, and Merge PDFs, PDF to images and
+  Split PDF into pages (these three use Poppler, if you have it).
+- Everything from 0.7.0 is still here - see the [changelog](CHANGELOG.md).
 
 ## Install
 

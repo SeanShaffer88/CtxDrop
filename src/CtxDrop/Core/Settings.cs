@@ -36,6 +36,14 @@ public sealed class Settings
     public Dictionary<string, string> DependencyPaths { get; set; } = [];
     /// <summary>Low-memory mode: one job at a time and lower input limits (see PerformanceLimits).</summary>
     public bool LowMemoryMode { get; set; }
+
+    /// <summary>Where the undo backups live; null = "Backups" under the local data folder.
+    /// The folder is the user's to open, move, and clean out — see docs/BACKUPS.md.</summary>
+    public string? BackupDirectory { get; set; }
+    /// <summary>Batches older than this are removed by retention after each run.</summary>
+    public int BackupRetentionDays { get; set; } = 30;
+    /// <summary>Size cap for the whole backup store; the oldest batches go first.</summary>
+    public int BackupMaxSizeMb { get; set; } = 2048;
     public List<CustomActionDef> CustomActions { get; set; } = [];
     public Dictionary<string, Dictionary<string, string>> LastParams { get; set; } = [];
     /// <summary>Action ids shown first in the menu, in this order.</summary>

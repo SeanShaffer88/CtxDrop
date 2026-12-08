@@ -5,6 +5,9 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **Progress that always moves, cancel that always works**: every run now reports progress even when its tool can't report any itself — the bar creeps while the work runs and lands on done only when the work is done — and canceling mid-run (Esc, the Cancel button, or Ctrl+C) stops the work, commits nothing, and leaves no partial files behind.
+- **Every tool torture-tested**: the test suite now runs the tools against corrupt files (a fake PNG, a fake ZIP, garbled text), huge files (a 256 MB text file, a 64 MB fake image), a missing tool, a canceled run, and an output path blocked by a folder. In every case the original is untouched and the failure is a plain message, never a crash or a half-written result. The same suite proves every parameter of every action carries a default that works — a valid value, one of its own choices, inside its own range — and that every built-in tool runs to done with no choices made at all.
+
 ## [0.8.0] - 2026-12-08
 
 - **Undo for every run**: every run that creates files now records a batch in a backup folder the user manages — a plain folder, listed by `CtxDrop.exe backups`, not a hidden store. `CtxDrop.exe undo` restores backed-up originals and removes what the run made; a file the user edited after the run is left in place and the report says so. Actions that hand a file to an outside program (custom actions) get a copy of the original taken before the run, so even those runs can be undone. Old batches clean up on their own (30 days, 2 GB, oldest first; both are settings). See docs/BACKUPS.md.

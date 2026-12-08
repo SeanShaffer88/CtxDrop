@@ -60,6 +60,58 @@ public sealed class JobContext
     public bool Bool(string key) => Str(key) == "true";
 }
 
+/// <summary>
+/// The progress one run reports to its caller. Handlers report real progress when they can;
+/// this tracker guarantees the bar still moves for the many that can't — left alone it creeps
+/// toward 90% the longer the run goes (half-way there every 20 seconds, so it moves early
+/// without ever faking completion) — and it never lets the number go backwards.
+/// </summary>
+sealed class ProgressTracker : IProgress<double>, IDisposable
+{
+    readonly IProgress<double> _inner;
+    readonly Stopwatch _clock = Stopwatch.StartNew();
+    readonly System.Threading.Timer _timer;
+    readonly object _lock = new();
+    double _current;
+    volatile bool _done;
+
+    public ProgressTracker(IProgress<double> inner)
+    {
+        _inner = inner;
+        _timer = new System.Threading.Timer(_ => Creep(), null, 250, 250);
+    }
+
+    void Creep()
+    {
+        if (_done) return;
+        Report(0.9 * (1 - Math.Pow(0.5, _clock.Elapsed.TotalSeconds / 20.0)));
+    }
+
+    public void Report(double value)
+    {
+        if (_done && value < 1) return;
+        value = Math.Clamp(value, 0, 1);
+        lock (_lock)
+        {
+            if (value <= _current) return;
+            _current = value;
+        }
+        _inner.Report(value);
+    }
+
+    public void Complete()
+    {
+        Report(1);
+        _done = true;
+    }
+
+    public void Dispose()
+    {
+        _done = true;
+        _timer.Dispose();
+    }
+}
+
 /// <summary>Runs actions with a shared concurrency limit and the validate → run → verify → commit pipeline.</summary>
 public sealed class JobRunner(int maxParallel)
 {
@@ -76,15 +128,19 @@ public sealed class JobRunner(int maxParallel)
             && new PerformanceGuard(PerformanceLimits.FromSettings(settings)).CheckItems(items) is { } warning)
             return new JobResult(JobStatus.Failed, [], warning, null);
 
+        var planner = new OutputPlanner(settings);
+
+        // Pre-flight: nothing has touched a file yet, and a failed check keeps it that way.
+        if (Preflight.Check(action, items, settings, tools, planner) is { } refusal)
+            return new JobResult(JobStatus.Failed, [], refusal, null);
+
+        // Every run gets moving progress, even when its handler can't report any itself.
+        using var tracker = new ProgressTracker(progress);
         var ctx = new JobContext
         {
             Items = items, Params = parameters, Settings = settings, Tools = tools,
-            Progress = progress, Planner = new OutputPlanner(settings),
+            Progress = tracker, Planner = planner,
         };
-
-        // Pre-flight: nothing has touched a file yet, and a failed check keeps it that way.
-        if (Preflight.Check(action, items, settings, tools, ctx.Planner) is { } refusal)
-            return new JobResult(JobStatus.Failed, [], refusal, null);
 
         // The run's backup batch. Inputs are fingerprinted for every run; they are copied
         // only when the action may touch them (custom actions), because the pipeline's own
@@ -96,7 +152,7 @@ public sealed class JobRunner(int maxParallel)
 
         try
         {
-            progress.Report(0);
+            tracker.Report(0);
             if (action.Run is null) throw new InvalidOperationException($"{action.Id} has no run handler");
             await Task.Run(() => action.Run(ctx, ct), ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
@@ -123,7 +179,7 @@ public sealed class JobRunner(int maxParallel)
             var msg = ctx.Message;
             if (ctx.Targets.Any(t => t.Fallback))
                 msg = Join(msg, $"Source folder isn't writable, saved to {Path.GetDirectoryName(outputs[0])}");
-            progress.Report(1);
+            tracker.Complete();
             var status = ctx.Skipped && outputs.Count == 0 ? JobStatus.Skipped : JobStatus.Done;
 
             if (outputs.Count > 0 || (inputsBackedUp && status == JobStatus.Done))

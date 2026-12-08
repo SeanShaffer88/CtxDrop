@@ -183,7 +183,7 @@ public class TextStreamTests
         using (var w = new StreamWriter(fs, new UTF8Encoding(false)))
         {
             var block = new StringBuilder();
-            for (int b = 0; b < 70; b++)
+            for (int b = 0; b < 90; b++)
             {
                 for (int i = 60_000; i >= 1; i--) block.Append("line ").Append(i.ToString("D7")).Append('\n');
                 w.Write(block);
@@ -205,7 +205,7 @@ public class TextStreamTests
                 prev = line;
                 n++;
             }
-            Assert.Equal(70L * 60_000, n);
+            Assert.Equal(90L * 60_000, n);
             Assert.Equal("line 0060000", prev);
         }
 

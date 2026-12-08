@@ -101,7 +101,7 @@ public static class OutputVerifier
             if (ext.Equals(".json", StringComparison.OrdinalIgnoreCase)) return VerifyJson(target.TempPath, fi.Length);
             if (ImageOps.TryProbeSize(target.TempPath) is not null) return null;
             if (MediaExts.Contains(ext) && tools.Ffmpeg is { } ffmpeg)
-                return await VerifyMediaAsync(ffmpeg, target.TempPath, ct).ConfigureAwait(false);
+                return await VerifyMediaAsync(ffmpeg, target.TempPath, fi.Length, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
@@ -134,13 +134,46 @@ public static class OutputVerifier
         return null;
     }
 
-    /// <summary>ffmpeg must at least recognise a stream in the file. Header-only: no decode.</summary>
-    static async Task<string?> VerifyMediaAsync(string ffmpeg, string path, CancellationToken ct)
+    /// <summary>Media files up to this size get a full decode check. Larger files get the
+    /// stream check only: a full decode of a very large file costs more time than the run
+    /// itself is worth, and the header plus stream layout still has to read correctly.</summary>
+    internal const long FullDecodeCapBytes = 256L * 1024 * 1024;
+
+    /// <summary>ffmpeg must recognise a stream in the file — and, up to the size cap, decode
+    /// every frame of it without an error. A damaged stream reports an error on decode even
+    /// when its header reads fine, which is exactly the failure the stream check alone misses.</summary>
+    static async Task<string?> VerifyMediaAsync(string ffmpeg, string path, long length, CancellationToken ct)
     {
         var sawStream = false;
-        await ProcessRunner.RunAsync(ffmpeg, ["-hide_banner", "-i", path], null,
-            line => { if (line.Contains("Stream #", StringComparison.Ordinal)) sawStream = true; },
-            TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
-        return sawStream ? null : "The output isn't a readable media file (no stream found).";
+        try
+        {
+            await ProcessRunner.RunAsync(ffmpeg, ["-hide_banner", "-i", path], null,
+                line => { if (line.Contains("Stream #", StringComparison.Ordinal)) sawStream = true; },
+                TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
+        }
+        catch (ToolException) { return null; } // the tool itself won't start: no check is possible, existence stands
+        if (!sawStream) return "The output isn't a readable media file (no stream found).";
+        if (length > FullDecodeCapBytes) return null;
+
+        var errors = new List<string>();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(length / (1024 * 1024), 30, 600)));
+        ProcessResult result;
+        try
+        {
+            result = await ProcessRunner.RunAsync(ffmpeg, ["-v", "error", "-i", path, "-f", "null", "-"], null,
+                line => { lock (errors) { if (errors.Count < 5) errors.Add(line); } },
+                null, timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return "The media check ran out of time, so the result was not proven.";
+        }
+        catch (ToolException) { return null; } // as above: a tool that won't start proves nothing either way
+        if (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
+            return "The media check ran out of time, so the result was not proven.";
+        return result.ExitCode != 0 || errors.Count > 0
+            ? $"The media stream is damaged ({(errors.Count > 0 ? errors[0] : "the decoder stopped early")})."
+            : null;
     }
 }

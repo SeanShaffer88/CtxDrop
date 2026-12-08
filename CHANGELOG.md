@@ -5,6 +5,9 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **Undo for every run**: every run that creates files now records a batch in a backup folder the user manages — a plain folder, listed by `CtxDrop.exe backups`, not a hidden store. `CtxDrop.exe undo` restores backed-up originals and removes what the run made; a file the user edited after the run is left in place and the report says so. Actions that hand a file to an outside program (custom actions) get a copy of the original taken before the run, so even those runs can be undone. Old batches clean up on their own (30 days, 2 GB, oldest first; both are settings). See docs/BACKUPS.md.
+- **Checks before and after every run**: before an action touches a file, the run confirms the files are still there and readable, the action's selection rule holds, the tool it needs is installed, and the output drive has room — a failed check stops the run with the reason and nothing is touched. After the run, every output is proven before it counts as done (it must exist, not be empty, and pass its format's check — a PDF must read as a PDF, an archive must open, a media file must have a stream). A result that fails is set aside in the batch's `quarantine` folder instead of being delivered, and the original stays untouched.
+
 ## [0.7.0] - 2026-12-08
 
 - **Photo details in more formats**: date taken, camera and lens, and exposure now also survive into PNG results (in an `eXIf` chunk) and WebP results (in an EXIF chunk), not just JPG and TIFF. They are also read from HEIC, HEIF and AVIF photos, whose EXIF sits in the file container rather than in the decoded picture. As before, GPS location, maker notes and serial numbers are never copied, and **Strip metadata** still removes everything.

@@ -8,7 +8,7 @@ namespace CtxDrop.Core;
 /// </summary>
 public static class Cli
 {
-    static readonly string[] Commands = ["help", "version", "actions", "detect", "run", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps"];
+    static readonly string[] Commands = ["help", "version", "actions", "detect", "run", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo"];
 
     /// <summary>
     /// True when argv is a command rather than files to open. Explorer, Send To and drops always pass
@@ -224,6 +224,62 @@ public static class Cli
                     return Automation.ExitOk;
                 }
 
+                case "backups":
+                {
+                    var sub = opts.Rest.Count > 0 ? opts.Rest[0].ToLowerInvariant() : "list";
+                    if (sub is "restore" or "delete")
+                    {
+                        if (opts.Rest.Count < 2)
+                            throw new AutomationException("usage", $"Usage: CtxDrop.exe backups {sub} <batch-id|latest>", Automation.ExitUsage);
+                        var batch = BackupStore.Find(settings, opts.Rest[1])
+                            ?? throw new AutomationException("not_found", $"No backup batch matches '{opts.Rest[1]}'.", Automation.ExitFailed);
+                        if (sub == "restore")
+                        {
+                            var lines = BackupStore.Restore(batch);
+                            if (json) Write(stdout, new JsonObject { ["batch"] = batch.Id, ["lines"] = new JsonArray(lines.Select(l => (JsonNode?)JsonValue.Create(l)).ToArray()) });
+                            else foreach (var l in lines) stdout.WriteLine(l);
+                        }
+                        else
+                        {
+                            BackupStore.Delete(batch);
+                            if (json) Write(stdout, new JsonObject { ["deleted"] = batch.Id });
+                            else stdout.WriteLine($"deleted backup {batch.Id}");
+                        }
+                        return Automation.ExitOk;
+                    }
+                    var all = BackupStore.List(settings);
+                    if (json)
+                    {
+                        var arr = new JsonArray();
+                        foreach (var b in all)
+                            arr.Add(new JsonObject
+                            {
+                                ["id"] = b.Id, ["created_utc"] = b.CreatedUtc, ["action"] = b.ActionId,
+                                ["status"] = b.Status, ["inputs"] = b.Inputs.Count, ["outputs"] = b.Outputs.Count,
+                                ["bytes"] = BackupStore.SizeOf(b),
+                            });
+                        Write(stdout, new JsonObject { ["root"] = BackupStore.Root(settings), ["batches"] = arr });
+                    }
+                    else
+                    {
+                        stdout.WriteLine($"backups: {BackupStore.Root(settings)}");
+                        if (all.Count == 0) stdout.WriteLine("  (none yet — a run that creates files records one)");
+                        foreach (var b in all)
+                            stdout.WriteLine($"  {b.Id}  {b.CreatedUtc.ToLocalTime():yyyy-MM-dd HH:mm}  {b.ActionTitle}  [{b.Status}]  {b.Inputs.Count} in, {b.Outputs.Count} out");
+                    }
+                    return Automation.ExitOk;
+                }
+
+                case "undo":
+                {
+                    var batch = BackupStore.Find(settings, opts.Rest.Count > 0 ? opts.Rest[0] : "latest")
+                        ?? throw new AutomationException("not_found", "Nothing to undo: no completed run has a backup batch.", Automation.ExitFailed);
+                    var lines = BackupStore.Restore(batch);
+                    if (json) Write(stdout, new JsonObject { ["batch"] = batch.Id, ["lines"] = new JsonArray(lines.Select(l => (JsonNode?)JsonValue.Create(l)).ToArray()) });
+                    else foreach (var l in lines) stdout.WriteLine(l);
+                    return Automation.ExitOk;
+                }
+
                 case "mcp":
                     await McpServer.RunAsync(Console.OpenStandardInput(), Console.OpenStandardOutput(), settings, ct).ConfigureAwait(false);
                     return Automation.ExitOk;
@@ -339,6 +395,10 @@ public static class Cli
           CtxDrop.exe libreoffice [--json]              check for LibreOffice (document conversions)
           CtxDrop.exe deps [--json]                     packs and the tools they need: what's installed, what's missing
           CtxDrop.exe language [auto|<code>] [--json]   show or set the UI language
+          CtxDrop.exe backups [--json]                  list the undo backups (a plain folder you manage)
+          CtxDrop.exe backups restore|delete <id>       restore a batch, or delete it
+          CtxDrop.exe undo [id] [--json]                undo the latest run (or one batch): restores
+                                                       backed-up originals and removes what the run made
           CtxDrop.exe mcp                               Model Context Protocol server on stdin/stdout
           CtxDrop.exe guide                             full guide for AI agents (Markdown)
           CtxDrop.exe version | help

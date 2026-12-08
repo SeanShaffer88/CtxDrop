@@ -45,6 +45,14 @@ public sealed class DropAction
     /// <summary>External tool this action needs beyond FFmpeg/LibreOffice (mirrors the descriptor's requirement).</summary>
     public Capability RequiredCapability { get; init; } = Capability.None;
 
+    /// <summary>
+    /// True when the action's work can change its input files themselves — an outside program
+    /// (custom actions) rather than the pipeline's own handlers, which only ever write to
+    /// reserved outputs. The runner copies each input into the run's backup batch before the
+    /// work starts, so undo can put the original back exactly as it was.
+    /// </summary>
+    public bool MayTouchInputs { get; init; }
+
     public Func<int, string>? TitleForCount { get; init; }
     public string TitleFor(int n) => TitleForCount?.Invoke(n) ?? Title;
 }
@@ -442,6 +450,9 @@ public static class CustomActions
                 Detail = Path.GetFileName(def.Exe),
                 Section = Sections.Custom,
                 Accepts = i => i.Readable && Matches(def.AppliesTo, i),
+                // A custom action hands the file to an outside program, which may rewrite it
+                // in place — the runner backs the input up first so the run can be undone.
+                MayTouchInputs = true,
                 Run = (c, ct) => Handlers.Custom(c, ct, def),
             };
         }

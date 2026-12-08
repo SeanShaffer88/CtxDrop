@@ -81,12 +81,42 @@ public sealed class JobRunner(int maxParallel)
             Items = items, Params = parameters, Settings = settings, Tools = tools,
             Progress = progress, Planner = new OutputPlanner(settings),
         };
+
+        // Pre-flight: nothing has touched a file yet, and a failed check keeps it that way.
+        if (Preflight.Check(action, items, settings, tools, ctx.Planner) is { } refusal)
+            return new JobResult(JobStatus.Failed, [], refusal, null);
+
+        // The run's backup batch. Inputs are fingerprinted for every run; they are copied
+        // only when the action may touch them (custom actions), because the pipeline's own
+        // handlers never write to inputs. The batch reaches disk only when there is
+        // something to undo or to inspect afterwards.
+        var batch = BackupStore.Begin(settings, action);
+        foreach (var item in items) BackupStore.RecordInput(batch, item.Path, action.MayTouchInputs);
+        var inputsBackedUp = batch.Inputs.Any(i => i.BackupFile is not null);
+
         try
         {
             progress.Report(0);
             if (action.Run is null) throw new InvalidOperationException($"{action.Id} has no run handler");
             await Task.Run(() => action.Run(ctx, ct), ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
+
+            // Verify-after-write: every output is proven on its temporary path before any
+            // of them is committed, so a bad result commits nothing and the originals stay
+            // untouched. A rejected output is quarantined in the batch, not deleted.
+            foreach (var t in ctx.Targets)
+            {
+                if (await OutputVerifier.VerifyAsync(t, tools, ct).ConfigureAwait(false) is { } problem)
+                {
+                    var kept = BackupStore.Quarantine(batch, t);
+                    batch.Status = "failed";
+                    batch.Note = problem;
+                    BackupStore.Save(batch);
+                    Log.Error($"{action.Id} output rejected for {items[0].Path}: {problem} (kept at {kept})");
+                    return new JobResult(JobStatus.Failed, [],
+                        $"The result didn't check out: {problem} It was set aside in the backup folder; your original is untouched.", null);
+                }
+            }
 
             foreach (var t in ctx.Targets) OutputPlanner.Commit(t);
             var outputs = ctx.Targets.Select(t => t.FinalPath).ToList();
@@ -95,14 +125,25 @@ public sealed class JobRunner(int maxParallel)
                 msg = Join(msg, $"Source folder isn't writable, saved to {Path.GetDirectoryName(outputs[0])}");
             progress.Report(1);
             var status = ctx.Skipped && outputs.Count == 0 ? JobStatus.Skipped : JobStatus.Done;
+
+            if (outputs.Count > 0 || (inputsBackedUp && status == JobStatus.Done))
+            {
+                BackupStore.RecordOutputs(batch, ctx.Targets.Where(t => t.Committed));
+                BackupStore.Save(batch);
+                BackupStore.Prune(settings);
+            }
             return new JobResult(status, outputs, msg, ctx.ClipboardText);
         }
         catch (Exception) when (ct.IsCancellationRequested)
         {
+            if (inputsBackedUp) { batch.Status = "failed"; batch.Note = "Canceled"; BackupStore.Save(batch); }
             return JobResult.Canceled;
         }
         catch (Exception ex)
         {
+            // A run that failed after an outside program may have touched the inputs keeps
+            // its batch, so the originals can still be restored from it.
+            if (inputsBackedUp) { batch.Status = "failed"; batch.Note = Friendly(ex); BackupStore.Save(batch); }
             Log.Error($"{action.Id} failed on {items[0].Path}", ex);
             return new JobResult(JobStatus.Failed, [], Friendly(ex), null);
         }

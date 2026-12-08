@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace CtxDrop.Core;
+namespace CtxDrop.Domain;
 
 /// <summary>Redacts common credential forms before text reaches local logs or user-facing failures.</summary>
 public static class SecretRedactor

@@ -1,4 +1,4 @@
-namespace CtxDrop.Tests;
+namespace CtxDrop.Domain.Tests;
 
 public class JobFailureTests
 {

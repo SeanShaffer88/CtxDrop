@@ -1,4 +1,4 @@
-namespace CtxDrop.Core;
+namespace CtxDrop.Domain;
 
 /// <summary>Valid lifecycle transitions for a queued job.</summary>
 public static class JobStatusRules

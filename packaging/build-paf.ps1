@@ -21,10 +21,19 @@
 #   3. The tree is staged from the checked-in PortableApps.com Format
 #      source in packaging/paf, with the payload copied into
 #      App\CtxDrop, the app icon into App\AppInfo\appicon.ico (copied
-#      from the app's icon at build time, so it cannot drift), and the
-#      version stamped into appinfo.ini (PackageVersion padded to four
-#      parts, DisplayVersion as written). installer.ini already states
-#      the upgrade rule: App and Other are replaced, Data is preserved
+#      from the app's icon at build time, so it cannot drift), the
+#      icon's own 16px and 32px PNG frames beside it as appicon_16.png
+#      and appicon_32.png, a minimal help.html at the tree root, and
+#      the version stamped into appinfo.ini (PackageVersion padded to
+#      four parts, DisplayVersion as written). help.html and the two
+#      small PNGs are not decoration: the installer logs an error for
+#      each missing piece, and ANY logged error stops its unattended
+#      mode from exiting — on a headless runner the wizard then sits
+#      on its finish page until the timeout kills it (the v0.7.0
+#      release run). The staged tree is checked against that contract
+#      before the builder runs, so a gap fails fast, naming the piece.
+#      installer.ini already states the upgrade rule: App and Other
+#      are replaced, Data is preserved
 #      (RemoveAppDirectory=true, RemoveDataDirectory=false,
 #      RemoveOtherDirectory=true). The app needs no marker file and no
 #      launcher redirection: in this layout it resolves its settings,
@@ -45,11 +54,15 @@
 #      the three-part release name.
 #   6. Preflight: the branding and cleanup configuration are read back
 #      out of the BUILT .paf.exe (7-Zip extract) and compared — the
-#      banner hash, the installer icon hash, the launcher carrying the
-#      program icon's 256px frame, the launcher INI present, appinfo
-#      starting at the launcher, and installer.ini preserving Data.
-#      Checking the pre-build tree alone would not catch the wizard
-#      stripping the banner.
+#      banner as the compiled-in NSIS reserved file 7-Zip surfaces as
+#      $PLUGINSDIR\modern-wizard.bmp (the generated installer never
+#      ships Other\Source in its payload, so no Other\Source file can
+#      be read back out of a built .paf.exe), the installer icon as
+#      the .paf.exe's own PE icon frame, the launcher carrying the
+#      same frame, the launcher INI present, appinfo starting at the
+#      launcher, and installer.ini preserving Data. Checking the
+#      pre-build tree alone would not catch the wizard stripping the
+#      banner.
 #
 # Example (release pipeline, from tools/package.ps1):
 #   packaging/build-paf.ps1 -PayloadDir artifacts\package -Version 0.7.0 -OutputDir dist
@@ -118,6 +131,31 @@ function Get-IcoPngFrame([string]$path) {
         }
     }
     throw "$path has no 256px PNG frame."
+}
+
+# The PNG frame of one exact size (16, 32, ...) out of an .ico file.
+# The PortableApps.com Installer requires appicon_16.png and
+# appicon_32.png in App\AppInfo; CtxDrop.ico carries real PNG frames
+# at both sizes, so they are taken from the icon itself — the same
+# "icons cannot drift from the app icon" rule as appicon.ico.
+function Get-IcoPngFrameAt([string]$path, [int]$size) {
+    $bytes = [System.IO.File]::ReadAllBytes($path)
+    if ($bytes.Length -lt 6 -or $bytes[0] -ne 0 -or $bytes[1] -ne 0 -or $bytes[2] -ne 1 -or $bytes[3] -ne 0) {
+        throw "$path is not an .ico file."
+    }
+    $count = [System.BitConverter]::ToUInt16($bytes, 4)
+    for ($i = 0; $i -lt $count; $i++) {
+        $off = 6 + ($i * 16)
+        $width = $bytes[$off]
+        $frameSize = [System.BitConverter]::ToInt32($bytes, $off + 8)
+        $dataOff = [System.BitConverter]::ToInt32($bytes, $off + 12)
+        if ($width -eq $size -and $frameSize -gt 8 -and $dataOff + $frameSize -le $bytes.Length -and
+            $bytes[$dataOff] -eq 0x89 -and $bytes[$dataOff + 1] -eq 0x50 -and
+            $bytes[$dataOff + 2] -eq 0x4E -and $bytes[$dataOff + 3] -eq 0x47) {
+            return ,$bytes[$dataOff..($dataOff + $frameSize - 1)]
+        }
+    }
+    throw "$path has no ${size}px PNG frame."
 }
 
 # True when $needle's bytes occur verbatim inside $haystack's bytes.
@@ -285,6 +323,11 @@ try {
     # The launcher icon source is the app's own icon, copied at build
     # time so it cannot drift from CtxDrop.ico.
     Copy-Item -LiteralPath $appIcon -Destination (Join-Path $tree 'App\AppInfo\appicon.ico') -Force
+    # The installer also requires the 16px and 32px PNG icons in
+    # App\AppInfo; they are the icon's own frames at those sizes.
+    foreach ($iconSize in @(16, 32)) {
+        [System.IO.File]::WriteAllBytes((Join-Path $tree "App\AppInfo\appicon_$iconSize.png"), (Get-IcoPngFrameAt $appIcon $iconSize))
+    }
     foreach ($art in @('App\AppInfo\appicon_128.png', 'App\AppInfo\installer.ini', 'App\AppInfo\Launcher\CtxDropPortable.ini')) {
         if (-not (Test-Path -LiteralPath (Join-Path $tree $art))) {
             throw "The package tree is missing $art — it is part of the PAF-only portable rule and must be in packaging/paf."
@@ -303,6 +346,27 @@ try {
     $text = $text -replace '(?m)^PackageVersion=.*$', "PackageVersion=$padded"
     $text = $text -replace '(?m)^DisplayVersion=.*$', "DisplayVersion=$Version"
     [IO.File]::WriteAllText($appInfo, $text, [Text.Encoding]::ASCII)
+
+    # help.html at the tree root: the installer expects it (the same
+    # minimal page CrimsonInstall's paf-tree writes, with this
+    # release's version). Without it the installer logs an error and
+    # its unattended mode never exits — see the header, step 3.
+    $helpHtml = @"
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CtxDrop Portable Help</title>
+</head>
+<body>
+<h1>CtxDrop Portable</h1>
+<p>Drop files on it and get a menu of quick actions for exactly what you dropped.</p>
+<p>Version $Version. Publisher: Sean Shaffer.</p>
+</body>
+</html>
+"@
+    [System.IO.File]::WriteAllText((Join-Path $tree 'help.html'), $helpHtml)
+    Write-Host '  help: help.html at the tree root'
 
     # ---- 4. the launcher, generated from the checked-in INI -------------
     $launcherPin = $pins.portableapps_launcher
@@ -334,6 +398,29 @@ try {
     }
     Write-Host "  launcher: CtxDropPortable.exe generated, program icon embedded"
 
+    # ---- verify the unattended contract before the builder runs -------
+    # Every piece the installer checks for must be in the staged tree:
+    # a missing piece is logged as an error by the wizard, and any
+    # logged error stops its unattended mode from exiting, so on a
+    # headless runner it waits forever (the v0.7.0 release run hit the
+    # 900 s timeout because help.html and appicon_16/32.png were not
+    # in the tree). Fail fast here, naming the gap.
+    $missing = New-Object System.Collections.Generic.List[string]
+    foreach ($need in @('CtxDropPortable.exe', 'help.html',
+                        'App\AppInfo\appicon.ico', 'App\AppInfo\appicon_16.png',
+                        'App\AppInfo\appicon_32.png', 'App\AppInfo\appinfo.ini')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $tree $need))) { $missing.Add($need) }
+    }
+    $stagedAppInfo = [System.IO.File]::ReadAllText((Join-Path $tree 'App\AppInfo\appinfo.ini'))
+    foreach ($need in @('Type=PortableApps.comFormat', 'AppId=CtxDropPortable',
+                        "PackageVersion=$padded", "DisplayVersion=$Version",
+                        'Start=CtxDropPortable.exe')) {
+        if (-not $stagedAppInfo.Contains($need)) { $missing.Add("appinfo.ini is missing '$need'") }
+    }
+    if ($missing.Count -gt 0) {
+        throw "The staged tree is missing the pieces the PortableApps.com Installer needs for an unattended build: $($missing -join '; '). Fix the tree — a missing piece makes the installer wait forever, and no timeout fixes that."
+    }
+
     # ---- 5. build --------------------------------------------------------
     Write-Host '--- PortableApps.com Installer'
     $r = Invoke-Program $builder @($tree) 900
@@ -362,16 +449,22 @@ try {
     $r = Invoke-Program $sevenZip @('x', '-y', "-o$verifyDir", $paf) 120
     if ($r.Code -ne 0) { throw "7-Zip could not open the built $pafName (exit $($r.Code)): $($r.Out) $($r.Err)" }
     $preflight = New-Object System.Collections.Generic.List[string]
-    $builtBmp = Join-Path $verifyDir 'Other\Source\PortableApps.comInstaller.bmp'
-    if (-not (Test-Path -LiteralPath $builtBmp)) { $preflight.Add('built .paf.exe holds no Other\Source\PortableApps.comInstaller.bmp (the wizard stripped the banner)') }
+    # The banner is compiled INTO the generated installer, not shipped
+    # as a file: the wizard copies its App\installer branding into the
+    # tree's Other\Source and compiles that .nsi, and the generated
+    # installer never includes Other\Source in its payload — so no
+    # Other\Source file can be read back here. The banner survives as
+    # an NSIS reserved file, which 7-Zip surfaces as
+    # $PLUGINSDIR\modern-wizard.bmp (byte-identical to the source
+    # banner in the official 3.9.26 package), and the installer icon
+    # as the .paf.exe's own PE icon, checked just below.
+    $builtBmp = Join-Path $verifyDir '$PLUGINSDIR\modern-wizard.bmp'
+    if (-not (Test-Path -LiteralPath $builtBmp)) { $preflight.Add('built .paf.exe holds no $PLUGINSDIR\modern-wizard.bmp (the compiled-in installer banner is missing)') }
     elseif ((Sha256 $builtBmp) -ne $bannerHash) { $preflight.Add('built .paf.exe banner is not packaging/paf-installer-banner.bmp') }
     else {
         $builtBmpInfo = Get-BmpInfo $builtBmp
         if ($builtBmpInfo.Width -ne 328 -or $builtBmpInfo.Height -ne 628) { $preflight.Add("built .paf.exe banner is $($builtBmpInfo.Width)x$($builtBmpInfo.Height), not 328x628") }
     }
-    $builtIco = Join-Path $verifyDir 'Other\Source\PortableApps.comInstaller.ico'
-    if (-not (Test-Path -LiteralPath $builtIco)) { $preflight.Add('built .paf.exe holds no Other\Source\PortableApps.comInstaller.ico (the wizard stripped the installer icon)') }
-    elseif ((Sha256 $builtIco) -ne $iconHash) { $preflight.Add('built .paf.exe installer icon is not CtxDrop.ico') }
     if (-not (Test-BytesContain $bytes $iconFrame)) { $preflight.Add('built .paf.exe does not carry the program icon frame (its file icon is not CtxDrop.ico)') }
     $builtLauncherIni = Join-Path $verifyDir 'App\AppInfo\Launcher\CtxDropPortable.ini'
     if (-not (Test-Path -LiteralPath $builtLauncherIni)) { $preflight.Add('built .paf.exe holds no App\AppInfo\Launcher\CtxDropPortable.ini') }

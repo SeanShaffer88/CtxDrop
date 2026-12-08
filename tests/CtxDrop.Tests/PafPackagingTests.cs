@@ -122,8 +122,34 @@ public class PafPackagingTests
         Assert.Contains(@"App\installer\PortableApps.comInstaller.ico", build);
         // The launcher is generated at build time from the checked-in INI.
         Assert.Contains("PortableApps.comLauncherGenerator.exe", build);
-        // And the result is read back out of the built .paf.exe before it ships.
+        // And the result is read back out of the built .paf.exe before it ships: the banner as
+        // the compiled-in $PLUGINSDIR\modern-wizard.bmp (the built installer never ships
+        // Other\Source, so nothing can be read back from there).
         Assert.Contains("preflight", build);
+        Assert.Contains("modern-wizard.bmp", build);
+    }
+
+    [Fact]
+    public void The_build_script_stages_the_installers_unattended_contract()
+    {
+        // The PortableApps.com Installer logs an error for every missing piece below, and ANY
+        // logged error stops its unattended mode from exiting — on a headless runner it then
+        // waits forever (the v0.7.0 release run hit the builder timeout this way). The build
+        // script must stage each piece and check the staged tree before the builder runs.
+        var build = Read(Path.Combine(Root, "packaging", "build-paf.ps1"));
+        Assert.Contains("help.html", build);
+        Assert.Contains("appicon_16.png", build);
+        Assert.Contains("appicon_32.png", build);
+        Assert.Contains("Get-IcoPngFrameAt", build);
+        Assert.Contains("unattended", build);
+
+        var appinfo = Read(Paf("App", "AppInfo", "appinfo.ini"));
+        Assert.Contains("Type=PortableApps.comFormat", appinfo);
+
+        // And CI proof-builds the real .paf.exe on every PR, so a packaging break is caught
+        // before a release run, not during one.
+        var ci = Read(Path.Combine(Root, ".github", "workflows", "ci.yml"));
+        Assert.Contains("build-paf.ps1", ci);
     }
 
     [Fact]

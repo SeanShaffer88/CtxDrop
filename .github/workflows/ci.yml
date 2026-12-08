@@ -35,6 +35,17 @@ jobs:
           --results-directory TestResults
           --logger "trx;LogFileName=test-results.trx"
 
+      # Proof-build the real .paf.exe on every PR (DevTools portableapps
+      # doc 22 §10): the packaging only ran in the release job, so the
+      # v0.7.0 tree gap reached the release run before anything caught
+      # it. build-paf.ps1 self-verifies: it extracts the built package
+      # with 7-Zip and hashes the compiled-in banner before succeeding.
+      - name: Package (PAF proof build)
+        shell: pwsh
+        run: |
+          dotnet publish src/CtxDrop/CtxDrop.csproj -c Release -r win-x64 --self-contained true -p:EnableCompressionInSingleFile=true -o artifacts/package -nologo
+          ./packaging/build-paf.ps1 -PayloadDir artifacts/package -OutputDir artifacts/paf-proof
+
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
         with:

@@ -274,11 +274,29 @@ public static class FfArgs
         return a;
     }
 
-    public static List<string> GifToMp4(string input, string output) =>
-    [
-        "-i", input, "-movflags", "+faststart", "-pix_fmt", "yuv420p", "-vf", EvenScale,
-        "-c:v", "libx264", "-crf", "20", "-an", output,
-    ];
+    /// <summary>Re-encodes one clip to the join target shape: scaled and padded to the
+    /// target frame, the target frame rate, house H.264, and AAC stereo at 48 kHz. A
+    /// clip with no audio track gets a silent track, so every part has the same streams
+    /// and the final join can stream-copy.</summary>
+    public static List<string> NormalizeForJoin(string input, string output, JoinTarget target, bool hasAudio)
+    {
+        var fps = target.Fps.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        var vf = $"scale={target.Width}:{target.Height}:force_original_aspect_ratio=decrease," +
+                 $"pad={target.Width}:{target.Height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p";
+        if (hasAudio)
+            return ["-i", input, "-vf", vf, "-af", "aresample=48000",
+                "-c:v", "libx264", "-preset", "medium", "-crf", "23",
+                "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-video_track_timescale", "90000", output];
+        return ["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000", "-i", input,
+            "-vf", vf, "-map", "1:v:0", "-map", "0:a:0", "-shortest",
+            "-c:v", "libx264", "-preset", "medium", "-crf", "23",
+            "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-video_track_timescale", "90000", output];
+    }
+
+    /// <summary>Joins same-shape parts with the concat demuxer. The parts share codec
+    /// and stream layout by construction, so the join stream-copies.</summary>
+    public static List<string> ConcatCopies(string listFile, string output) =>
+        ["-f", "concat", "-safe", "0", "-i", listFile, "-c", "copy", "-movflags", "+faststart", output];
 
     static readonly string[] H264Out =
         ["-c:v", "libx264", "-preset", "medium", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart"];
@@ -332,4 +350,70 @@ public static class FfArgs
         ".opus" => ["-c:a", "libopus", "-b:a", "128k"],
         _ => throw new ArgumentException($"No audio codec for {ext}"),
     };
+public static List<string> GifToMp4(string input, string output) =>
+    [
+        "-i", input, "-movflags", "+faststart", "-pix_fmt", "yuv420p", "-vf", EvenScale,
+        "-c:v", "libx264", "-crf", "20", "-an", output,
+    ];
 }
+
+/// <summary>What ffprobe reports about one video file: enough to plan a join.</summary>
+public sealed record ProbeInfo(int Width, int Height, double Fps, bool HasAudio, double Duration);
+
+/// <summary>The shape every clip in a join is normalized to.</summary>
+public sealed record JoinTarget(int Width, int Height, double Fps);
+
+/// <summary>
+/// The join plan: the first file sets the canvas (drop order is the user's intent),
+/// dimensions round down to even, the frame rate clamps to 60. Probe parsing lives
+/// here so tests can feed it ffprobe JSON directly.
+/// </summary>
+public static class VideoJoin
+{
+    public static JoinTarget TargetFrom(ProbeInfo first) => new(
+        Math.Max(2, first.Width - first.Width % 2),
+        Math.Max(2, first.Height - first.Height % 2),
+        first.Fps is > 0 and <= 240 ? Math.Min(60, first.Fps) : 30);
+
+    public static ProbeInfo ParseProbe(string json, string fileName)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            var streams = doc.RootElement.GetProperty("streams");
+            System.Text.Json.JsonElement? video = null, audio = null;
+            foreach (var s in streams.EnumerateArray())
+            {
+                var type = s.GetProperty("codec_type").GetString();
+                if (type == "video" && video is null) video = s;
+                if (type == "audio" && audio is null) audio = s;
+            }
+            if (video is null)
+                throw new ToolException($"'{fileName}' has no video stream, so it can't be joined.");
+            var v = video.Value;
+            var fps = 0.0;
+            if (v.TryGetProperty("avg_frame_rate", out var rate) && rate.GetString() is { } r)
+            {
+                var parts = r.Split('/');
+                if (parts.Length == 2
+                    && double.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var num)
+                    && double.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var den)
+                    && den > 0)
+                    fps = num / den;
+            }
+            var duration = 0.0;
+            if (doc.RootElement.TryGetProperty("format", out var format)
+                && format.TryGetProperty("duration", out var d)
+                && double.TryParse(d.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var dv))
+                duration = dv;
+            return new ProbeInfo(v.GetProperty("width").GetInt32(), v.GetProperty("height").GetInt32(),
+                fps, audio is not null, duration);
+        }
+        catch (ToolException) { throw; }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            throw new ToolException($"Couldn't read '{fileName}' as a video file.");
+        }
+    }
+}
+

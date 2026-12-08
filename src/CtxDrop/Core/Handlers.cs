@@ -458,6 +458,59 @@ internal static class Handlers
     }
 
     /// <summary>
+    /// Joins two or more videos into one MP4, in the order they were dropped. A plain
+    /// concat fails on mixed files, so each clip is probed with ffprobe, re-encoded to
+    /// one shared shape (the first file sets the canvas; silent clips get a silent
+    /// track), and the parts are then joined with a stream copy. The parts live in a
+    /// temp folder and are always cleaned up.
+    /// </summary>
+    public static async Task JoinVideos(JobContext c, CancellationToken ct)
+    {
+        var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, c.Settings, "ffprobe.exe")
+            ?? throw new ToolException("'Join video files' needs ffprobe, which ships with FFmpeg. Run 'CtxDrop.exe deps' for the guided install.");
+        var probes = new List<ProbeInfo>();
+        foreach (var item in c.Items)
+            probes.Add(await ProbeAsync(ffprobe, item, ct).ConfigureAwait(false));
+        var target = VideoJoin.TargetFrom(probes[0]);
+        var dir = Path.Combine(Path.GetTempPath(), "CtxDrop", "join-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var parts = new List<string>();
+            var span = 1.0 / (c.Items.Count + 1);
+            for (var i = 0; i < c.Items.Count; i++)
+            {
+                var part = Path.Combine(dir, $"part{i}.mp4");
+                var offset = i * span;
+                var mapped = new Progress<double>(v => c.Progress.Report(offset + v * span));
+                await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.NormalizeForJoin(c.Items[i].Path, part, target, probes[i].HasAudio),
+                    mapped, ct, probes[i].Duration > 0 ? probes[i].Duration : null).ConfigureAwait(false);
+                parts.Add(part);
+            }
+            var listFile = Path.Combine(dir, "list.txt");
+            await File.WriteAllTextAsync(listFile,
+                string.Concat(parts.Select(p => $"file '{p.Replace("'", "'\\''")}'\n")), ct).ConfigureAwait(false);
+            var o = c.NewOutput(".mp4", "_joined");
+            await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.ConcatCopies(listFile, o.TempPath), c.Progress, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { /* temp cleanup is best-effort */ }
+        }
+    }
+
+    static async Task<ProbeInfo> ProbeAsync(string ffprobe, InputItem item, CancellationToken ct)
+    {
+        var lines = new List<string>();
+        var result = await ProcessRunner.RunAsync(ffprobe,
+            ["-v", "quiet", "-print_format", "json", "-show_streams", "-show_format", item.Path],
+            null, line => { lock (lines) lines.Add(line); }, null, ct).ConfigureAwait(false);
+        if (result.ExitCode != 0)
+            throw new ToolException($"Couldn't read '{item.Name}' as a video file.");
+        return VideoJoin.ParseProbe(string.Join("\n", lines), item.Name);
+    }
+
+    /// <summary>
     /// Joins two or more audio files into one MP3, in the order they were dropped.
     /// The concat filter decodes every input, so mixed formats are fine.
     /// </summary>

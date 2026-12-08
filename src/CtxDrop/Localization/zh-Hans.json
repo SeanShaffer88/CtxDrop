@@ -66,6 +66,8 @@
   "action.video.gif.detail": "15 fps · 宽 480 px",
   "action.video.gif.small": "制作小 GIF",
   "action.video.gif.small.detail": "10 fps · 宽 320 px",
+  "action.video.join": "合并视频文件",
+  "action.video.join.detail": "一个 MP4，按放入顺序 · 不同尺寸将适配第一个文件",
   "action.video.mkv": "重新封装为 MKV",
   "action.video.mkv.detail": "不重新编码 · 快速",
   "action.video.mp3": "提取音频 (MP3)",

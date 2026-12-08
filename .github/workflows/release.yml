@@ -1,8 +1,9 @@
 name: Release
 
 # Push a tag like v0.2.0 (or run manually with a version) to build, test and publish
-# a GitHub release with CtxDrop-<version>-win-x64.zip and .7z, each containing CtxDrop.exe,
-# and the installer CtxDrop-v<version>-x64-Setup.exe, packed with CrimsonInstall.
+# a GitHub release with the portable CtxDropPortable_<version>.paf.exe (PortableApps.com
+# format), the MCP bundle, and the installer CtxDrop-v<version>-x64-Setup.exe, packed
+# with CrimsonInstall.
 on:
   push:
     tags: ['v*.*.*']
@@ -75,8 +76,7 @@ jobs:
         with:
           name: CtxDrop-${{ steps.version.outputs.version }}
           path: |
-            dist/*.zip
-            dist/*.7z
+            dist/*.paf.exe
             dist/*-Setup.exe
             dist/*.mcpb
           if-no-files-found: error
@@ -88,7 +88,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           $tag = "v$env:VERSION"
-          $ghArgs = @($tag, (Get-ChildItem dist/*-Setup.exe).FullName, (Get-ChildItem dist/*.zip).FullName, (Get-ChildItem dist/*.7z).FullName, (Get-ChildItem dist/*.mcpb).FullName,
+          $ghArgs = @($tag, (Get-ChildItem dist/*-Setup.exe).FullName, (Get-ChildItem dist/*.paf.exe).FullName, (Get-ChildItem dist/*.mcpb).FullName,
                       '--title', "CtxDrop $env:VERSION", '--notes-file', 'dist/release-notes.md', '--target', $env:GITHUB_SHA)
           if ($env:VERSION -match '-') { $ghArgs += '--prerelease' }
           gh release create @ghArgs

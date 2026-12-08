@@ -30,7 +30,10 @@ CtxDrop.exe backups delete <id>
 
 Undo restores any backed-up originals, then removes the files the run made — but
 only while those files are still exactly as the run left them. A file you edited
-after the run is left in place, and the undo report says so.
+after the run is left in place, and the undo report says so. The same rule holds
+inside a folder a run made (an extraction, a set of page images): undo removes
+the run's own files one by one, and the folder itself only once nothing of yours
+is in it — files you added or changed keep the folder, and the report says why.
 
 ## Retention
 

@@ -33,6 +33,21 @@ public sealed class BackupOutput
     public required string Path { get; set; }
     public bool IsFolder { get; set; }
     public FileFingerprint? Fingerprint { get; set; }
+
+    /// <summary>For a folder output, the files the run put in it — path relative to the folder,
+    /// with the fingerprint each had when the run finished. Undo removes exactly these, and only
+    /// while they still match; anything the user added or changed afterwards keeps the folder
+    /// alive. Empty for journals written before folder contents were tracked: undo leaves
+    /// those folders in place and says so, because their contents can't be told apart.</summary>
+    public List<BackupFileEntry> Files { get; set; } = [];
+}
+
+/// <summary>One file inside a folder output, recorded so undo can remove the run's own files
+/// without ever touching a file the user added or edited later.</summary>
+public sealed class BackupFileEntry
+{
+    public required string RelativePath { get; set; }
+    public FileFingerprint? Fingerprint { get; set; }
 }
 
 /// <summary>The journal of one run: what it read, what it made, and (where a copy exists) how to
@@ -101,12 +116,23 @@ public static class BackupStore
     public static void RecordOutputs(BackupBatch batch, IEnumerable<OutputTarget> targets)
     {
         foreach (var t in targets)
-            batch.Outputs.Add(new BackupOutput
+        {
+            var output = new BackupOutput
             {
                 Path = t.FinalPath,
                 IsFolder = t.IsFolder,
                 Fingerprint = t.IsFolder ? null : FileFingerprint.Of(t.FinalPath),
-            });
+            };
+            if (t.IsFolder && Directory.Exists(t.FinalPath))
+                foreach (var f in Directory.EnumerateFiles(t.FinalPath, "*", SearchOption.AllDirectories)
+                             .OrderBy(x => x, StringComparer.Ordinal))
+                    output.Files.Add(new BackupFileEntry
+                    {
+                        RelativePath = Path.GetRelativePath(t.FinalPath, f),
+                        Fingerprint = FileFingerprint.Of(f),
+                    });
+            batch.Outputs.Add(output);
+        }
     }
 
     /// <summary>Moves a rejected output into the batch's quarantine folder instead of deleting it:
@@ -189,8 +215,35 @@ public static class BackupStore
             if (output.IsFolder)
             {
                 if (!Directory.Exists(output.Path)) { lines.Add($"already gone: {output.Path}"); continue; }
-                Directory.Delete(output.Path, recursive: true);
-                lines.Add($"removed folder {output.Path}");
+                if (output.Files.Count == 0)
+                {
+                    // Recorded before folder contents were tracked: the run's files can't be
+                    // told apart from the user's, so the folder stays. Never delete blind.
+                    lines.Add($"left in place (recorded before folder contents were tracked): {output.Path}");
+                    continue;
+                }
+                int removed = 0;
+                foreach (var entry in output.Files)
+                {
+                    var full = Path.Combine(output.Path, entry.RelativePath);
+                    if (!File.Exists(full)) continue;
+                    if (entry.Fingerprint is { } fp && !fp.Matches(full)) continue; // changed since the run: the user's now
+                    File.Delete(full);
+                    removed++;
+                }
+                foreach (var sub in Directory.EnumerateDirectories(output.Path, "*", SearchOption.AllDirectories)
+                             .OrderByDescending(p => p.Length))
+                    if (!Directory.EnumerateFileSystemEntries(sub).Any()) Directory.Delete(sub);
+                if (!Directory.EnumerateFileSystemEntries(output.Path).Any())
+                {
+                    Directory.Delete(output.Path);
+                    lines.Add($"removed folder {output.Path}");
+                }
+                else
+                {
+                    var left = Directory.EnumerateFiles(output.Path, "*", SearchOption.AllDirectories).Count();
+                    lines.Add($"removed {removed} file(s) the run made in {output.Path}; folder left in place — it holds {left} file(s) added or changed since the run");
+                }
             }
             else if (!File.Exists(output.Path)) lines.Add($"already gone: {output.Path}");
             else if (output.Fingerprint is { } fp && !fp.Matches(output.Path))

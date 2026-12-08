@@ -42,7 +42,7 @@ public static class FileTools
     /// Files no larger than 64 KB are settled by that first read alone. <paramref name="onFullRead"/> is for tests.
     /// </summary>
     public static async Task<List<List<T>>> DuplicateGroupsAsync<T>(IReadOnlyList<T> files, Func<T, string> path, Func<T, long> size,
-        IProgress<double>? progress, CancellationToken ct, Action<T>? onFullRead = null)
+        IProgress<double>? progress, CancellationToken ct, Action<T>? onFullRead = null, Action<int, int, string?>? onItemProgress = null)
     {
         var sameSize = files.Where(f => size(f) > 0).GroupBy(size).Where(g => g.Count() > 1).ToList();
         var bySize = sameSize.SelectMany(g => g).ToList();
@@ -56,7 +56,9 @@ public static class FileTools
                 var h = await HashPrefixAsync(path(f), PrefixBytes, ct).ConfigureAwait(false);
                 if (!sets.TryGetValue(h, out var list)) sets[h] = list = [];
                 list.Add(f);
-                progress?.Report(0.2 * ++prefixDone / Math.Max(1, bySize.Count));
+                prefixDone++;
+                progress?.Report(0.2 * prefixDone / Math.Max(1, bySize.Count));
+                onItemProgress?.Invoke(prefixDone, files.Count, Path.GetFileName(path(f)));
             }
             byPrefix.AddRange(sets.Values.Where(l => l.Count > 1));
         }
@@ -71,6 +73,7 @@ public static class FileTools
             foreach (var f in l)
             {
                 onFullRead?.Invoke(f);
+                onItemProgress?.Invoke(prefixDone, files.Count, Path.GetFileName(path(f)));
                 var h = await HashFileAsync(path(f), "sha256", null, ct).ConfigureAwait(false);
                 if (!sets.TryGetValue(h, out var list)) sets[h] = list = [];
                 list.Add(f);
@@ -272,10 +275,13 @@ internal static class ToolHandlers
         var progress = ByteProgress(c);
         var sb = new StringBuilder();
         string last = "";
-        foreach (var item in c.Items)
+        for (int i = 0; i < c.Items.Count; i++)
         {
+            var item = c.Items[i];
+            c.ReportBatchProgress(i, item.Name);
             last = await FileTools.HashFileAsync(item.Path, algo, progress, ct).ConfigureAwait(false);
             sb.AppendLine(c.Items.Count == 1 ? last : $"{last}  {item.RelativePath}");
+            c.ReportBatchProgress(i + 1, item.Name);
         }
         c.ClipboardText = sb.ToString().TrimEnd();
         c.Message = c.Items.Count == 1 ? $"{FileTools.AlgoLabel(algo)} {last}" : $"{c.Items.Count} hashes";
@@ -286,10 +292,14 @@ internal static class ToolHandlers
     {
         var progress = ByteProgress(c);
         var sb = new StringBuilder();
-        foreach (var item in c.Items.OrderBy(i => i.RelativePath, StringComparer.OrdinalIgnoreCase))
+        var ordered = c.Items.OrderBy(i => i.RelativePath, StringComparer.OrdinalIgnoreCase).ToList();
+        for (int i = 0; i < ordered.Count; i++)
         {
+            var item = ordered[i];
+            c.ReportBatchProgress(i, item.Name);
             var hash = await FileTools.HashFileAsync(item.Path, "sha256", progress, ct).ConfigureAwait(false);
             sb.Append(hash).Append(" *").Append(item.RelativePath.Replace('\\', '/')).Append('\n');
+            c.ReportBatchProgress(i + 1, item.Name);
         }
         var o = c.NewOutputIn(c.Item.BaseDir, Handlers.BatchStem(c), ".sha256");
         await File.WriteAllTextAsync(o.TempPath, sb.ToString(), Utf8NoBom, ct).ConfigureAwait(false);
@@ -298,17 +308,21 @@ internal static class ToolHandlers
 
     public static async Task Report(JobContext c, CancellationToken ct)
     {
+        c.ReportBatchProgress(0, c.Item.Name);
         var stem = Handlers.BatchStem(c);
         var text = FileTools.Report(c.Items.Select(i => (i.RelativePath, i.Size)).ToList(), $"Size report: {stem}");
         var o = c.NewOutputIn(c.Item.BaseDir, stem + " size report", ".txt");
         await File.WriteAllTextAsync(o.TempPath, text, Utf8NoBom, ct).ConfigureAwait(false);
         c.Message = $"{Fmt.Plural(c.Items.Count, "file")}, {Fmt.Bytes(c.Items.Sum(i => i.Size))}";
+        c.ReportBatchProgress(c.Items.Count, c.Item.Name);
     }
 
     public static async Task Duplicates(JobContext c, CancellationToken ct)
     {
-        var groups = (await FileTools.DuplicateGroupsAsync(c.Items, i => i.Path, i => i.Size, c.Progress, ct).ConfigureAwait(false))
+        var groups = (await FileTools.DuplicateGroupsAsync(c.Items, i => i.Path, i => i.Size, c.Progress, ct,
+                onItemProgress: (done, _, current) => c.ReportBatchProgress(done, current)).ConfigureAwait(false))
             .OrderByDescending(l => l[0].Size * (l.Count - 1)).ToList();
+        c.ReportBatchProgress(c.Items.Count);
         if (groups.Count == 0) { c.Skip("No duplicates"); return; }
         long wasted = groups.Sum(g => g[0].Size * (g.Count - 1));
         var sb = new StringBuilder();
@@ -337,11 +351,13 @@ internal static class ToolHandlers
         await using (var gz = new GZipStream(fs, CompressionLevel.Optimal))
         await using (var tar = new TarWriter(gz, TarEntryFormat.Pax, leaveOpen: false))
         {
-            foreach (var item in c.Items)
+            for (int i = 0; i < c.Items.Count; i++)
             {
+                var item = c.Items[i];
+                c.ReportBatchProgress(i, item.Name);
                 ct.ThrowIfCancellationRequested();
                 await using var file = Handlers.OpenForArchive(item, skipped);
-                if (file is null) { done += item.Size; continue; }
+                if (file is null) { done += item.Size; c.ReportBatchProgress(i + 1, item.Name); continue; }
                 var name = item.RelativePath.Replace('\\', '/');
                 for (int n = 2; !names.Add(name); n++) name = $"{Path.GetFileNameWithoutExtension(item.RelativePath)} ({n}){item.Ext}";
                 await using var data = new FixedLengthStream(file, file.Length, (int k) =>
@@ -356,6 +372,7 @@ internal static class ToolHandlers
                 };
                 await tar.WriteEntryAsync(entry, ct).ConfigureAwait(false);
                 added++;
+                c.ReportBatchProgress(i + 1, item.Name);
             }
         }
         c.Message = Handlers.ArchiveMessage(added, new FileInfo(o.TempPath).Length, skipped);

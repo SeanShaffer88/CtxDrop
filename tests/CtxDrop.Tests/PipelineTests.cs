@@ -213,6 +213,27 @@ public class PipelineTests
         Assert.Contains(progress.Values, x => x.Completed == 1 && x.Current == "a.txt");
     }
 
+    [Fact]
+    public async Task ChecksumAndManifest_ReportCompletedFiles()
+    {
+        using var d = new TestDir();
+        var items = new[]
+        {
+            Make.Item(d.File("a.txt", "one"), d.Path),
+            Make.Item(d.File("b.txt", "two"), d.Path),
+        };
+        foreach (var id in new[] { "file.checksum", "file.manifest" })
+        {
+            var progress = new BatchRecorder();
+            var result = await new JobRunner(1).RunAsync(
+                A(id), items, Make.NoParams, Make.Settings(), new Tools(null),
+                new Recorder(), CancellationToken.None, progress);
+
+            Assert.Equal(JobStatus.Done, result.Status);
+            Assert.Equal((2, 2, "b.txt"), progress.Values[^1]);
+        }
+    }
+
     sealed class BatchRecorder : IProgress<(int Completed, int Total, string? Current)>
     {
         public List<(int Completed, int Total, string? Current)> Values { get; } = [];

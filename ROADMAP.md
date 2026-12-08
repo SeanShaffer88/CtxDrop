@@ -4,8 +4,6 @@ What's next for CtxDrop, roughly in priority order. Finished work moves to the [
 
 ## Next
 
-- **Photo details in more formats**: date taken and camera are kept in JPG and TIFF results only. Carry them into PNG (`eXIf`) and WebP too, and read them from HEIC/AVIF photos, which are decoded by FFmpeg.
-
 ## Platform and packs
 
 - **Action packs as separate assemblies**: done for third-party packs - assemblies in
@@ -17,9 +15,6 @@ What's next for CtxDrop, roughly in priority order. Finished work moves to the [
   No date is promised.
 
 ## Later
-
-- **Large text files**: stream line-based text actions (line endings, encoding, sort, count) so they aren't limited to 64 MB.
-- **Big images in batches**: shrink images while loading for **Combine images** and **Images to PDF**, so many large photos don't need their full size in memory at once.
 
 ## Still to check by hand
 

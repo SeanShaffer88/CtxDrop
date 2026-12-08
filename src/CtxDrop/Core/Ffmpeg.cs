@@ -78,7 +78,14 @@ public static partial class Ffmpeg
     /// The first video stream's height as displayed (a 90° rotation flag swaps width and height), read from
     /// <c>ffmpeg -i</c>; null when it can't be told.
     /// </summary>
-    public static async Task<int?> VideoHeightAsync(string exe, string input, CancellationToken ct)
+    public static async Task<int?> VideoHeightAsync(string exe, string input, CancellationToken ct) =>
+        (await ProbeSizeAsync(exe, input, ct).ConfigureAwait(false))?.H;
+
+    /// <summary>
+    /// The first stream's displayed size (width, height), read from <c>ffmpeg -i</c> without decoding it;
+    /// null when it can't be told. Works for still images too (HEIC/AVIF/WebP included).
+    /// </summary>
+    public static async Task<(int W, int H)?> ProbeSizeAsync(string exe, string input, CancellationToken ct)
     {
         int w = 0, h = 0;
         bool quarterTurn = false;
@@ -89,7 +96,7 @@ public static partial class Ffmpeg
                      && (line.Contains("90.00", StringComparison.Ordinal) || line.Contains("270.00", StringComparison.Ordinal)))
                 quarterTurn = true;
         }, TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
-        return h == 0 ? null : quarterTurn ? w : h;
+        return h == 0 ? null : quarterTurn ? (h, w) : (w, h);
     }
 
     /// <summary>"Stream #0:0…: Video: h264 …, yuv420p, 1920x1080 [SAR 1:1 DAR 16:9], …" → 1920, 1080.</summary>
@@ -276,6 +283,10 @@ public static class FfArgs
 
     public static List<string> DecodeImage(string input, string pngOutput) =>
         ["-i", input, "-frames:v", "1", "-update", "1", pngOutput];
+
+    /// <summary>Decodes one frame to PNG, scaled to fit (maxW, maxH) — the PNG written is the small one.</summary>
+    public static List<string> DecodeImageScaled(string input, string pngOutput, int maxW, int maxH) =>
+        ["-i", input, "-vf", $"scale=min({maxW},iw):min({maxH},ih)", "-frames:v", "1", "-update", "1", pngOutput];
 
     public static List<string> EncodeWebp(string input, string output, int quality) =>
         ["-i", input, "-c:v", "libwebp", "-quality", quality.ToString(CultureInfo.InvariantCulture), "-frames:v", "1", output];

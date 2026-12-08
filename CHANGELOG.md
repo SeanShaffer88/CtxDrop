@@ -5,6 +5,13 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-08
+
+- **Photo details in more formats**: date taken, camera and lens, and exposure now also survive into PNG results (in an `eXIf` chunk) and WebP results (in an EXIF chunk), not just JPG and TIFF. They are also read from HEIC, HEIF and AVIF photos, whose EXIF sits in the file container rather than in the decoded picture. As before, GPS location, maker notes and serial numbers are never copied, and **Strip metadata** still removes everything.
+- **Portable is now a PortableApps package**: the portable download is `CtxDropPortable_<version>.paf.exe`, a real PortableApps.com installer, instead of the zip and 7z archives. It unpacks CtxDrop into a folder you pick; settings, the log and downloaded tools live in the package's `Data` folder, which upgrades keep. The installer and launcher carry CtxDrop's own icon and a custom banner. The Setup installer and the `.mcpb` bundle are unchanged.
+- **Large text files**: the line-based text actions - line endings, Convert to UTF-8, the line operations (sort, reverse, shuffle, trim, remove blank/duplicate lines, number) and Counts - now stream files instead of loading them whole, so they work on files up to 1 TB instead of stopping at 64 MB. Sorting spills to disk in sorted runs; nothing in these actions holds the whole file in memory. Actions that need the whole text (JSON, CSV, case changes, extract, codecs) still stop at 64 MB with a clear message.
+- **Big photos in batches**: **Images to PDF** writes each page as it goes, so a batch holds one photo at a time instead of every page. **Combine images** reads each photo's size from its header, plans the sheet, then loads each photo already shrunk to the space it fills - photos FFmpeg decodes (HEIC, AVIF, WebP) are decoded at that smaller size. Output size and quality are unchanged.
+
 ## [0.6.0] - 2026-12-07
 
 - **Optional-tool actions**: thirteen new actions backed by tools CtxDrop locates but never downloads - SVG to PNG (ImageMagick), Compress to 7Z and Extract with 7-Zip, Markdown/DOCX/HTML conversions (Pandoc), OCR to text (Tesseract), Strip all metadata (ExifTool), PDF to text (Poppler), EPUB/MOBI conversion (Calibre) and Compress PDF (Ghostscript). They live in an "optional" pack (disable it in `config.json` like any pack); running one without its tool explains how to install it. `CtxDrop.exe deps` shows each tool's status.

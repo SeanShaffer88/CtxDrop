@@ -130,6 +130,8 @@ public static class ActionCatalog
                 }
                 if (d.Requires == Capability.None)
                     problems.Add($"'{d.Id}': external action must declare its tool (Requires != None)");
+                if (d.ExeName is { } exe && (exe != Path.GetFileName(exe) || exe.Length == 0))
+                    problems.Add($"'{d.Id}': ExeName must be a plain file name, not a path");
             }
             if (d.Kind == ActionKind.Native && string.IsNullOrWhiteSpace(d.NativeHandlerId))
                 problems.Add($"'{d.Id}': native action has no handler id");

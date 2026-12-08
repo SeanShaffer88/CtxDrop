@@ -267,6 +267,13 @@ internal static class MediaHandlers
         return Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.Rotate(c.Item.Path, o.TempPath, how), c.Progress, ct);
     }
 
+    public static Task SpeedVideo(JobContext c, CancellationToken ct)
+    {
+        var tempo = c.Num("tempo", 1.5);
+        var o = c.NewSuffixed("_speed", ".mp4");
+        return Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.Speed(c.Item.Path, o.TempPath, tempo), c.Progress, ct);
+    }
+
     public static Task Mono(JobContext c, CancellationToken ct)
     {
         var o = c.NewSuffixed("_mono", Handlers.SameAudioExt(c.Item));

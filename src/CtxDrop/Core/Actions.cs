@@ -145,6 +145,10 @@ public static class ActionRegistry
         a.Add(Video("video.rotate", "Rotate…", "Re-encodes to MP4", MediaHandlers.RotateVideo,
             [new("rotate", "Direction", ParamKind.Choice, "cw", Choices: ["cw", "ccw", "180"],
                 ChoiceLabels: ["90° clockwise", "90° counter-clockwise", "180°"])]));
+        a.Add(Video("video.speed", "Change speed…", "Re-encodes to MP4", MediaHandlers.SpeedVideo,
+            [new("tempo", "Speed", ParamKind.Choice, "1.5",
+                Choices: ["0.5", "0.75", "1.25", "1.5", "2.0"],
+                ChoiceLabels: ["0.5× (half speed)", "0.75×", "1.25×", "1.5×", "2× (double speed)"])]));
         a.Add(Video("video.frames", "Extract frames…", "PNG sequence into a folder", Handlers.Frames,
             [new("fps", "Frames per second", ParamKind.Number, "1", 0.01, 120)]));
 
@@ -152,6 +156,8 @@ public static class ActionRegistry
         a.Add(Image("image.png", "Convert to PNG", null, (c, ct) => Handlers.ConvertImage(c, ct, "png"), i => i.Format != "png"));
         a.Add(Image("image.jpg", "Convert to JPG", "Quality {0}", (c, ct) => Handlers.ConvertImage(c, ct, "jpeg"), i => i.Format != "jpeg", detailArgs: [s.JpegQuality]));
         a.Add(Image("image.webp", "Convert to WebP", "Quality 85", (c, ct) => Handlers.ConvertImage(c, ct, "webp"), i => i.Format != "webp", ffmpeg: Always));
+        foreach (var row in ExternalActions.DepthRows.Where(r => r.Category == Sections.Image))
+            a.Add(ExternalActions.Create(row, FileKind.Image));
         a.Add(Image("image.half", "Resize to 50%", null, (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.ScalePercent(w, h, 50))));
         a.Add(Image("image.fit1920", "Fit within 1920 px", "Never upscales", (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.FitWithin(w, h, 1920, 1920))));
         a.Add(Image("image.fit1280", "Fit within 1280 px", "Never upscales", (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.FitWithin(w, h, 1280, 1280))));
@@ -207,7 +213,7 @@ public static class ActionRegistry
                 accepts: i => IsAudio(i) && !string.Equals(i.Ext, e, StringComparison.OrdinalIgnoreCase)));
         }
         a.Add(ExternalActions.Create(ExternalActions.ExtraRows[0], FileKind.Audio));
-        foreach (var row in ExternalActions.MoreRows.Where(r => r.Category == Sections.Audio))
+        foreach (var row in ExternalActions.MoreRows.Concat(ExternalActions.DepthRows).Where(r => r.Category == Sections.Audio))
             a.Add(ExternalActions.Create(row, FileKind.Audio));
         a.Add(Audio("audio.normalize", "Normalize loudness", "EBU R128 · −16 LUFS", Handlers.Normalize));
         a.Add(Audio("audio.mono", "Convert to mono", null, MediaHandlers.Mono));
@@ -236,6 +242,14 @@ public static class ActionRegistry
             SelectionNote = "exactly 2 files, at least one a document", Params = CompareParams,
         });
         a.Add(Doc("doc.odp", "Convert to OpenDocument (.odp)", null, OfficeTarget.Odp, i => IsDoc(i, "slides") && i.Ext != ".odp"));
+        a.Add(new DropAction
+        {
+            Id = "doc.pdf.merge", Title = "Merge PDFs", Detail = "One PDF, in drop order · needs Poppler", Section = Sections.Document,
+            Mode = ActionMode.Batch, RequiredCapability = Capability.Poppler, Run = Handlers.MergePdfs,
+            Accepts = i => Usable(i) && IsDoc(i, "pdf"),
+            Selection = items => items.Count >= 2 ? null : $"needs at least 2 PDFs ({items.Count} given)",
+            SelectionNote = "2 or more files",
+        });
 
         // ── Text and data ────────────────────────────────────────────────────────
         a.Add(Text("text.vtt", "Convert to WebVTT (.vtt)", "Subtitles for the web", Handlers.SrtToVtt, i => IsText(i, ".srt")));

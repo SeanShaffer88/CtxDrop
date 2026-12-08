@@ -425,6 +425,26 @@ internal static class Handlers
         }
     }
 
+    /// <summary>
+    /// Joins two or more PDFs into one, in the order they were dropped, with Poppler's
+    /// pdfunite (a sibling of pdftotext). Poppler is locate-only, like every optional tool.
+    /// </summary>
+    public static async Task MergePdfs(JobContext c, CancellationToken ct)
+    {
+        var exe = ToolResolver.ResolveSibling(Capability.Poppler, c.Settings, "pdfunite.exe")
+            ?? throw new ToolException("'Merge PDFs' needs Poppler (pdfunite), which wasn't found on this machine. Run 'CtxDrop.exe deps' for details.");
+        var o = c.NewOutput(".pdf", "_merged");
+        var argv = new List<string>();
+        foreach (var item in c.Items) argv.Add(item.Path);
+        argv.Add(o.TempPath);
+        var result = await ProcessRunner.RunAsync(exe, argv, null, null, null, ct).ConfigureAwait(false);
+        if (result.ExitCode != 0 || !File.Exists(o.TempPath) || new FileInfo(o.TempPath).Length == 0)
+        {
+            var tail = result.StderrTail.Count > 0 ? string.Join(" ", result.StderrTail.TakeLast(3)) : "no details";
+            throw new ToolException($"Poppler couldn't merge these PDFs (exit {result.ExitCode}): {tail}");
+        }
+    }
+
     /// <summary>Zip dates run from 1980 to 2107.</summary>
     static DateTimeOffset ZipTime(DateTime t) =>
         t.Year < 1980 ? new DateTimeOffset(1980, 1, 1, 0, 0, 0, TimeSpan.Zero) : t.Year > 2107 ? new DateTimeOffset(2107, 12, 31, 0, 0, 0, TimeSpan.Zero) : t;

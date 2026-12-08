@@ -278,6 +278,15 @@ public static class FfArgs
     public static List<string> Mono(string input, string output) =>
         ["-i", input, "-map", "0:a:0", "-vn", "-map_metadata", "0", "-ac", "1", .. AudioCodec(Path.GetExtension(output)), output];
 
+    /// <summary>
+    /// Plays the video at <paramref name="tempo"/>× speed: frame timestamps are scaled by the
+    /// inverse factor and the audio is tempo-shifted (pitch preserved). The audio map is
+    /// optional, so a silent video just gets faster pictures.
+    /// </summary>
+    public static List<string> Speed(string input, string output, double tempo) =>
+        ["-i", input, "-map", "0:v:0", "-map", "0:a?", "-vf", $"setpts={F(1.0 / tempo)}*PTS",
+         "-af", $"atempo={F(tempo)}", .. H264Out, output];
+
     public static List<string> Waveform(string input, string output) =>
         ["-i", input, "-filter_complex", "aformat=channel_layouts=mono,showwavespic=s=1920x360:colors=0x3A86FF", "-frames:v", "1", output];
 

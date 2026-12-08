@@ -37,7 +37,9 @@ public static class Preflight
                 return "LibreOffice isn't installed. Run 'CtxDrop.exe deps' for details.";
         }
         if (action.RequiredCapability is var cap && cap != Capability.None
-            && ToolResolver.Resolve(cap, settings) is null)
+            && (action.Descriptor?.ExeName is { } sibling
+                ? ToolResolver.ResolveSibling(cap, settings, sibling)
+                : ToolResolver.Resolve(cap, settings)) is null)
         {
             var dep = ToolCatalog.For(cap);
             return $"'{action.Title}' needs {dep?.DisplayName ?? cap.ToString()}, which wasn't found on this machine. " +

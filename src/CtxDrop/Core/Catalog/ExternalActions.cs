@@ -43,7 +43,8 @@ public static class ExternalActions
         }
 
         var dep = ToolCatalog.For(d.Requires);
-        var exe = ToolResolver.Resolve(d.Requires, c.Settings)
+        var exe = (d.ExeName is { } sibling ? ToolResolver.ResolveSibling(d.Requires, c.Settings, sibling)
+                                             : ToolResolver.Resolve(d.Requires, c.Settings))
             ?? throw new ToolException(
                 $"'{d.DisplayName}' needs {dep?.DisplayName ?? d.Requires.ToString()}, which wasn't found on this machine. " +
                 (dep?.WingetId is { } w ? $"Install it with: winget install {w} — or run 'CtxDrop.exe deps' for all tools." : "Run 'CtxDrop.exe deps' for details."));
@@ -127,6 +128,32 @@ public static class ExternalActions
     ];
 
     /// <summary>
+    /// Depth rows for the v0.8.0 per-type pass: the everyday gaps the major types still had —
+    /// a volume control for audio and AVIF for stills. Same FFmpeg descriptor machinery as the
+    /// Opus rows; no new handlers needed.
+    /// </summary>
+    public static IReadOnlyList<ActionDescriptor> DepthRows { get; } =
+    [
+        new("audio.volume", "Change volume…", Sections.Audio, "media",
+            [".mp3", ".wav", ".flac", ".ogg", ".oga", ".m4a", ".m4b", ".aac", ".wma", ".aif", ".aiff", ".mka", ".weba", ".opus"],
+            Capability.Ffmpeg, ActionKind.ExternalCli,
+            Argv: ["-i", "{in}", "-af", "volume={opt.gain:1.5}", "{out}"],
+            OutputExtension: "mp3", Subcategory: "Effects", AllowSameExtension: true,
+            Params: [new("gain", "Volume", ParamKind.Choice, "1.5",
+                Choices: ["0.5", "0.75", "1.5", "2.0"],
+                ChoiceLabels: ["Half volume", "Quieter (75%)", "Louder (150%)", "Double volume"])]),
+        new("image.avif", "Convert to AVIF", Sections.Image, "media",
+            [".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".webp", ".heic", ".heif"],
+            Capability.Ffmpeg, ActionKind.ExternalCli,
+            Argv: ["-i", "{in}", "-frames:v", "1", "-c:v", "libaom-av1", "-crf", "{opt.quality:30}",
+                   "-b:v", "0", "-cpu-used", "6", "-pix_fmt", "yuv420p", "{out}"],
+            OutputExtension: "avif", Subcategory: "Convert",
+            Params: [new("quality", "Quality", ParamKind.Choice, "30",
+                Choices: ["24", "30", "36"],
+                ChoiceLabels: ["High (larger file)", "Balanced", "Small file"])]),
+    ];
+
+    /// <summary>
     /// Rows backed by optional, locate-only tools (see <see cref="ToolCatalog"/>). Every argv
     /// template follows the tool's documented CLI: ImageMagick converts by output extension,
     /// 7-Zip takes the archive name before the input, Pandoc uses -o, Tesseract appends .txt
@@ -172,6 +199,17 @@ public static class ExternalActions
         new("doc.pdftotext", "PDF to text (Poppler)", Sections.Document, "optional",
             [".pdf"], Capability.Poppler, ActionKind.ExternalCli,
             Argv: ["-layout", "-enc", "UTF-8", "{in}", "{out}"], OutputExtension: "txt", Subcategory: "Extract"),
+        new("doc.pdf.images", "PDF to images (Poppler)", Sections.Document, "optional",
+            [".pdf"], Capability.Poppler, ActionKind.ExternalCli,
+            Argv: ["-png", "-r", "{opt.dpi:150}", "{in}", "{out}/page"], OutputIsFolder: true, Subcategory: "Convert",
+            ExeName: "pdftoppm.exe",
+            Params: [new("dpi", "Resolution", ParamKind.Choice, "150",
+                Choices: ["150", "300"],
+                ChoiceLabels: ["150 dpi (screen)", "300 dpi (print)"])]),
+        new("doc.pdf.split", "Split PDF into pages (Poppler)", Sections.Document, "optional",
+            [".pdf"], Capability.Poppler, ActionKind.ExternalCli,
+            Argv: ["{in}", "{out}/page-%d.pdf"], OutputIsFolder: true, Subcategory: "Split",
+            ExeName: "pdfseparate.exe"),
         new("doc.epub", "Convert to EPUB (Calibre)", Sections.Document, "optional",
             [".mobi", ".azw3", ".azw", ".docx", ".odt", ".html", ".htm", ".txt", ".fb2"],
             Capability.Calibre, ActionKind.ExternalCli,

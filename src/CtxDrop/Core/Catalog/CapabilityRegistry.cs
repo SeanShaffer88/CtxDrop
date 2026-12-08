@@ -22,6 +22,21 @@ public static class ToolResolver
             return Environment.ExpandEnvironmentVariables(configured);
         return ExeResolver.FromPath(dep.ExeName);
     }
+
+    /// <summary>
+    /// A sibling executable of the capability's main tool (Poppler's pdftoppm beside its
+    /// pdftotext, pdfunite beside both). Looked for beside the resolved main tool first —
+    /// that is where a real install keeps them — then on PATH under its own name.
+    /// </summary>
+    public static string? ResolveSibling(Capability capability, Settings settings, string exeName)
+    {
+        if (Resolve(capability, settings) is { } main && Path.GetDirectoryName(main) is { } dir)
+        {
+            var beside = Path.Combine(dir, exeName);
+            if (File.Exists(beside)) return beside;
+        }
+        return ExeResolver.FromPath(exeName);
+    }
 }
 
 /// <summary>

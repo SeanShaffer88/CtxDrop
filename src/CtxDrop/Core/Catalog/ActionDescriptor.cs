@@ -91,7 +91,11 @@ public sealed record ActionDescriptor(
     string? NativeHandlerId = null,
     IReadOnlyList<ParamDef>? Params = null,
     bool OutputIsFolder = false,
-    bool AllowSameExtension = false);
+    bool AllowSameExtension = false,
+    /// <summary>Executable name when the row runs a sibling of the capability's main tool —
+    /// Poppler ships pdftotext, pdftoppm, pdfseparate and pdfunite side by side. Null runs
+    /// the capability's own executable. A plain file name, never a path.</summary>
+    string? ExeName = null);
 
 /// <summary>A logical bundle of actions shipped together (e.g. "media"). All packs ship and are enabled by default.</summary>
 public sealed record CtxDropPack(

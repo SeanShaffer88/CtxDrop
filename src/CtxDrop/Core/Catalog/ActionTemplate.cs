@@ -29,6 +29,7 @@ public static class ActionTemplate
                 .Replace("{in}", inputPath)
                 .Replace("{out}", outputPath)
                 .Replace("{outdir}", Path.GetDirectoryName(outputPath) ?? "")
+                .Replace("{outstem}", Path.ChangeExtension(outputPath, null))
                 .Replace("{basename}", Path.GetFileNameWithoutExtension(inputPath))
                 .Replace("{ext}", Path.GetExtension(inputPath).TrimStart('.'));
 

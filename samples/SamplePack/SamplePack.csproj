@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A minimal external pack for CtxDrop. Build it, then copy bin/Release/net10.0-windows/
+    SamplePack.dll into the pack folder (a "packs" folder beside config.json, or the folder
+    named by "pluginDirectory" in config.json) and restart CtxDrop. `CtxDrop.exe deps`
+    lists it. See docs/PACKS.md.
+    The reference is Private=false: at run time the host provides CtxDrop's own assembly,
+    so the pack must not ship a copy of CtxDrop.dll next to itself.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>CtxDrop.SamplePack</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CtxDrop\CtxDrop.csproj">
+      <Private>false</Private>
+    </ProjectReference>
+  </ItemGroup>
+
+</Project>

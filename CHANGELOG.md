@@ -5,6 +5,14 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-07
+
+- **Optional-tool actions**: thirteen new actions backed by tools CtxDrop locates but never downloads - SVG to PNG (ImageMagick), Compress to 7Z and Extract with 7-Zip, Markdown/DOCX/HTML conversions (Pandoc), OCR to text (Tesseract), Strip all metadata (ExifTool), PDF to text (Poppler), EPUB/MOBI conversion (Calibre) and Compress PDF (Ghostscript). They live in an "optional" pack (disable it in `config.json` like any pack); running one without its tool explains how to install it. `CtxDrop.exe deps` shows each tool's status.
+- **External packs**: third-party .NET assemblies in the pack folder (a `packs` folder beside `config.json`, or `"pluginDirectory"`) can now add external-CLI actions through the `ICtxDropPack` contract. Packs are validated on load - external-CLI rows only, no id collisions - and a broken pack is skipped with a diagnostic in `deps` instead of breaking the app. See `docs/PACKS.md` and `samples/SamplePack`.
+- **More FFmpeg actions**: Reverse video, Reduce noise, Extract audio (AAC), Reverse audio, and Change speed for audio. The Opus actions gained a bitrate choice.
+
+## [0.5.0] - 2026-12-07
+
 - **Action catalog and packs (0.5.0)**: every action now has a generated declarative descriptor - pack, file types, the external tool it needs, and (for external tools) an argv template - built from the registry itself, so menu, CLI, MCP and docs can't drift. Actions are grouped into packs (media, image, docs, text, archives, core), all on by default; `enabledPacks`/`disabledPacks` in `config.json` turn a pack off. New descriptor-driven actions: **Convert to OPUS** (audio) and **Extract audio (OPUS)** (video), using the Opus codec path FFmpeg already had. `CtxDrop.exe deps` (or `--deps`) lists packs and tool status; `docs/COVERAGE.md` is generated from the catalog by `tools/CoverageGen`.
 - **Low-memory mode**: `lowMemoryMode: true` in `config.json` runs one job at a time and refuses drops over the lower input limits with a clear message, instead of running out of memory mid-job.
 - **Platform services**: OS-specific work (reveal in Explorer, clipboard, data folder) now sits behind an `IPlatformServices` interface with a Windows implementation - the seam a future Linux/macOS port plugs into. No behavior change.

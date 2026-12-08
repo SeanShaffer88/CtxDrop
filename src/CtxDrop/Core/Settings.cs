@@ -30,7 +30,7 @@ public sealed class Settings
     public List<string> EnabledPacks { get; set; } = ["*"];
     /// <summary>Pack ids to hide even when enabled (wins over <see cref="EnabledPacks"/>).</summary>
     public List<string> DisabledPacks { get; set; } = [];
-    /// <summary>Reserved: folder scanned for external pack assemblies in a future release (built-in packs are used today).</summary>
+    /// <summary>Folder scanned for external pack assemblies (see PackLoader). Null = a "packs" folder beside config.json; empty string disables external packs.</summary>
     public string? PluginDirectory { get; set; }
     /// <summary>Configured paths for optional tools, by tool id (see ToolCatalog), e.g. { "pandoc": "C:\\tools\\pandoc.exe" }.</summary>
     public Dictionary<string, string> DependencyPaths { get; set; } = [];

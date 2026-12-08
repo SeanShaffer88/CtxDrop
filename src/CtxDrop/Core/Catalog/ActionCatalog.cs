@@ -18,8 +18,8 @@ public static class PackCatalog
         new("docs", "Documents", [Sections.Document], [ToolCatalog.LibreOffice]),
         new("text", "Text & data", [Sections.Text], []),
         new("archives", "Archives", [Sections.Archive], []),
-        // Optional tools contribute no actions yet; the pack exists so the capability
-        // registry and `deps` can report them, and it auto-enables when a tool appears.
+        // Optional-tool rows live in their own sections but carry this pack id, so the
+        // whole set can be disabled at once; `deps` reports each tool's status.
         new("optional", "Optional tools", [], ToolCatalog.All.Skip(2).ToList()),
     ];
 
@@ -123,8 +123,10 @@ public static class ActionCatalog
                 {
                     if (d.Argv.Count(t => t.Contains("{in}")) != 1)
                         problems.Add($"'{d.Id}': argv must contain exactly one {{in}} token");
-                    if (d.OutputExtension is not null && !d.Argv.Any(t => t.Contains("{out}") || t.Contains("{outdir}")))
-                        problems.Add($"'{d.Id}': argv declares an output extension but has no {{out}}/{{outdir}} token");
+                    if (d.OutputExtension is not null && !d.Argv.Any(t => t.Contains("{out}") || t.Contains("{outdir}") || t.Contains("{outstem}")))
+                        problems.Add($"'{d.Id}': argv declares an output extension but has no {{out}}/{{outdir}}/{{outstem}} token");
+                    if (d.OutputIsFolder && (d.OutputExtension is not null || !d.Argv.Any(t => t.Contains("{out}"))))
+                        problems.Add($"'{d.Id}': folder-output rows need a {{out}} token and no output extension");
                 }
                 if (d.Requires == Capability.None)
                     problems.Add($"'{d.Id}': external action must declare its tool (Requires != None)");

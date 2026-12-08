@@ -45,6 +45,71 @@ public class CatalogTests
     }
 
     [Fact]
+    public void MediaPackGrewTheNewFfmpegRows()
+    {
+        var catalog = ActionCatalog.BuildAll(Default);
+        foreach (var row in ExternalActions.MoreRows)
+        {
+            var d = Assert.Single(catalog, x => x.Id == row.Id);
+            Assert.Equal("media", d.PackId);
+            Assert.Equal(Capability.Ffmpeg, d.Requires);
+        }
+        // The speed row's choice parameter lands inside the atempo filter token.
+        var speed = ExternalActions.MoreRows.Single(d => d.Id == "audio.speed");
+        var argv = ActionTemplate.Resolve(speed, "song.wav", "song.mp3",
+            new Dictionary<string, string> { ["tempo"] = "2.0" });
+        Assert.Contains("atempo=2.0", argv);
+    }
+
+    [Fact]
+    public void OptionalToolRowsAreRegisteredUnderTheOptionalPack()
+    {
+        var catalog = ActionCatalog.BuildAll(Default);
+        foreach (var row in ExternalActions.OptionalRows)
+        {
+            var d = Assert.Single(catalog, x => x.Id == row.Id);
+            Assert.Equal("optional", d.PackId);
+            Assert.Equal(ActionKind.ExternalCli, d.Kind);
+            Assert.NotEqual(Capability.None, d.Requires);
+            Assert.NotEqual(Capability.Ffmpeg, d.Requires);
+            Assert.NotEqual(Capability.LibreOffice, d.Requires);
+        }
+    }
+
+    [Fact]
+    public void DisablingTheOptionalPackRemovesOnlyOptionalRows()
+    {
+        var s = new Settings { DisabledPacks = ["optional"] };
+        s.Normalize();
+        var catalog = ActionCatalog.BuildAll(s);
+        Assert.DoesNotContain(catalog, d => d.PackId == "optional");
+        Assert.Contains(catalog, d => d.Id == "audio.opus");
+        Assert.Contains(catalog, d => d.Id == "image.png");
+    }
+
+    [Fact]
+    public void TemplateResolvesOutstemForTesseract()
+    {
+        var ocr = ExternalActions.OptionalRows.Single(d => d.Id == "image.ocr");
+        var argv = ActionTemplate.Resolve(ocr, "scan page.png", @"C:\out\scan page.txt", new Dictionary<string, string>());
+        Assert.Equal("scan page.png", argv[0]);
+        Assert.Equal(@"C:\out\scan page", argv[1]);   // tesseract appends .txt itself
+        Assert.Equal("eng", argv[3]);
+    }
+
+    [Fact]
+    public void SameExtensionRowsStillAcceptTheirInput()
+    {
+        // Ghostscript compresses PDF to PDF and ExifTool strips JPG to JPG: the pipeline's
+        // "_converted" suffix keeps them non-destructive, so Accepts must not filter them out.
+        var registry = ActionRegistry.Create(Default);
+        var pdf = new InputItem { Path = "a.pdf", BaseDir = "", Kind = FileKind.Document, Format = "pdf", Readable = true, Size = 10 };
+        var jpg = new InputItem { Path = "a.jpg", BaseDir = "", Kind = FileKind.Image, Format = "jpeg", Readable = true, Size = 10 };
+        Assert.True(registry.Single(a => a.Id == "doc.pdf.compress").Accepts(pdf));
+        Assert.True(registry.Single(a => a.Id == "image.exif.strip").Accepts(jpg));
+    }
+
+    [Fact]
     public void OldConfigWithoutPackKeysKeepsEverything()
     {
         // A pre-catalog config deserializes with the defaults: all packs on.

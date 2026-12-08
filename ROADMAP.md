@@ -8,10 +8,10 @@ What's next for CtxDrop, roughly in priority order. Finished work moves to the [
 
 ## Platform and packs
 
-- **Action packs as separate assemblies**: the catalog, pack roster and capability
-  registry now describe every action declaratively (ids unchanged). Splitting packs
-  into loadable DLLs - and loading third-party packs from the plugin folder - comes
-  once the contract ships as its own assembly.
+- **Action packs as separate assemblies**: done for third-party packs - assemblies in
+  the pack folder load through the `ICtxDropPack` contract and add external-CLI
+  actions (see docs/PACKS.md). The built-in packs still ship in the one executable;
+  splitting them out is possible now that the contract exists, but not planned.
 - **Linux / macOS**: Core and the catalog are OS-agnostic; a port is a new
   `IPlatformServices` implementation (trash, reveal, shell integration) plus a UI.
   No date is promised.

@@ -88,7 +88,10 @@ public sealed record ActionDescriptor(
     string? OutputExtension = null,
     string? Subcategory = null,
     bool IsDestructive = false,
-    string? NativeHandlerId = null);
+    string? NativeHandlerId = null,
+    IReadOnlyList<ParamDef>? Params = null,
+    bool OutputIsFolder = false,
+    bool AllowSameExtension = false);
 
 /// <summary>A logical bundle of actions shipped together (e.g. "media"). All packs ship and are enabled by default.</summary>
 public sealed record CtxDropPack(

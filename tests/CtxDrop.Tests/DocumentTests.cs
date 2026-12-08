@@ -31,11 +31,13 @@ public class DocumentTests
         Assert.Equal((FileKind.Document, "pdf"), (pdf.Kind, pdf.Format));
 
         string[] For(InputItem i) => [.. Actions.Where(a => a.Section == Sections.Document && a.Accepts(i)).Select(a => a.Id)];
-        Assert.Equal(["doc.pdf", "doc.odt", "doc.rtf", "doc.txt", "doc.html", "doc.compare"], For(docx));
+        Assert.Equal(["doc.pdf", "doc.odt", "doc.rtf", "doc.txt", "doc.html", "doc.compare", "doc.docx.md", "doc.epub", "doc.mobi"], For(docx));
         Assert.Equal(["doc.pdf", "doc.ods", "doc.csv", "doc.compare"], For(xlsx));
         Assert.Equal(["doc.pdf", "doc.compare", "doc.odp"], For(pptx));
-        Assert.Equal(["doc.compare"], For(pdf)); // a PDF can only be compared
-        Assert.All(Actions.Where(a => a.Section == Sections.Document), a => Assert.True(a.NeedsOffice));
+        Assert.Equal(["doc.compare", "doc.pdftotext", "doc.pdf.compress"], For(pdf));
+        // The built-in document rows all go through Office; descriptor rows (Pandoc, Poppler,
+        // Ghostscript, Calibre) are external tools and do not.
+        Assert.All(Actions.Where(a => a.Section == Sections.Document && a.Descriptor is null), a => Assert.True(a.NeedsOffice));
         Assert.DoesNotContain(Actions.Where(a => a.Section != Sections.Document), a => a.NeedsOffice);
     }
 

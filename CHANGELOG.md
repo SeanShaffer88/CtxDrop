@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-08
+
 - **Four new tools**: **Normalize loudness** for video files. The tool uses the same target as the audio tool. **Join audio files** makes one MP3 from two or more audio files. The files can have mixed formats. **Add watermark** writes your text in the bottom-right corner of an image. **Extract pages** makes a new PDF from a page range. This tool needs Ghostscript.
 - **A new parameter kind**: an action can now ask for free text. The watermark text uses this kind. The settings window shows a text box. The check for text allows at most 200 characters.
 

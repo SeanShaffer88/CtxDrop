@@ -5,7 +5,7 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.10.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.11.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -17,7 +17,19 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 > services are OS-agnostic, so Linux and macOS are a matter of implementing one
 > interface - see [ROADMAP.md](ROADMAP.md).
 
-## What's new in 0.10.0
+## What's new in 0.11.0
+
+- **Normalize loudness for video**: the video tool uses the same loudness
+  target as the audio tool.
+- **Join audio files**: drop two or more audio files. The tool makes one
+  MP3. The files can have mixed formats.
+- **Add watermark**: the tool writes your text in the bottom-right corner
+  of an image.
+- **Extract pages**: the tool makes a new PDF from a page range. This tool
+  needs Ghostscript.
+- Everything from 0.10.0 is still here - see the [changelog](CHANGELOG.md).
+
+## What was new in 0.10.0
 
 - **Undo has a screen**: the menu has a **Backups** button. The button opens
   a list of all backup batches. Select a batch. Click **Restore** to undo

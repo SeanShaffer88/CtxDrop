@@ -112,7 +112,7 @@ public static class AppPaths
 
     public static string ConfigFile => Path.Combine(ConfigDir, "config.json");
     public static string ToolsDir => Path.Combine(LocalDir, "tools");
-    public static string LogFile => Path.Combine(LocalDir, "ctxdrop.log");
+    public static string LogFile => Path.Combine(LocalDir, "run.log");
     public static string QueueFile => Path.Combine(LocalDir, "queue.json");
     public static string TempDir => Path.Combine(Path.GetTempPath(), "CtxDrop");
 }

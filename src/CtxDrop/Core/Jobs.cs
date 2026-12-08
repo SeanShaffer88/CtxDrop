@@ -103,8 +103,9 @@ public sealed class JobRunner(int maxParallel)
         }
         catch (Exception ex)
         {
-            Log.Error($"{action.Id} failed on {items[0].Path}", ex);
-            return new JobResult(JobStatus.Failed, [], Friendly(ex), null);
+            Log.Error($"{action.Id} failed", ex);
+            var failure = JobFailure.FromException(ex);
+            return new JobResult(JobStatus.Failed, [], failure.Message, null, failure);
         }
         finally
         {
@@ -119,13 +120,5 @@ public sealed class JobRunner(int maxParallel)
 
     static string Join(string? a, string b) => string.IsNullOrEmpty(a) ? b : $"{a} · {b}";
 
-    public static string Friendly(Exception ex) => ex switch
-    {
-        ToolException => ex.Message,
-        IOException io when io.HResult is unchecked((int)0x80070070) or unchecked((int)0x80070027) => "Out of disk space.",
-        IOException io when io.HResult == unchecked((int)0x80070020) => "The file is in use by another program.",
-        UnauthorizedAccessException => "Access denied: " + ex.Message,
-        FileNotFoundException => "The file no longer exists.",
-        _ => ex.Message,
-    };
+    public static string Friendly(Exception ex) => JobFailure.FromException(ex).Message;
 }

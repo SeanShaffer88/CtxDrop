@@ -379,5 +379,8 @@
   "action.folder.compare": "Comparar pastas…",
   "action.folder.compare.detail": "Arquivos adicionados, removidos e alterados",
   "param.content": "Comparar o conteúdo dos arquivos (mais lento)",
-  "param.content.hint": "Desativado: só tamanho e data de modificação"
+  "param.content.hint": "Desativado: só tamanho e data de modificação",
+  "target.useTray": "Usar a bandeja do sistema",
+  "tray.choose": "Escolher arquivos…",
+  "tray.showTarget": "Mostrar área de soltar"
 }

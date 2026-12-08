@@ -379,5 +379,8 @@
   "action.folder.compare": "Confronta cartelle…",
   "action.folder.compare.detail": "File aggiunti, rimossi e modificati",
   "param.content": "Confronta il contenuto dei file (più lento)",
-  "param.content.hint": "Disattivato: solo dimensione e data di modifica"
+  "param.content.hint": "Disattivato: solo dimensione e data di modifica",
+  "target.useTray": "Usa invece l'area di notifica",
+  "tray.choose": "Scegli file…",
+  "tray.showTarget": "Mostra area di rilascio"
 }

@@ -379,5 +379,8 @@
   "action.folder.compare": "Ordner vergleichen…",
   "action.folder.compare.detail": "Hinzugefügte, entfernte und geänderte Dateien",
   "param.content": "Dateiinhalte vergleichen (langsamer)",
-  "param.content.hint": "Aus: nur Größe und Änderungszeit"
+  "param.content.hint": "Aus: nur Größe und Änderungszeit",
+  "target.useTray": "Stattdessen Infobereich verwenden",
+  "tray.choose": "Dateien auswählen…",
+  "tray.showTarget": "Drop-Ziel anzeigen"
 }

@@ -379,5 +379,8 @@
   "action.folder.compare": "Comparer des dossiers…",
   "action.folder.compare.detail": "Fichiers ajoutés, supprimés et modifiés",
   "param.content": "Comparer le contenu des fichiers (plus lent)",
-  "param.content.hint": "Désactivé : taille et date de modification seulement"
+  "param.content.hint": "Désactivé : taille et date de modification seulement",
+  "target.useTray": "Utiliser plutôt la zone de notification",
+  "tray.choose": "Choisir des fichiers…",
+  "tray.showTarget": "Afficher la cible de dépôt"
 }

@@ -361,5 +361,8 @@
   "action.folder.compare": "フォルダーを比較…",
   "action.folder.compare.detail": "追加・削除・変更されたファイル",
   "param.content": "ファイルの内容を比較 (低速)",
-  "param.content.hint": "オフ: サイズと更新日時のみ"
+  "param.content.hint": "オフ: サイズと更新日時のみ",
+  "target.useTray": "代わりにシステム トレイを使用",
+  "tray.choose": "ファイルを選択…",
+  "tray.showTarget": "ドロップ先を表示"
 }

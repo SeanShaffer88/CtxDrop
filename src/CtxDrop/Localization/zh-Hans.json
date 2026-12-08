@@ -361,5 +361,8 @@
   "action.folder.compare": "比较文件夹…",
   "action.folder.compare.detail": "新增、删除和更改的文件",
   "param.content": "比较文件内容 (较慢)",
-  "param.content.hint": "关闭: 仅比较大小和修改时间"
+  "param.content.hint": "关闭: 仅比较大小和修改时间",
+  "target.useTray": "改用系统托盘",
+  "tray.choose": "选择文件…",
+  "tray.showTarget": "显示拖放目标"
 }

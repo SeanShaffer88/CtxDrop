@@ -361,5 +361,8 @@
   "action.folder.compare": "폴더 비교…",
   "action.folder.compare.detail": "추가, 삭제 및 변경된 파일",
   "param.content": "파일 내용 비교 (느림)",
-  "param.content.hint": "끄기: 크기와 수정 시간만"
+  "param.content.hint": "끄기: 크기와 수정 시간만",
+  "target.useTray": "대신 시스템 트레이 사용",
+  "tray.choose": "파일 선택…",
+  "tray.showTarget": "드롭 대상 표시"
 }

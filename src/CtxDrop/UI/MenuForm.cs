@@ -39,10 +39,24 @@ internal sealed class MenuForm : Form
         public int Index;
         public int InputCount = 1, BatchCompleted, BatchTotal;
         public string? CurrentItem;
-        public JobStatus Status = JobStatus.Queued;
+        public JobStatus Status { get; private set; } = JobStatus.Queued;
         public double Value;
         public JobResult? Result;
-        public bool Finished;
+        public bool Finished => JobStatusRules.IsTerminal(Status);
+
+        public bool TryTransition(JobStatus next)
+        {
+            try
+            {
+                Status = JobStatusRules.Advance(Status, next);
+                return true;
+            }
+            catch (InvalidOperationException ex)
+            {
+                Log.Error($"Menu job {Name}: refused status change {Status} → {next}", ex);
+                return false;
+            }
+        }
 
         public override string ToString() =>
             ResultText(this) is { Length: > 0 } result ? $"{Name}, {StatusText(this)}, {result}"
@@ -544,7 +558,7 @@ internal sealed class MenuForm : Form
         var progress = new Progress<double>(v =>
         {
             if (job.Finished || IsDisposed) return;
-            job.Status = JobStatus.Running;
+            if (!job.TryTransition(JobStatus.Running)) return;
             job.Value = v;
             InvalidateJob(job);
             UpdateOverall();
@@ -552,6 +566,7 @@ internal sealed class MenuForm : Form
         var batchProgress = new Progress<(int Completed, int Total, string? Current)>(v =>
         {
             if (job.Finished || IsDisposed) return;
+            if (!job.TryTransition(JobStatus.Running)) return;
             job.BatchCompleted = v.Completed;
             job.BatchTotal = v.Total;
             job.CurrentItem = v.Current;
@@ -560,9 +575,10 @@ internal sealed class MenuForm : Form
         });
         var result = await _host.Runner.RunAsync(a, group, values, _settings, _tools, progress, ct, batchProgress);
         if (IsDisposed) return;
-        job.Finished = true;
         job.Result = result;
-        job.Status = result.Status;
+        if (job.Status == JobStatus.Queued && result.Status != JobStatus.Canceled)
+            job.TryTransition(JobStatus.Running);
+        job.TryTransition(result.Status);
         job.Value = 1;
         InvalidateJob(job);
         UpdateOverall();

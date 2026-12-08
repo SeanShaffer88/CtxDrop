@@ -72,6 +72,10 @@ public sealed class JobRunner(int maxParallel)
         try { await _gate.WaitAsync(ct).ConfigureAwait(false); }
         catch (OperationCanceledException) { return JobResult.Canceled; }
 
+        if (settings.LowMemoryMode
+            && new PerformanceGuard(PerformanceLimits.FromSettings(settings)).CheckItems(items) is { } warning)
+            return new JobResult(JobStatus.Failed, [], warning, null);
+
         var ctx = new JobContext
         {
             Items = items, Params = parameters, Settings = settings, Tools = tools,

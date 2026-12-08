@@ -25,6 +25,17 @@ public sealed class Settings
     public string Theme { get; set; } = "system";
 
     public DropTargetSettings DropTarget { get; set; } = new();
+
+    /// <summary>Action packs to load ("*" = all, the default). Packs organize actions; disabling one hides its actions.</summary>
+    public List<string> EnabledPacks { get; set; } = ["*"];
+    /// <summary>Pack ids to hide even when enabled (wins over <see cref="EnabledPacks"/>).</summary>
+    public List<string> DisabledPacks { get; set; } = [];
+    /// <summary>Reserved: folder scanned for external pack assemblies in a future release (built-in packs are used today).</summary>
+    public string? PluginDirectory { get; set; }
+    /// <summary>Configured paths for optional tools, by tool id (see ToolCatalog), e.g. { "pandoc": "C:\\tools\\pandoc.exe" }.</summary>
+    public Dictionary<string, string> DependencyPaths { get; set; } = [];
+    /// <summary>Low-memory mode: one job at a time and lower input limits (see PerformanceLimits).</summary>
+    public bool LowMemoryMode { get; set; }
     public List<CustomActionDef> CustomActions { get; set; } = [];
     public Dictionary<string, Dictionary<string, string>> LastParams { get; set; } = [];
     /// <summary>Action ids shown first in the menu, in this order.</summary>
@@ -45,6 +56,10 @@ public sealed class Settings
         JpegQuality = Math.Clamp(JpegQuality, 1, 100);
         MaxFolderFiles = Math.Clamp(MaxFolderFiles, 1, 100_000);
         DropTarget ??= new();
+        EnabledPacks = (EnabledPacks ?? ["*"]).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim().ToLowerInvariant()).ToList();
+        if (EnabledPacks.Count == 0) EnabledPacks = ["*"];
+        DisabledPacks = (DisabledPacks ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim().ToLowerInvariant()).ToList();
+        DependencyPaths ??= [];
         CustomActions ??= [];
         LastParams ??= [];
         PinnedActions = (PinnedActions ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();

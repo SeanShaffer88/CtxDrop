@@ -39,6 +39,9 @@ public sealed class DropAction
     /// <summary>Immediate UI-thread work (copy path, reveal). The menu closes afterwards.</summary>
     public Action<IReadOnlyList<InputItem>>? Instant { get; init; }
 
+    /// <summary>Catalog descriptor for descriptor-driven (external-CLI) actions; null for hand-written ones (the catalog generates it).</summary>
+    public ActionDescriptor? Descriptor { get; init; }
+
     public Func<int, string>? TitleForCount { get; init; }
     public string TitleFor(int n) => TitleForCount?.Invoke(n) ?? Title;
 }
@@ -113,6 +116,7 @@ public static class ActionRegistry
         a.Add(Video("video.mkv", "Remux to MKV", "No re-encode · fast", Handlers.Remux, accepts: i => IsVideo(i) && i.Format != "mkv"));
         a.Add(Video("video.mp3", "Extract audio (MP3)", null, (c, ct) => Handlers.ExtractAudio(c, ct, ".mp3")));
         a.Add(Video("video.wav", "Extract audio (WAV)", null, (c, ct) => Handlers.ExtractAudio(c, ct, ".wav")));
+        a.Add(ExternalActions.Create(ExternalActions.ExtraRows[1], FileKind.Video));
         a.Add(Video("video.mute", "Remove audio", "No re-encode", Handlers.Mute));
         a.Add(Video("video.trim", "Trim…", "Cut a clip by time", Handlers.TrimVideo,
             [
@@ -189,6 +193,7 @@ public static class ActionRegistry
             a.Add(Audio($"audio{e}", $"Convert to {label}", null, (c, ct) => Handlers.ConvertAudio(c, ct, e),
                 accepts: i => IsAudio(i) && !string.Equals(i.Ext, e, StringComparison.OrdinalIgnoreCase)));
         }
+        a.Add(ExternalActions.Create(ExternalActions.ExtraRows[0], FileKind.Audio));
         a.Add(Audio("audio.normalize", "Normalize loudness", "EBU R128 · −16 LUFS", Handlers.Normalize));
         a.Add(Audio("audio.mono", "Convert to mono", null, MediaHandlers.Mono));
         a.Add(Audio("audio.waveform", "Waveform image", "PNG", MediaHandlers.Waveform));
@@ -350,11 +355,12 @@ public static class ActionRegistry
         a.Add(new DropAction
         {
             Id = "file.reveal", Title = "Show in Explorer", Section = Sections.File,
-            Instant = items => ShellOps.Reveal(items[0].Path),
+            Instant = items => PlatformServices.Current.RevealInFileManager(items[0].Path),
         });
 
         a.AddRange(CustomActions.Create(s));
-        return a;
+        // Pack filter: every pack is enabled by default; a user can disable one in config.json.
+        return a.Where(x => PackCatalog.IsEnabledForSection(x.Section, s)).ToList();
     }
 
     static DropAction Video(string id, string title, string? detail, Func<JobContext, CancellationToken, Task> run,

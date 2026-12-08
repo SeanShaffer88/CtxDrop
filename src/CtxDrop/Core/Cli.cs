@@ -8,7 +8,7 @@ namespace CtxDrop.Core;
 /// </summary>
 public static class Cli
 {
-    static readonly string[] Commands = ["help", "version", "actions", "detect", "run", "ffmpeg", "libreoffice", "language", "mcp", "guide"];
+    static readonly string[] Commands = ["help", "version", "actions", "detect", "run", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps"];
 
     /// <summary>
     /// True when argv is a command rather than files to open. Explorer, Send To and drops always pass
@@ -18,7 +18,7 @@ public static class Cli
     {
         if (args.Count == 0) return false;
         var a = args[0].Trim();
-        if (a is "--help" or "-h" or "/?" or "--version" or "-v") return true;
+        if (a is "--help" or "-h" or "/?" or "--version" or "-v" or "--deps") return true;
         return Commands.Contains(a.ToLowerInvariant()) && a.IndexOfAny(['\\', '/', ':', '.']) < 0;
     }
 
@@ -46,6 +46,49 @@ public static class Cli
                     if (json) Write(stdout, new JsonObject { ["name"] = "CtxDrop", ["version"] = Automation.Version });
                     else stdout.WriteLine($"CtxDrop {Automation.Version}");
                     return Automation.ExitOk;
+
+                case "deps" or "--deps":
+                {
+                    var caps = new CapabilityRegistry(settings);
+                    if (json)
+                    {
+                        var packs = new JsonArray();
+                        foreach (var p in PackCatalog.All)
+                            packs.Add(new JsonObject
+                            {
+                                ["id"] = p.Id, ["name"] = p.DisplayName,
+                                ["enabled"] = PackCatalog.IsEnabled(p.Id, settings),
+                                ["actions"] = ActionCatalog.BuildAll(settings).Count(d => d.PackId == p.Id),
+                            });
+                        var tools = new JsonArray();
+                        foreach (var dep in ToolCatalog.All)
+                        {
+                            var cap = Enum.GetValues<Capability>().First(c => ToolCatalog.For(c)?.Id == dep.Id);
+                            tools.Add(new JsonObject
+                            {
+                                ["id"] = dep.Id, ["name"] = dep.DisplayName,
+                                ["found"] = caps.IsAvailable(cap), ["path"] = caps.PathFor(cap),
+                                ["winget"] = dep.WingetId,
+                            });
+                        }
+                        Write(stdout, new JsonObject { ["packs"] = packs, ["tools"] = tools });
+                    }
+                    else
+                    {
+                        var catalog = ActionCatalog.BuildAll(settings);
+                        stdout.WriteLine("Packs:");
+                        foreach (var p in PackCatalog.All)
+                            stdout.WriteLine($"  {p.Id,-10} {(PackCatalog.IsEnabled(p.Id, settings) ? "enabled " : "disabled")} {catalog.Count(d => d.PackId == p.Id)} actions  {p.DisplayName}");
+                        stdout.WriteLine("Tools:");
+                        foreach (var dep in ToolCatalog.All)
+                        {
+                            var cap = Enum.GetValues<Capability>().First(c => ToolCatalog.For(c)?.Id == dep.Id);
+                            var path = caps.PathFor(cap);
+                            stdout.WriteLine($"  {dep.Id,-14} {(path is not null ? "OK      " : "MISSING ")}{(path is not null ? path : dep.WingetId is not null ? "install: winget install " + dep.WingetId : "not installed")}");
+                        }
+                    }
+                    return Automation.ExitOk;
+                }
 
                 case "guide":
                     stdout.Write(Guide());
@@ -272,6 +315,7 @@ public static class Cli
                                                        run an action; prints the files it created
           CtxDrop.exe ffmpeg [status|install] [--json]  check for FFmpeg, or download the pinned build
           CtxDrop.exe libreoffice [--json]              check for LibreOffice (document conversions)
+          CtxDrop.exe deps [--json]                     packs and the tools they need: what's installed, what's missing
           CtxDrop.exe language [auto|<code>] [--json]   show or set the UI language
           CtxDrop.exe mcp                               Model Context Protocol server on stdin/stdout
           CtxDrop.exe guide                             full guide for AI agents (Markdown)

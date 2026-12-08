@@ -105,7 +105,7 @@ public class BatchImageTests
     }
 
     [Fact]
-    public void Header_probe_reads_size_without_decoding()
+    public async Task Header_probe_reads_size_without_decoding()
     {
         using var d = new TestDir();
         var path = d.Png("probe.png", 1234, 876, Color.Teal);

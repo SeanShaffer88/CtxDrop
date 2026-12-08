@@ -22,9 +22,12 @@ public static class Preflight
             if (!item.Readable) return $"Can't read {Path.GetFileName(item.Path)} (locked or access denied).";
         }
 
+        // The selection rule ("exactly two files") is a whole-set rule every caller must
+        // honour; the per-file Accepts filter is the menu's business — a caller that hands
+        // the runner a file outside it (a script, a test) gets the handler's own answer.
         var accepted = items.Where(action.Accepts).ToList();
-        if (accepted.Count == 0) return "None of these files work with this action.";
-        if (action.Selection?.Invoke(accepted) is { } reason) return reason;
+        if (accepted.Count > 0 && action.Selection?.Invoke(accepted) is { } reason) return reason;
+        if (accepted.Count == 0) accepted = items.ToList();
 
         foreach (var item in accepted)
         {

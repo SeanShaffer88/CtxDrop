@@ -2,7 +2,10 @@ using System.Text.Json.Nodes;
 
 namespace CtxDrop.Tests;
 
-/// <summary>Text actions read the whole file into memory, so they refuse oversized files up front with a clear message.</summary>
+/// <summary>
+/// Text actions that hold the whole file in memory refuse oversized files up front with a clear message.
+/// The line-based ones (text.lf, text.utf8, text.stats, text.lines) stream instead — see TextStreamTests.
+/// </summary>
 public class TextLimitTests
 {
     static string Big(TestDir d, string name)
@@ -13,10 +16,6 @@ public class TextLimitTests
     }
 
     [Theory]
-    [InlineData("text.lf", "big.txt")]
-    [InlineData("text.utf8", "big.txt")]
-    [InlineData("text.stats", "big.txt")]
-    [InlineData("text.lines", "big.txt")]
     [InlineData("text.json.pretty", "big.json")]
     [InlineData("file.encode", "big.txt")]
     public async Task Oversized_files_are_refused(string action, string name)

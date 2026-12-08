@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-08
+
 - **Join video files**: drop two or more video files. The tool makes one MP4. The files can have mixed sizes and mixed formats. The first file sets the picture size. A file with no sound gets a silent track. The tool reads each file with ffprobe first. A file that is not a video stops the run. The message names the file.
 
 ## [0.11.0] - 2026-12-08

@@ -72,6 +72,45 @@ public static class Automation
         };
     }
 
+    /// <summary>The undo backups, in the same shape the CLI prints: newest first, with the
+    /// folder they live in (a plain folder the user manages).</summary>
+    public static JsonObject BackupsList(Settings s)
+    {
+        var arr = new JsonArray();
+        foreach (var b in BackupStore.List(s))
+            arr.Add(new JsonObject
+            {
+                ["id"] = b.Id, ["created_utc"] = b.CreatedUtc, ["action"] = b.ActionId,
+                ["title"] = b.ActionTitle, ["status"] = b.Status,
+                ["inputs"] = b.Inputs.Count, ["outputs"] = b.Outputs.Count,
+                ["bytes"] = BackupStore.SizeOf(b),
+            });
+        return new JsonObject { ["ok"] = true, ["root"] = BackupStore.Root(s), ["batches"] = arr };
+    }
+
+    /// <summary>Undoes one backup batch (an id, a unique prefix, or "latest") and returns the
+    /// plain report lines: what was restored, what was removed, what was left and why.</summary>
+    public static JsonObject BackupRestore(Settings s, string id)
+    {
+        var batch = BackupStore.Find(s, id)
+            ?? throw new AutomationException("not_found", $"No backup batch matches '{id}'.", ExitFailed);
+        var lines = BackupStore.Restore(batch);
+        return new JsonObject
+        {
+            ["ok"] = true, ["batch"] = batch.Id,
+            ["lines"] = new JsonArray(lines.Select(l => (JsonNode?)JsonValue.Create(l)).ToArray()),
+        };
+    }
+
+    /// <summary>Deletes one backup batch, which makes its run un-undoable and frees the space.</summary>
+    public static JsonObject BackupDelete(Settings s, string id)
+    {
+        var batch = BackupStore.Find(s, id)
+            ?? throw new AutomationException("not_found", $"No backup batch matches '{id}'.", ExitFailed);
+        BackupStore.Delete(batch);
+        return new JsonObject { ["ok"] = true, ["deleted"] = batch.Id };
+    }
+
     public static JsonObject Detect(IReadOnlyList<string> paths, Settings s)
     {
         if (paths.Count == 0) throw new AutomationException("no_paths", "Give at least one file or folder path.", ExitUsage);

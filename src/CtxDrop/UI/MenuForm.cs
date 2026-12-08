@@ -259,7 +259,7 @@ internal sealed class MenuForm : Form
         _sub.Text = Summary();
         var details = _ingest!.Problems.Concat(_items.Where(i => i.Note != null).Select(i => $"{i.Name}: {i.Note}")).Take(25).ToList();
         _tip.SetToolTip(_sub, details.Count > 0 ? string.Join(Environment.NewLine, details) : null);
-        SetFooter(Loc.T("footer.menu", "↑↓ Enter  ·  1–9  ·  type to filter  ·  Esc"), (Loc.T("button.settings", "Settings"), OpenSettings));
+        SetFooter(Loc.T("footer.menu", "↑↓ Enter  ·  1–9  ·  type to filter  ·  Esc"), (Loc.T("button.settings", "Settings"), OpenSettings), (Loc.T("button.backups", "Backups"), OpenBackups));
         RebuildRows();
         Relayout();
         _filter.Focus();
@@ -586,6 +586,15 @@ internal sealed class MenuForm : Form
         if (!File.Exists(AppPaths.ConfigFile)) SettingsStore.TrySave(new Settings());
         ShellOps.OpenInNotepad(AppPaths.ConfigFile);
         Close();
+    }
+
+    void OpenBackups()
+    {
+        using var dlg = new BackupsForm(_settings);
+        _modal = true;
+        try { dlg.ShowDialog(this); }
+        finally { _modal = false; }
+        if (!IsDisposed) Activate();
     }
 
     void ShowError(string heading, string text)

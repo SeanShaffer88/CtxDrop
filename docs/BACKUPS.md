@@ -28,6 +28,11 @@ CtxDrop.exe backups restore <id>
 CtxDrop.exe backups delete <id>
 ```
 
+In the app, the **Backups** button at the bottom of the menu opens the same list.
+Select a batch. Click **Restore** to undo the run. Click **Delete** to remove the
+batch. AI tools can use the same functions: `ctxdrop_list_backups`,
+`ctxdrop_undo_backup`, and `ctxdrop_delete_backup`.
+
 Undo restores any backed-up originals, then removes the files the run made — but
 only while those files are still exactly as the run left them. A file you edited
 after the run is left in place, and the undo report says so. The same rule holds
@@ -49,6 +54,8 @@ Delete a batch by hand at any time to make its run un-undoable and free the spac
 
 Every output is proven before it counts as done: it must exist, not be empty, and
 pass the check its format has (a PDF must read as a PDF, an archive must open, a
-media file must have a stream). A result that fails is **quarantined** — moved into
+media file must have a stream). A media file up to 256 MB gets a full check: the
+decoder reads the whole stream. A damaged stream fails the check. A larger media
+file gets the stream check only. A result that fails is **quarantined** — moved into
 its batch's `quarantine` folder instead of being delivered — and the run reports
 why. Your original file is never touched either way.

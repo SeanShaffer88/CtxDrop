@@ -168,6 +168,10 @@ public static class McpServer
                         Paths(args, required: true), Params(args), (string?)args["output_dir"]), s, null, ct).ConfigureAwait(false),
                 "ctxdrop_ffmpeg_status" => Automation.FfmpegStatus(s),
                 "ctxdrop_libreoffice_status" => Automation.OfficeStatus(s),
+                "ctxdrop_list_backups" => Automation.BackupsList(s),
+                "ctxdrop_undo_backup" => Automation.BackupRestore(s, (string?)args["id"] ?? "latest"),
+                "ctxdrop_delete_backup" => Automation.BackupDelete(s,
+                    (string?)args["id"] ?? throw new AutomationException("bad_arguments", "'id' is required.", Automation.ExitUsage)),
                 "ctxdrop_install_ffmpeg" => await InstallFfmpeg(s, ct).ConfigureAwait(false),
                 _ => throw new McpError(-32602, $"Unknown tool: {name}"),
             };
@@ -239,7 +243,7 @@ public static class McpServer
         {
             ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = desc,
         };
-        JsonObject Tool(string name, string title, string description, JsonObject properties, string[] required, bool readOnly, bool openWorld = false) => new()
+        JsonObject Tool(string name, string title, string description, JsonObject properties, string[] required, bool readOnly, bool openWorld = false, bool destructive = false) => new()
         {
             ["name"] = name,
             ["title"] = title,
@@ -255,7 +259,7 @@ public static class McpServer
             {
                 ["title"] = title,
                 ["readOnlyHint"] = readOnly,
-                ["destructiveHint"] = false,
+                ["destructiveHint"] = destructive,
                 ["idempotentHint"] = readOnly,
                 ["openWorldHint"] = openWorld,
             },
@@ -291,6 +295,18 @@ public static class McpServer
             Tool("ctxdrop_libreoffice_status", "LibreOffice status",
                 "Reports whether LibreOffice is installed (needed for document conversions) and how the user can install it.",
                 [], [], readOnly: true),
+            Tool("ctxdrop_list_backups", "List undo backups",
+                "Lists the undo backup batches: every run that created files recorded one. Shows the batch id, time, action, status, file counts and size, plus the plain folder they live in.",
+                [], [], readOnly: true),
+            Tool("ctxdrop_undo_backup", "Undo a run",
+                "Undoes one backup batch: restores any backed-up originals and removes the files the run made — but only while those files are still exactly as the run left them; a file the user changed since is left in place and the report says so. " +
+                "Pass a batch id (or a unique prefix) from ctxdrop_list_backups; omit it to undo the latest completed run. Ask the user before calling this.",
+                new JsonObject { ["id"] = new JsonObject { ["type"] = "string", ["description"] = "Batch id, a unique prefix, or 'latest'. Default: latest." } },
+                [], readOnly: false, destructive: true),
+            Tool("ctxdrop_delete_backup", "Delete an undo backup",
+                "Deletes one backup batch, which makes that run un-undoable and frees its space. Ask the user before calling this.",
+                new JsonObject { ["id"] = new JsonObject { ["type"] = "string", ["description"] = "Batch id or a unique prefix." } },
+                ["id"], readOnly: false, destructive: true),
             Tool("ctxdrop_install_ffmpeg", "Download FFmpeg",
                 "Downloads the pinned FFmpeg build (~114 MB from github.com/GyanD/codexffmpeg), verifies its SHA-256 and installs ffmpeg.exe under %LocalAppData%\\CtxDrop\\tools. " +
                 "Ask the user before calling this. Does nothing if FFmpeg is already available.",

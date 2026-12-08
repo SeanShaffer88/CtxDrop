@@ -581,7 +581,8 @@ internal sealed class MenuForm : Form
         int done = _jobs.Count(j => j.Finished);
         int totalFiles = _jobs.Sum(j => Math.Max(1, j.InputCount));
         int doneFiles = _jobs.Sum(j => j.Finished ? Math.Max(1, j.InputCount) : j.BatchTotal > 1 ? j.BatchCompleted : 0);
-        _sub.Text = $"{doneFiles} of {totalFiles} files · {done} of {_jobs.Count} jobs finished";
+        _sub.Text = Loc.F("run.progress", "{0} of {1} files · {2} of {3} jobs finished",
+            doneFiles, totalFiles, done, _jobs.Count);
     }
 
     void EnterDone()

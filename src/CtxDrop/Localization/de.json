@@ -125,7 +125,7 @@
   "param.start": "Startzeit",
   "param.start.hint": "z. B. 0:05 oder 12.5",
   "param.width": "Breite in px (0 = Original)",
-  "run.progress": "{0} von {1} fertig",
+  "run.progress": "{0} von {1} Dateien · {2} von {3} Aufgaben abgeschlossen",
   "run.stopping": "Wird gestoppt…",
   "section.archive": "Archiv",
   "section.audio": "Audio",

@@ -125,7 +125,7 @@
   "param.start": "Время начала",
   "param.start.hint": "например, 0:05 или 12.5",
   "param.width": "Ширина в px (0 = исходная)",
-  "run.progress": "Готово {0} из {1}",
+  "run.progress": "{0} из {1} файлов · выполнено задач: {2} из {3}",
   "run.stopping": "Остановка…",
   "section.archive": "Архив",
   "section.audio": "Аудио",

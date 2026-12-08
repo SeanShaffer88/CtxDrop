@@ -125,7 +125,7 @@
   "param.start": "Début",
   "param.start.hint": "ex. 0:05 ou 12.5",
   "param.width": "Largeur en px (0 = d’origine)",
-  "run.progress": "{0} sur {1} terminés",
+  "run.progress": "{0} fichiers sur {1} · {2} tâches terminées sur {3}",
   "run.stopping": "Arrêt…",
   "section.archive": "Archive",
   "section.audio": "Audio",

@@ -125,7 +125,7 @@
   "param.start": "시작 시간",
   "param.start.hint": "예: 0:05 또는 12.5",
   "param.width": "너비 px(0 = 원본)",
-  "run.progress": "{1}개 중 {0}개 완료",
+  "run.progress": "{0}/{1}개 파일 완료 · {2}/{3}개 작업 완료",
   "run.stopping": "중지하는 중…",
   "section.archive": "압축 파일",
   "section.audio": "오디오",

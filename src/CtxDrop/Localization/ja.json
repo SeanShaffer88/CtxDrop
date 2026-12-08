@@ -125,7 +125,7 @@
   "param.start": "開始時刻",
   "param.start.hint": "例: 0:05 または 12.5",
   "param.width": "幅 px (0 = 元のサイズ)",
-  "run.progress": "{1} 件中 {0} 件完了",
+  "run.progress": "{0}/{1} 件のファイル完了 · {2}/{3} 件のジョブ完了",
   "run.stopping": "停止中…",
   "section.archive": "アーカイブ",
   "section.audio": "音声",

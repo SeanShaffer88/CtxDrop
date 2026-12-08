@@ -5,7 +5,7 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.8.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.9.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -17,7 +17,17 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 > services are OS-agnostic, so Linux and macOS are a matter of implementing one
 > interface - see [ROADMAP.md](ROADMAP.md).
 
-## What's new in 0.8.0
+## What's new in 0.9.0
+
+- **Progress always moves**: the bar moves during each run. The bar shows
+  done only at the end. This works for all tools.
+- **Cancel always works**: press Esc or click Cancel. The run stops. The
+  run writes no files. Your original file stays safe.
+- **Stronger tests**: tests now use corrupt files, very large files, and a
+  missing tool. The tests check all default values. All built-in tools pass.
+- Everything from 0.8.0 is still here - see the [changelog](CHANGELOG.md).
+
+## What was new in 0.8.0
 
 - **Undo for every run**: each run records a batch in a backup folder you
   control. `CtxDrop.exe undo` puts originals back and removes what the run

@@ -5,8 +5,11 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
-- **Progress that always moves, cancel that always works**: every run now reports progress even when its tool can't report any itself — the bar creeps while the work runs and lands on done only when the work is done — and canceling mid-run (Esc, the Cancel button, or Ctrl+C) stops the work, commits nothing, and leaves no partial files behind.
-- **Every tool torture-tested**: the test suite now runs the tools against corrupt files (a fake PNG, a fake ZIP, garbled text), huge files (a 256 MB text file, a 64 MB fake image), a missing tool, a canceled run, and an output path blocked by a folder. In every case the original is untouched and the failure is a plain message, never a crash or a half-written result. The same suite proves every parameter of every action carries a default that works — a valid value, one of its own choices, inside its own range — and that every built-in tool runs to done with no choices made at all.
+## [0.9.0] - 2026-12-08
+
+- **Progress always moves**: every run shows progress. The bar moves while the work runs. The bar shows done only when the work is done. This also works for tools that cannot report progress.
+- **Cancel always works**: press Esc, click Cancel, or press Ctrl+C. The run stops. The run writes no output files. The run leaves no partial files.
+- **Every tool passes a torture test**: the tests use corrupt files, very large files, a missing tool, a canceled run, and a blocked output path. The original file stays safe in each test. Each failure gives a short, clear message. The tests also check all defaults. Every setting has a correct default value. Every built-in tool runs with no choices from the user.
 
 ## [0.8.0] - 2026-12-08
 

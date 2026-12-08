@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest a new action, pack, or UX improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Which pack would this belong to?
+      options:
+        - Core (any file)
+        - Media (video/audio)
+        - Image
+        - Docs (document conversion)
+        - Text & data
+        - Archives
+        - Optional tools (new external tool)
+        - UI / shell integration
+    validations:
+      required: true

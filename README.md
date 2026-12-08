@@ -5,7 +5,7 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.9.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.10.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -17,7 +17,18 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 > services are OS-agnostic, so Linux and macOS are a matter of implementing one
 > interface - see [ROADMAP.md](ROADMAP.md).
 
-## What's new in 0.9.0
+## What's new in 0.10.0
+
+- **Undo has a screen**: the menu has a **Backups** button. The button opens
+  a list of all backup batches. Select a batch. Click **Restore** to undo
+  the run. Click **Delete** to remove the batch.
+- **AI tools can undo**: an AI tool can list the batches. The tool can undo
+  one batch. The tool can delete one batch.
+- **Media files get a full check**: the check decodes the full stream of a
+  media file up to 256 MB. A damaged stream fails the check.
+- Everything from 0.9.0 is still here - see the [changelog](CHANGELOG.md).
+
+## What was new in 0.9.0
 
 - **Progress always moves**: the bar moves during each run. The bar shows
   done only at the end. This works for all tools.

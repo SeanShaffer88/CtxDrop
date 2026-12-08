@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-08
+
 - **Undo has a screen now**: the menu has a **Backups** button. The button opens a list of all backup batches. The list shows the date, the action, and the size of each batch. Select a batch and click **Restore** to undo the run. Click **Delete** to remove a batch.
 - **AI tools can undo**: the MCP server has three new tools. `ctxdrop_list_backups` lists the batches. `ctxdrop_undo_backup` undoes one batch. `ctxdrop_delete_backup` deletes one batch.
 - **Media files get a full check**: the check now decodes the full stream of a media file up to 256 MB. A damaged stream fails the check. A larger file gets the stream check only.

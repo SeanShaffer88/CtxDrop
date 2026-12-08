@@ -1,6 +1,6 @@
 namespace CtxDrop.Core;
 
-public enum ParamKind { Int, Number, Time, Bool, Choice }
+public enum ParamKind { Int, Number, Time, Bool, Choice, Text }
 
 public sealed record ParamDef(
     string Key, string Label, ParamKind Kind, string Default,

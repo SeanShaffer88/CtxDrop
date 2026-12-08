@@ -5,6 +5,9 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **Four new tools**: **Normalize loudness** for video files. The tool uses the same target as the audio tool. **Join audio files** makes one MP3 from two or more audio files. The files can have mixed formats. **Add watermark** writes your text in the bottom-right corner of an image. **Extract pages** makes a new PDF from a page range. This tool needs Ghostscript.
+- **A new parameter kind**: an action can now ask for free text. The watermark text uses this kind. The settings window shows a text box. The check for text allows at most 200 characters.
+
 ## [0.10.0] - 2026-12-08
 
 - **Undo has a screen now**: the menu has a **Backups** button. The button opens a list of all backup batches. The list shows the date, the action, and the size of each batch. Select a batch and click **Restore** to undo the run. Click **Delete** to remove a batch.

@@ -254,6 +254,26 @@ public static class FfArgs
         .. AudioCodec(Path.GetExtension(output)), output,
     ];
 
+    /// <summary>The same loudness target for a video: the picture is re-encoded with the
+    /// house H.264 settings (the source codec rarely fits an MP4 unchanged), the audio
+    /// goes through loudnorm.</summary>
+    public static List<string> NormalizeVideo(string input, string output) =>
+    [
+        "-i", input, "-map", "0:v:0", "-map", "0:a:0", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000",
+        .. H264Out, output,
+    ];
+
+    /// <summary>Joins audio files end to end. Every input is decoded and joined with the
+    /// concat filter, so mixed formats, sample rates and bitrates are all fine.</summary>
+    public static List<string> JoinAudio(IReadOnlyList<string> inputs, string output)
+    {
+        var a = new List<string>();
+        foreach (var input in inputs) { a.Add("-i"); a.Add(input); }
+        var filter = string.Concat(inputs.Select((_, i) => $"[{i}:a:0]")) + $"concat=n={inputs.Count}:v=0:a=1[a]";
+        a.AddRange(["-filter_complex", filter, "-map", "[a]", .. AudioCodec(Path.GetExtension(output)), output]);
+        return a;
+    }
+
     public static List<string> GifToMp4(string input, string output) =>
     [
         "-i", input, "-movflags", "+faststart", "-pix_fmt", "yuv420p", "-vf", EvenScale,

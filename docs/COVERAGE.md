@@ -12,13 +12,13 @@ in the one executable and is enabled by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Per-tool, located when present | ImageMagick, 7-Zip, Pandoc, Tesseract, ExifTool, Poppler, Calibre, Ghostscript - one or more actions each, in the Optional tools pack |
 
-## Packs (117 actions with a default config)
+## Packs (121 actions with a default config)
 
 | Pack | Actions | Needs |
 |------|---------|-------|
-| Media (video & audio) | 33 | FFmpeg |
-| Image | 23 | FFmpeg for WebP/HEIC/AVIF only |
-| Documents | 15 | LibreOffice |
+| Media (video & audio) | 35 | FFmpeg |
+| Image | 24 | FFmpeg for WebP/HEIC/AVIF only |
+| Documents | 16 | LibreOffice |
 | Text & data | 15 | - |
 | Archives | 4 | - |
 | Core (any file) | 14 | - |

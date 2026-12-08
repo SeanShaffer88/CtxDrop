@@ -339,6 +339,9 @@ public static class Automation
                 case ParamKind.Choice:
                     if (p.Choices is { Length: > 0 } && !p.Choices.Contains(v)) throw Bad(p, "use one of " + string.Join(", ", p.Choices));
                     break;
+                case ParamKind.Text:
+                    if (v.Length > 200) throw Bad(p, "use at most 200 characters");
+                    break;
             }
             values[p.Key] = v;
         }

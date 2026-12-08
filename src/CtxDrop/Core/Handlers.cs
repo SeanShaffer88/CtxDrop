@@ -174,6 +174,38 @@ internal static class Handlers
         await ImageOps.SaveAsync(c, bmp, o.TempPath, ImageOps.KeepFormat(c.Item), ct, quality: 95).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Draws the watermark text at the bottom-right corner: white at partial transparency
+    /// over a soft dark shadow, so it reads on light and dark photos alike. The font size
+    /// comes from the image width, so the mark reads the same on a thumbnail and a poster.
+    /// No text, no run: the job skips with the reason.
+    /// </summary>
+    public static async Task Watermark(JobContext c, CancellationToken ct)
+    {
+        var text = c.Str("text")?.Trim() ?? "";
+        if (text.Length == 0) { c.Skip("Enter the watermark text."); return; }
+        using var bmp = await ImageOps.LoadAsync(c, ct).ConfigureAwait(false);
+        var size = Math.Max(14f, bmp.Width * 0.035f);
+        using var font = new Font("Segoe UI", size, FontStyle.Bold, GraphicsUnit.Pixel);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+            var m = g.MeasureString(text, font);
+            var pad = size * 0.7f;
+            var x = bmp.Width - m.Width - pad;
+            var y = bmp.Height - m.Height - pad;
+            using var shadow = new SolidBrush(Color.FromArgb(120, 0, 0, 0));
+            using var fill = new SolidBrush(Color.FromArgb(175, 255, 255, 255));
+            var off = Math.Max(1f, size * 0.05f);
+            g.DrawString(text, font, shadow, x + off, y + off);
+            g.DrawString(text, font, fill, x, y);
+        }
+        c.Progress.Report(0.6);
+        var o = c.NewSuffixed("_watermarked", ImageOps.KeepExt(c.Item));
+        await ImageOps.SaveAsync(c, bmp, o.TempPath, ImageOps.KeepFormat(c.Item), ct, quality: 95).ConfigureAwait(false);
+    }
+
     public static async Task Thumbnail(JobContext c, CancellationToken ct)
     {
         using var bmp = await ImageOps.LoadAsync(c, ct).ConfigureAwait(false);
@@ -422,6 +454,46 @@ internal static class Handlers
         {
             await dst.WriteAsync(buffer.AsMemory(0, n), ct).ConfigureAwait(false);
             copied(n);
+        }
+    }
+
+    /// <summary>
+    /// Joins two or more audio files into one MP3, in the order they were dropped.
+    /// The concat filter decodes every input, so mixed formats are fine.
+    /// </summary>
+    public static Task JoinAudio(JobContext c, CancellationToken ct)
+    {
+        var o = c.NewOutput(".mp3", "_joined");
+        return Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.JoinAudio([.. c.Items.Select(i => i.Path)], o.TempPath), c.Progress, ct);
+    }
+
+    /// <summary>
+    /// Extracts a page range from a PDF with Ghostscript (locate-only, like every
+    /// optional tool). Page numbers are 1-based; last = 0 keeps every page from the
+    /// first page to the end of the document.
+    /// </summary>
+    public static async Task PdfPages(JobContext c, CancellationToken ct)
+    {
+        var exe = ToolResolver.Resolve(Capability.Ghostscript, c.Settings)
+            ?? throw new ToolException("'Extract pages' needs Ghostscript, which wasn't found on this machine. Run 'CtxDrop.exe deps' for details.");
+        var first = Math.Max(1, c.Int("first", 1));
+        var last = Math.Max(0, c.Int("last", 0));
+        if (last > 0 && last < first)
+            throw new ToolException($"The last page ({last}) is before the first page ({first}).");
+        var o = c.NewSuffixed("_pages", ".pdf");
+        var argv = new List<string>
+        {
+            "-sDEVICE=pdfwrite", "-dCompatibilityLevel=1.5", "-dNOPAUSE", "-dQUIET", "-dBATCH",
+            $"-dFirstPage={first}",
+        };
+        if (last > 0) argv.Add($"-dLastPage={last}");
+        argv.Add($"-sOutputFile={o.TempPath}");
+        argv.Add(c.Item.Path);
+        var result = await ProcessRunner.RunAsync(exe, argv, null, null, null, ct).ConfigureAwait(false);
+        if (result.ExitCode != 0 || !File.Exists(o.TempPath) || new FileInfo(o.TempPath).Length == 0)
+        {
+            var tail = result.StderrTail.Count > 0 ? string.Join(" ", result.StderrTail.TakeLast(3)) : "no details";
+            throw new ToolException($"Ghostscript couldn't extract those pages (exit {result.ExitCode}): {tail}");
         }
     }
 

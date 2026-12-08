@@ -145,6 +145,7 @@ public static class ActionRegistry
         a.Add(Video("video.rotate", "Rotate…", "Re-encodes to MP4", MediaHandlers.RotateVideo,
             [new("rotate", "Direction", ParamKind.Choice, "cw", Choices: ["cw", "ccw", "180"],
                 ChoiceLabels: ["90° clockwise", "90° counter-clockwise", "180°"])]));
+        a.Add(Video("video.normalize", "Normalize loudness", "EBU R128 · −16 LUFS · to MP4", MediaHandlers.NormalizeVideo));
         a.Add(Video("video.speed", "Change speed…", "Re-encodes to MP4", MediaHandlers.SpeedVideo,
             [new("tempo", "Speed", ParamKind.Choice, "1.5",
                 Choices: ["0.5", "0.75", "1.25", "1.5", "2.0"],
@@ -172,6 +173,8 @@ public static class ActionRegistry
         a.Add(Image("image.rotcw", "Rotate 90° clockwise", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate90FlipNone, "_rotated")));
         a.Add(Image("image.rotccw", "Rotate 90° counter-clockwise", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate270FlipNone, "_rotated")));
         a.Add(Image("image.flip", "Flip horizontally", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.RotateNoneFlipX, "_flipped")));
+        a.Add(Image("image.watermark", "Add watermark…", "Text at the bottom-right corner", Handlers.Watermark, null,
+            [new("text", "Watermark text", ParamKind.Text, "", Optional: true, Hint: "e.g. © 2026 Alex")]));
         a.Add(Image("image.gray", "Black and white", null, MediaHandlers.Grayscale));
         a.Add(Image("image.invert", "Invert colors", null, MediaHandlers.Invert));
         a.Add(Image("image.trim", "Trim borders", "Crops plain edges", MediaHandlers.TrimBorders));
@@ -216,6 +219,14 @@ public static class ActionRegistry
         foreach (var row in ExternalActions.MoreRows.Concat(ExternalActions.DepthRows).Where(r => r.Category == Sections.Audio))
             a.Add(ExternalActions.Create(row, FileKind.Audio));
         a.Add(Audio("audio.normalize", "Normalize loudness", "EBU R128 · −16 LUFS", Handlers.Normalize));
+        a.Add(new DropAction
+        {
+            Id = "audio.join", Title = "Join audio files", Detail = "One MP3, in drop order", Section = Sections.Audio,
+            Mode = ActionMode.Batch, NeedsFfmpeg = Always, Run = Handlers.JoinAudio,
+            Accepts = IsAudio,
+            Selection = items => items.Count >= 2 ? null : $"needs at least 2 audio files ({items.Count} given)",
+            SelectionNote = "2 or more files",
+        });
         a.Add(Audio("audio.mono", "Convert to mono", null, MediaHandlers.Mono));
         a.Add(Audio("audio.waveform", "Waveform image", "PNG", MediaHandlers.Waveform));
         a.Add(Audio("audio.trim", "Trim…", "Cut a segment by time", Handlers.TrimAudio,
@@ -249,6 +260,14 @@ public static class ActionRegistry
             Accepts = i => Usable(i) && IsDoc(i, "pdf"),
             Selection = items => items.Count >= 2 ? null : $"needs at least 2 PDFs ({items.Count} given)",
             SelectionNote = "2 or more files",
+        });
+        a.Add(new DropAction
+        {
+            Id = "doc.pdf.pages", Title = "Extract pages…", Detail = "A page range as a new PDF · needs Ghostscript", Section = Sections.Document,
+            RequiredCapability = Capability.Ghostscript, Run = Handlers.PdfPages,
+            Accepts = i => Usable(i) && IsDoc(i, "pdf"),
+            Params = [new("first", "First page", ParamKind.Int, "1", Min: 1, Max: 100000),
+                      new("last", "Last page", ParamKind.Int, "0", Min: 0, Max: 100000, Hint: "0 = to the end")],
         });
 
         // ── Text and data ────────────────────────────────────────────────────────

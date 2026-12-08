@@ -211,8 +211,10 @@ internal static class MediaHandlers
         {
             for (int i = 0; i < c.Items.Count; i++)
             {
+                c.ReportBatchProgress(i, c.Items[i].Name);
                 images.Add(await ImageOps.LoadAsync(c, c.Items[i], ct).ConfigureAwait(false));
                 c.Progress.Report(0.8 * (i + 1) / c.Items.Count);
+                c.ReportBatchProgress(i + 1, c.Items[i].Name);
             }
             using var sheet = PixelOps.Combine(images, layout, Color.White, gap: layout == "grid" ? 8 : 0);
             var o = c.NewOutputIn(c.Item.Dir, Handlers.BatchStem(c) + (layout == "grid" ? " contact sheet" : " combined"), ".png");

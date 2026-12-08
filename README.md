@@ -27,7 +27,7 @@ All of these feed the same pipeline (ingest → detect type → contextual menu 
 |---|---|
 | Drag files/folders onto `CtxDrop.exe` or a shortcut to it | The menu opens at the cursor |
 | Right-click files → **Send To → CtxDrop** | Same (add it from the drop target's right-click menu) |
-| Start `CtxDrop.exe` with no files | A small always-on-top **drop target** appears; drop files on it |
+| Start `CtxDrop.exe` with no files | The floating **drop target** appears, or CtxDrop stays in the tray if you enabled tray mode |
 | Click the drop target | File picker |
 
 Only one CtxDrop process runs per user session. Later launches pass their files to it over a user-only named pipe, so all windows share one job queue and there's only ever one drop target.
@@ -35,7 +35,8 @@ Only one CtxDrop process runs per user session. Later launches pass their files 
 ### Floating drop target
 
 - Drag it anywhere. Its position is saved to `config.json` and restored next time. A saved spot that's no longer on any monitor falls back to the bottom-right corner.
-- Right-click it for **Lock position / Unlock position**, Choose files…, **Paste from clipboard**, Add to Send To, Create desktop shortcut, Open settings file, Language, **Theme**, **Window** (always on top, snap to screen edges, opacity), AI tools, FFmpeg location, and **Exit**.
+- Right-click it for **Lock position / Unlock position**, Choose files…, **Paste from clipboard**, Add to Send To, Create desktop shortcut, Open settings file, Language, **Theme**, **Window** (always on top, snap to screen edges, opacity, or **Use system tray instead**), AI tools, FFmpeg location, and **Exit**.
+- Tray mode replaces the floating target. Right-click the tray icon for Choose files, Show drop target or Exit; double-click it to restore the target.
 - **Paste from clipboard** (or Ctrl+V on the drop target) opens the menu for copied files; a copied image or text is first saved to Downloads as `Clipboard <date>.png`/`.txt`.
 - **Themes**: Same as Windows, Light, Dark, AMOLED black, Neon, Industrial, High contrast.
 - It snaps to screen edges and corners when dragged near them (hold Shift to place it freely).
@@ -45,7 +46,9 @@ Only one CtxDrop process runs per user session. Later launches pass their files 
 
 ### The menu
 
-Sections per file type, the type with the most dropped files first, then Custom, then File actions. Keys: ↑↓ and Enter, number keys 1–9, typing filters, Esc closes (or clears the filter). Actions ending in `…` open a small options dialog that remembers your last values. The last action you ran is offered first under **Recent** (to repeat it on the next files). Right-click an action to **Pin to top** or **Hide** it; right-click → **Show hidden actions** brings hidden ones back. During a job you get per-file progress and Esc cancels. Afterwards: **O** opens the folder, **C** copies output paths.
+Sections per file type, the type with the most dropped files first, then Custom, then File actions. Keys: ↑↓ and Enter, number keys 1–9, typing filters, Esc closes (or clears the filter). Actions ending in `…` open an options dialog that remembers your last values; save common parameter sets as named presets. Drop files directly onto an action row to run that action on the new files. The last action you ran is offered first under **Recent**. Right-click an action to **Pin to top** or **Hide** it; right-click → **Show hidden actions** brings hidden ones back. Large batches show the active filename and completed-file count; Esc cancels. Afterwards: **O** opens the folder, **C** copies output paths.
+
+Runs interrupted by a restart are saved locally. On the next launch, CtxDrop offers to resume or discard each saved run; resuming may repeat work completed just before the app closed.
 
 <img src="docs/images/menu-documents.png" width="330" alt="The CtxDrop menu for two Word documents: convert to PDF, OpenDocument, RTF, plain text or HTML, Compare documents, then file actions such as hashes, checksums and compress to zip">
 
@@ -92,14 +95,14 @@ Folders: files only in one folder, files that changed, and how many are the same
 - Stops early if the drive has less than 64 MB free. Extracting keeps 5% of the drive free (between 64 MB and 1 GB) and stops with a message rather than filling it.
 - **Compress to .zip / .tar.gz**: a file another program has locked is left out and named in the result instead of failing the whole archive; files that are open but shared (a log being written) are still included.
 - Leftovers from a crash or forced exit (decoded images in `%TEMP%\CtxDrop`, LibreOffice work folders, unfinished FFmpeg downloads) are removed at the next start once they're a day old.
-- Image actions that write a JPG or TIFF keep the photo's date taken, camera and lens, exposure, author, copyright and caption. They never copy GPS location, maker notes or serial numbers. The rotation is applied to the pixels so the photo stays upright. PNG, WebP, thumbnails and combined images carry none of it, and **Strip metadata** removes everything.
+- Image actions that write a JPG or TIFF keep the photo's date taken, camera and lens, exposure, author, copyright and caption. HEIC/AVIF metadata is read through FFprobe when available. They never copy GPS location, maker notes or serial numbers. The rotation is applied to the pixels so the photo stays upright. PNG, WebP, thumbnails and combined images carry none of it, and **Strip metadata** removes everything.
 - Online-only cloud files (OneDrive and similar) aren't downloaded just to show the menu; their type is judged from the name.
 
 ## FFmpeg
 
 Video, audio, WebP, HEIC and AVIF work needs FFmpeg, which isn't bundled (it's large and GPL-licensed). Those actions still appear without it, marked "needs FFmpeg". Picking one (or right-clicking the drop target → **FFmpeg not found — set up…**) offers:
 
-- **Download FFmpeg (~114 MB)**: fetches the pinned [FFmpeg 9.1 essentials build](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) from Gyan's GitHub releases over HTTPS, refuses it unless the SHA-256 and size match the values built into CtxDrop, checks that it runs, and keeps only `ffmpeg.exe` (plus its license) in `%LocalAppData%\CtxDrop\tools`. Nothing is downloaded unless you click it. To remove it, delete that folder.
+- **Download FFmpeg (~114 MB)**: fetches the pinned [FFmpeg 9.1 essentials build](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) from Gyan's GitHub releases over HTTPS, refuses it unless the SHA-256 and size match the values built into CtxDrop, checks that it runs, and keeps `ffmpeg.exe`, `ffprobe.exe` and the license in `%LocalAppData%\CtxDrop\tools`. Nothing is downloaded unless you click it. To remove it, delete that folder.
 - **Locate ffmpeg.exe…**: use a copy you already have.
 - **Copy winget command**: `winget install --id Gyan.FFmpeg -e`.
 
@@ -141,7 +144,7 @@ Outputs never overwrite existing files, and the same action ids, parameters and 
   "jpegQuality": 90,
   "maxFolderFiles": 2000,
   "theme": "system",                 // system light dark amoled neon industrial contrast
-  "dropTarget": { "x": 1700, "y": 900, "locked": false, "alwaysOnTop": true, "opacity": 100, "snapToEdges": true },
+  "dropTarget": { "x": 1700, "y": 900, "locked": false, "alwaysOnTop": true, "useSystemTray": false, "opacity": 100, "snapToEdges": true },
   "pinnedActions": [],               // action ids shown first, e.g. ["image.compress"]
   "hiddenActions": [],               // action ids left out of the menu
   "customActions": [

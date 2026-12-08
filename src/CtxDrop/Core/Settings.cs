@@ -27,6 +27,7 @@ public sealed class Settings
     public DropTargetSettings DropTarget { get; set; } = new();
     public List<CustomActionDef> CustomActions { get; set; } = [];
     public Dictionary<string, Dictionary<string, string>> LastParams { get; set; } = [];
+    public Dictionary<string, List<ParameterPreset>> ParameterPresets { get; set; } = [];
     /// <summary>Action ids shown first in the menu, in this order.</summary>
     public List<string> PinnedActions { get; set; } = [];
     /// <summary>Action ids left out of the menu (right-click → Show hidden actions brings them back).</summary>
@@ -47,6 +48,12 @@ public sealed class Settings
         DropTarget ??= new();
         CustomActions ??= [];
         LastParams ??= [];
+        ParameterPresets ??= [];
+        foreach (var presets in ParameterPresets.Values)
+        {
+            presets.RemoveAll(p => p is null || string.IsNullOrWhiteSpace(p.Name) || p.Values is null);
+            foreach (var preset in presets) preset.Name = preset.Name.Trim();
+        }
         PinnedActions = (PinnedActions ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
         HiddenActions = (HiddenActions ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
         Language = Loc.Normalize(Language) ?? "auto";
@@ -62,6 +69,8 @@ public sealed class DropTargetSettings
     public int? Y { get; set; }
     public bool Locked { get; set; }
     public bool AlwaysOnTop { get; set; } = true;
+    /// <summary>Use the notification area icon instead of the floating drop target.</summary>
+    public bool UseSystemTray { get; set; }
     /// <summary>Window opacity in percent (25–100).</summary>
     public int Opacity { get; set; } = 100;
     /// <summary>Snap to screen edges and corners when dragged near them.</summary>
@@ -82,6 +91,12 @@ public sealed class CustomActionDef
     public string OutputSuffix { get; set; } = "_custom";
 }
 
+public sealed class ParameterPreset
+{
+    public string Name { get; set; } = "";
+    public Dictionary<string, string> Values { get; set; } = [];
+}
+
 public static class AppPaths
 {
     public static string ExeDir => AppContext.BaseDirectory;
@@ -98,6 +113,7 @@ public static class AppPaths
     public static string ConfigFile => Path.Combine(ConfigDir, "config.json");
     public static string ToolsDir => Path.Combine(LocalDir, "tools");
     public static string LogFile => Path.Combine(LocalDir, "ctxdrop.log");
+    public static string QueueFile => Path.Combine(LocalDir, "queue.json");
     public static string TempDir => Path.Combine(Path.GetTempPath(), "CtxDrop");
 }
 

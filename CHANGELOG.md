@@ -5,6 +5,10 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **Large batches** show file-level progress and the name of the file currently being processed. Interrupted runs are saved locally; on the next launch CtxDrop offers to resume or discard them.
+- **Options dialogs** can save, load and delete named parameter presets, including common FFmpeg settings. Drag files onto an action row to run that action on the dropped files.
+- **System tray mode** can replace the floating drop target from its Window menu; the tray icon keeps Choose files, Show drop target and Exit available.
+- **HEIC/AVIF photo details** can be carried into JPEG/TIFF results when FFmpeg's `ffprobe` reads the source. The verified FFmpeg setup now installs `ffprobe.exe` alongside `ffmpeg.exe`; GPS, serial numbers and maker notes remain excluded.
 - Photos keep their details: image actions that write a JPG or TIFF (convert, resize, compress, rotate, flip, black and white, invert, trim, pad) keep the date taken, camera and lens, exposure, author, copyright and caption. Before, all of it was lost. GPS location, maker notes and serial numbers are never copied, and the rotation stays applied to the pixels. **Strip metadata** still removes everything.
 
 - Settings changes are no longer quietly forgotten while `config.json` has an error or can't be written. The drop target says "This change isn't saved" once (it still applies until CtxDrop closes) and offers to open the file; the menu shows the reason as its warning; `CtxDrop.exe language` fails with `settings_not_saved` (exit 1) instead of reporting success.

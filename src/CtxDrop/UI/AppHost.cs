@@ -10,6 +10,8 @@ internal sealed class AppHost : ApplicationContext
     readonly Control _ui = new();
     readonly List<Form> _forms = [];
     DropTargetForm? _target;
+    NotifyIcon? _trayIcon;
+    ContextMenuStrip? _trayMenu;
     volatile bool _exiting;
 
     public JobRunner Runner { get; }
@@ -26,18 +28,31 @@ internal sealed class AppHost : ApplicationContext
     {
         var plan = LaunchPlan.From(args);
         if (plan.Mode == LaunchMode.Menu) OpenMenu(plan.Paths, null);
-        else ShowDropTarget();
+        else
+        {
+            var pending = PendingRuns.Load();
+            if (pending.Count > 0)
+                foreach (var run in pending) OpenMenu(run.Paths, null, resumeRun: run);
+            else ShowDropTarget();
+        }
     }
 
-    public void OpenMenu(IReadOnlyList<string> paths, Rectangle? anchor)
+    public void OpenMenu(IReadOnlyList<string> paths, Rectangle? anchor, string? preferredActionId = null, PendingRun? resumeRun = null)
     {
-        var menu = new MenuForm(this, paths, anchor);
+        var menu = new MenuForm(this, paths, anchor, preferredActionId, resumeRun);
         Track(menu);
         menu.ShowNear();
     }
 
     public void ShowDropTarget()
     {
+        var (settings, _) = SettingsStore.Load();
+        if (settings.DropTarget.UseSystemTray)
+        {
+            ShowTray();
+            return;
+        }
+        RemoveTray();
         if (_target is { IsDisposed: false })
         {
             _target.Show();
@@ -49,14 +64,69 @@ internal sealed class AppHost : ApplicationContext
         _target.Show();
     }
 
+    public void UseSystemTray()
+    {
+        SettingsStore.Update(s => s.DropTarget.UseSystemTray = true);
+        ShowTray();
+        if (_target is { IsDisposed: false }) _target.Close();
+    }
+
+    void ShowTray()
+    {
+        if (_trayIcon != null) return;
+        _trayMenu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer() };
+        _trayMenu.Items.Add(Loc.T("tray.choose", "Choose files…"), null, (_, _) => ChooseFiles());
+        _trayMenu.Items.Add(Loc.T("tray.showTarget", "Show drop target"), null, (_, _) => ShowDropTargetFromTray());
+        _trayMenu.Items.Add(new ToolStripSeparator());
+        _trayMenu.Items.Add(Loc.T("target.settings", "Open settings file"), null, (_, _) =>
+        {
+            if (!File.Exists(AppPaths.ConfigFile)) SettingsStore.TrySave(new Settings());
+            ShellOps.OpenInNotepad(AppPaths.ConfigFile);
+        });
+        _trayMenu.Items.Add(Loc.T("target.exit", "Exit"), null, (_, _) => ExitApp());
+        _trayIcon = new NotifyIcon
+        {
+            Icon = Theme.AppIcon,
+            Text = "CtxDrop",
+            ContextMenuStrip = _trayMenu,
+            Visible = true,
+        };
+        _trayIcon.DoubleClick += (_, _) => ShowDropTargetFromTray();
+    }
+
+    void ShowDropTargetFromTray()
+    {
+        SettingsStore.Update(s => s.DropTarget.UseSystemTray = false);
+        RemoveTray();
+        ShowDropTarget();
+    }
+
+    void RemoveTray()
+    {
+        if (_trayIcon == null) return;
+        _trayIcon.Visible = false;
+        _trayIcon.Dispose();
+        _trayIcon = null;
+        _trayMenu?.Dispose();
+        _trayMenu = null;
+    }
+
+    void ChooseFiles()
+    {
+        using var dialog = new OpenFileDialog { Multiselect = true, Title = Loc.T("target.chooseTitle", "Choose files for CtxDrop") };
+        if (dialog.ShowDialog() == DialogResult.OK && dialog.FileNames.Length > 0) OpenMenu(dialog.FileNames, null);
+    }
+
     /// <summary>Exit from the drop target: close everything; running menus ask before stopping work.</summary>
     public void ExitApp()
     {
+        RemoveTray();
         foreach (var f in _forms.ToList())
         {
             if (f is MenuForm m) m.CloseForExit();
             else f.Close();
         }
+        if (_forms.Count == 0) ExitThread();
     }
 
     /// <summary>Called on the pipe thread when a second launch forwards its arguments.</summary>
@@ -88,7 +158,7 @@ internal sealed class AppHost : ApplicationContext
         f.FormClosed += (_, _) =>
         {
             _forms.Remove(f);
-            if (_forms.Count == 0)
+            if (_forms.Count == 0 && _trayIcon == null)
             {
                 _exiting = true;
                 ExitThread();

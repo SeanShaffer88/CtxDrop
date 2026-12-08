@@ -214,7 +214,7 @@ public static class ImageOps
                 IcoWriter.Write(bmp, path);
                 break;
             default:
-                var info = keepInfo && fmt is "jpeg" or "tiff" ? PhotoInfo.Read(c.Item.Path) : null;
+                var info = keepInfo && fmt is "jpeg" or "tiff" ? PhotoInfo.Read(c.Item.Path, c.Tools.Ffmpeg) : null;
                 Save(bmp, path, fmt, quality ?? c.Settings.JpegQuality, info);
                 break;
         }

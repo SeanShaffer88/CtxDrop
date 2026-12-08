@@ -69,6 +69,7 @@
   "action.video.mute": "Ton entfernen",
   "action.video.mute.detail": "Ohne Neukodierung",
   "action.video.speed": "Geschwindigkeit ändern…",
+  "action.video.speed.detail": "Neu als MP4 kodiert",
   "action.video.still": "Einzelbild als PNG speichern…",
   "action.video.trim": "Zuschneiden…",
   "action.video.trim.detail": "Clip nach Zeit ausschneiden",

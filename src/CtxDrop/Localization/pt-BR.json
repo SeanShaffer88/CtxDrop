@@ -69,6 +69,7 @@
   "action.video.mute": "Remover áudio",
   "action.video.mute.detail": "Sem recodificar",
   "action.video.speed": "Alterar velocidade…",
+  "action.video.speed.detail": "Recodifica para MP4",
   "action.video.still": "Salvar um quadro como PNG…",
   "action.video.trim": "Cortar…",
   "action.video.trim.detail": "Recortar um clipe por tempo",

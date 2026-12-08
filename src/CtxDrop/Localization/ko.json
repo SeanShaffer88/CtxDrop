@@ -69,6 +69,7 @@
   "action.video.mute": "오디오 제거",
   "action.video.mute.detail": "재인코딩 없음",
   "action.video.speed": "속도 변경…",
+  "action.video.speed.detail": "MP4로 다시 인코딩",
   "action.video.still": "프레임을 PNG로 저장…",
   "action.video.trim": "자르기…",
   "action.video.trim.detail": "시간으로 클립 잘라내기",

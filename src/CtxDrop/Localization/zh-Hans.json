@@ -69,6 +69,7 @@
   "action.video.mute": "移除音频",
   "action.video.mute.detail": "不重新编码",
   "action.video.speed": "更改速度…",
+  "action.video.speed.detail": "重新编码为 MP4",
   "action.video.still": "将一帧保存为 PNG…",
   "action.video.trim": "裁剪…",
   "action.video.trim.detail": "按时间截取片段",

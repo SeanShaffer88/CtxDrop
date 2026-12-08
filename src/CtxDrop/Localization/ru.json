@@ -69,6 +69,7 @@
   "action.video.mute": "Убрать звук",
   "action.video.mute.detail": "Без перекодирования",
   "action.video.speed": "Изменить скорость…",
+  "action.video.speed.detail": "Перекодирует в MP4",
   "action.video.still": "Сохранить кадр как PNG…",
   "action.video.trim": "Обрезать…",
   "action.video.trim.detail": "Вырезать клип по времени",

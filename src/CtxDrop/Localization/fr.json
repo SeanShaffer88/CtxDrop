@@ -69,6 +69,7 @@
   "action.video.mute": "Supprimer l’audio",
   "action.video.mute.detail": "Sans réencodage",
   "action.video.speed": "Changer la vitesse…",
+  "action.video.speed.detail": "Réencode en MP4",
   "action.video.still": "Enregistrer une image en PNG…",
   "action.video.trim": "Découper…",
   "action.video.trim.detail": "Extraire un clip par minutage",

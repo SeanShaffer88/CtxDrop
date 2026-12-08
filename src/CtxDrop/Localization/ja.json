@@ -69,6 +69,7 @@
   "action.video.mute": "音声を削除",
   "action.video.mute.detail": "再エンコードなし",
   "action.video.speed": "速度を変更…",
+  "action.video.speed.detail": "MP4 に再エンコード",
   "action.video.still": "フレームを PNG で保存…",
   "action.video.trim": "トリミング…",
   "action.video.trim.detail": "時間でクリップを切り出す",

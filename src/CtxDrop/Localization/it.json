@@ -69,6 +69,7 @@
   "action.video.mute": "Rimuovi audio",
   "action.video.mute.detail": "Senza ricodifica",
   "action.video.speed": "Cambia velocità…",
+  "action.video.speed.detail": "Ricodifica in MP4",
   "action.video.still": "Salva un fotogramma come PNG…",
   "action.video.trim": "Taglia…",
   "action.video.trim.detail": "Ritaglia una clip per tempo",

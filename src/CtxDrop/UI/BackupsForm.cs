@@ -78,7 +78,7 @@ internal sealed class BackupsForm : Form
         foreach (var b in _batches)
             _list.Items.Add(Loc.F("backups.line", "{0} · {1} · {2} in, {3} out · {4}",
                 b.CreatedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture),
-                b.ActionTitle, b.Inputs.Count, b.Outputs.Count, Size(BackupStore.SizeOf(b))));
+                b.ActionTitle, b.Inputs.Count, b.Outputs.Count, FormatSize(BackupStore.SizeOf(b))));
         if (_batches.Count > 0) _list.SelectedIndex = 0;
         _report.Text = _batches.Count == 0
             ? Loc.T("backups.empty", "No backups yet. A run that creates files records one.")
@@ -120,7 +120,7 @@ internal sealed class BackupsForm : Form
         Reload("");
     }
 
-    static string Size(long bytes) => bytes switch
+    static string FormatSize(long bytes) => bytes switch
     {
         < 1024 => $"{bytes} B",
         < 1024 * 1024 => $"{bytes / 1024.0:0.#} KB",

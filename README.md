@@ -5,7 +5,7 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or single portable `.exe` · 10 languages · works with AI tools (MCP + CLI) · current version **0.6.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.7.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -17,19 +17,19 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 > services are OS-agnostic, so Linux and macOS are a matter of implementing one
 > interface - see [ROADMAP.md](ROADMAP.md).
 
-## What's new in 0.6.0
+## What's new in 0.7.0
 
-- **Optional-tool actions**: thirteen new actions that use tools you may already
-  have - ImageMagick (SVG to PNG), 7-Zip (compress/extract), Pandoc (Markdown,
-  DOCX, HTML), Tesseract (OCR), ExifTool (strip metadata), Poppler (PDF to text),
-  Calibre (EPUB/MOBI) and Ghostscript (compress PDF). CtxDrop never downloads
-  these; `CtxDrop.exe deps` shows which are installed.
-- **External packs**: drop a .NET pack assembly in the `packs` folder and its
-  actions appear like built-ins. See [docs/PACKS.md](docs/PACKS.md).
-- **More FFmpeg actions**: Reverse video, Reduce noise, Extract audio (AAC),
-  Reverse audio, Change speed (audio). The OPUS actions gained a bitrate choice.
-- The 0.5.0 catalog, packs, `deps` command and low-memory mode are all still here -
-  see the [changelog](CHANGELOG.md).
+- **Photo details travel further**: date taken, camera and exposure are now kept
+  in PNG and WebP results too, and read from HEIC/AVIF photos. GPS is never kept.
+- **Portable is a PortableApps package**: `CtxDropPortable_<version>.paf.exe`
+  replaces the portable zip/7z. Settings live in the package's `Data` folder and
+  survive upgrades.
+- **Large text files**: line endings, UTF-8 conversion, line operations and
+  counts now stream files up to 1 TB instead of stopping at 64 MB.
+- **Big photos in batches**: Images to PDF and Combine images hold one photo at
+  a time, shrunk to the size the output needs. Output is unchanged.
+- The 0.6.0 optional-tool actions, external packs and FFmpeg actions are all
+  still here - see the [changelog](CHANGELOG.md).
 
 ## Install
 
@@ -37,10 +37,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 **Portable**:
 
-1. Download `CtxDrop-<version>-win-x64.zip` or `.7z`. Both hold the same single `CtxDrop.exe`. Release notes list SHA-256 checksums.
-2. Put `CtxDrop.exe` anywhere, for example `%LocalAppData%\Programs\CtxDrop\`.
-3. Run it once and right-click the drop target → **Add to Send To menu** and/or **Create desktop shortcut**.
-4. Video/audio/WebP/HEIC need FFmpeg: CtxDrop offers a one-click download the first time you pick one of those actions (see [FFmpeg](#ffmpeg)).
+1. Download `CtxDropPortable_<version>.paf.exe` from [Releases](https://github.com/SeanShaffer88/CtxDrop/releases/latest) and run it. Release notes list SHA-256 checksums.
+2. Pick a folder; CtxDrop unpacks there as a PortableApps package. Run `CtxDropPortable.exe` in that folder.
+3. Settings, the log and downloaded tools stay in the package's `Data` folder, so the whole package can move with you, and upgrading keeps them.
+4. Run it once and right-click the drop target → **Add to Send To menu** and/or **Create desktop shortcut**.
+5. Video/audio/WebP/HEIC need FFmpeg: CtxDrop offers a one-click download the first time you pick one of those actions (see [FFmpeg](#ffmpeg)).
 
 Windows SmartScreen may warn about an unsigned download on first run: **More info → Run anyway**.
 

@@ -42,6 +42,9 @@ public sealed class DropAction
     /// <summary>Catalog descriptor for descriptor-driven (external-CLI) actions; null for hand-written ones (the catalog generates it).</summary>
     public ActionDescriptor? Descriptor { get; init; }
 
+    /// <summary>External tool this action needs beyond FFmpeg/LibreOffice (mirrors the descriptor's requirement).</summary>
+    public Capability RequiredCapability { get; init; } = Capability.None;
+
     public Func<int, string>? TitleForCount { get; init; }
     public string TitleFor(int n) => TitleForCount?.Invoke(n) ?? Title;
 }
@@ -117,6 +120,8 @@ public static class ActionRegistry
         a.Add(Video("video.mp3", "Extract audio (MP3)", null, (c, ct) => Handlers.ExtractAudio(c, ct, ".mp3")));
         a.Add(Video("video.wav", "Extract audio (WAV)", null, (c, ct) => Handlers.ExtractAudio(c, ct, ".wav")));
         a.Add(ExternalActions.Create(ExternalActions.ExtraRows[1], FileKind.Video));
+        foreach (var row in ExternalActions.MoreRows.Where(r => r.Category == Sections.Video))
+            a.Add(ExternalActions.Create(row, FileKind.Video));
         a.Add(Video("video.mute", "Remove audio", "No re-encode", Handlers.Mute));
         a.Add(Video("video.trim", "Trim…", "Cut a clip by time", Handlers.TrimVideo,
             [
@@ -194,6 +199,8 @@ public static class ActionRegistry
                 accepts: i => IsAudio(i) && !string.Equals(i.Ext, e, StringComparison.OrdinalIgnoreCase)));
         }
         a.Add(ExternalActions.Create(ExternalActions.ExtraRows[0], FileKind.Audio));
+        foreach (var row in ExternalActions.MoreRows.Where(r => r.Category == Sections.Audio))
+            a.Add(ExternalActions.Create(row, FileKind.Audio));
         a.Add(Audio("audio.normalize", "Normalize loudness", "EBU R128 · −16 LUFS", Handlers.Normalize));
         a.Add(Audio("audio.mono", "Convert to mono", null, MediaHandlers.Mono));
         a.Add(Audio("audio.waveform", "Waveform image", "PNG", MediaHandlers.Waveform));
@@ -358,9 +365,30 @@ public static class ActionRegistry
             Instant = items => PlatformServices.Current.RevealInFileManager(items[0].Path),
         });
 
+        // ── Optional tools ───────────────────────────────────────────────────────
+        // Descriptor rows for tools CtxDrop locates but never downloads. They are always
+        // registered (the localization key set must not depend on the machine); running one
+        // without its tool fails with the install hint from `CtxDrop.exe deps`.
+        foreach (var row in ExternalActions.OptionalRows)
+            // SVG is detected as text, so the ImageMagick row filters by extension only;
+            // the 7Z-compress row takes any kind. Both pass a null kind.
+            a.Add(ExternalActions.Create(row,
+                row.InputExtensions.Contains("*") || row.Id == "image.svg.png" ? null : Sections.KindOf(row.Category)));
+
+        // ── External packs ───────────────────────────────────────────────────────
+        // Assemblies from the pack folder (see PackLoader). Invalid packs contribute
+        // nothing and surface in `CtxDrop.exe deps` diagnostics instead of failing here.
+        var reserved = a.Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var pack in PackLoader.Load(s, reserved).Packs)
+            foreach (var row in pack.Rows)
+                a.Add(ExternalActions.Create(row, Sections.KindOf(row.Category)));
+
         a.AddRange(CustomActions.Create(s));
         // Pack filter: every pack is enabled by default; a user can disable one in config.json.
-        return a.Where(x => PackCatalog.IsEnabledForSection(x.Section, s)).ToList();
+        // Descriptor-driven rows filter by their own pack; hand-written ones by section.
+        return a.Where(x => x.Descriptor is { } d
+            ? PackCatalog.IsEnabled(d.PackId, s)
+            : PackCatalog.IsEnabledForSection(x.Section, s)).ToList();
     }
 
     static DropAction Video(string id, string title, string? detail, Func<JobContext, CancellationToken, Task> run,

@@ -71,7 +71,20 @@ public static class Cli
                                 ["winget"] = dep.WingetId,
                             });
                         }
-                        Write(stdout, new JsonObject { ["packs"] = packs, ["tools"] = tools });
+                        var external = new JsonArray();
+                        var load = PackLoader.Load(settings);
+                        foreach (var p in load.Packs)
+                            external.Add(new JsonObject
+                            {
+                                ["id"] = p.Info.Id, ["name"] = p.Info.DisplayName,
+                                ["enabled"] = PackCatalog.IsEnabled(p.Info.Id, settings),
+                                ["actions"] = p.Rows.Count, ["file"] = Path.GetFileName(p.AssemblyPath),
+                            });
+                        Write(stdout, new JsonObject
+                        {
+                            ["packs"] = packs, ["tools"] = tools, ["externalPacks"] = external,
+                            ["packDiagnostics"] = new JsonArray(load.Diagnostics.Select(d => (JsonNode?)JsonValue.Create(d)).ToArray()),
+                        });
                     }
                     else
                     {
@@ -85,6 +98,15 @@ public static class Cli
                             var cap = Enum.GetValues<Capability>().First(c => ToolCatalog.For(c)?.Id == dep.Id);
                             var path = caps.PathFor(cap);
                             stdout.WriteLine($"  {dep.Id,-14} {(path is not null ? "OK      " : "MISSING ")}{(path is not null ? path : dep.WingetId is not null ? "install: winget install " + dep.WingetId : "not installed")}");
+                        }
+                        var load = PackLoader.Load(settings);
+                        if (load.Packs.Count > 0 || load.Diagnostics.Count > 0)
+                        {
+                            stdout.WriteLine("External packs:");
+                            foreach (var p in load.Packs)
+                                stdout.WriteLine($"  {p.Info.Id,-10} {(PackCatalog.IsEnabled(p.Info.Id, settings) ? "enabled " : "disabled")} {p.Rows.Count} actions  {p.Info.DisplayName} ({Path.GetFileName(p.AssemblyPath)})");
+                            foreach (var d in load.Diagnostics)
+                                stdout.WriteLine($"  ! {d}");
                         }
                     }
                     return Automation.ExitOk;

@@ -146,6 +146,14 @@ public static class ActionRegistry
             [new("rotate", "Direction", ParamKind.Choice, "cw", Choices: ["cw", "ccw", "180"],
                 ChoiceLabels: ["90° clockwise", "90° counter-clockwise", "180°"])]));
         a.Add(Video("video.normalize", "Normalize loudness", "EBU R128 · −16 LUFS · to MP4", MediaHandlers.NormalizeVideo));
+        a.Add(new DropAction
+        {
+            Id = "video.join", Title = "Join video files", Detail = "One MP4, in drop order · mixed sizes are fitted to the first file", Section = Sections.Video,
+            Mode = ActionMode.Batch, NeedsFfmpeg = Always, Run = Handlers.JoinVideos,
+            Accepts = IsVideo,
+            Selection = items => items.Count >= 2 ? null : $"needs at least 2 video files ({items.Count} given)",
+            SelectionNote = "2 or more files",
+        });
         a.Add(Video("video.speed", "Change speed…", "Re-encodes to MP4", MediaHandlers.SpeedVideo,
             [new("tempo", "Speed", ParamKind.Choice, "1.5",
                 Choices: ["0.5", "0.75", "1.25", "1.5", "2.0"],

@@ -66,6 +66,8 @@
   "action.video.gif.detail": "15 fps · 너비 480 px",
   "action.video.gif.small": "작은 GIF 만들기",
   "action.video.gif.small.detail": "10 fps · 너비 320 px",
+  "action.video.join": "비디오 파일 합치기",
+  "action.video.join.detail": "MP4 하나로, 놓은 순서대로 · 크기가 다르면 첫 파일에 맞춥니다",
   "action.video.mkv": "MKV로 리먹스",
   "action.video.mkv.detail": "재인코딩 없음 · 빠름",
   "action.video.mp3": "오디오 추출(MP3)",

@@ -66,6 +66,8 @@
   "action.video.gif.detail": "15 fps · 480 px de large",
   "action.video.gif.small": "Créer un petit GIF",
   "action.video.gif.small.detail": "10 fps · 320 px de large",
+  "action.video.join": "Fusionner les fichiers vidéo",
+  "action.video.join.detail": "Un MP4, dans l'ordre · les tailles mixtes s'adaptent au premier fichier",
   "action.video.mkv": "Remuxer en MKV",
   "action.video.mkv.detail": "Sans réencodage · rapide",
   "action.video.mp3": "Extraire l’audio (MP3)",

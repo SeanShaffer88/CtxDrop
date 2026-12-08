@@ -66,6 +66,8 @@
   "action.video.gif.detail": "15 fps · 幅 480 px",
   "action.video.gif.small": "小さい GIF を作成",
   "action.video.gif.small.detail": "10 fps · 幅 320 px",
+  "action.video.join": "動画ファイルを結合",
+  "action.video.join.detail": "MP4 1つ、ドロップ順 · サイズが異なる場合は最初のファイルに合わせます",
   "action.video.mkv": "MKV に再多重化",
   "action.video.mkv.detail": "再エンコードなし · 高速",
   "action.video.mp3": "音声を抽出 (MP3)",

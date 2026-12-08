@@ -1,10 +1,38 @@
 # CtxDrop
 
+[![CI](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml/badge.svg)](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/SeanShaffer88/CtxDrop/graph/badge.svg)](https://codecov.io/gh/SeanShaffer88/CtxDrop)
+
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or single portable `.exe` · 10 languages · works with AI tools (MCP + CLI) · current version **0.4.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or single portable `.exe` · 10 languages · works with AI tools (MCP + CLI) · current version **0.5.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
+
+**Having trouble?** See [Troubleshooting](docs/TROUBLESHOOTING.md) and
+[Known Issues](docs/KNOWN_ISSUES.md) before opening an issue. Want to help?
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+> **Platform support:** Windows 10/11 x64 today. The action catalog and platform
+> services are OS-agnostic, so Linux and macOS are a matter of implementing one
+> interface - see [ROADMAP.md](ROADMAP.md).
+
+## What's new in 0.5.0
+
+- **Action catalog**: every action is now also a declarative descriptor (id, pack,
+  file types, tool it needs, argv template for external tools), generated from the
+  registry itself - so the menu, CLI, MCP and [coverage doc](docs/COVERAGE.md)
+  can never drift apart. Adding an external-tool action is one table row
+  ([guide](docs/ADDING-AN-ACTION.md)).
+- **Packs**: actions are grouped into packs (media, image, docs, text, archives,
+  core). All ship and are on by default; disable one with `disabledPacks` in
+  `config.json`.
+- **New actions**: Convert audio to OPUS, and Extract audio (OPUS) from video.
+- **`CtxDrop.exe deps`**: shows each pack and every external tool - installed or
+  missing, and how to get it.
+- **Low-memory mode**: `lowMemoryMode: true` in `config.json` runs one job at a
+  time with lower input limits, for small machines and huge drops.
+- CI with coverage badges, a testing guide, and troubleshooting/known-issues docs.
 
 ## Install
 
@@ -137,6 +165,9 @@ Outputs never overwrite existing files, and the same action ids, parameters and 
   "closeWhenDone": false,
   "ffmpegPath": null,
   "officePath": null,                // soffice.com, or LibreOffice's program folder
+  "disabledPacks": [],               // packs to hide: media, image, docs, text, archives, core (all on by default)
+  "lowMemoryMode": false,            // true: one job at a time, lower input limits
+  "dependencyPaths": {},             // optional tools by id, e.g. { "pandoc": "C:\\tools\\pandoc.exe" }
   "maxParallelJobs": 2,
   "jpegQuality": 90,
   "maxFolderFiles": 2000,

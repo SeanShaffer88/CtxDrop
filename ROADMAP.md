@@ -6,6 +6,16 @@ What's next for CtxDrop, roughly in priority order. Finished work moves to the [
 
 - **Photo details in more formats**: date taken and camera are kept in JPG and TIFF results only. Carry them into PNG (`eXIf`) and WebP too, and read them from HEIC/AVIF photos, which are decoded by FFmpeg.
 
+## Platform and packs
+
+- **Action packs as separate assemblies**: the catalog, pack roster and capability
+  registry now describe every action declaratively (ids unchanged). Splitting packs
+  into loadable DLLs - and loading third-party packs from the plugin folder - comes
+  once the contract ships as its own assembly.
+- **Linux / macOS**: Core and the catalog are OS-agnostic; a port is a new
+  `IPlatformServices` implementation (trash, reveal, shell integration) plus a UI.
+  No date is promised.
+
 ## Later
 
 - **Large text files**: stream line-based text actions (line endings, encoding, sort, count) so they aren't limited to 64 MB.

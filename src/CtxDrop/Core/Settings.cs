@@ -55,6 +55,8 @@ public sealed class Settings
     public List<string> HiddenActions { get; set; } = [];
     /// <summary>The most recent action run, on any surface; always the head of <see cref="RecentActions"/>.</summary>
     public string? LastAction { get; set; }
+    /// <summary>Global hotkey that shows or hides the drop box: a <see cref="HotkeyChord"/> id, or "off".</summary>
+    public string Hotkey { get; set; } = HotkeyChord.DefaultId;
 
     /// <summary>Set when config.json couldn't be parsed: we then never write over the user's file.</summary>
     [JsonIgnore] public bool LoadFailed { get; set; }
@@ -82,6 +84,7 @@ public sealed class Settings
         PinnedActions = (PinnedActions ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
         RecentActions = (RecentActions ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().Take(ActionLists.MaxRecent).ToList();
         HiddenActions = (HiddenActions ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
+        Hotkey = HotkeyChord.Normalize(Hotkey);
         Language = Loc.Normalize(Language) ?? "auto";
         Theme = string.IsNullOrWhiteSpace(Theme) ? "system" : Theme.Trim().ToLowerInvariant();
         DropTarget.Opacity = Math.Clamp(DropTarget.Opacity, 25, 100);

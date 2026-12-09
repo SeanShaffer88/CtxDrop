@@ -43,8 +43,11 @@ public class KeyboardAccessTests
     [
         [ // the drop target's menu, top level
             ["target.lock", "target.unlock"], ["target.onTop"], ["target.choose"], ["target.paste"], ["target.sendTo"],
-            ["target.desktop"], ["target.settings"], ["target.language"], ["target.theme"], ["target.style"], ["target.window"],
+            ["target.desktop"], ["target.settings"], ["target.language"], ["target.theme"], ["target.style"], ["target.hotkey"], ["target.window"],
             ["target.ai"], ["target.ffmpegMissing", "target.ffmpegFound"], ["target.exit"],
+        ],
+        [ // the Hotkey submenu (the chord names themselves are plain key names, not locale keys)
+            ["target.hotkeyOff"],
         ],
         [ // the Window submenu
             ["target.snap"], ["target.opacity"], ["target.useTray"],
@@ -132,6 +135,24 @@ public class KeyboardAccessTests
         Assert.Contains("_locked", form);
         Assert.Contains("s.DropTarget.Width", form);
         Assert.Contains("s.DropTarget.Height", form);
+    }
+
+    [Fact]
+    public void Global_hotkey_is_wired()
+    {
+        var form = UiSource("DropTargetForm.cs");
+        // The menu offers the fixed chords and Off, and hands picks to the host.
+        Assert.Contains("Loc.T(\"target.hotkey\"", form);
+        Assert.Contains("HotkeyChord.Choices", form);
+        Assert.Contains("_host.SetHotkey", form);
+        Assert.Contains("Loc.T(\"target.hotkeyInUse\"", form);
+        // The host owns the registration and the show/hide toggle.
+        var host = UiSource("AppHost.cs");
+        Assert.Contains("GlobalHotkey", host);
+        Assert.Contains("ToggleDropTarget", host);
+        // The saved value is normalized through the chord rules on load.
+        var settings = File.ReadAllText(Path.Combine(SourceDir, "Core", "Settings.cs"));
+        Assert.Contains("HotkeyChord.Normalize", settings);
     }
 
     [Fact]

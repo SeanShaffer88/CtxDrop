@@ -3,6 +3,12 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
+## [Unreleased]
+
+- **A global hotkey shows or hides the drop box**: press Ctrl+Alt+D in any app. The box hides. Press the key again. The box comes to the front.
+- **You can change the hotkey**: open the menu on the drop box. Open the Hotkey menu. Pick a chord from the list, or pick Off. The change works at once. No restart is needed.
+- **A taken hotkey does no harm**: another app may own the chord. The app still starts. The hotkey stays off for that run. The Hotkey menu shows a note.
+
 ## [0.16.0] - 2026-12-08
 
 - **Favorites sit at the top of the menu**: right-click an action. Click Add to favorites. The action gets a row in the new Favorites group at the top. The group keeps your pin order. Right-click again to remove it. The old Pin name is gone. The saved pins stay.

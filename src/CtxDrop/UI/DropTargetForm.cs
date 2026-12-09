@@ -16,7 +16,7 @@ internal sealed class DropTargetForm : Form
     readonly ToolStripMenuItem _lockItem;
     readonly ToolStripMenuItem _ffmpegItem;
     readonly ToolStripMenuItem _chooseItem, _sendToItem, _desktopItem, _settingsItem, _languageItem, _aiItem, _exitItem;
-    readonly ToolStripMenuItem _pasteItem, _themeItem, _styleItem, _windowItem, _topItem, _snapItem, _opacityItem, _trayItem;
+    readonly ToolStripMenuItem _pasteItem, _themeItem, _styleItem, _hotkeyItem, _windowItem, _topItem, _snapItem, _opacityItem, _trayItem;
     bool _snap = true;
     readonly ToolTip _tip = new() { InitialDelay = 600 };
     readonly bool _elevated = IsElevated();
@@ -60,6 +60,8 @@ internal sealed class DropTargetForm : Form
         _themeItem.DropDown.Renderer = new ThemedMenuRenderer();
         _styleItem = new ToolStripMenuItem("");
         _styleItem.DropDown.Renderer = new ThemedMenuRenderer();
+        _hotkeyItem = new ToolStripMenuItem("");
+        _hotkeyItem.DropDown.Renderer = new ThemedMenuRenderer();
         _topItem = new ToolStripMenuItem("", null, (_, _) => SetTopMost(!TopMost));
         _snapItem = new ToolStripMenuItem("", null, (_, _) => SetSnap(!_snap));
         _opacityItem = new ToolStripMenuItem("");
@@ -83,6 +85,7 @@ internal sealed class DropTargetForm : Form
             _languageItem,
             _themeItem,
             _styleItem,
+            _hotkeyItem,
             _windowItem,
             _aiItem,
             _ffmpegItem,
@@ -275,6 +278,7 @@ internal sealed class DropTargetForm : Form
         foreach (ToolStripMenuItem o in _opacityItem.DropDownItems) o.Checked = (int)o.Tag! == current;
         RefreshThemes();
         RefreshStyles();
+        RefreshHotkey();
         var (settings, _) = SettingsStore.Load();
         RefreshLanguages(settings.Language);
         var ff = FfmpegLocator.Find(settings);
@@ -516,6 +520,35 @@ internal sealed class DropTargetForm : Form
         ApplyShape();
         UpdateOpacity();
         Invalidate();
+    }
+
+    /// <summary>
+    /// The hotkey submenu: the four fixed chords (key names read the same in every
+    /// language, like the opacity percentages), then Off. When another app owns the
+    /// current chord, a plain disabled note at the end says so.
+    /// </summary>
+    void RefreshHotkey()
+    {
+        _hotkeyItem.Text = Loc.T("target.hotkey", "&Hotkey");
+        _hotkeyItem.DropDownItems.Clear();
+        foreach (var choice in HotkeyChord.Choices)
+        {
+            var id = choice.Id;
+            _hotkeyItem.DropDownItems.Add(new ToolStripMenuItem(choice.Label, null, (_, _) => _host.SetHotkey(id))
+            {
+                Checked = _host.HotkeyChordId == id,
+            });
+        }
+        _hotkeyItem.DropDownItems.Add(new ToolStripSeparator());
+        _hotkeyItem.DropDownItems.Add(new ToolStripMenuItem(Loc.T("target.hotkeyOff", "O&ff"), null, (_, _) => _host.SetHotkey(HotkeyChord.Off))
+        {
+            Checked = _host.HotkeyChordId == HotkeyChord.Off,
+        });
+        if (_host.HotkeyInUse)
+        {
+            _hotkeyItem.DropDownItems.Add(new ToolStripSeparator());
+            _hotkeyItem.DropDownItems.Add(new ToolStripMenuItem(Loc.T("target.hotkeyInUse", "That shortcut is used by another app")) { Enabled = false });
+        }
     }
 
     /// <summary>

@@ -164,7 +164,77 @@ public static class Automation
         result["ffmpeg_found"] = FfmpegLocator.Find(s) != null;
         result["libreoffice_found"] = OfficeLocator.Find(s) != null;
         result["actions"] = arr;
+        result["chains"] = ChainsJson(s, actions.Where(a => a.Chain is null).ToList(), items);
         return result;
+    }
+
+    // ── chains ───────────────────────────────────────────────────────────────────
+
+    static JsonObject ChainJson(ChainDef def, IReadOnlyList<DropAction> bases)
+    {
+        var steps = new JsonArray();
+        foreach (var step in def.Steps)
+        {
+            var a = bases.FirstOrDefault(x => x.Id.Equals(step.ActionId, StringComparison.OrdinalIgnoreCase));
+            steps.Add(new JsonObject
+            {
+                ["action"] = step.ActionId, ["title"] = a?.Title, ["preset"] = step.Preset,
+            });
+        }
+        return new JsonObject
+        {
+            ["name"] = def.Name, ["id"] = ActionChains.IdFor(def.Name), ["steps"] = steps,
+        };
+    }
+
+    /// <summary>The live chains (see <see cref="ActionChains.Live"/>) as a JSON array.
+    /// With files, only the chains whose first step takes at least one of them, each
+    /// with the files it applies to.</summary>
+    static JsonArray ChainsJson(Settings s, IReadOnlyList<DropAction> bases, List<InputItem>? items)
+    {
+        var arr = new JsonArray();
+        foreach (var def in ActionChains.Live(s, bases))
+        {
+            var o = ChainJson(def, bases);
+            if (items != null)
+            {
+                var first = bases.First(a => a.Id.Equals(def.Steps[0].ActionId, StringComparison.OrdinalIgnoreCase));
+                var accepted = items.Where(first.Accepts).ToList();
+                if (accepted.Count == 0) continue;
+                o["applies_to"] = Strings(accepted.Select(i => i.Path));
+            }
+            arr.Add(o);
+        }
+        return arr;
+    }
+
+    /// <summary>All saved chains that can run, with their steps.</summary>
+    public static JsonObject ListChains(Settings s) => new()
+    {
+        ["ok"] = true, ["chains"] = ChainsJson(s, RunnableActions(s).Where(a => a.Chain is null).ToList(), null),
+    };
+
+    /// <summary>
+    /// Runs one saved chain by name: the steps run in order as one job with one undo
+    /// backup, each step's outputs feeding the next. The result has the same shape as
+    /// a single action run.
+    /// </summary>
+    public static async Task<JsonObject> RunChainAsync(string name, IReadOnlyList<string> paths,
+        string? outputDir, Settings s, IProgress<string>? log, CancellationToken ct)
+    {
+        var all = ActionRegistry.Create(s);
+        var chain = all.FirstOrDefault(a => a.Chain != null
+            && string.Equals(a.Chain.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (chain is null)
+        {
+            var names = all.Where(a => a.Chain != null).Select(a => a.Chain!.Name).ToList();
+            throw new AutomationException("unknown_chain",
+                names.Count == 0
+                    ? $"No chain '{name}'. No chains are saved yet; chains are made in the menu (Chains…)."
+                    : $"No chain '{name}'. Saved chains: {string.Join(", ", names)}.", ExitUsage);
+        }
+        return await RunAsync(new RunRequest(chain.Id, paths, new Dictionary<string, string>(), outputDir),
+            s, log, ct).ConfigureAwait(false);
     }
 
     static JsonObject ActionJson(DropAction a)
@@ -201,6 +271,7 @@ public static class Automation
             ["needs_libreoffice"] = a.NeedsOffice,
             ["params"] = ps,
         };
+        if (a.Chain != null) json["chain"] = true;
         if (a.SelectionNote != null) json["selection"] = a.SelectionNote;
         return json;
     }

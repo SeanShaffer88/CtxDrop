@@ -58,6 +58,8 @@ public sealed class Settings
     public Dictionary<string, List<ParameterPreset>> ParameterPresets { get; set; } = [];
     /// <summary>Favorite action ids, shown first in the menu in pin order (right-click a row to pin or unpin).</summary>
     public List<string> PinnedActions { get; set; } = [];
+    /// <summary>Programs pinned to the done notice's Open menu (see <see cref="ProgramPins"/>): a finished run's outputs open in one click.</summary>
+    public List<PinnedProgram> PinnedPrograms { get; set; } = [];
     /// <summary>Action ids the user ran, newest first, capped at <see cref="ActionLists.MaxRecent"/>; shown under Favorites in the menu.</summary>
     public List<string> RecentActions { get; set; } = [];
     /// <summary>Action ids left out of the menu (right-click → Show hidden actions brings them back).</summary>
@@ -119,6 +121,7 @@ public sealed class Settings
             foreach (var preset in presets) preset.Name = preset.Name.Trim();
         }
         PinnedActions = (PinnedActions ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
+        PinnedPrograms = ProgramPins.Clean(PinnedPrograms ?? []);
         RecentActions = (RecentActions ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().Take(ActionLists.MaxRecent).ToList();
         HiddenActions = (HiddenActions ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
         Hotkey = HotkeyChord.Normalize(Hotkey);

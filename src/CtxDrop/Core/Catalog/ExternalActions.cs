@@ -170,7 +170,7 @@ public static class ExternalActions
             ["*"], Capability.SevenZip, ActionKind.ExternalCli,
             Argv: ["a", "-t7z", "{out}", "{in}"], OutputExtension: "7z", Subcategory: "Create"),
         new("archive.extract7z", "Extract with 7-Zip", Sections.Archive, "optional",
-            [".7z", ".rar", ".zst", ".zip", ".tar", ".gz", ".tgz", ".bz2", ".xz"],
+            [".7z", ".rar", ".zst", ".zip", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".iso"],
             Capability.SevenZip, ActionKind.ExternalCli,
             Argv: ["x", "-y", "{in}", "-o{out}"], OutputIsFolder: true, Subcategory: "Extract"),
         new("text.md.docx", "Markdown to DOCX (Pandoc)", Sections.Text, "optional",

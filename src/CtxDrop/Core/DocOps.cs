@@ -159,6 +159,83 @@ public static partial class Subtitles
         }
         if (cur.Count > 0) yield return cur;
     }
+
+    /// <summary>The result of a timing shift: the rewritten file, and how many cues
+    /// survived or fell before zero and were dropped.</summary>
+    public sealed record ShiftResult(string Text, int Kept, int Dropped);
+
+    /// <summary>Moves every SRT cue by <paramref name="seconds"/> (negative = earlier).</summary>
+    public static ShiftResult ShiftSrt(string srt, double seconds) => Shift(srt, seconds, vtt: false);
+
+    /// <summary>Moves every WebVTT cue by <paramref name="seconds"/> (negative = earlier).
+    /// Header, NOTE, STYLE and REGION blocks pass through untouched, as do cue settings.</summary>
+    public static ShiftResult ShiftVtt(string vtt, double seconds) => Shift(vtt, seconds, vtt: true);
+
+    static ShiftResult Shift(string text, double seconds, bool vtt)
+    {
+        long off = (long)Math.Round(seconds * 1000);
+        var sep = vtt ? "." : ",";
+        var sb = new StringBuilder();
+        int kept = 0, dropped = 0;
+        foreach (var block in Blocks(text))
+        {
+            var lines = block.ToList();
+            int t = lines.FindIndex(l => l.Contains("-->", StringComparison.Ordinal));
+            if (t < 0 || !TryStampPair(lines[t], out var start, out var end, out var suffix))
+            {
+                // VTT blocks without a cue (header, NOTE, STYLE, REGION) pass through.
+                // SRT has no such blocks; an unreadable one is left out, as in VttToSrt.
+                if (vtt)
+                {
+                    foreach (var l in lines) sb.Append(l).Append('\n');
+                    sb.Append('\n');
+                }
+                continue;
+            }
+            var newEnd = end + off;
+            if (newEnd <= 0) { dropped++; continue; }
+            var newStart = Math.Max(0, start + off);
+            kept++;
+            if (!vtt) sb.Append(kept).Append('\n');
+            else for (int i = 0; i < t; i++) sb.Append(lines[i]).Append('\n');
+            sb.Append(FormatStamp(newStart, sep)).Append(" --> ").Append(FormatStamp(newEnd, sep)).Append(suffix).Append('\n');
+            foreach (var l in lines.Skip(t + 1)) sb.Append(l).Append('\n');
+            sb.Append('\n');
+        }
+        return new ShiftResult(sb.ToString(), kept, dropped);
+    }
+
+    /// <summary>Reads the two stamps of a timing line as milliseconds; the text after
+    /// the second stamp (WebVTT cue settings) comes back as the suffix.</summary>
+    static bool TryStampPair(string line, out long start, out long end, out string suffix)
+    {
+        start = end = 0;
+        suffix = "";
+        var stamps = Stamp().Matches(line);
+        if (stamps.Count < 2) return false;
+        if (!StampMs(stamps[0], out start) || !StampMs(stamps[1], out end)) return false;
+        suffix = line[(stamps[1].Index + stamps[1].Length)..];
+        return true;
+    }
+
+    static bool StampMs(Match m, out long ms)
+    {
+        ms = 0;
+        var h = m.Groups[1].Success ? m.Groups[1].Value.TrimEnd(':') : "0";
+        if (!long.TryParse(h, NumberStyles.Integer, CultureInfo.InvariantCulture, out var hh)
+            || !long.TryParse(m.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var mm)
+            || !long.TryParse(m.Groups[3].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var ss))
+            return false;
+        ms = ((hh * 60 + mm) * 60 + ss) * 1000
+            + long.Parse(m.Groups[4].Value.PadRight(3, '0'), CultureInfo.InvariantCulture);
+        return true;
+    }
+
+    static string FormatStamp(long ms, string sep)
+    {
+        var t = TimeSpan.FromMilliseconds(ms);
+        return $"{(int)t.TotalHours:D2}:{t.Minutes:D2}:{t.Seconds:D2}{sep}{t.Milliseconds:D3}";
+    }
 }
 
 /// <summary>JSON formatting and CSV ⇄ JSON.</summary>

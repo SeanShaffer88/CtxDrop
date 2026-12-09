@@ -31,14 +31,16 @@ public class DocumentTests
         Assert.Equal((FileKind.Document, "pdf"), (pdf.Kind, pdf.Format));
 
         string[] For(InputItem i) => [.. Actions.Where(a => a.Section == Sections.Document && a.Accepts(i)).Select(a => a.Id)];
-        Assert.Equal(["doc.pdf", "doc.odt", "doc.rtf", "doc.txt", "doc.html", "doc.compare", "doc.docx.md", "doc.epub", "doc.mobi"], For(docx));
-        Assert.Equal(["doc.pdf", "doc.ods", "doc.csv", "doc.compare"], For(xlsx));
-        Assert.Equal(["doc.pdf", "doc.compare", "doc.odp"], For(pptx));
-        Assert.Equal(["doc.compare", "doc.pdf.merge", "doc.pdf.pages", "doc.pdftotext", "doc.pdf.images", "doc.pdf.split", "doc.pdf.compress"], For(pdf));
+        Assert.Equal(["doc.pdf", "doc.odt", "doc.rtf", "doc.txt", "doc.html", "doc.compare", "doc.print", "doc.docx.md", "doc.epub", "doc.mobi"], For(docx));
+        Assert.Equal(["doc.pdf", "doc.ods", "doc.csv", "doc.compare", "doc.print"], For(xlsx));
+        Assert.Equal(["doc.pdf", "doc.compare", "doc.odp", "doc.print"], For(pptx));
+        Assert.Equal(["doc.compare", "doc.pdf.merge", "doc.pdf.pages", "doc.print", "doc.pdf.ocr", "doc.pdftotext", "doc.pdf.images", "doc.pdf.split", "doc.pdf.compress"], For(pdf));
         // The built-in document rows go through Office — except Merge PDFs (Poppler's
-        // pdfunite) and Extract pages (Ghostscript); descriptor rows (Pandoc, Poppler,
+        // pdfunite), Extract pages (Ghostscript), Print (the shell print verb), OCR PDF
+        // (Poppler renders the pages, Tesseract reads them), and the ebook rows
+        // (Calibre; the cover needs no tool); descriptor rows (Pandoc, Poppler,
         // Ghostscript, Calibre) are external tools and do not use Office either.
-        Assert.All(Actions.Where(a => a.Section == Sections.Document && a.Descriptor is null && a.Id != "doc.pdf.merge" && a.Id != "doc.pdf.pages"), a => Assert.True(a.NeedsOffice));
+        Assert.All(Actions.Where(a => a.Section == Sections.Document && a.Descriptor is null && a.Id != "doc.pdf.merge" && a.Id != "doc.pdf.pages" && a.Id != "doc.print" && a.Id != "doc.pdf.ocr" && !a.Id.StartsWith("ebook.")), a => Assert.True(a.NeedsOffice));
         Assert.DoesNotContain(Actions.Where(a => a.Section != Sections.Document), a => a.NeedsOffice);
     }
 

@@ -10,6 +10,9 @@ public sealed class WindowsPlatformServices : IPlatformServices
     public void CopyText(string text) => ShellOps.CopyText(text);
 
     /// <inheritdoc/>
+    public void PrintFile(string path) => ShellOps.Print(path);
+
+    /// <inheritdoc/>
     public string GetUserDataDirectory() => AppPaths.LocalDir;
 
     /// <inheritdoc/>

@@ -155,7 +155,7 @@ public class UndoNoticeTests
         var letter = Mnemonic(text);
         Assert.True(letter != null, $"{code}:button.undo has no mnemonic letter: \"{text}\"");
         // The other buttons on the done surface: none may take the same letter.
-        foreach (var key in new[] { "button.close", "button.copyPath", "button.copyPaths", "button.openFolder" })
+        foreach (var key in new[] { "button.close", "button.copyPath", "button.copyPaths", "button.openOutputs" })
             Assert.NotEqual(letter, Mnemonic(table[key]));
     }
 }

@@ -52,7 +52,7 @@ public static class ActionCatalog
         [Sections.Video] = [".mp4", ".m4v", ".3gp", ".3g2", ".mov", ".qt", ".mkv", ".webm", ".avi", ".wmv", ".asf", ".flv", ".mpg", ".mpeg", ".m2v", ".vob", ".m2ts", ".mts", ".ogv"],
         [Sections.Image] = [".png", ".apng", ".jpg", ".jpeg", ".jfif", ".jpe", ".gif", ".bmp", ".dib", ".tif", ".tiff", ".webp", ".heic", ".heif", ".avif", ".ico"],
         [Sections.Audio] = [".mp3", ".wav", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".m4b", ".aac", ".wma", ".aif", ".aiff", ".mka", ".weba"],
-        [Sections.Archive] = [".zip", ".7z", ".rar", ".gz", ".tgz", ".tar", ".bz2", ".xz"],
+        [Sections.Archive] = [".zip", ".7z", ".rar", ".gz", ".tgz", ".tar", ".bz2", ".xz", ".cbz"],
         [Sections.Document] = Detector.OfficeFormats.Keys.Concat([".pdf"]).OrderBy(x => x).ToArray(),
         [Sections.Text] = [".txt", ".md", ".markdown", ".json", ".jsonc", ".xml", ".csv", ".tsv", ".log", ".ini", ".cfg", ".conf", ".yaml", ".yml", ".toml", ".html", ".htm", ".srt", ".vtt"],
         [Sections.File] = ["*"],

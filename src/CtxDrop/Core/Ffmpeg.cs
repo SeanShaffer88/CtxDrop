@@ -99,6 +99,18 @@ public static partial class Ffmpeg
         return h == 0 ? null : quarterTurn ? (h, w) : (w, h);
     }
 
+    /// <summary>The input's duration in seconds, read from <c>ffmpeg -i</c> without decoding it;
+    /// null when it can't be told.</summary>
+    public static async Task<double?> ProbeDurationAsync(string exe, string input, CancellationToken ct)
+    {
+        double duration = 0;
+        await ProcessRunner.RunAsync(exe, ["-hide_banner", "-i", input], null, line =>
+        {
+            if (duration <= 0 && TryParseDuration(line, out var d)) duration = d;
+        }, TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
+        return duration > 0 ? duration : null;
+    }
+
     /// <summary>"Stream #0:0…: Video: h264 …, yuv420p, 1920x1080 [SAR 1:1 DAR 16:9], …" → 1920, 1080.</summary>
     public static bool TryParseVideoSize(string line, out int width, out int height)
     {
@@ -241,6 +253,38 @@ public static class FfArgs
         return a;
     }
 
+    /// <summary>
+    /// Converts one subtitle file to another subtitle format. The input holds only
+    /// subtitle streams; the output extension picks the encoder, so a format change
+    /// re-encodes as text (a stream copy could never change the format).
+    /// </summary>
+    public static List<string> SubConvert(string input, string output) =>
+        ["-i", input, "-map", "0", output];
+
+    /// <summary>
+    /// Writes subtitle streams of a video to their own files in one run. Each target
+    /// is a subtitle-stream index (for "-map 0:s:N") plus its output path; the path's
+    /// extension picks the encoder for that file.
+    /// </summary>
+    public static List<string> ExtractSubs(string input, IReadOnlyList<(int SubIndex, string Path)> targets)
+    {
+        var a = new List<string> { "-i", input };
+        foreach (var (index, path) in targets)
+        {
+            a.Add("-map"); a.Add($"0:s:{index}");
+            a.Add(path);
+        }
+        return a;
+    }
+
+    /// <summary>
+    /// Adds a subtitle file to a video as a soft, selectable track. Picture and sound
+    /// stream-copy; the subtitle becomes mov_text, the subtitle codec MP4 holds.
+    /// </summary>
+    public static List<string> EmbedSubs(string video, string subs, string output) =>
+        ["-i", video, "-i", subs, "-map", "0", "-map", "1",
+         "-c:v", "copy", "-c:a", "copy", "-c:s", "mov_text", output];
+
     public static List<string> Still(string input, string output, double at)
     {
         var a = In(input, at, null);
@@ -255,6 +299,16 @@ public static class FfArgs
         return a;
     }
 
+    /// <summary>One cue-sheet part, cut without re-encoding: the audio stream is
+    /// copied, so the cut lands on the nearest frame boundary, the way mp3splt
+    /// and its kin cut.</summary>
+    public static List<string> CueSlice(string input, string output, double start, double? length)
+    {
+        var a = In(input, start, length);
+        a.AddRange(["-map", "0:a:0", "-vn", "-c:a", "copy", output]);
+        return a;
+    }
+
     public static List<string> AudioConvert(string input, string output, double? start = null, double? length = null)
     {
         var a = In(input, start, length);
@@ -262,11 +316,86 @@ public static class FfArgs
         return a;
     }
 
+    /// <summary>
+    /// Rewrites the tags of an audio file: the audio stream is copied, never
+    /// re-encoded. Only the fields the user set are written; a field left empty
+    /// keeps its old value, unless <paramref name="clear"/> drops all existing
+    /// metadata first. Vorbis-comment formats (FLAC, OGG, Opus) name the track
+    /// field "tracknumber"; ID3 and MP4 name it "track".
+    /// </summary>
+    public static List<string> TagAudio(string input, string output, AudioTags tags, bool clear)
+    {
+        var a = new List<string> { "-i", input, "-map", "0", "-c", "copy" };
+        if (clear) { a.Add("-map_metadata"); a.Add("-1"); }
+        var ext = Path.GetExtension(output).ToLowerInvariant();
+        var trackKey = ext is ".flac" or ".ogg" or ".opus" ? "tracknumber" : "track";
+        void Meta(string key, string value)
+        {
+            if (value.Length == 0) return;
+            a.Add("-metadata"); a.Add($"{key}={value}");
+        }
+        Meta("title", tags.Title);
+        Meta("artist", tags.Artist);
+        Meta("album", tags.Album);
+        Meta("date", tags.Date);
+        Meta(trackKey, tags.Track);
+        Meta("genre", tags.Genre);
+        a.Add(output);
+        return a;
+    }
+
+    /// <summary>One part of an audio split, stream-copied: no re-encode, the mp3splt rule.</summary>
+    public static List<string> AudioSliceCopy(string input, string output, double start, double length)
+    {
+        var a = In(input, start, length);
+        a.AddRange(["-map", "0:a:0", "-c:a", "copy", output]);
+        return a;
+    }
+
+    /// <summary>
+    /// A decode pass that only reports the quiet stretches: silencedetect writes one
+    /// silence_start / silence_end pair per stretch to the log (stderr). A stretch
+    /// counts when it lasts a full second. The output goes to the null muxer.
+    /// </summary>
+    public static List<string> SilenceDetect(string input, double thresholdDb) =>
+        ["-i", input, "-af", $"silencedetect=noise={F(thresholdDb)}dB:d=1", "-f", "null", "-"];
+
     public static List<string> Normalize(string input, string output) =>
     [
         "-i", input, "-map", "0:a:0", "-vn", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000",
         .. AudioCodec(Path.GetExtension(output)), output,
     ];
+
+    /// <summary>Fades the start and the end of one audio file. The span comes from
+    /// <see cref="FadePlan"/>: the out fade is placed to end at the clip end.</summary>
+    public static List<string> Fade(string input, string output, FadeSpan span)
+    {
+        var parts = new List<string>();
+        if (span.In > 0) parts.Add($"afade=t=in:st=0:d={F(span.In)}");
+        if (span.Out > 0) parts.Add($"afade=t=out:st={F(span.OutStart)}:d={F(span.Out)}");
+        return ["-i", input, "-map", "0:a:0", "-vn", "-af", string.Join(",", parts),
+            "-map_metadata", "0", .. AudioCodec(Path.GetExtension(output)), output];
+    }
+
+    /// <summary>Removes silence at a threshold in dB. The ends mode trims the head,
+    /// reverses, trims the new head (the old tail), and reverses back. The all mode
+    /// drops every silence period through the file and keeps a short gap in each
+    /// place, so the words stay apart.</summary>
+    public static List<string> RemoveSilence(string input, string output, bool all, double thresholdDb)
+    {
+        var t = $"{F(thresholdDb)}dB";
+        var filter = all
+            ? $"silenceremove=stop_periods=-1:stop_duration=0.5:stop_silence=0.25:stop_threshold={t}"
+            : $"silenceremove=start_periods=1:start_threshold={t},areverse,silenceremove=start_periods=1:start_threshold={t},areverse";
+        return ["-i", input, "-map", "0:a:0", "-vn", "-af", filter,
+            "-map_metadata", "0", .. AudioCodec(Path.GetExtension(output)), output];
+    }
+
+    /// <summary>Reduces steady background noise (hiss, hum) with the FFT denoiser.
+    /// The strength is afftdn's nr value, 0 to 97.</summary>
+    public static List<string> Denoise(string input, string output, double strength) =>
+        ["-i", input, "-map", "0:a:0", "-vn", "-af", $"afftdn=nr={F(strength)}",
+         "-map_metadata", "0", .. AudioCodec(Path.GetExtension(output)), output];
 
     /// <summary>The same loudness target for a video: the picture is re-encoded with the
     /// house H.264 settings (the source codec rarely fits an MP4 unchanged), the audio
@@ -277,6 +406,35 @@ public static class FfArgs
         .. H264Out, output,
     ];
 
+    static string Bitrate(long bitsPerSecond) => $"{Math.Max(1, bitsPerSecond / 1000)}k";
+
+    /// <summary>Pass 1 of the two-pass fit encode: runs the clip at the planned picture
+    /// bitrate and writes only the rate-control statistics (the picture goes to the null
+    /// sink, the sound is not encoded at all). Both passes share the log prefix.</summary>
+    public static List<string> FitPass1(string input, string logPrefix, long videoBitrate) =>
+    [
+        "-i", input, "-map", "0:v:0", "-vf", EvenScale,
+        "-c:v", "libx264", "-preset", "medium", "-b:v", Bitrate(videoBitrate), "-pix_fmt", "yuv420p",
+        "-pass", "1", "-passlogfile", logPrefix, "-an", "-f", "null", "NUL",
+    ];
+
+    /// <summary>Pass 2 of the two-pass fit encode: spends the pass-1 statistics at the
+    /// same picture bitrate and writes the MP4. Sound is AAC at the planned bitrate;
+    /// a silent clip (planned rate 0) stays silent.</summary>
+    public static List<string> FitPass2(string input, string output, string logPrefix, long videoBitrate, long audioBitrate)
+    {
+        var a = new List<string>
+        {
+            "-i", input, "-map", "0:v:0", "-map", "0:a?", "-vf", EvenScale,
+            "-c:v", "libx264", "-preset", "medium", "-b:v", Bitrate(videoBitrate), "-pix_fmt", "yuv420p",
+            "-pass", "2", "-passlogfile", logPrefix,
+        };
+        if (audioBitrate > 0) a.AddRange(["-c:a", "aac", "-b:a", Bitrate(audioBitrate)]);
+        else a.Add("-an");
+        a.AddRange(["-movflags", "+faststart", output]);
+        return a;
+    }
+
     /// <summary>Joins audio files end to end. Every input is decoded and joined with the
     /// concat filter, so mixed formats, sample rates and bitrates are all fine.</summary>
     public static List<string> JoinAudio(IReadOnlyList<string> inputs, string output)
@@ -285,6 +443,34 @@ public static class FfArgs
         foreach (var input in inputs) { a.Add("-i"); a.Add(input); }
         var filter = string.Concat(inputs.Select((_, i) => $"[{i}:a:0]")) + $"concat=n={inputs.Count}:v=0:a=1[a]";
         a.AddRange(["-filter_complex", filter, "-map", "[a]", .. AudioCodec(Path.GetExtension(output)), output]);
+        return a;
+    }
+
+    /// <summary>One chapter of an audio file, stream-copied: the same codec in the same
+    /// container, cut on packet boundaries. Used when the input format carries over
+    /// unchanged; other formats re-encode the chapter range through AudioConvert.</summary>
+    public static List<string> ChapterSlice(string input, string output, double start, double? length)
+    {
+        var a = In(input, start, length);
+        a.AddRange(["-map", "0:a:0", "-vn", "-map_metadata", "0", "-c", "copy", output]);
+        return a;
+    }
+
+    /// <summary>
+    /// Joins audio parts into one M4B with a chapter per part. Like JoinAudio, every
+    /// input is decoded and joined with the concat filter; the chapter block rides in
+    /// as one more input (an FFMETADATA file, see AudiobookChapters.BuildMetadata)
+    /// and is mapped onto the result.
+    /// </summary>
+    public static List<string> MergeAudiobook(IReadOnlyList<string> inputs, string metadataFile, string output)
+    {
+        var a = new List<string>();
+        foreach (var input in inputs) { a.Add("-i"); a.Add(input); }
+        a.Add("-i"); a.Add(metadataFile);
+        var filter = string.Concat(inputs.Select((_, i) => $"[{i}:a:0]")) + $"concat=n={inputs.Count}:v=0:a=1[a]";
+        a.AddRange(["-filter_complex", filter, "-map", "[a]",
+            "-map_metadata", inputs.Count.ToString(CultureInfo.InvariantCulture),
+            .. AudioCodec(Path.GetExtension(output)), "-movflags", "+faststart", output]);
         return a;
     }
 
@@ -358,7 +544,7 @@ public static class FfArgs
     {
         ".mp3" => ["-c:a", "libmp3lame", "-b:a", "192k"],
         ".wav" => ["-c:a", "pcm_s16le"],
-        ".m4a" => ["-c:a", "aac", "-b:a", "192k"],
+        ".m4a" or ".m4b" => ["-c:a", "aac", "-b:a", "192k"],
         ".flac" => ["-c:a", "flac"],
         ".ogg" => ["-c:a", "libvorbis", "-q:a", "5"],
         ".opus" => ["-c:a", "libopus", "-b:a", "128k"],
@@ -369,6 +555,56 @@ public static List<string> GifToMp4(string input, string output) =>
         "-i", input, "-movflags", "+faststart", "-pix_fmt", "yuv420p", "-vf", EvenScale,
         "-c:v", "libx264", "-crf", "20", "-an", output,
     ];
+}
+
+/// <summary>The tag values a user set for an audio file; an empty field leaves that tag as it is.</summary>
+public sealed record AudioTags(string Title, string Artist, string Album, string Date, string Track, string Genre)
+{
+    public bool AnySet => Title.Length > 0 || Artist.Length > 0 || Album.Length > 0
+        || Date.Length > 0 || Track.Length > 0 || Genre.Length > 0;
+}
+
+/// <summary>Where the two fades sit in one clip: the in fade starts at 0 and the
+/// out fade ends at the clip end.</summary>
+public sealed record FadeSpan(double In, double OutStart, double Out);
+
+/// <summary>
+/// The fade plan: pure math over the probed clip length, so it is unit-tested
+/// without FFmpeg. A fade longer than the clip clamps to the clip; when the two
+/// fades would overlap, the out fade gives up the shared part. No fades at all —
+/// or no length to place them in — plans nothing, and the run skips or stops.
+/// </summary>
+public static class FadePlan
+{
+    public static FadeSpan? Plan(double duration, double fadeIn, double fadeOut)
+    {
+        if (duration <= 0) return null;
+        var inSec = Math.Clamp(fadeIn, 0, duration);
+        var outSec = Math.Clamp(fadeOut, 0, duration - inSec);
+        if (inSec <= 0 && outSec <= 0) return null;
+        return new FadeSpan(inSec, duration - outSec, outSec);
+    }
+}
+
+/// <summary>Reads a media file's length out of ffprobe JSON. The format block
+/// carries it for audio-only files too, where the video probe finds no track.</summary>
+public static class AudioProbe
+{
+    public static double ParseDuration(string json)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("format", out var format)
+                && format.TryGetProperty("duration", out var d)
+                && double.TryParse(d.GetString(), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var dv)
+                && dv > 0)
+                return dv;
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException) { }
+        return 0;
+    }
 }
 
 /// <summary>What ffprobe reports about one video file: enough to plan a join.</summary>
@@ -464,3 +700,285 @@ public static class FrameProbe
     }
 }
 
+/// <summary>One chapter of an audiobook: a 1-based number, start and end in seconds, and its title when the file names it.</summary>
+public sealed record ChapterInfo(int Number, double Start, double End, string? Title);
+
+/// <summary>
+/// The audiobook chapter plan: chapters read from ffprobe JSON, and the FFMETADATA
+/// block that writes chapters back into a merged file. Parsing and building are
+/// pure, so tests feed them literal text — the same level the video join plan
+/// is proven at.
+/// </summary>
+public static class AudiobookChapters
+{
+    /// <summary>
+    /// The chapters embedded in one file, in order. A file with no chapters gives an
+    /// empty list; a chapter whose times can't be read is left out (it can't be cut).
+    /// Text that isn't probe JSON at all is refused plainly.
+    /// </summary>
+    public static IReadOnlyList<ChapterInfo> ParseChapters(string json, string fileName)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("chapters", out var chapters)
+                || chapters.ValueKind != System.Text.Json.JsonValueKind.Array)
+                return [];
+            var list = new List<ChapterInfo>();
+            foreach (var ch in chapters.EnumerateArray())
+            {
+                if (!TryTime(ch, "start_time", out var start) || !TryTime(ch, "end_time", out var end)) continue;
+                string? title = null;
+                if (ch.TryGetProperty("tags", out var tags) && tags.TryGetProperty("title", out var t)
+                    && t.ValueKind == System.Text.Json.JsonValueKind.String && t.GetString() is { } s && s.Trim().Length > 0)
+                    title = s.Trim();
+                list.Add(new ChapterInfo(list.Count + 1, start, end, title));
+            }
+            return list;
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException)
+        {
+            throw new ToolException($"Couldn't read '{fileName}' as an audio file.");
+        }
+    }
+
+    static bool TryTime(System.Text.Json.JsonElement ch, string key, out double seconds)
+    {
+        seconds = 0;
+        return ch.TryGetProperty(key, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String
+            && double.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out seconds) && seconds >= 0;
+    }
+
+    /// <summary>The file's length in seconds from the same probe JSON; 0 when the probe does not say.</summary>
+    public static double ParseDuration(string json)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("format", out var format)
+                && format.TryGetProperty("duration", out var d)
+                && d.ValueKind == System.Text.Json.JsonValueKind.String
+                && double.TryParse(d.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0)
+                return v;
+        }
+        catch (System.Text.Json.JsonException) { /* no readable length: 0 says so */ }
+        return 0;
+    }
+
+    /// <summary>
+    /// The FFMETADATA text that gives each part its own chapter, in order: the chapter
+    /// boundaries are the parts' lengths laid end to end, in milliseconds. Titles
+    /// escape the characters the format treats as special (= ; # \ and line breaks).
+    /// </summary>
+    public static string BuildMetadata(IReadOnlyList<(string Title, double Duration)> parts)
+    {
+        var sb = new System.Text.StringBuilder(";FFMETADATA1\n");
+        long at = 0;
+        foreach (var (title, duration) in parts)
+        {
+            var length = Math.Max(0, (long)Math.Round(duration * 1000));
+            sb.Append("[CHAPTER]\nTIMEBASE=1/1000\n");
+            sb.Append("START=").Append(at).Append('\n');
+            sb.Append("END=").Append(at + length).Append('\n');
+            sb.Append("title=").Append(Escape(title)).Append('\n');
+            at += length;
+        }
+        return sb.ToString();
+    }
+
+    static string Escape(string value)
+    {
+        var sb = new System.Text.StringBuilder(value.Length);
+        foreach (var ch in value)
+        {
+            switch (ch)
+            {
+                case '\\': case '=': case ';': case '#':
+                    sb.Append('\\').Append(ch); break;
+                case '\n':
+                    sb.Append('\\').Append('\n'); break;
+                case '\r':
+                    break; // dropped: a chapter title is one line
+                default:
+                    sb.Append(ch); break;
+            }
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>"03 - The Long Night.m4b" — or just the number when the chapter has no title. Made file-name-safe.</summary>
+    public static string FileName(ChapterInfo chapter, string ext) =>
+        OutputPlanner.SafeStem(chapter.Title is { } t
+            ? $"{chapter.Number.ToString("D2", CultureInfo.InvariantCulture)} - {t}"
+            : chapter.Number.ToString("D2", CultureInfo.InvariantCulture)) + ext;
+}
+
+/// <summary>One subtitle stream of a video file, as ffprobe reports it. SubIndex counts
+/// subtitle streams only, ready for "-map 0:s:N".</summary>
+public sealed record SubStream(int SubIndex, string Codec, string? Language);
+
+/// <summary>
+/// Reads the subtitle streams out of ffprobe JSON and plans an extract: which streams
+/// become files, and under what names. A codec with no text file form (bitmap subtitles
+/// such as dvd_subtitle or hdmv_pgs_subtitle) is reported as skipped, never written.
+/// Parse and plan are pure, so tests feed them ffprobe JSON directly.
+/// </summary>
+public static class SubtitleProbe
+{
+    public static IReadOnlyList<SubStream> ParseStreams(string json, string fileName)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            var result = new List<SubStream>();
+            foreach (var s in doc.RootElement.GetProperty("streams").EnumerateArray())
+            {
+                if (s.GetProperty("codec_type").GetString() != "subtitle") continue;
+                string? language = null;
+                if (s.TryGetProperty("tags", out var tags)
+                    && tags.TryGetProperty("language", out var lang)
+                    && lang.GetString() is { Length: > 0 } l)
+                    language = l;
+                result.Add(new SubStream(result.Count, s.GetProperty("codec_name").GetString() ?? "", language));
+            }
+            return result;
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            throw new ToolException($"Couldn't read '{fileName}' as a video file.");
+        }
+    }
+
+    /// <summary>The file extension a subtitle codec is written as, or null when the
+    /// codec has no file form (bitmap subtitles).</summary>
+    public static string? ExtForCodec(string codec) => codec.ToLowerInvariant() switch
+    {
+        "subrip" or "mov_text" or "text" => ".srt",
+        "webvtt" => ".vtt",
+        "ass" or "ssa" => ".ass",
+        _ => null,
+    };
+
+    /// <summary>
+    /// The extract plan: one (stream, file name) per writable stream, plus the codec
+    /// names of the streams left out. A name carries the language when the file names
+    /// one, and no name repeats inside the folder.
+    /// </summary>
+    public static (IReadOnlyList<(SubStream Stream, string FileName)> Files, IReadOnlyList<string> Skipped) Plan(
+        IReadOnlyList<SubStream> streams, string stem)
+    {
+        var files = new List<(SubStream, string)>();
+        var skipped = new List<string>();
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var s in streams)
+        {
+            var ext = ExtForCodec(s.Codec);
+            if (ext is null) { skipped.Add(s.Codec); continue; }
+            var lang = LanguageSuffix(s.Language);
+            var name = stem + lang + ext;
+            for (var n = 2; !used.Add(name); n++)
+                name = $"{stem}{lang}_{n}{ext}";
+            files.Add((s, name));
+        }
+        return (files, skipped);
+    }
+
+    /// <summary>".eng" for a plain language tag; "" for a missing or unsafe one.</summary>
+    static string LanguageSuffix(string? language)
+    {
+        if (string.IsNullOrWhiteSpace(language)) return "";
+        var clean = new string(language.Trim().ToLowerInvariant()
+            .Where(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_').ToArray());
+        return clean.Length is > 0 and <= 12 ? "." + clean : "";
+    }
+}
+
+/// <summary>One quiet stretch of an audio file, as silencedetect reports it. A null
+/// <see cref="End"/> means the file ends inside the stretch.</summary>
+public sealed record SilenceSpan(double Start, double? End);
+
+/// <summary>
+/// The audio split plans (the mp3splt idea: cut a long file into parts, with no
+/// re-encode where the format allows). Pure functions, so tests feed them literal
+/// silencedetect lines and durations directly.
+/// </summary>
+public static class AudioSplit
+{
+    /// <summary>The shortest part a silence cut may make; a silence that would leave
+    /// a shorter part is passed over.</summary>
+    public const double MinPartSeconds = 30;
+
+    static readonly HashSet<string> CopyExts = new(StringComparer.OrdinalIgnoreCase)
+        { ".mp3", ".ogg", ".flac", ".m4a", ".m4b" };
+
+    /// <summary>True when parts of this format split by stream copy, with no re-encode.</summary>
+    public static bool StreamCopies(string ext) => CopyExts.Contains(ext);
+
+    /// <summary>Parts of at most <paramref name="partSeconds"/>, in order, covering the whole file.</summary>
+    public static List<(double Start, double Length)> LengthPlan(double duration, double partSeconds)
+    {
+        var spans = new List<(double Start, double Length)>();
+        if (duration <= 0 || partSeconds <= 0) return spans;
+        for (var start = 0.0; start < duration; start += partSeconds)
+            spans.Add((start, Math.Min(partSeconds, duration - start)));
+        return spans;
+    }
+
+    /// <summary>
+    /// Reads silencedetect log lines into silence spans. An end with no start before
+    /// it opens at 0 (the file starts quiet); a start with no end stays open-ended.
+    /// Lines that carry neither stamp are ignored.
+    /// </summary>
+    public static List<SilenceSpan> ParseSilences(IEnumerable<string> lines)
+    {
+        var spans = new List<SilenceSpan>();
+        double? open = null;
+        foreach (var line in lines)
+        {
+            if (TryStamp(line, "silence_start:", out var start))
+                open = start;
+            else if (TryStamp(line, "silence_end:", out var end))
+            {
+                spans.Add(new SilenceSpan(open ?? 0, end));
+                open = null;
+            }
+        }
+        if (open is { } o) spans.Add(new SilenceSpan(o, null));
+        return spans;
+    }
+
+    static bool TryStamp(string line, string key, out double value)
+    {
+        value = 0;
+        var i = line.IndexOf(key, StringComparison.Ordinal);
+        if (i < 0) return false;
+        var rest = line[(i + key.Length)..].TrimStart();
+        var end = rest.IndexOfAny([' ', '|', '\t']);
+        var token = end >= 0 ? rest[..end] : rest;
+        return double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && value >= 0;
+    }
+
+    /// <summary>
+    /// The parts a silence split makes: each cut lands at a silence midpoint, and a
+    /// cut stands only when the parts on both sides of it reach
+    /// <paramref name="minPart"/> seconds. No usable cut means one part: the file.
+    /// </summary>
+    public static List<(double Start, double Length)> SilencePlan(
+        double duration, IReadOnlyList<SilenceSpan> silences, double minPart = MinPartSeconds)
+    {
+        var spans = new List<(double Start, double Length)>();
+        if (duration <= 0) return spans;
+        var prev = 0.0;
+        foreach (var s in silences)
+        {
+            var end = s.End ?? duration;
+            if (end <= s.Start) continue;
+            var mid = (s.Start + end) / 2;
+            if (mid - prev < minPart || duration - mid < minPart) continue;
+            spans.Add((prev, mid - prev));
+            prev = mid;
+        }
+        spans.Add((prev, duration - prev));
+        return spans;
+    }
+}

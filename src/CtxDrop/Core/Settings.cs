@@ -52,6 +52,8 @@ public sealed class Settings
     /// <summary>Size cap for the whole backup store; the oldest batches go first.</summary>
     public int BackupMaxSizeMb { get; set; } = 2048;
     public List<CustomActionDef> CustomActions { get; set; } = [];
+    /// <summary>Saved action chains: named step lists the menu offers as single actions (see <see cref="ActionChains"/>).</summary>
+    public List<ChainDef> Chains { get; set; } = [];
     public Dictionary<string, Dictionary<string, string>> LastParams { get; set; } = [];
     public Dictionary<string, List<ParameterPreset>> ParameterPresets { get; set; } = [];
     /// <summary>Favorite action ids, shown first in the menu in pin order (right-click a row to pin or unpin).</summary>
@@ -95,6 +97,20 @@ public sealed class Settings
         DisabledPacks = (DisabledPacks ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim().ToLowerInvariant()).ToList();
         DependencyPaths ??= [];
         CustomActions ??= [];
+        Chains ??= [];
+        var chainIds = new HashSet<string>(StringComparer.Ordinal);
+        Chains.RemoveAll(c => c is null || string.IsNullOrWhiteSpace(c.Name) || !chainIds.Add(ActionChains.IdFor(c.Name)));
+        foreach (var chain in Chains)
+        {
+            chain.Name = chain.Name.Trim();
+            chain.Steps ??= [];
+            chain.Steps.RemoveAll(st => st is null || string.IsNullOrWhiteSpace(st.ActionId));
+            foreach (var step in chain.Steps)
+            {
+                step.ActionId = step.ActionId.Trim();
+                step.Preset = string.IsNullOrWhiteSpace(step.Preset) ? null : step.Preset.Trim();
+            }
+        }
         LastParams ??= [];
         ParameterPresets ??= [];
         foreach (var presets in ParameterPresets.Values)
@@ -173,6 +189,23 @@ public sealed class ParameterPreset
 {
     public string Name { get; set; } = "";
     public Dictionary<string, string> Values { get; set; } = [];
+}
+
+/// <summary>One step of a chain: an action id, plus the saved parameter preset to run it
+/// with (null = the action's last-used values, else its defaults — the watch's rule).</summary>
+public sealed class ChainStep
+{
+    public string ActionId { get; set; } = "";
+    public string? Preset { get; set; }
+}
+
+/// <summary>A saved action chain: a name and the steps to run in order, each step's
+/// outputs feeding the next step's inputs. The registry turns each definition into one
+/// action (see <see cref="ActionChains"/>), so a chain run is one job with one backup batch.</summary>
+public sealed class ChainDef
+{
+    public string Name { get; set; } = "";
+    public List<ChainStep> Steps { get; set; } = [];
 }
 
 public static class AppPaths

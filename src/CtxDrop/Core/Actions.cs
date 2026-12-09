@@ -42,6 +42,9 @@ public sealed class DropAction
     /// <summary>Catalog descriptor for descriptor-driven (external-CLI) actions; null for hand-written ones (the catalog generates it).</summary>
     public ActionDescriptor? Descriptor { get; init; }
 
+    /// <summary>The saved chain this action runs, when it is one (see <see cref="ActionChains"/>); null for plain actions.</summary>
+    public ChainDef? Chain { get; init; }
+
     /// <summary>External tool this action needs beyond FFmpeg/LibreOffice (mirrors the descriptor's requirement).</summary>
     public Capability RequiredCapability { get; init; } = Capability.None;
 
@@ -440,6 +443,9 @@ public static class ActionRegistry
                 a.Add(ExternalActions.Create(row, Sections.KindOf(row.Category)));
 
         a.AddRange(CustomActions.Create(s));
+        // Saved chains become actions of their own, built from everything above them
+        // (a chain's steps can name any plain action, never another chain).
+        a.AddRange(ActionChains.Build(s, a));
         // Pack filter: every pack is enabled by default; a user can disable one in config.json.
         // Descriptor-driven rows filter by their own pack; hand-written ones by section.
         return a.Where(x => x.Descriptor is { } d

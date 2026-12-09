@@ -9,6 +9,7 @@ The release workflow copies the section matching the tag into the GitHub release
 - **Old watch settings move on their own**: a config with the one old rule loads as a list with that rule. No step is needed.
 - **The roadmap names the real state**: the safety foundation shipped in v0.8.0. The Next list names the work in flight.
 - **A new action shrinks a picture to a set size**: pick the size limit in KB. Pick Keep format, JPEG, or WebP. The action writes a copy under the limit. It lowers the quality first. It shrinks the picture next. A picture that is already under the limit is copied as it is. A picture that cannot fit is skipped with a plain reason.
+- **Action chains run several actions as one job**: save a chain in the new Chains dialog. The menu lists chains in their own group. Drop files on a chain. Each step takes the files the step before it made. A step can use a saved preset for its values. The chain makes one backup. One undo restores the files you dropped. The command line and the MCP server list chains and run a chain by name.
 
 ## [0.17.0] - 2026-12-08
 

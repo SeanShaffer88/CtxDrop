@@ -21,7 +21,8 @@ public static class McpServer
         "OpenDocument, RTF, HTML) to PDF and between formats, subtitles (SRT/VTT), JSON format/minify, CSV/JSON, " +
         "text encoding and line endings, SHA-256 hashes, zip and unzip. " +
         "Pass absolute Windows paths. Call ctxdrop_list_actions with the files first to see which action ids apply and their parameters, " +
-        "then ctxdrop_run_action. Outputs are written beside the inputs (or into output_dir) and never overwrite existing files; " +
+        "then ctxdrop_run_action. Saved chains (ctxdrop_list_chains) run several actions in order on the same files; run one with ctxdrop_run_chain. " +
+        "Outputs are written beside the inputs (or into output_dir) and never overwrite existing files; " +
         "the result lists every created path. Video, audio, WebP and HEIC work needs FFmpeg: check ctxdrop_ffmpeg_status and, " +
         "only if the user agrees to a ~114 MB download, call ctxdrop_install_ffmpeg. Document conversions need LibreOffice, " +
         "which CtxDrop never installs: check ctxdrop_libreoffice_status and tell the user how to install it if it's missing.";
@@ -155,8 +156,15 @@ public static class McpServer
     static async Task<JsonObject> CallToolAsync(string name, JsonObject args, Settings settings, CancellationToken ct)
     {
         // Each call works on its own copy: run may redirect output for this call only.
-        var (s, _) = SettingsStore.Load();
-        if (s.LoadFailed) s = settings;
+        // A disk-loaded caller settings is re-read, so edits made since the server
+        // started count. A caller settings that never came from disk (LoadFailed —
+        // its in-memory state is the whole story) is used as given.
+        var s = settings;
+        if (!settings.LoadFailed)
+        {
+            var (fresh, _) = SettingsStore.Load();
+            if (!fresh.LoadFailed) s = fresh;
+        }
         try
         {
             JsonObject result = name switch
@@ -166,6 +174,10 @@ public static class McpServer
                 "ctxdrop_run_action" => await Automation.RunAsync(new Automation.RunRequest(
                         (string?)args["action"] ?? throw new AutomationException("bad_arguments", "'action' is required.", Automation.ExitUsage),
                         Paths(args, required: true), Params(args), (string?)args["output_dir"]), s, null, ct).ConfigureAwait(false),
+                "ctxdrop_list_chains" => Automation.ListChains(s),
+                "ctxdrop_run_chain" => await Automation.RunChainAsync(
+                        (string?)args["name"] ?? throw new AutomationException("bad_arguments", "'name' is required.", Automation.ExitUsage),
+                        Paths(args, required: true), (string?)args["output_dir"], s, null, ct).ConfigureAwait(false),
                 "ctxdrop_ffmpeg_status" => Automation.FfmpegStatus(s),
                 "ctxdrop_libreoffice_status" => Automation.OfficeStatus(s),
                 "ctxdrop_list_backups" => Automation.BackupsList(s),
@@ -311,6 +323,19 @@ public static class McpServer
                 "Downloads the pinned FFmpeg build (~114 MB from github.com/GyanD/codexffmpeg), verifies its SHA-256 and installs ffmpeg.exe under %LocalAppData%\\CtxDrop\\tools. " +
                 "Ask the user before calling this. Does nothing if FFmpeg is already available.",
                 [], [], readOnly: false, openWorld: true),
+            Tool("ctxdrop_list_chains", "List CtxDrop chains",
+                "Lists the saved action chains: named step lists that run several actions in order on the same files, each step's outputs feeding the next step. " +
+                "Shows each chain's name and its steps (action id, title, preset). Run one with ctxdrop_run_chain.",
+                [], [], readOnly: true),
+            Tool("ctxdrop_run_chain", "Run a CtxDrop chain",
+                "Runs a saved chain (name from ctxdrop_list_chains) on the files: its steps run in order as one job with one undo backup, " +
+                "and the result lists every created path. If a step fails, the chain stops and the files the earlier steps made are removed. Ask the user before calling this.",
+                new JsonObject
+                {
+                    ["name"] = new JsonObject { ["type"] = "string", ["description"] = "Chain name, e.g. from ctxdrop_list_chains." },
+                    ["paths"] = PathsSchema("Absolute file or folder paths to process."),
+                    ["output_dir"] = new JsonObject { ["type"] = "string", ["description"] = "Optional absolute folder for the outputs (created if missing). Default: beside each input." },
+                }, ["name", "paths"], readOnly: false, destructive: true),
         ];
     }
 }

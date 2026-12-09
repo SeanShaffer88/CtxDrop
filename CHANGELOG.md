@@ -5,10 +5,12 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
-- **Large batches** show file-level progress and the name of the file currently being processed. Interrupted runs are saved locally; on the next launch CtxDrop offers to resume or discard them.
-- **Options dialogs** can save, load and delete named parameter presets, including common FFmpeg settings. Drag files onto an action row to run that action on the dropped files.
-- **System tray mode** can replace the floating drop target from its Window menu; the tray icon keeps Choose files, Show drop target and Exit available.
-- **HEIC/AVIF photo details** can be carried into JPEG/TIFF results when FFmpeg's `ffprobe` reads the source. The verified FFmpeg setup now installs `ffprobe.exe` alongside `ffmpeg.exe`; GPS, serial numbers and maker notes remain excluded.
+## [0.13.0] - 2026-12-08
+
+- **Large batches**: the run shows progress for each file. The run shows the name of the file in work. A stopped run is saved. At the next start, the app offers resume or discard.
+- **Presets**: the options window can save, load, and delete named presets. A preset holds the settings for one action. You can drag files onto an action row. The action runs on those files.
+- **Tray mode**: a tray mode can replace the floating drop target. Set it in the Window menu. The tray icon menu holds Choose files, Show drop target, and Exit.
+- **HEIC/AVIF photo details**: the app can carry HEIC and AVIF photo details into JPEG and TIFF results. The app reads the details with ffprobe. The FFmpeg setup now installs `ffprobe.exe` with `ffmpeg.exe`. GPS data, serial numbers, and maker notes stay out.
 
 ## [0.12.0] - 2026-12-08
 

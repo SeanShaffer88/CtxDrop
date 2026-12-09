@@ -5,7 +5,7 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.12.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.13.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -17,7 +17,22 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 > services are OS-agnostic, so Linux and macOS are a matter of implementing one
 > interface - see [ROADMAP.md](ROADMAP.md).
 
-## What's new in 0.12.0
+## What's new in 0.13.0
+
+- **Large batches**: the run shows progress for each file, with the name
+  of the file in work. A stopped run is saved. At the next start, the app
+  offers resume or discard.
+- **Presets**: the options window can save, load, and delete named
+  presets for an action. You can drag files onto an action row to run
+  that action on those files.
+- **Tray mode**: a tray mode can replace the floating drop target. Set
+  it in the Window menu.
+- **HEIC/AVIF photo details**: the app can carry HEIC and AVIF photo
+  details into JPEG and TIFF results, read with ffprobe. The FFmpeg
+  setup now installs `ffprobe.exe` with `ffmpeg.exe`.
+- Everything from 0.12.0 is still here - see the [changelog](CHANGELOG.md).
+
+## What was new in 0.12.0
 
 - **Join video files**: drop two or more video files. The tool makes one
   MP4. The files can have mixed sizes and mixed formats. The first file

@@ -3,6 +3,10 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
+## [Unreleased]
+
+- **The done notice has an Undo button**: a run that saved a backup gets an Undo button next to the done text. One click asks first. The confirm names the action and the file counts. Undo puts the original files back. It removes the files the run made. The notice then shows what the undo did. A run with no backup shows no button.
+
 ## [0.16.0] - 2026-12-08
 
 - **Favorites sit at the top of the menu**: right-click an action. Click Add to favorites. The action gets a row in the new Favorites group at the top. The group keeps your pin order. Right-click again to remove it. The old Pin name is gone. The saved pins stay.

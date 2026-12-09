@@ -82,35 +82,84 @@ public class WatchFolderTests
     }
 
     [Fact]
-    public void Watch_settings_round_trip_and_fall_back_to_off()
+    public void Watch_rules_round_trip_through_json()
     {
         var s = new Settings
         {
-            Watch = new WatchSettings { Enabled = true, Folder = @"C:\watch", ActionId = "image.half", Preset = "p1" },
+            WatchRules =
+            [
+                new WatchSettings { Enabled = true, Folder = @"C:\watch", ActionId = "image.half", Preset = "p1" },
+                new WatchSettings { Enabled = false, Folder = @"D:\drop", ActionId = "text.upper" },
+            ],
         };
         var json = JsonSerializer.Serialize(s, SettingsStore.Options);
         var back = JsonSerializer.Deserialize<Settings>(json, SettingsStore.Options)!;
         back.Normalize();
-        Assert.True(back.Watch.Enabled);
-        Assert.Equal(@"C:\watch", back.Watch.Folder);
-        Assert.Equal("image.half", back.Watch.ActionId);
-        Assert.Equal("p1", back.Watch.Preset);
+        Assert.Equal(2, back.WatchRules.Count);
+        Assert.True(back.WatchRules[0].Enabled);
+        Assert.Equal(@"C:\watch", back.WatchRules[0].Folder);
+        Assert.Equal("image.half", back.WatchRules[0].ActionId);
+        Assert.Equal("p1", back.WatchRules[0].Preset);
+        Assert.False(back.WatchRules[1].Enabled);
+        Assert.Equal(@"D:\drop", back.WatchRules[1].Folder);
+        // The legacy single-rule shape is never written back.
+        Assert.Null(back.Watch);
+        Assert.DoesNotContain("\"watch\":", json);
+    }
 
-        var broken = new Settings { Watch = new WatchSettings { Enabled = true, Folder = " ", ActionId = "" } };
-        broken.Normalize();
-        Assert.False(broken.Watch.Enabled);
+    [Fact]
+    public void Single_rule_config_migrates_to_a_one_rule_list()
+    {
+        // The shape v0.17.0 wrote: one "watch" object, no "watchRules".
+        const string oldJson = """
+            { "watch": { "enabled": true, "folder": "C:\\watch", "actionId": "image.half", "preset": "p1" } }
+            """;
+        var s = JsonSerializer.Deserialize<Settings>(oldJson, SettingsStore.Options)!;
+        s.Normalize();
+        var rule = Assert.Single(s.WatchRules);
+        Assert.True(rule.Enabled);
+        Assert.Equal(@"C:\watch", rule.Folder);
+        Assert.Equal("image.half", rule.ActionId);
+        Assert.Equal("p1", rule.Preset);
+        Assert.Null(s.Watch);
 
-        var blankPreset = new Settings
+        // Saving after the migration writes the list shape only.
+        var saved = JsonSerializer.Serialize(s, SettingsStore.Options);
+        Assert.Contains("\"watchRules\"", saved);
+        Assert.DoesNotContain("\"watch\":", saved);
+    }
+
+    [Fact]
+    public void Unused_single_rule_config_migrates_to_an_empty_list()
+    {
+        // A v0.17.0 config whose watch was never set up still holds the default object.
+        const string oldJson = """{ "watch": { "enabled": false, "folder": "", "actionId": "" } }""";
+        var s = JsonSerializer.Deserialize<Settings>(oldJson, SettingsStore.Options)!;
+        s.Normalize();
+        Assert.Empty(s.WatchRules);
+        Assert.Null(s.Watch);
+    }
+
+    [Fact]
+    public void Watch_rules_fall_back_to_off_and_clean_up()
+    {
+        var s = new Settings
         {
-            Watch = new WatchSettings { Enabled = true, Folder = @"C:\w", ActionId = "image.half", Preset = "  " },
+            WatchRules =
+            [
+                new WatchSettings { Enabled = true, Folder = " ", ActionId = "" },
+                new WatchSettings { Enabled = true, Folder = @"C:\w", ActionId = "image.half", Preset = "  " },
+            ],
         };
-        blankPreset.Normalize();
-        Assert.Null(blankPreset.Watch.Preset);
+        s.Normalize();
+        Assert.False(s.WatchRules[0].Enabled);
+        Assert.True(s.WatchRules[1].Enabled);
+        Assert.Null(s.WatchRules[1].Preset);
 
-        var noWatch = new Settings { Watch = null! };
-        noWatch.Normalize();
-        Assert.NotNull(noWatch.Watch);
-        Assert.False(noWatch.Watch.Enabled);
+        var noRules = new Settings { WatchRules = null! };
+        noRules.Normalize();
+        Assert.NotNull(noRules.WatchRules);
+        Assert.Empty(noRules.WatchRules);
     }
 
     static WatchSettings Rule(string folder) => new() { Enabled = true, Folder = folder, ActionId = "any.action" };
@@ -180,6 +229,38 @@ public class WatchFolderTests
         Assert.Equal(WatchState.FolderMissing, svc.State);
         Directory.CreateDirectory(folder);
         await WaitFor(() => svc.State == WatchState.Watching);
+    }
+
+    [Fact]
+    public async Task Rules_run_side_by_side_and_a_missing_folder_pauses_only_its_rule()
+    {
+        using var dir = new TestDir();
+        var first = dir.File(Path.Combine("a", "one.txt"), "one");
+        var folderA = Path.Combine(dir.Path, "a");
+        var folderB = Path.Combine(dir.Path, "b");
+        var ranA = new List<string>();
+        var ranB = new List<string>();
+        using var svcA = new FolderWatchService(
+            _ => true,
+            (p, _) => { lock (ranA) ranA.Add(p); return Task.CompletedTask; },
+            () => true);
+        using var svcB = new FolderWatchService(
+            _ => true,
+            (p, _) => { lock (ranB) ranB.Add(p); return Task.CompletedTask; },
+            () => true);
+        svcA.Start(Rule(folderA), scanExisting: true);
+        svcB.Start(Rule(folderB), scanExisting: false);
+        await WaitFor(() => svcA.FilesRunThisSession == 1);
+        Assert.Equal([first], ranA);
+        Assert.Equal(WatchState.Watching, svcA.State);
+        Assert.Equal(WatchState.FolderMissing, svcB.State);
+
+        Directory.CreateDirectory(folderB);
+        await WaitFor(() => svcB.State == WatchState.Watching);
+        var second = dir.File(Path.Combine("b", "two.txt"), "two");
+        await WaitFor(() => svcB.FilesRunThisSession == 1);
+        Assert.Equal([second], ranB);
+        Assert.Equal(1, svcA.FilesRunThisSession);
     }
 
     [Fact]

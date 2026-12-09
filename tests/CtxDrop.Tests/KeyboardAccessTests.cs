@@ -6,8 +6,9 @@ namespace CtxDrop.Tests;
 
 /// <summary>
 /// Keyboard access: the drop target's menu, its Window and AI submenus, the Backups
-/// window buttons, and the action row's right-click menu carry one mnemonic each,
-/// unique within the menu or dialog that shows them, in every language. The theme buttons are in the Tab order, the drop target
+/// window buttons, the action row's right-click menu, and the Watch folder dialog
+/// carry one mnemonic each, unique within the menu or dialog that shows them, in
+/// every language. The theme buttons are in the Tab order, the drop target
 /// opens its menu from the keyboard, and the Backups list and report have spoken names.
 /// The checks read the locale files and the UI source, the same way LocalizationTests
 /// scans the source, because the forms themselves need a Windows desktop to run.
@@ -63,6 +64,10 @@ public class KeyboardAccessTests
         ],
         [ // the action row's right-click menu in the menu window
             ["menu.addFavorite", "menu.removeFavorite"], ["menu.hide", "menu.unhide"], ["menu.showHidden"],
+        ],
+        [ // the Watch folder dialog: the rule list buttons and the rule editor
+            ["watch.add"], ["watch.remove"], ["watch.enable"], ["watch.folder"], ["watch.browse"],
+            ["watch.action"], ["watch.preset"], ["watch.save"], ["watch.cancel"],
         ],
     ];
 
@@ -153,6 +158,25 @@ public class KeyboardAccessTests
         // The saved value is normalized through the chord rules on load.
         var settings = File.ReadAllText(Path.Combine(SourceDir, "Core", "Settings.cs"));
         Assert.Contains("HotkeyChord.Normalize", settings);
+    }
+
+    [Fact]
+    public void Watch_rules_are_wired()
+    {
+        var host = UiSource("AppHost.cs");
+        // One service per enabled rule, applied from the saved list after the dialog saves.
+        Assert.Contains("EnabledRules", host);
+        Assert.Contains("ApplyWatchSettings", host);
+        Assert.Contains("WatchServiceFor", host);
+        // The dialog edits a list of rules, not the one saved rule.
+        var form = UiSource("WatchForm.cs");
+        Assert.Contains("watch.add", form);
+        Assert.Contains("watch.remove", form);
+        Assert.Contains("s.WatchRules", form);
+        // The single-rule config migrates into the list on load and is never written back.
+        var settings = File.ReadAllText(Path.Combine(SourceDir, "Core", "Settings.cs"));
+        Assert.Contains("WatchRules", settings);
+        Assert.Contains("Watch = null", settings);
     }
 
     [Fact]

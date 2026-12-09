@@ -145,7 +145,7 @@ public static class ActionChains
                     catch (Exception ex)
                     {
                         Abandon(sub, committed);
-                        throw new ToolException($"{label}: {(ex is ToolException ? ex.Message : JobRunner.Friendly(ex))}");
+                        throw new ToolException($"{label}: {StepReason(ex)}");
                     }
                     ct.ThrowIfCancellationRequested();
                     if (sub.Skipped)
@@ -218,6 +218,17 @@ public static class ActionChains
             Cleanup(ctx, committed);
             throw;
         }
+    }
+
+    /// <summary>The reason a step stopped, in plain words: the failure mapping's
+    /// text for the failures it knows, and the step's own message (secret-redacted)
+    /// for anything else — the generic line would not say why the chain stopped.</summary>
+    static string StepReason(Exception ex)
+    {
+        var failure = JobFailure.FromException(ex);
+        return failure.Kind == JobFailureKind.Unexpected && !string.IsNullOrWhiteSpace(ex.Message)
+            ? SecretRedactor.Redact(ex.Message)
+            : failure.Message;
     }
 
     /// <summary>Discards a stopped step's uncommitted outputs (its committed ones are

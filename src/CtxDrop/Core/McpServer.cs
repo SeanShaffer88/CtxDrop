@@ -156,8 +156,15 @@ public static class McpServer
     static async Task<JsonObject> CallToolAsync(string name, JsonObject args, Settings settings, CancellationToken ct)
     {
         // Each call works on its own copy: run may redirect output for this call only.
-        var (s, _) = SettingsStore.Load();
-        if (s.LoadFailed) s = settings;
+        // A disk-loaded caller settings is re-read, so edits made since the server
+        // started count. A caller settings that never came from disk (LoadFailed —
+        // its in-memory state is the whole story) is used as given.
+        var s = settings;
+        if (!settings.LoadFailed)
+        {
+            var (fresh, _) = SettingsStore.Load();
+            if (!fresh.LoadFailed) s = fresh;
+        }
         try
         {
             JsonObject result = name switch

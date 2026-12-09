@@ -8,7 +8,8 @@ namespace CtxDrop.Tests;
 /// Data-preservation rule, the banner is a real 328×628 installer banner, the pins parse, the
 /// release pipeline ships the .paf.exe (and no portable zip/7z), and the app resolves a package
 /// layout to its Data folder. What only the PortableApps compilers on Windows can prove — the
-/// built .paf.exe itself — is covered by the read-back preflight in packaging/build-paf.ps1.
+/// built .paf.exe itself — is covered by the read-back check the shared DevTools build
+/// runs on it (check-package.py --check-built, fetched at the pin in portableapps.json).
 /// </summary>
 public class PafPackagingTests
 {
@@ -101,7 +102,7 @@ public class PafPackagingTests
     public void The_release_shape_is_setup_paf_and_mcpb_only()
     {
         var package = Read(Path.Combine(Root, "tools", "package.ps1"));
-        Assert.Contains("build-paf.ps1", package);
+        Assert.Contains("make-portable.ps1", package);
         Assert.Contains("CtxDropPortable_$Version.paf.exe", package);
         Assert.DoesNotContain("win-x64.zip", package);
         Assert.DoesNotContain("win-x64.7z", package);
@@ -113,20 +114,37 @@ public class PafPackagingTests
     }
 
     [Fact]
-    public void The_build_script_wires_branding_through_the_wizards_own_slot()
+    public void The_devtools_pin_for_the_shared_build_is_complete()
     {
-        var build = Read(Path.Combine(Root, "packaging", "build-paf.ps1"));
-        // The banner and icon replace the builder package's own App\installer files; a loose
-        // bitmap in the tree would be deleted by the wizard before compiling.
-        Assert.Contains(@"App\installer\PortableApps.comInstaller.bmp", build);
-        Assert.Contains(@"App\installer\PortableApps.comInstaller.ico", build);
-        // The launcher is generated at build time from the checked-in INI.
-        Assert.Contains("PortableApps.comLauncherGenerator.exe", build);
-        // And the result is read back out of the built .paf.exe before it ships: the banner as
-        // the compiled-in $PLUGINSDIR\modern-wizard.bmp (the built installer never ships
-        // Other\Source, so nothing can be read back from there).
-        Assert.Contains("preflight", build);
-        Assert.Contains("modern-wizard.bmp", build);
+        using var doc = JsonDocument.Parse(Read(Path.Combine(Root, "packaging", "portableapps.json")));
+        var tools = doc.RootElement.GetProperty("devtools_paf_tools");
+        Assert.Equal("SeanShaffer88/DevTools", tools.GetProperty("repo").GetString());
+        Assert.Matches("^[0-9a-f]{40}$", tools.GetProperty("commit").GetString());
+        var files = Read(Path.Combine(Root, "packaging", "portableapps.json"));
+        Assert.Contains("portableapps/tools/build-paf.ps1", files);
+        Assert.Contains("portableapps/tools/check-package.py", files);
+        Assert.Contains("portableapps/tools/tools-manifest.json", files);
+    }
+
+    [Fact]
+    public void The_portable_build_is_the_shared_devtools_build()
+    {
+        // The hand-rolled build is retired (DevTools portableapps docs/24): the build is
+        // the shared DevTools build-paf.ps1, fetched at the pinned commit on every build
+        // and run as-is. Branding through the wizard's own slot, launcher generation,
+        // the release-mode preflight and the read-back check live in that script now;
+        // what this repo guards is the wiring — the pin, the fetch, and the handoff of
+        // the staged tree and the tool folders as per-project config only.
+        Assert.False(File.Exists(Path.Combine(Root, "packaging", "build-paf.ps1")));
+
+        var build = Read(Path.Combine(Root, "packaging", "make-portable.ps1"));
+        Assert.Contains("devtools_paf_tools", build);
+        Assert.Contains("raw.githubusercontent.com", build);
+        Assert.Contains("-PackageDir", build);
+        Assert.Contains("-InstallerDir", build);
+        Assert.Contains("-LauncherGeneratorDir", build);
+        Assert.Contains("-Banner", build);
+        Assert.Contains("-Icon", build);
     }
 
     [Fact]
@@ -134,9 +152,10 @@ public class PafPackagingTests
     {
         // The PortableApps.com Installer logs an error for every missing piece below, and ANY
         // logged error stops its unattended mode from exiting — on a headless runner it then
-        // waits forever (the v0.7.0 release run hit the builder timeout this way). The build
-        // script must stage each piece and check the staged tree before the builder runs.
-        var build = Read(Path.Combine(Root, "packaging", "build-paf.ps1"));
+        // waits forever (the v0.7.0 release run hit the builder timeout this way). The
+        // staging script must stage each piece and check the staged tree before the shared
+        // build runs (the shared preflight in release mode checks the tree again inside it).
+        var build = Read(Path.Combine(Root, "packaging", "make-portable.ps1"));
         Assert.Contains("help.html", build);
         Assert.Contains("appicon_16.png", build);
         Assert.Contains("appicon_32.png", build);
@@ -149,7 +168,7 @@ public class PafPackagingTests
         // And CI proof-builds the real .paf.exe on every PR, so a packaging break is caught
         // before a release run, not during one.
         var ci = Read(Path.Combine(Root, ".github", "workflows", "ci.yml"));
-        Assert.Contains("build-paf.ps1", ci);
+        Assert.Contains("make-portable.ps1", ci);
     }
 
     [Fact]
@@ -171,7 +190,7 @@ public class PafPackagingTests
     [Fact]
     public void The_app_icon_the_launcher_is_built_from_is_the_real_one()
     {
-        // build-paf.ps1 copies src/CtxDrop/Assets/CtxDrop.ico into the tree at build time; the
+        // make-portable.ps1 copies src/CtxDrop/Assets/CtxDrop.ico into the tree at build time; the
         // 128 menu PNG in the tree must be that same icon's 128 frame.
         var ico = File.ReadAllBytes(Path.Combine(Root, "src", "CtxDrop", "Assets", "CtxDrop.ico"));
         var png = File.ReadAllBytes(Paf("App", "AppInfo", "appicon_128.png"));

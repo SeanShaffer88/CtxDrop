@@ -3,6 +3,10 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
+## [Unreleased]
+
+- **The portable build now uses the shared build tools**: one build script and one preflight serve all projects. The build fetches the shared tools from DevTools at a pinned commit. CtxDrop keeps only its own staging steps. The preflight runs in release mode before each build. A read-back check proves the built portable file.
+
 ## [0.16.0] - 2026-12-08
 
 - **Favorites sit at the top of the menu**: right-click an action. Click Add to favorites. The action gets a row in the new Favorites group at the top. The group keeps your pin order. Right-click again to remove it. The old Pin name is gone. The saved pins stay.

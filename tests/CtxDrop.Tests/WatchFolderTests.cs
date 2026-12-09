@@ -82,6 +82,27 @@ public class WatchFolderTests
     }
 
     [Fact]
+    public void Watch_output_dir_is_a_subfolder_of_the_watched_folder()
+    {
+        var folder = Path.Combine("C:", "watch");
+        Assert.Equal(Path.Combine(folder, "CtxDrop output"), WatchFiles.WatchOutputDir(folder));
+    }
+
+    [Fact]
+    public void Watch_output_check_matches_only_paths_inside_the_output_subfolder()
+    {
+        var folder = Path.Combine("C:", "watch");
+        Assert.True(WatchFiles.IsWatchOutput(folder, Path.Combine(folder, "CtxDrop output", "a.png")));
+        Assert.True(WatchFiles.IsWatchOutput(folder, Path.Combine(folder, "CtxDrop output", "deep", "a.png")));
+        // A plain file in the watched folder is an input, not an output.
+        Assert.False(WatchFiles.IsWatchOutput(folder, Path.Combine(folder, "a.png")));
+        // The same folder name under another root is not this watch's output.
+        Assert.False(WatchFiles.IsWatchOutput(folder, Path.Combine("C:", "elsewhere", "CtxDrop output", "a.png")));
+        // A sibling folder that only shares the name prefix is not the output folder.
+        Assert.False(WatchFiles.IsWatchOutput(folder, Path.Combine(folder, "CtxDrop output2", "a.png")));
+    }
+
+    [Fact]
     public void Watch_rules_round_trip_through_json()
     {
         var s = new Settings
@@ -261,6 +282,22 @@ public class WatchFolderTests
         await WaitFor(() => svcB.FilesRunThisSession == 1);
         Assert.Equal([second], ranB);
         Assert.Equal(1, svcA.FilesRunThisSession);
+    }
+
+    [Fact]
+    public async Task Service_never_runs_files_from_the_output_subfolder()
+    {
+        using var dir = new TestDir();
+        Directory.CreateDirectory(WatchFiles.WatchOutputDir(dir.Path));
+        using var svc = new FolderWatchService(
+            _ => true,
+            (_, _) => throw new InvalidOperationException("must not run"),
+            () => true);
+        svc.Start(Rule(dir.Path), scanExisting: false);
+        dir.File(Path.Combine("CtxDrop output", "a.txt"), "hello");
+        await Task.Delay(3000);
+        Assert.Equal(0, svc.FilesRunThisSession);
+        Assert.Equal(WatchState.Watching, svc.State);
     }
 
     [Fact]

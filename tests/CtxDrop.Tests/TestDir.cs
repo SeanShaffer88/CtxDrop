@@ -42,7 +42,13 @@ public static class Make
         return item;
     }
 
-    public static Settings Settings() => new() { LoadFailed = true }; // LoadFailed: never touch the real config
+    // LoadFailed: never touch the real config. BackupDirectory: runs record undo batches —
+    // keep them in the test temp area, never the developer's real backup store.
+    public static Settings Settings() => new()
+    {
+        LoadFailed = true,
+        BackupDirectory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ctxdrop-tests", "backups"),
+    };
 
     public static IReadOnlyDictionary<string, string> NoParams { get; } = new Dictionary<string, string>();
 }

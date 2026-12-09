@@ -1,6 +1,6 @@
 namespace CtxDrop.Core;
 
-public enum ParamKind { Int, Number, Time, Bool, Choice }
+public enum ParamKind { Int, Number, Time, Bool, Choice, Text }
 
 public sealed record ParamDef(
     string Key, string Label, ParamKind Kind, string Default,
@@ -63,6 +63,58 @@ public sealed class JobContext
         BatchProgress?.Report((Math.Clamp(completed, 0, Items.Count), Items.Count, current));
 }
 
+/// <summary>
+/// The progress one run reports to its caller. Handlers report real progress when they can;
+/// this tracker guarantees the bar still moves for the many that can't — left alone it creeps
+/// toward 90% the longer the run goes (half-way there every 20 seconds, so it moves early
+/// without ever faking completion) — and it never lets the number go backwards.
+/// </summary>
+sealed class ProgressTracker : IProgress<double>, IDisposable
+{
+    readonly IProgress<double> _inner;
+    readonly Stopwatch _clock = Stopwatch.StartNew();
+    readonly System.Threading.Timer _timer;
+    readonly object _lock = new();
+    double _current;
+    volatile bool _done;
+
+    public ProgressTracker(IProgress<double> inner)
+    {
+        _inner = inner;
+        _timer = new System.Threading.Timer(_ => Creep(), null, 250, 250);
+    }
+
+    void Creep()
+    {
+        if (_done) return;
+        Report(0.9 * (1 - Math.Pow(0.5, _clock.Elapsed.TotalSeconds / 20.0)));
+    }
+
+    public void Report(double value)
+    {
+        if (_done && value < 1) return;
+        value = Math.Clamp(value, 0, 1);
+        lock (_lock)
+        {
+            if (value <= _current) return;
+            _current = value;
+        }
+        _inner.Report(value);
+    }
+
+    public void Complete()
+    {
+        Report(1);
+        _done = true;
+    }
+
+    public void Dispose()
+    {
+        _done = true;
+        _timer.Dispose();
+    }
+}
+
 /// <summary>Runs actions with a shared concurrency limit and the validate → run → verify → commit pipeline.</summary>
 public sealed class JobRunner(int maxParallel)
 {
@@ -76,34 +128,83 @@ public sealed class JobRunner(int maxParallel)
         try { await _gate.WaitAsync(ct).ConfigureAwait(false); }
         catch (OperationCanceledException) { return JobResult.Canceled; }
 
+        if (settings.LowMemoryMode
+            && new PerformanceGuard(PerformanceLimits.FromSettings(settings)).CheckItems(items) is { } warning)
+            return new JobResult(JobStatus.Failed, [], warning, null);
+
+        var planner = new OutputPlanner(settings);
+
+        // Pre-flight: nothing has touched a file yet, and a failed check keeps it that way.
+        if (Preflight.Check(action, items, settings, tools, planner) is { } refusal)
+            return new JobResult(JobStatus.Failed, [], refusal, null);
+
+        // Every run gets moving progress, even when its handler can't report any itself.
+        using var tracker = new ProgressTracker(progress);
         var ctx = new JobContext
         {
             Items = items, Params = parameters, Settings = settings, Tools = tools,
-            Progress = progress, BatchProgress = batchProgress, Planner = new OutputPlanner(settings),
+            Progress = tracker, BatchProgress = batchProgress, Planner = planner,
         };
+
+        // The run's backup batch. Inputs are fingerprinted for every run; they are copied
+        // only when the action may touch them (custom actions), because the pipeline's own
+        // handlers never write to inputs. The batch reaches disk only when there is
+        // something to undo or to inspect afterwards.
+        var batch = BackupStore.Begin(settings, action);
+        foreach (var item in items) BackupStore.RecordInput(batch, item.Path, action.MayTouchInputs);
+        var inputsBackedUp = batch.Inputs.Any(i => i.BackupFile is not null);
+
         try
         {
-            progress.Report(0);
+            tracker.Report(0);
             if (action.Run is null) throw new InvalidOperationException($"{action.Id} has no run handler");
             await Task.Run(() => action.Run(ctx, ct), ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
+
+            // Verify-after-write: every output is proven on its temporary path before any
+            // of them is committed, so a bad result commits nothing and the originals stay
+            // untouched. A rejected output is quarantined in the batch, not deleted.
+            foreach (var t in ctx.Targets)
+            {
+                if (await OutputVerifier.VerifyAsync(t, tools, ct).ConfigureAwait(false) is { } problem)
+                {
+                    var kept = BackupStore.Quarantine(batch, t);
+                    batch.Status = "failed";
+                    batch.Note = problem;
+                    BackupStore.Save(batch);
+                    Log.Error($"{action.Id} output rejected for {items[0].Path}: {problem} (kept at {kept})");
+                    return new JobResult(JobStatus.Failed, [],
+                        $"The result didn't check out: {problem} It was set aside in the backup folder; your original is untouched.", null);
+                }
+            }
 
             foreach (var t in ctx.Targets) OutputPlanner.Commit(t);
             var outputs = ctx.Targets.Select(t => t.FinalPath).ToList();
             var msg = ctx.Message;
             if (ctx.Targets.Any(t => t.Fallback))
                 msg = Join(msg, $"Source folder isn't writable, saved to {Path.GetDirectoryName(outputs[0])}");
-            progress.Report(1);
+            tracker.Complete();
             var status = ctx.Skipped && outputs.Count == 0 ? JobStatus.Skipped : JobStatus.Done;
+
+            if (outputs.Count > 0 || (inputsBackedUp && status == JobStatus.Done))
+            {
+                BackupStore.RecordOutputs(batch, ctx.Targets.Where(t => t.Committed));
+                BackupStore.Save(batch);
+                BackupStore.Prune(settings);
+            }
             return new JobResult(status, outputs, msg, ctx.ClipboardText);
         }
         catch (Exception) when (ct.IsCancellationRequested)
         {
+            if (inputsBackedUp) { batch.Status = "failed"; batch.Note = "Canceled"; BackupStore.Save(batch); }
             return JobResult.Canceled;
         }
         catch (Exception ex)
         {
-            Log.Error($"{action.Id} failed", ex);
+            // A run that failed after an outside program may have touched the inputs keeps
+            // its batch, so the originals can still be restored from it.
+            if (inputsBackedUp) { batch.Status = "failed"; batch.Note = Friendly(ex); BackupStore.Save(batch); }
+            Log.Error($"{action.Id} failed on {items[0].Path}", ex);
             var failure = JobFailure.FromException(ex);
             return new JobResult(JobStatus.Failed, [], failure.Message, null, failure);
         }

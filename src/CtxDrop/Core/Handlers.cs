@@ -174,6 +174,38 @@ internal static class Handlers
         await ImageOps.SaveAsync(c, bmp, o.TempPath, ImageOps.KeepFormat(c.Item), ct, quality: 95).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Draws the watermark text at the bottom-right corner: white at partial transparency
+    /// over a soft dark shadow, so it reads on light and dark photos alike. The font size
+    /// comes from the image width, so the mark reads the same on a thumbnail and a poster.
+    /// No text, no run: the job skips with the reason.
+    /// </summary>
+    public static async Task Watermark(JobContext c, CancellationToken ct)
+    {
+        var text = c.Str("text")?.Trim() ?? "";
+        if (text.Length == 0) { c.Skip("Enter the watermark text."); return; }
+        using var bmp = await ImageOps.LoadAsync(c, ct).ConfigureAwait(false);
+        var size = Math.Max(14f, bmp.Width * 0.035f);
+        using var font = new Font("Segoe UI", size, FontStyle.Bold, GraphicsUnit.Pixel);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+            var m = g.MeasureString(text, font);
+            var pad = size * 0.7f;
+            var x = bmp.Width - m.Width - pad;
+            var y = bmp.Height - m.Height - pad;
+            using var shadow = new SolidBrush(Color.FromArgb(120, 0, 0, 0));
+            using var fill = new SolidBrush(Color.FromArgb(175, 255, 255, 255));
+            var off = Math.Max(1f, size * 0.05f);
+            g.DrawString(text, font, shadow, x + off, y + off);
+            g.DrawString(text, font, fill, x, y);
+        }
+        c.Progress.Report(0.6);
+        var o = c.NewSuffixed("_watermarked", ImageOps.KeepExt(c.Item));
+        await ImageOps.SaveAsync(c, bmp, o.TempPath, ImageOps.KeepFormat(c.Item), ct, quality: 95).ConfigureAwait(false);
+    }
+
     public static async Task Thumbnail(JobContext c, CancellationToken ct)
     {
         using var bmp = await ImageOps.LoadAsync(c, ct).ConfigureAwait(false);
@@ -190,29 +222,34 @@ internal static class Handlers
         return Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.GifToMp4(c.Item.Path, o.TempPath), c.Progress, ct);
     }
 
-    /// <summary>Every image becomes a page, in drop order; saved beside the first image.</summary>
+    /// <summary>
+    /// Every image becomes a page, in drop order; saved beside the first image. Pages are written as they
+    /// are made (see <see cref="PdfPageWriter"/>), so a batch of large photos holds one image at a time.
+    /// </summary>
     public static async Task ImagesToPdf(JobContext c, CancellationToken ct)
     {
-        var pages = new List<PdfWriter.Page>();
-        for (int i = 0; i < c.Items.Count; i++)
-        {
-            ct.ThrowIfCancellationRequested();
-            c.ReportBatchProgress(i, c.Items[i].Name);
-            using var bmp = await ImageOps.LoadAsync(c, c.Items[i], ct).ConfigureAwait(false);
-            using var flat = ImageOps.Flatten(bmp, Color.White);
-            using var ms = new MemoryStream();
-            using (var ep = new System.Drawing.Imaging.EncoderParameters(1))
-            {
-                ep.Param[0] = new System.Drawing.Imaging.EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)Math.Clamp(c.Settings.JpegQuality, 1, 100));
-                flat.Save(ms, ImageOps.Codec("image/jpeg"), ep);
-            }
-            pages.Add(new PdfWriter.Page(ms.ToArray(), flat.Width, flat.Height, bmp.HorizontalResolution, bmp.VerticalResolution));
-            c.Progress.Report(0.9 * (i + 1) / c.Items.Count);
-            c.ReportBatchProgress(i + 1, c.Items[i].Name);
-        }
         var o = c.Items.Count == 1 ? c.NewOutput(".pdf", "_images") : c.NewOutputIn(c.Item.Dir, c.Item.Stem + "_combined", ".pdf");
         await using (var fs = new FileStream(o.TempPath, FileMode.CreateNew, FileAccess.Write))
-            PdfWriter.Write(fs, pages);
+        {
+            using var pdf = new PdfPageWriter(fs, c.Items.Count);
+            for (int i = 0; i < c.Items.Count; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                c.ReportBatchProgress(i, c.Items[i].Name);
+                using var bmp = await ImageOps.LoadAsync(c, c.Items[i], ct).ConfigureAwait(false);
+                using var flat = ImageOps.Flatten(bmp, Color.White);
+                using var ms = new MemoryStream();
+                using (var ep = new System.Drawing.Imaging.EncoderParameters(1))
+                {
+                    ep.Param[0] = new System.Drawing.Imaging.EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)Math.Clamp(c.Settings.JpegQuality, 1, 100));
+                    flat.Save(ms, ImageOps.Codec("image/jpeg"), ep);
+                }
+                pdf.AddPage(new PdfWriter.Page(ms.ToArray(), flat.Width, flat.Height, bmp.HorizontalResolution, bmp.VerticalResolution));
+                c.Progress.Report(0.9 * (i + 1) / c.Items.Count);
+                c.ReportBatchProgress(i + 1, c.Items[i].Name);
+            }
+            pdf.Finish();
+        }
         if (c.Items.Count > 1) c.Message = $"{Fmt.Plural(c.Items.Count, "page")} → {Fmt.Bytes(new FileInfo(o.TempPath).Length)}";
     }
 
@@ -266,18 +303,33 @@ internal static class Handlers
 
     public static async Task ToUtf8(JobContext c, CancellationToken ct)
     {
-        var (text, enc) = TextOps.Decode(await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false));
-        if (enc == "UTF-8") { c.Skip("Already UTF-8"); return; }
+        if (TextStream.IsLarge(c.Item.Path))
+        {
+            var (_, enc) = TextStream.DetectEncoding(c.Item.Path);
+            if (enc == "UTF-8") { c.Skip("Already UTF-8"); return; }
+            await TextStream.TranscodeToUtf8Async(c.Item.Path, c.NewSuffixed("_utf8", c.Item.Ext).TempPath, ct).ConfigureAwait(false);
+            c.Message = $"Was {enc}";
+            return;
+        }
+        var (text, enc2) = TextOps.Decode(await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false));
+        if (enc2 == "UTF-8") { c.Skip("Already UTF-8"); return; }
         await WriteText(c.NewSuffixed("_utf8", c.Item.Ext), text, ct).ConfigureAwait(false);
-        c.Message = $"Was {enc}";
+        c.Message = $"Was {enc2}";
     }
 
     public static async Task LineEndings(JobContext c, CancellationToken ct, string newline, string suffix)
     {
+        var want = newline == "\n" ? "LF" : "CRLF";
+        if (TextStream.IsLarge(c.Item.Path))
+        {
+            var now = await TextStream.DescribeAsync(c.Item.Path, ct).ConfigureAwait(false);
+            if (now == want || now == "none") { c.Skip($"Already {want}"); return; }
+            await TextStream.ConvertLineEndingsAsync(c.Item.Path, c.NewSuffixed(suffix, c.Item.Ext).TempPath, newline, ct).ConfigureAwait(false);
+            return;
+        }
         var bytes = await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false);
         var (text, enc) = TextOps.Decode(bytes);
-        var want = newline == "\n" ? "LF" : "CRLF";
-        if (TextOps.Describe(text) is var now && (now == want || now == "none")) { c.Skip($"Already {want}"); return; }
+        if (TextOps.Describe(text) is var now2 && (now2 == want || now2 == "none")) { c.Skip($"Already {want}"); return; }
         // Keep the original encoding when it's Unicode; legacy code pages become UTF-8.
         Encoding outEnc = enc switch
         {
@@ -410,6 +462,119 @@ internal static class Handlers
         {
             await dst.WriteAsync(buffer.AsMemory(0, n), ct).ConfigureAwait(false);
             copied(n);
+        }
+    }
+
+    /// <summary>
+    /// Joins two or more videos into one MP4, in the order they were dropped. A plain
+    /// concat fails on mixed files, so each clip is probed with ffprobe, re-encoded to
+    /// one shared shape (the first file sets the canvas; silent clips get a silent
+    /// track), and the parts are then joined with a stream copy. The parts live in a
+    /// temp folder and are always cleaned up.
+    /// </summary>
+    public static async Task JoinVideos(JobContext c, CancellationToken ct)
+    {
+        var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, c.Settings, "ffprobe.exe")
+            ?? throw new ToolException("'Join video files' needs ffprobe, which ships with FFmpeg. Run 'CtxDrop.exe deps' for the guided install.");
+        var probes = new List<ProbeInfo>();
+        foreach (var item in c.Items)
+            probes.Add(await ProbeAsync(ffprobe, item, ct).ConfigureAwait(false));
+        var target = VideoJoin.TargetFrom(probes[0]);
+        var dir = Path.Combine(Path.GetTempPath(), "CtxDrop", "join-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var parts = new List<string>();
+            var span = 1.0 / (c.Items.Count + 1);
+            for (var i = 0; i < c.Items.Count; i++)
+            {
+                var part = Path.Combine(dir, $"part{i}.mp4");
+                var offset = i * span;
+                var mapped = new Progress<double>(v => c.Progress.Report(offset + v * span));
+                await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.NormalizeForJoin(c.Items[i].Path, part, target, probes[i].HasAudio),
+                    mapped, ct, probes[i].Duration > 0 ? probes[i].Duration : null).ConfigureAwait(false);
+                parts.Add(part);
+            }
+            var listFile = Path.Combine(dir, "list.txt");
+            await File.WriteAllTextAsync(listFile,
+                string.Concat(parts.Select(p => $"file '{p.Replace("'", "'\\''")}'\n")), ct).ConfigureAwait(false);
+            var o = c.NewOutput(".mp4", "_joined");
+            await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.ConcatCopies(listFile, o.TempPath), c.Progress, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { /* temp cleanup is best-effort */ }
+        }
+    }
+
+    static async Task<ProbeInfo> ProbeAsync(string ffprobe, InputItem item, CancellationToken ct)
+    {
+        var lines = new List<string>();
+        var result = await ProcessRunner.RunAsync(ffprobe,
+            ["-v", "quiet", "-print_format", "json", "-show_streams", "-show_format", item.Path],
+            null, line => { lock (lines) lines.Add(line); }, null, ct).ConfigureAwait(false);
+        if (result.ExitCode != 0)
+            throw new ToolException($"Couldn't read '{item.Name}' as a video file.");
+        return VideoJoin.ParseProbe(string.Join("\n", lines), item.Name);
+    }
+
+    /// <summary>
+    /// Joins two or more audio files into one MP3, in the order they were dropped.
+    /// The concat filter decodes every input, so mixed formats are fine.
+    /// </summary>
+    public static Task JoinAudio(JobContext c, CancellationToken ct)
+    {
+        var o = c.NewOutput(".mp3", "_joined");
+        return Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.JoinAudio([.. c.Items.Select(i => i.Path)], o.TempPath), c.Progress, ct);
+    }
+
+    /// <summary>
+    /// Extracts a page range from a PDF with Ghostscript (locate-only, like every
+    /// optional tool). Page numbers are 1-based; last = 0 keeps every page from the
+    /// first page to the end of the document.
+    /// </summary>
+    public static async Task PdfPages(JobContext c, CancellationToken ct)
+    {
+        var exe = ToolResolver.Resolve(Capability.Ghostscript, c.Settings)
+            ?? throw new ToolException("'Extract pages' needs Ghostscript, which wasn't found on this machine. Run 'CtxDrop.exe deps' for details.");
+        var first = Math.Max(1, c.Int("first", 1));
+        var last = Math.Max(0, c.Int("last", 0));
+        if (last > 0 && last < first)
+            throw new ToolException($"The last page ({last}) is before the first page ({first}).");
+        var o = c.NewSuffixed("_pages", ".pdf");
+        var argv = new List<string>
+        {
+            "-sDEVICE=pdfwrite", "-dCompatibilityLevel=1.5", "-dNOPAUSE", "-dQUIET", "-dBATCH",
+            $"-dFirstPage={first}",
+        };
+        if (last > 0) argv.Add($"-dLastPage={last}");
+        argv.Add($"-sOutputFile={o.TempPath}");
+        argv.Add(c.Item.Path);
+        var result = await ProcessRunner.RunAsync(exe, argv, null, null, null, ct).ConfigureAwait(false);
+        if (result.ExitCode != 0 || !File.Exists(o.TempPath) || new FileInfo(o.TempPath).Length == 0)
+        {
+            var tail = result.StderrTail.Count > 0 ? string.Join(" ", result.StderrTail.TakeLast(3)) : "no details";
+            throw new ToolException($"Ghostscript couldn't extract those pages (exit {result.ExitCode}): {tail}");
+        }
+    }
+
+    /// <summary>
+    /// Joins two or more PDFs into one, in the order they were dropped, with Poppler's
+    /// pdfunite (a sibling of pdftotext). Poppler is locate-only, like every optional tool.
+    /// </summary>
+    public static async Task MergePdfs(JobContext c, CancellationToken ct)
+    {
+        var exe = ToolResolver.ResolveSibling(Capability.Poppler, c.Settings, "pdfunite.exe")
+            ?? throw new ToolException("'Merge PDFs' needs Poppler (pdfunite), which wasn't found on this machine. Run 'CtxDrop.exe deps' for details.");
+        var o = c.NewOutput(".pdf", "_merged");
+        var argv = new List<string>();
+        foreach (var item in c.Items) argv.Add(item.Path);
+        argv.Add(o.TempPath);
+        var result = await ProcessRunner.RunAsync(exe, argv, null, null, null, ct).ConfigureAwait(false);
+        if (result.ExitCode != 0 || !File.Exists(o.TempPath) || new FileInfo(o.TempPath).Length == 0)
+        {
+            var tail = result.StderrTail.Count > 0 ? string.Join(" ", result.StderrTail.TakeLast(3)) : "no details";
+            throw new ToolException($"Poppler couldn't merge these PDFs (exit {result.ExitCode}): {tail}");
         }
     }
 

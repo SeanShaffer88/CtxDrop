@@ -109,26 +109,29 @@ public static class PixelOps
         return dst;
     }
 
+    /// <summary>Where each image lands in a combined picture: the canvas size and one rectangle per image.</summary>
+    public sealed record CombinePlan(int Width, int Height, IReadOnlyList<Rectangle> Dests);
+
     /// <summary>
-    /// Lays images out "row" (side by side, same height), "column" (stacked, same width) or "grid"
-    /// (contact sheet of cells of <paramref name="cell"/> px). Scaling never exceeds 8000 px per side.
+    /// The geometry of <see cref="Combine"/> from sizes alone — no pixels decoded — so a batch handler can
+    /// plan first and then load each image already shrunk to the rectangle it will fill.
     /// </summary>
-    public static Bitmap Combine(IReadOnlyList<Bitmap> images, string layout, Color background, int gap = 0, int cell = 320)
+    public static CombinePlan PlanCombine(IReadOnlyList<(int W, int H)> sizes, string layout, int gap = 0, int cell = 320)
     {
-        if (images.Count == 0) throw new ArgumentException("No images.");
+        if (sizes.Count == 0) throw new ArgumentException("No images.");
         const int MaxSide = 8000;
-        List<(Bitmap Img, Rectangle Dest)> placed = [];
+        List<Rectangle> placed = [];
         int width, height;
         switch (layout)
         {
             case "row":
             {
-                int hgt = Math.Min(images.Max(i => i.Height), MaxSide);
+                int hgt = Math.Min(sizes.Max(s => s.H), MaxSide);
                 int x = 0;
-                foreach (var img in images)
+                foreach (var s in sizes)
                 {
-                    int w = Math.Max(1, (int)Math.Round(img.Width * (double)hgt / img.Height));
-                    placed.Add((img, new Rectangle(x, 0, w, hgt)));
+                    int w = Math.Max(1, (int)Math.Round(s.W * (double)hgt / s.H));
+                    placed.Add(new Rectangle(x, 0, w, hgt));
                     x += w + gap;
                 }
                 (width, height) = (x - gap, hgt);
@@ -136,12 +139,12 @@ public static class PixelOps
             }
             case "column":
             {
-                int wid = Math.Min(images.Max(i => i.Width), MaxSide);
+                int wid = Math.Min(sizes.Max(s => s.W), MaxSide);
                 int y = 0;
-                foreach (var img in images)
+                foreach (var s in sizes)
                 {
-                    int h = Math.Max(1, (int)Math.Round(img.Height * (double)wid / img.Width));
-                    placed.Add((img, new Rectangle(0, y, wid, h)));
+                    int h = Math.Max(1, (int)Math.Round(s.H * (double)wid / s.W));
+                    placed.Add(new Rectangle(0, y, wid, h));
                     y += h + gap;
                 }
                 (width, height) = (wid, y - gap);
@@ -149,14 +152,14 @@ public static class PixelOps
             }
             default:
             {
-                int cols = (int)Math.Ceiling(Math.Sqrt(images.Count));
-                int rows = (int)Math.Ceiling(images.Count / (double)cols);
-                for (int i = 0; i < images.Count; i++)
+                int cols = (int)Math.Ceiling(Math.Sqrt(sizes.Count));
+                int rows = (int)Math.Ceiling(sizes.Count / (double)cols);
+                for (int i = 0; i < sizes.Count; i++)
                 {
-                    var (w, h) = ImageOps.FitWithin(images[i].Width, images[i].Height, cell, cell);
-                    if (w < cell && h < cell) (w, h) = Upscale(images[i].Width, images[i].Height, cell);
+                    var (w, h) = ImageOps.FitWithin(sizes[i].W, sizes[i].H, cell, cell);
+                    if (w < cell && h < cell) (w, h) = Upscale(sizes[i].W, sizes[i].H, cell);
                     int cx = (i % cols) * (cell + gap), cy = (i / cols) * (cell + gap);
-                    placed.Add((images[i], new Rectangle(cx + (cell - w) / 2, cy + (cell - h) / 2, w, h)));
+                    placed.Add(new Rectangle(cx + (cell - w) / 2, cy + (cell - h) / 2, w, h));
                 }
                 (width, height) = (cols * cell + (cols - 1) * gap, rows * cell + (rows - 1) * gap);
                 break;
@@ -164,13 +167,24 @@ public static class PixelOps
         }
         // Keep the canvas within limits by scaling everything down together.
         double k = Math.Min(1.0, MaxSide / (double)Math.Max(width, height));
-        var dst = new Bitmap(Math.Max(1, (int)(width * k)), Math.Max(1, (int)(height * k)), PixelFormat.Format32bppArgb);
+        var dests = placed.Select(r => new Rectangle(
+            (int)(r.X * k), (int)(r.Y * k), Math.Max(1, (int)(r.Width * k)), Math.Max(1, (int)(r.Height * k)))).ToList();
+        return new CombinePlan(Math.Max(1, (int)(width * k)), Math.Max(1, (int)(height * k)), dests);
+    }
+
+    /// <summary>
+    /// Lays images out "row" (side by side, same height), "column" (stacked, same width) or "grid"
+    /// (contact sheet of cells of <paramref name="cell"/> px). Scaling never exceeds 8000 px per side.
+    /// </summary>
+    public static Bitmap Combine(IReadOnlyList<Bitmap> images, string layout, Color background, int gap = 0, int cell = 320)
+    {
+        var plan = PlanCombine([.. images.Select(i => (i.Width, i.Height))], layout, gap, cell);
+        var dst = new Bitmap(plan.Width, plan.Height, PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(dst);
         g.Clear(background);
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-        foreach (var (img, r) in placed)
-            g.DrawImage(img, new Rectangle((int)(r.X * k), (int)(r.Y * k), Math.Max(1, (int)(r.Width * k)), Math.Max(1, (int)(r.Height * k))));
+        for (int i = 0; i < images.Count; i++) g.DrawImage(images[i], plan.Dests[i]);
         return dst;
     }
 
@@ -206,22 +220,32 @@ internal static class MediaHandlers
     public static async Task Combine(JobContext c, CancellationToken ct)
     {
         var layout = c.Str("layout") is { Length: > 0 } s ? s : "grid";
-        var images = new List<Bitmap>();
-        try
+        int gap = layout == "grid" ? 8 : 0;
+        // Plan from the headers first, then load each image already shrunk to the rectangle it fills:
+        // a contact sheet of phone photos holds one reduced image at a time, not every full-size photo.
+        var sizes = new List<(int W, int H)>();
+        foreach (var item in c.Items)
+            sizes.Add(await ImageOps.ProbeSizeAsync(c, item, ct).ConfigureAwait(false)
+                ?? throw new ToolException($"Couldn't read {item.Name}'s size."));
+        var plan = PixelOps.PlanCombine(sizes, layout, gap);
+        using var sheet = ImageOps.NewBitmap(plan.Width, plan.Height);
+        using (var g = Graphics.FromImage(sheet))
         {
+            g.Clear(Color.White);
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             for (int i = 0; i < c.Items.Count; i++)
             {
-                c.ReportBatchProgress(i, c.Items[i].Name);
-                images.Add(await ImageOps.LoadAsync(c, c.Items[i], ct).ConfigureAwait(false));
+                var dest = plan.Dests[i];
+                using var img = await ImageOps.LoadReducedAsync(c, c.Items[i], ct, dest.Width, dest.Height).ConfigureAwait(false);
+                g.DrawImage(img, dest);
                 c.Progress.Report(0.8 * (i + 1) / c.Items.Count);
                 c.ReportBatchProgress(i + 1, c.Items[i].Name);
             }
-            using var sheet = PixelOps.Combine(images, layout, Color.White, gap: layout == "grid" ? 8 : 0);
-            var o = c.NewOutputIn(c.Item.Dir, Handlers.BatchStem(c) + (layout == "grid" ? " contact sheet" : " combined"), ".png");
-            ImageOps.Save(sheet, o.TempPath, "png", 0);
-            c.Message = $"{sheet.Width}×{sheet.Height}";
         }
-        finally { foreach (var b in images) b.Dispose(); }
+        var o = c.NewOutputIn(c.Item.Dir, Handlers.BatchStem(c) + (layout == "grid" ? " contact sheet" : " combined"), ".png");
+        ImageOps.Save(sheet, o.TempPath, "png", 0);
+        c.Message = $"{sheet.Width}×{sheet.Height}";
     }
 
     public static async Task ScaleVideo(JobContext c, CancellationToken ct)
@@ -242,6 +266,19 @@ internal static class MediaHandlers
         var how = c.Str("rotate") is { Length: > 0 } s ? s : "cw";
         var o = c.NewSuffixed("_rotated", ".mp4");
         return Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.Rotate(c.Item.Path, o.TempPath, how), c.Progress, ct);
+    }
+
+    public static Task SpeedVideo(JobContext c, CancellationToken ct)
+    {
+        var tempo = c.Num("tempo", 1.5);
+        var o = c.NewSuffixed("_speed", ".mp4");
+        return Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.Speed(c.Item.Path, o.TempPath, tempo), c.Progress, ct);
+    }
+
+    public static Task NormalizeVideo(JobContext c, CancellationToken ct)
+    {
+        var o = c.NewSuffixed("_normalized", ".mp4");
+        return Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.NormalizeVideo(c.Item.Path, o.TempPath), c.Progress, ct);
     }
 
     public static Task Mono(JobContext c, CancellationToken ct)

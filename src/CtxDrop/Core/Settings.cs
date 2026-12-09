@@ -25,6 +25,25 @@ public sealed class Settings
     public string Theme { get; set; } = "system";
 
     public DropTargetSettings DropTarget { get; set; } = new();
+
+    /// <summary>Action packs to load ("*" = all, the default). Packs organize actions; disabling one hides its actions.</summary>
+    public List<string> EnabledPacks { get; set; } = ["*"];
+    /// <summary>Pack ids to hide even when enabled (wins over <see cref="EnabledPacks"/>).</summary>
+    public List<string> DisabledPacks { get; set; } = [];
+    /// <summary>Folder scanned for external pack assemblies (see PackLoader). Null = a "packs" folder beside config.json; empty string disables external packs.</summary>
+    public string? PluginDirectory { get; set; }
+    /// <summary>Configured paths for optional tools, by tool id (see ToolCatalog), e.g. { "pandoc": "C:\\tools\\pandoc.exe" }.</summary>
+    public Dictionary<string, string> DependencyPaths { get; set; } = [];
+    /// <summary>Low-memory mode: one job at a time and lower input limits (see PerformanceLimits).</summary>
+    public bool LowMemoryMode { get; set; }
+
+    /// <summary>Where the undo backups live; null = "Backups" under the local data folder.
+    /// The folder is the user's to open, move, and clean out — see docs/BACKUPS.md.</summary>
+    public string? BackupDirectory { get; set; }
+    /// <summary>Batches older than this are removed by retention after each run.</summary>
+    public int BackupRetentionDays { get; set; } = 30;
+    /// <summary>Size cap for the whole backup store; the oldest batches go first.</summary>
+    public int BackupMaxSizeMb { get; set; } = 2048;
     public List<CustomActionDef> CustomActions { get; set; } = [];
     public Dictionary<string, Dictionary<string, string>> LastParams { get; set; } = [];
     public Dictionary<string, List<ParameterPreset>> ParameterPresets { get; set; } = [];
@@ -46,6 +65,10 @@ public sealed class Settings
         JpegQuality = Math.Clamp(JpegQuality, 1, 100);
         MaxFolderFiles = Math.Clamp(MaxFolderFiles, 1, 100_000);
         DropTarget ??= new();
+        EnabledPacks = (EnabledPacks ?? ["*"]).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim().ToLowerInvariant()).ToList();
+        if (EnabledPacks.Count == 0) EnabledPacks = ["*"];
+        DisabledPacks = (DisabledPacks ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim().ToLowerInvariant()).ToList();
+        DependencyPaths ??= [];
         CustomActions ??= [];
         LastParams ??= [];
         ParameterPresets ??= [];
@@ -101,14 +124,33 @@ public static class AppPaths
 {
     public static string ExeDir => AppContext.BaseDirectory;
 
-    /// <summary>Portable mode: a file named CtxDrop.portable next to the exe keeps everything beside it.</summary>
-    public static bool Portable => File.Exists(Path.Combine(ExeDir, "CtxDrop.portable"));
+    /// <summary>
+    /// The Data folder of a PortableApps package this exe belongs to, or null when it isn't in one.
+    /// In the package layout the exe sits in &lt;root&gt;\App\CtxDrop and Data sits at the root; that
+    /// folder is the one upgrades preserve, so it — not the App folder upgrades replace — holds the
+    /// app's state. No marker file is involved.
+    /// </summary>
+    public static string? PortableAppsDataDir => PortableAppsDataDirFor(ExeDir);
 
-    public static string ConfigDir => Portable ? ExeDir
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CtxDrop");
+    public static string? PortableAppsDataDirFor(string exeDir)
+    {
+        var appDir = Directory.GetParent(exeDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        if (appDir is null || !string.Equals(appDir.Name, "App", StringComparison.OrdinalIgnoreCase)) return null;
+        var root = appDir.Parent;
+        if (root is null) return null;
+        var data = Path.Combine(root.FullName, "Data");
+        return Directory.Exists(data) ? data : null;
+    }
 
-    public static string LocalDir => Portable ? ExeDir
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CtxDrop");
+    /// <summary>Portable mode: a file named CtxDrop.portable next to the exe keeps everything beside it,
+    /// and running inside a PortableApps package is portable too (state in its Data folder).</summary>
+    public static bool Portable => PortableAppsDataDir is not null || File.Exists(Path.Combine(ExeDir, "CtxDrop.portable"));
+
+    public static string ConfigDir => PortableAppsDataDir ?? (Portable ? ExeDir
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CtxDrop"));
+
+    public static string LocalDir => PortableAppsDataDir ?? (Portable ? ExeDir
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CtxDrop"));
 
     public static string ConfigFile => Path.Combine(ConfigDir, "config.json");
     public static string ToolsDir => Path.Combine(LocalDir, "tools");

@@ -1,0 +1,130 @@
+namespace CtxDrop.UI;
+
+/// <summary>
+/// The undo backups, as a plain list the user manages: every run that created files
+/// recorded one batch in a folder on disk. Restore undoes a batch; Delete makes its run
+/// un-undoable and frees the space. Standard controls only, so the list reads and works
+/// the same for every user.
+/// </summary>
+internal sealed class BackupsForm : Form
+{
+    readonly Settings _settings;
+    readonly ListBox _list = new() { Dock = DockStyle.Top, Height = 190 };
+    readonly TextBox _report = new()
+    {
+        Dock = DockStyle.Fill, Multiline = true, ReadOnly = true,
+        ScrollBars = ScrollBars.Vertical, WordWrap = true,
+    };
+    readonly Button _restore = new() { AutoSize = true };
+    readonly Button _delete = new() { AutoSize = true };
+    List<BackupBatch> _batches = [];
+
+    public BackupsForm(Settings settings)
+    {
+        _settings = settings;
+        Text = Loc.T("backups.title", "Undo backups");
+        Icon = Theme.AppIcon;
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = MinimizeBox = false;
+        ShowInTaskbar = false;
+        StartPosition = FormStartPosition.CenterParent;
+        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScaleDimensions = new SizeF(96, 96);
+        ClientSize = new Size(580, 430);
+        Font = SystemFonts.MessageBoxFont;
+        BackColor = Theme.Bg;
+        ForeColor = Theme.Text;
+        Padding = new Padding(14);
+
+        var root = new Label
+        {
+            Dock = DockStyle.Top, AutoSize = true, UseMnemonic = false, Padding = new Padding(0, 0, 0, 8),
+            Text = Loc.F("backups.root", "Backup folder: {0}", BackupStore.Root(settings)),
+        };
+        _list.BackColor = Theme.Bg;
+        _list.ForeColor = Theme.Text;
+        _list.DoubleClick += (_, _) => { if (_restore.Enabled) RestoreSelected(); };
+        _list.SelectedIndexChanged += (_, _) => UpdateButtons();
+        _report.BackColor = Theme.Bg;
+        _report.ForeColor = Theme.Text;
+
+        _restore.Text = Loc.T("backups.restore", "Restore");
+        _restore.Click += (_, _) => RestoreSelected();
+        _delete.Text = Loc.T("backups.delete", "Delete");
+        _delete.Click += (_, _) => DeleteSelected();
+        var close = new Button { Text = Loc.T("button.close", "Close"), AutoSize = true, DialogResult = DialogResult.Cancel };
+        CancelButton = close;
+
+        var buttons = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft,
+            AutoSize = true, Padding = new Padding(0, 8, 0, 0),
+        };
+        buttons.Controls.Add(close);
+        buttons.Controls.Add(_delete);
+        buttons.Controls.Add(_restore);
+
+        Controls.Add(_report);
+        Controls.Add(buttons);
+        Controls.Add(_list);
+        Controls.Add(root);
+        Reload("");
+    }
+
+    void Reload(string report)
+    {
+        _batches = BackupStore.List(_settings);
+        _list.Items.Clear();
+        foreach (var b in _batches)
+            _list.Items.Add(Loc.F("backups.line", "{0} · {1} · {2} in, {3} out · {4}",
+                b.CreatedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture),
+                b.ActionTitle, b.Inputs.Count, b.Outputs.Count, FormatSize(BackupStore.SizeOf(b))));
+        if (_batches.Count > 0) _list.SelectedIndex = 0;
+        _report.Text = _batches.Count == 0
+            ? Loc.T("backups.empty", "No backups yet. A run that creates files records one.")
+            : report;
+        UpdateButtons();
+    }
+
+    void UpdateButtons()
+    {
+        var batch = Selected;
+        _restore.Enabled = batch is { Status: "completed" };
+        _delete.Enabled = batch is not null;
+    }
+
+    BackupBatch? Selected => _list.SelectedIndex >= 0 && _list.SelectedIndex < _batches.Count
+        ? _batches[_list.SelectedIndex] : null;
+
+    void RestoreSelected()
+    {
+        if (Selected is not { } batch) return;
+        var lines = BackupStore.Restore(batch);
+        Reload(string.Join(Environment.NewLine, lines));
+    }
+
+    void DeleteSelected()
+    {
+        if (Selected is not { } batch) return;
+        var yes = new TaskDialogButton(Loc.T("backups.delete", "Delete"));
+        var page = new TaskDialogPage
+        {
+            Caption = "CtxDrop",
+            Heading = Loc.T("backups.confirmDelete", "Delete this backup? The run can no longer be undone."),
+            Text = batch.ActionTitle,
+            Icon = TaskDialogIcon.Warning,
+            Buttons = { yes, TaskDialogButton.Cancel },
+        };
+        if (TaskDialog.ShowDialog(this, page) != yes) return;
+        BackupStore.Delete(batch);
+        Reload("");
+    }
+
+    static string FormatSize(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} B",
+        < 1024 * 1024 => $"{bytes / 1024.0:0.#} KB",
+        < 1024L * 1024 * 1024 => $"{bytes / (1024.0 * 1024):0.#} MB",
+        _ => $"{bytes / (1024.0 * 1024 * 1024):0.##} GB",
+    };
+}

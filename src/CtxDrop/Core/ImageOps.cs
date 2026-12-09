@@ -69,6 +69,61 @@ public static class ImageOps
         }
     }
 
+    /// <summary>An image's size from its header alone (no pixel decode); null when it can't be read that way.</summary>
+    public static (int W, int H)? TryProbeSize(string path)
+    {
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var probe = Image.FromStream(fs, useEmbeddedColorManagement: false, validateImageData: false);
+            return (probe.Width, probe.Height);
+        }
+        catch (Exception ex) when (ex is ArgumentException or OutOfMemoryException or ExternalException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// An item's displayed size: from the header for GDI+ formats (EXIF orientation applied, as
+    /// <see cref="LoadGdi"/> applies it), from <c>ffmpeg -i</c> for the rest.
+    /// </summary>
+    public static async Task<(int W, int H)?> ProbeSizeAsync(JobContext c, InputItem item, CancellationToken ct)
+    {
+        if (item.GdiDecodable)
+        {
+            var s = TryProbeSize(item.Path);
+            return s is { } v && ReadOrientation(item.Path) is >= 5 and <= 8 ? (v.H, v.W) : s;
+        }
+        return c.Tools.Ffmpeg is { } exe ? await Ffmpeg.ProbeSizeAsync(exe, item.Path, ct).ConfigureAwait(false) : null;
+    }
+
+    /// <summary>
+    /// Loads an image already shrunk to fit (maxW, maxH) when it is larger than that, so batch work over
+    /// many large photos never holds a full-size copy it doesn't need. Formats FFmpeg decodes (HEIC, AVIF,
+    /// WebP…) are decoded at the reduced size outright; GDI+ formats have no reduced decode, so they take
+    /// one full decode — one image at a time — and an immediate resize. Never upscales.
+    /// </summary>
+    public static async Task<Bitmap> LoadReducedAsync(JobContext c, InputItem item, CancellationToken ct, int maxW, int maxH)
+    {
+        var size = await ProbeSizeAsync(c, item, ct).ConfigureAwait(false);
+        if (size is not { } s || s.W <= maxW && s.H <= maxH) return await LoadAsync(c, item, ct).ConfigureAwait(false);
+        if (!item.GdiDecodable && c.Tools.Ffmpeg is { } exe)
+        {
+            var tmp = TempFile(".png");
+            try
+            {
+                await Ffmpeg.RunAsync(exe, FfArgs.DecodeImageScaled(item.Path, tmp, maxW, maxH), null, ct).ConfigureAwait(false);
+                return LoadGdi(tmp, item.Name);
+            }
+            catch (ToolException) { /* e.g. a format FFmpeg dislikes: decode fully below */ }
+            finally { TryDelete(tmp); }
+        }
+        using var full = await LoadAsync(c, item, ct).ConfigureAwait(false);
+        var (w, h) = FitWithin(full.Width, full.Height, maxW, maxH);
+        return Resize(full, w, h);
+    }
+
     public static Task<Bitmap> LoadAsync(JobContext c, CancellationToken ct) => LoadAsync(c, c.Item, ct);
 
     public static async Task<Bitmap> LoadAsync(JobContext c, InputItem item, CancellationToken ct)
@@ -170,7 +225,8 @@ public static class ImageOps
         _ => throw new ArgumentException($"Unknown image format {fmt}"),
     };
 
-    /// <param name="info">Photo details to write (see <see cref="PhotoInfo"/>); only JPEG and TIFF can hold them.</param>
+    /// <param name="info">Photo details to write (see <see cref="PhotoInfo"/>): JPEG and TIFF through their
+    /// encoders, PNG as an eXIf chunk. WebP takes its EXIF chunk in <see cref="SaveAsync"/>, after FFmpeg.</param>
     public static void Save(Bitmap bmp, string path, string fmt, int jpegQuality, IReadOnlyList<PropertyItem>? info = null)
     {
         using var fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
@@ -185,7 +241,15 @@ public static class ImageOps
                     flat.Save(fs, Codec("image/jpeg"), ep);
                 }
                 break;
-            case "png": bmp.Save(fs, ImageFormat.Png); break;
+            case "png":
+                if (info is { Count: > 0 })
+                {
+                    using var ms = new MemoryStream();
+                    bmp.Save(ms, ImageFormat.Png);
+                    fs.Write(PhotoInfo.PngWithExif(ms.ToArray(), PhotoInfo.BuildTiff(info)));
+                }
+                else bmp.Save(fs, ImageFormat.Png);
+                break;
             case "bmp": bmp.Save(fs, ImageFormat.Bmp); break;
             case "gif": bmp.Save(fs, ImageFormat.Gif); break;
             case "tiff": PhotoInfo.Apply(bmp, info); bmp.Save(fs, ImageFormat.Tiff); break;
@@ -194,8 +258,9 @@ public static class ImageOps
     }
 
     /// <summary>
-    /// Saves the result of a one-image action. JPG and TIFF results keep the source's photo details (date taken,
-    /// camera, exposure; never GPS) unless <paramref name="keepInfo"/> is false.
+    /// Saves the result of a one-image action. JPG, TIFF, PNG and WebP results keep the source's photo details
+    /// (date taken, camera, exposure; never GPS) unless <paramref name="keepInfo"/> is false. The details are
+    /// read from the source whatever container holds them — including HEIC/AVIF, whose pixels FFmpeg decoded.
     /// </summary>
     public static async Task SaveAsync(JobContext c, Bitmap bmp, string path, string fmt, CancellationToken ct, int? quality = null, bool keepInfo = true)
     {
@@ -207,6 +272,12 @@ public static class ImageOps
                 {
                     Save(bmp, tmp, "png", 0);
                     await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.EncodeWebp(tmp, path, quality ?? 85), null, ct).ConfigureAwait(false);
+                    // FFmpeg encoded from a bare PNG, so the details go in as the WebP's EXIF chunk afterwards.
+                    if (keepInfo && PhotoInfo.Read(c.Item.Path) is { Count: > 0 } webpInfo)
+                    {
+                        var bytes = await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
+                        await File.WriteAllBytesAsync(path, PhotoInfo.WebpWithExif(bytes, PhotoInfo.BuildTiff(webpInfo)), ct).ConfigureAwait(false);
+                    }
                 }
                 finally { TryDelete(tmp); }
                 break;
@@ -214,7 +285,7 @@ public static class ImageOps
                 IcoWriter.Write(bmp, path);
                 break;
             default:
-                var info = keepInfo && fmt is "jpeg" or "tiff" ? PhotoInfo.Read(c.Item.Path, c.Tools.Ffmpeg) : null;
+                var info = keepInfo && fmt is "jpeg" or "tiff" or "png" ? PhotoInfo.Read(c.Item.Path, c.Tools.Ffmpeg) : null;
                 Save(bmp, path, fmt, quality ?? c.Settings.JpegQuality, info);
                 break;
         }

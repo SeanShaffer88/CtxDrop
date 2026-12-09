@@ -17,7 +17,7 @@ internal sealed class DropTargetForm : Form
     readonly ToolStripMenuItem _lockItem;
     readonly ToolStripMenuItem _ffmpegItem;
     readonly ToolStripMenuItem _chooseItem, _sendToItem, _desktopItem, _settingsItem, _languageItem, _aiItem, _exitItem;
-    readonly ToolStripMenuItem _pasteItem, _themeItem, _windowItem, _topItem, _snapItem, _opacityItem;
+    readonly ToolStripMenuItem _pasteItem, _themeItem, _windowItem, _topItem, _snapItem, _opacityItem, _trayItem;
     bool _snap = true;
     readonly ToolTip _tip = new() { InitialDelay = 600 };
     readonly bool _elevated = IsElevated();
@@ -61,9 +61,10 @@ internal sealed class DropTargetForm : Form
         _opacityItem.DropDown.Renderer = new ThemedMenuRenderer();
         foreach (var pct in new[] { 100, 85, 70, 50, 35 })
             _opacityItem.DropDownItems.Add(new ToolStripMenuItem($"{pct} %", null, (_, _) => SetOpacity(pct)) { Tag = pct });
+        _trayItem = new ToolStripMenuItem("", null, (_, _) => _host.UseSystemTray());
         _windowItem = new ToolStripMenuItem("");
         _windowItem.DropDown.Renderer = new ThemedMenuRenderer();
-        _windowItem.DropDownItems.AddRange([_topItem, _snapItem, _opacityItem]);
+        _windowItem.DropDownItems.AddRange([_topItem, _snapItem, _opacityItem, _trayItem]);
         _menu.Items.AddRange([
             _lockItem,
             new ToolStripSeparator(),
@@ -190,6 +191,8 @@ internal sealed class DropTargetForm : Form
         _snapItem.Text = Loc.T("target.snap", "Snap to screen edges");
         _snapItem.Checked = _snap;
         _opacityItem.Text = Loc.T("target.opacity", "Opacity");
+        _trayItem.Text = Loc.T("target.useTray", "Use system tray instead");
+        _trayItem.Checked = false;
         int current = (int)Math.Round(Opacity * 100);
         foreach (ToolStripMenuItem o in _opacityItem.DropDownItems) o.Checked = (int)o.Tag! == current;
         RefreshThemes();

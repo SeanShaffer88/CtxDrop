@@ -192,4 +192,51 @@ public class PipelineTests
         Assert.True(A("image.gif2mp4").Accepts(item));
         Assert.False(A("image.half").Accepts(item));
     }
+
+    [Fact]
+    public async Task Batch_actions_report_file_count_and_current_file()
+    {
+        using var d = new TestDir();
+        var items = new[]
+        {
+            Make.Item(d.File("a.txt", "one"), d.Path),
+            Make.Item(d.File("b.txt", "two"), d.Path),
+            Make.Item(d.File("c.txt", "three"), d.Path),
+        };
+        var progress = new BatchRecorder();
+        var result = await new JobRunner(1).RunAsync(
+            A("file.hash"), items, Make.NoParams, Make.Settings(), new Tools(null),
+            new Recorder(), CancellationToken.None, progress);
+
+        Assert.Equal(JobStatus.Done, result.Status);
+        Assert.Equal((3, 3, "c.txt"), progress.Values[^1]);
+        Assert.Contains(progress.Values, x => x.Completed == 1 && x.Current == "a.txt");
+    }
+
+    [Fact]
+    public async Task ChecksumAndManifest_ReportCompletedFiles()
+    {
+        using var d = new TestDir();
+        var items = new[]
+        {
+            Make.Item(d.File("a.txt", "one"), d.Path),
+            Make.Item(d.File("b.txt", "two"), d.Path),
+        };
+        foreach (var id in new[] { "file.checksum", "file.manifest" })
+        {
+            var progress = new BatchRecorder();
+            var result = await new JobRunner(1).RunAsync(
+                A(id), items, Make.NoParams, Make.Settings(), new Tools(null),
+                new Recorder(), CancellationToken.None, progress);
+
+            Assert.Equal(JobStatus.Done, result.Status);
+            Assert.Equal((2, 2, "b.txt"), progress.Values[^1]);
+        }
+    }
+
+    sealed class BatchRecorder : IProgress<(int Completed, int Total, string? Current)>
+    {
+        public List<(int Completed, int Total, string? Current)> Values { get; } = [];
+        public void Report((int Completed, int Total, string? Current) value) => Values.Add(value);
+    }
 }

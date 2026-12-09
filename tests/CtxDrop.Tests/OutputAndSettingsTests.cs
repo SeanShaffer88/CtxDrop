@@ -138,6 +138,46 @@ public class SettingsTests
         Assert.Equal(16, s.MaxParallelJobs);
         Assert.Equal("subfolder", s.OutputLocation);
     }
+
+    [Fact]
+    public void ParameterPresetsAndTrayPreference_RoundTrip()
+    {
+        using var d = new TestDir();
+        var file = Path.Combine(d.Path, "config.json");
+        SettingsStore.Update(s =>
+        {
+            s.ParameterPresets["video.gif.custom"] = [new ParameterPreset
+            {
+                Name = "Small web clip",
+                Values = new Dictionary<string, string> { ["fps"] = "12", ["width"] = "480" },
+            }];
+            s.DropTarget.UseSystemTray = true;
+        }, file);
+
+        var again = SettingsStore.Load(file).Settings;
+        Assert.Equal("Small web clip", Assert.Single(again.ParameterPresets["video.gif.custom"]).Name);
+        Assert.Equal("12", again.ParameterPresets["video.gif.custom"][0].Values["fps"]);
+        Assert.True(again.DropTarget.UseSystemTray);
+    }
+
+    [Fact]
+    public void InterruptedRuns_AreSavedAndRemoved()
+    {
+        using var d = new TestDir();
+        var file = Path.Combine(d.Path, "queue.json");
+        var run = new PendingRun
+        {
+            Id = "run-1", ActionId = "file.hash", Paths = [@"C:\photos\a.jpg"],
+            Parameters = new Dictionary<string, string> { ["algo"] = "sha256" },
+        };
+        Assert.True(PendingRuns.Save(run, file));
+        var saved = Assert.Single(PendingRuns.Load(file));
+        Assert.Equal("file.hash", saved.ActionId);
+        Assert.Equal(@"C:\photos\a.jpg", saved.Paths.Single());
+        Assert.Equal("sha256", saved.Parameters["algo"]);
+        Assert.True(PendingRuns.Remove(run.Id, file));
+        Assert.Empty(PendingRuns.Load(file));
+    }
 }
 
 public class PlacementTests

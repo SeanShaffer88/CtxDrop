@@ -5,13 +5,20 @@ internal sealed class ParamDialog : Form
 {
     readonly DropAction _action;
     readonly Dictionary<string, Control> _inputs = [];
+    readonly ComboBox _presets = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
+    readonly TextBox _presetName = new() { Width = 120, PlaceholderText = "Preset name" };
     readonly Label _error = new() { AutoSize = true, Visible = false, UseMnemonic = false };
+    readonly Settings _settings;
+    readonly Action<Action<Settings>> _remember;
 
     public Dictionary<string, string> Values { get; private set; } = [];
 
-    public ParamDialog(DropAction action, IReadOnlyDictionary<string, string> initial, int fileCount)
+    public ParamDialog(DropAction action, IReadOnlyDictionary<string, string> initial, int fileCount,
+        Settings settings, Action<Action<Settings>> remember)
     {
         _action = action;
+        _settings = settings;
+        _remember = remember;
         Text = Loc.ActionTitle(action).TrimEnd('…') + (fileCount > 1 ? " (" + Loc.N("count.files", fileCount, "{0} file", "{0} files") + ")" : "");
         Icon = Theme.AppIcon;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -78,6 +85,20 @@ internal sealed class ParamDialog : Form
         table.Controls.Add(_error);
         table.SetColumnSpan(_error, 2);
 
+        var presetButtons = new FlowLayoutPanel
+        {
+            AutoSize = true, Dock = DockStyle.Top, WrapContents = false,
+            FlowDirection = FlowDirection.LeftToRight, Margin = new Padding(0, 0, 0, 8),
+        };
+        if (action.Params.Count > 0)
+        {
+            RefreshPresets();
+            var apply = Theme.MakeButton("Load", Font, (_, _) => ApplyPreset());
+            var save = Theme.MakeButton("Save", Font, (_, _) => SavePreset());
+            var delete = Theme.MakeButton("Delete", Font, (_, _) => DeletePreset());
+            presetButtons.Controls.AddRange([_presets, _presetName, apply, save, delete]);
+        }
+
         var ok = Theme.MakeButton(Loc.T("button.run", "Run"), Font, (_, _) => Accept());
         var cancel = Theme.MakeButton(Loc.T("button.cancel", "Cancel"), Font, (_, _) => { DialogResult = DialogResult.Cancel; Close(); });
         ok.MinimumSize = cancel.MinimumSize = new Size(84, 0);
@@ -88,6 +109,7 @@ internal sealed class ParamDialog : Form
 
         Controls.Add(buttons);
         Controls.Add(table);
+        if (action.Params.Count > 0) Controls.Add(presetButtons);
         KeyPreview = true;
         KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter && ActiveControl is not Button) { e.SuppressKeyPress = true; Accept(); } };
     }
@@ -99,6 +121,15 @@ internal sealed class ParamDialog : Form
     }
 
     void Accept()
+    {
+        var values = ReadValues();
+        if (values is null) return;
+        Values = values;
+        DialogResult = DialogResult.OK;
+        Close();
+    }
+
+    Dictionary<string, string>? ReadValues()
     {
         var values = new Dictionary<string, string>();
         foreach (var p in _action.Params)
@@ -113,14 +144,71 @@ internal sealed class ParamDialog : Form
             };
             if (p.Kind == ParamKind.Time)
             {
-                if (v.Length == 0 && !p.Optional) { Fail(Loc.F("param.required", "{0} is required.", Loc.ParamLabel(p))); return; }
-                if (v.Length > 0 && !Ffmpeg.TryParseTime(v, out _)) { Fail(Loc.F("param.badTime", "{0}: use seconds (12.5) or m:ss (1:05).", Loc.ParamLabel(p))); return; }
+                if (v.Length == 0 && !p.Optional) { Fail(Loc.F("param.required", "{0} is required.", Loc.ParamLabel(p))); return null; }
+                if (v.Length > 0 && !Ffmpeg.TryParseTime(v, out _)) { Fail(Loc.F("param.badTime", "{0}: use seconds (12.5) or m:ss (1:05).", Loc.ParamLabel(p))); return null; }
             }
             values[p.Key] = v;
         }
-        Values = values;
-        DialogResult = DialogResult.OK;
-        Close();
+        _error.Visible = false;
+        return values;
+    }
+
+    void RefreshPresets(string? select = null)
+    {
+        _presets.Items.Clear();
+        if (_settings.ParameterPresets.TryGetValue(_action.Id, out var presets))
+            foreach (var preset in presets) _presets.Items.Add(preset.Name);
+        if (select != null) _presets.SelectedItem = select;
+        if (_presets.SelectedIndex < 0 && _presets.Items.Count > 0) _presets.SelectedIndex = 0;
+    }
+
+    void ApplyPreset()
+    {
+        if (_presets.SelectedItem is not string name ||
+            !_settings.ParameterPresets.TryGetValue(_action.Id, out var presets)) return;
+        var values = presets.FirstOrDefault(p => p.Name == name)?.Values;
+        if (values is null) return;
+        foreach (var p in _action.Params)
+        {
+            if (!values.TryGetValue(p.Key, out var value) || !_inputs.TryGetValue(p.Key, out var control)) continue;
+            switch (control)
+            {
+                case CheckBox cb: cb.Checked = value == "true"; break;
+                case NumericUpDown n when decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var d):
+                    n.Value = Math.Clamp(d, n.Minimum, n.Maximum); break;
+                case ComboBox cb: cb.SelectedItem = cb.Items.OfType<Choice>().FirstOrDefault(x => x.Value == value); break;
+                case TextBox tb: tb.Text = value; break;
+            }
+        }
+        _error.Visible = false;
+    }
+
+    void SavePreset()
+    {
+        var name = _presetName.Text.Trim();
+        if (name.Length is < 1 or > 40) { Fail("Enter a preset name (1–40 characters)."); return; }
+        var values = ReadValues();
+        if (values is null) return;
+        var presets = _settings.ParameterPresets.TryGetValue(_action.Id, out var existing) ? existing : [];
+        var updated = presets.Where(p => !p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (updated.Count >= 20) { Fail("This action already has 20 presets. Delete one first."); return; }
+        updated.Add(new ParameterPreset { Name = name, Values = values });
+        _settings.ParameterPresets[_action.Id] = updated;
+        var id = _action.Id;
+        _remember(s => s.ParameterPresets[id] = updated);
+        RefreshPresets(name);
+    }
+
+    void DeletePreset()
+    {
+        if (_presets.SelectedItem is not string name ||
+            !_settings.ParameterPresets.TryGetValue(_action.Id, out var presets)) return;
+        var updated = presets.Where(p => p.Name != name).ToList();
+        if (updated.Count == 0) _settings.ParameterPresets.Remove(_action.Id);
+        else _settings.ParameterPresets[_action.Id] = updated;
+        var id = _action.Id;
+        _remember(s => { if (updated.Count == 0) s.ParameterPresets.Remove(id); else s.ParameterPresets[id] = updated; });
+        RefreshPresets();
     }
 
     sealed record Choice(string Value, string Label)

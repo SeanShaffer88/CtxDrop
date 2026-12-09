@@ -29,6 +29,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\CtxDrop.Domain\CtxDrop.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Localization\*.json" LogicalName="CtxDrop.Localization.%(Filename).json" />
     <EmbeddedResource Include="..\..\docs\AI.md" LogicalName="CtxDrop.AI.md" Link="AI.md" />
   </ItemGroup>

@@ -87,9 +87,9 @@ public static class Log
                 var fi = new FileInfo(file);
                 if (fi.Exists && fi.Length > 1_000_000) File.Move(file, file + ".old", overwrite: true);
                 File.AppendAllText(file,
-                    $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{level}] [{Environment.ProcessId}] {message}{Environment.NewLine}");
+                    $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{level}] [{Environment.ProcessId}] {SecretRedactor.Redact(message)}{Environment.NewLine}");
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        catch (Exception) { /* Logging must never replace the original operation's result. */ }
     }
 }

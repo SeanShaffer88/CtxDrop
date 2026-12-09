@@ -9,7 +9,7 @@ public sealed record FfmpegPackage(string Version, string Url, string Sha256, lo
 
 /// <summary>
 /// One-click FFmpeg setup: downloads a pinned build over HTTPS, refuses it unless the SHA-256
-/// matches, and extracts only ffmpeg.exe (and its license) into %LocalAppData%\CtxDrop\tools,
+/// matches, and extracts ffmpeg.exe, ffprobe.exe (and its license) into %LocalAppData%\CtxDrop\tools,
 /// where <see cref="FfmpegLocator"/> already looks.
 /// </summary>
 public static class FfmpegInstaller
@@ -39,6 +39,8 @@ public static class FfmpegInstaller
         Directory.CreateDirectory(toolsDir);
         var zipPath = Path.Combine(toolsDir, $"ffmpeg-{Guid.NewGuid():N}.download");
         var exeTemp = ExePath(toolsDir) + ".partial";
+        var probePath = Path.Combine(toolsDir, "ffprobe.exe");
+        var probeTemp = probePath + ".partial";
         try
         {
             await DownloadVerifiedAsync(pkg, zipPath, progress, ct, handler).ConfigureAwait(false);
@@ -49,6 +51,9 @@ public static class FfmpegInstaller
                 var exes = zip.Entries.Where(e => e.FullName.EndsWith("/bin/ffmpeg.exe", StringComparison.OrdinalIgnoreCase)).ToList();
                 if (exes.Count != 1) throw new ToolException("The FFmpeg download didn't contain ffmpeg.exe where expected.");
                 exes[0].ExtractToFile(exeTemp, overwrite: true);
+                var probes = zip.Entries.Where(e => e.FullName.EndsWith("/bin/ffprobe.exe", StringComparison.OrdinalIgnoreCase)).ToList();
+                if (probes.Count != 1) throw new ToolException("The FFmpeg download didn't contain ffprobe.exe where expected.");
+                probes[0].ExtractToFile(probeTemp, overwrite: true);
 
                 var license = zip.Entries.FirstOrDefault(e => e.FullName.Count(c => c == '/') == 1 &&
                     e.Name.Equals("LICENSE", StringComparison.OrdinalIgnoreCase));
@@ -57,6 +62,7 @@ public static class FfmpegInstaller
 
             if (!validate(exeTemp)) throw new ToolException("The downloaded ffmpeg.exe didn't run correctly.");
             var exe = ExePath(toolsDir);
+            File.Move(probeTemp, probePath, overwrite: true);
             File.Move(exeTemp, exe, overwrite: true);
             await File.WriteAllTextAsync(Path.Combine(toolsDir, "ffmpeg.version"), $"{pkg.Version}\n{pkg.Url}\n{pkg.Sha256}\n", CancellationToken.None).ConfigureAwait(false);
             Log.Info($"Installed FFmpeg {pkg.Version} to {exe}");
@@ -66,6 +72,7 @@ public static class FfmpegInstaller
         {
             TryDelete(zipPath);
             TryDelete(exeTemp);
+            TryDelete(probeTemp);
         }
     }
 

@@ -39,7 +39,7 @@ public class FfmpegInstallerTests
         new("test", "https://example.invalid/ffmpeg.zip", sha ?? Convert.ToHexString(SHA256.HashData(body)), body.Length);
 
     [Fact]
-    public async Task Installs_only_ffmpeg_exe_after_hash_check()
+    public async Task Installs_ffmpeg_and_ffprobe_after_hash_check()
     {
         using var dir = new TestDir();
         var zip = MakeZip();
@@ -49,8 +49,8 @@ public class FfmpegInstallerTests
 
         Assert.Equal(Path.Combine(dir.Path, "ffmpeg.exe"), exe);
         Assert.Equal("fake-ffmpeg", File.ReadAllText(exe));
+        Assert.Equal("probe", File.ReadAllText(Path.Combine(dir.Path, "ffprobe.exe")));
         Assert.True(File.Exists(Path.Combine(dir.Path, "ffmpeg-LICENSE.txt")));
-        Assert.False(File.Exists(Path.Combine(dir.Path, "ffprobe.exe")));
         Assert.Empty(Directory.GetFiles(dir.Path, "*.download"));
         Assert.Empty(Directory.GetFiles(dir.Path, "*.partial"));
         Assert.Equal((long)zip.Length, reports[^1].Item1);

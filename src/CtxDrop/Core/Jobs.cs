@@ -21,6 +21,7 @@ public sealed class JobContext
     public required Settings Settings { get; init; }
     public required Tools Tools { get; init; }
     public required IProgress<double> Progress { get; init; }
+    public IProgress<(int Completed, int Total, string? Current)>? BatchProgress { get; init; }
     public required OutputPlanner Planner { get; init; }
 
     internal List<OutputTarget> Targets { get; } = [];
@@ -58,6 +59,8 @@ public sealed class JobContext
     public double Num(string key, double fallback) => double.TryParse(Str(key), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : fallback;
     public double? Time(string key) => Ffmpeg.TryParseTime(Str(key), out var t) ? t : null;
     public bool Bool(string key) => Str(key) == "true";
+    public void ReportBatchProgress(int completed, string? current = null) =>
+        BatchProgress?.Report((Math.Clamp(completed, 0, Items.Count), Items.Count, current));
 }
 
 /// <summary>
@@ -119,7 +122,8 @@ public sealed class JobRunner(int maxParallel)
 
     public async Task<JobResult> RunAsync(DropAction action, IReadOnlyList<InputItem> items,
         IReadOnlyDictionary<string, string> parameters, Settings settings, Tools tools,
-        IProgress<double> progress, CancellationToken ct)
+        IProgress<double> progress, CancellationToken ct,
+        IProgress<(int Completed, int Total, string? Current)>? batchProgress = null)
     {
         try { await _gate.WaitAsync(ct).ConfigureAwait(false); }
         catch (OperationCanceledException) { return JobResult.Canceled; }
@@ -139,7 +143,7 @@ public sealed class JobRunner(int maxParallel)
         var ctx = new JobContext
         {
             Items = items, Params = parameters, Settings = settings, Tools = tools,
-            Progress = tracker, Planner = planner,
+            Progress = tracker, BatchProgress = batchProgress, Planner = planner,
         };
 
         // The run's backup batch. Inputs are fingerprinted for every run; they are copied
@@ -201,7 +205,8 @@ public sealed class JobRunner(int maxParallel)
             // its batch, so the originals can still be restored from it.
             if (inputsBackedUp) { batch.Status = "failed"; batch.Note = Friendly(ex); BackupStore.Save(batch); }
             Log.Error($"{action.Id} failed on {items[0].Path}", ex);
-            return new JobResult(JobStatus.Failed, [], Friendly(ex), null);
+            var failure = JobFailure.FromException(ex);
+            return new JobResult(JobStatus.Failed, [], failure.Message, null, failure);
         }
         finally
         {
@@ -216,13 +221,5 @@ public sealed class JobRunner(int maxParallel)
 
     static string Join(string? a, string b) => string.IsNullOrEmpty(a) ? b : $"{a} · {b}";
 
-    public static string Friendly(Exception ex) => ex switch
-    {
-        ToolException => ex.Message,
-        IOException io when io.HResult is unchecked((int)0x80070070) or unchecked((int)0x80070027) => "Out of disk space.",
-        IOException io when io.HResult == unchecked((int)0x80070020) => "The file is in use by another program.",
-        UnauthorizedAccessException => "Access denied: " + ex.Message,
-        FileNotFoundException => "The file no longer exists.",
-        _ => ex.Message,
-    };
+    public static string Friendly(Exception ex) => JobFailure.FromException(ex).Message;
 }

@@ -40,12 +40,3 @@ public sealed class InputItem
 
 /// <summary>External programs found on this machine (null = not available).</summary>
 public sealed record Tools(string? Ffmpeg, string? Office = null);
-
-public sealed class ToolException(string message) : Exception(message);
-
-public enum JobStatus { Queued, Running, Done, Skipped, Failed, Canceled }
-
-public sealed record JobResult(JobStatus Status, IReadOnlyList<string> Outputs, string? Message, string? ClipboardText)
-{
-    public static readonly JobResult Canceled = new(JobStatus.Canceled, [], "Canceled", null);
-}

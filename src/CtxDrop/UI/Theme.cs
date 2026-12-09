@@ -15,6 +15,13 @@ internal static class Theme
     static readonly Palette LightP = new(false, 0xF9F9F9, 0xFFFFFF, 0xEDEDED, 0x1B1B1B, 0x5F5F5F, 0xD2D2D2, 0xC42B1C, 0x0F7B0F, 0x9D5D00, null);
     static readonly Palette DarkP = new(true, 0x202020, 0x2C2C2C, 0x383838, 0xF3F3F3, 0xA6A6A6, 0x454545, 0xFF7A7A, 0x6CCB5F, 0xF2C14E, null);
 
+    /// <summary>
+    /// The graphite palette: dark neutral grays with near-white text. Not a picker
+    /// theme — the Tile design rests on it whatever theme is picked, and takes the
+    /// picked theme's colors only while a drop is ready (see TileFace).
+    /// </summary>
+    static readonly Palette GraphiteP = new(true, 0x2B2B2D, 0x353537, 0x3F3F42, 0xF2F2F2, 0xA8A8AD, 0x4A4A4E, 0xFF7A7A, 0x6CCB5F, 0xF2C14E, null);
+
     /// <summary>Theme ids in menu order; "system" first.</summary>
     public static readonly IReadOnlyList<(string Id, string English)> Names =
     [
@@ -26,6 +33,7 @@ internal static class Theme
     {
         "light" => LightP,
         "dark" => DarkP,
+        "graphite" => GraphiteP,
         "amoled" => new(true, 0x000000, 0x0A0A0A, 0x1A1A1A, 0xEDEDED, 0x8C8C8C, 0x262626, 0xFF6B6B, 0x5BD16A, 0xF5C451, 0x4DA3FF),
         "neon" => new(true, 0x0B0A16, 0x15132A, 0x221E40, 0xEAF6FF, 0x9A93C9, 0x3B2F6B, 0xFF4D7A, 0x39FF9E, 0xFFE24D, 0xFF2BD6),
         "industrial" => new(true, 0x26282A, 0x313437, 0x3C4044, 0xE6E2D8, 0xA29E94, 0x4E5257, 0xE5533C, 0x8DBE5A, 0xF2B33D, 0xFF8C1A),
@@ -46,6 +54,12 @@ internal static class Theme
         _p = For(Current);
         _accent = _p.Accent is { } a ? Rgb(a) : ReadAccent();
     }
+
+    /// <summary>The graphite palette (see <see cref="GraphiteP"/>), for the Tile design's resting face.</summary>
+    public static Palette Graphite => GraphiteP;
+
+    /// <summary>A palette value as a color, for callers painting from a palette other than the current one.</summary>
+    public static Color RgbOf(int v) => Rgb(v);
 
     public static bool Dark => _p.IsDark;
     public static Color Accent => _accent;

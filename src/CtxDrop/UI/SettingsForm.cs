@@ -3,7 +3,7 @@ namespace CtxDrop.UI;
 /// <summary>
 /// The settings window: everything that is setup, in one place, apart from the
 /// work. Three sections — Appearance (theme, box style, opacity, language, and
-/// the box's two switches), Integrations (shortcuts, the hotkey, FFmpeg, the AI
+/// the box's switches), Integrations (shortcuts, the hotkey, FFmpeg, the AI
 /// tools, the tray switch), and Logs and files. Every control applies at once
 /// through the drop box's own setters, so what the window shows is what the box
 /// does. Hovering a theme or a style row previews it on the box; if the window
@@ -19,6 +19,7 @@ internal sealed class SettingsForm : Form
     readonly ComboBox _language = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
     readonly CheckBox _topMost = new() { AutoSize = true };
     readonly CheckBox _snap = new() { AutoSize = true };
+    readonly CheckBox _showLabel = new() { AutoSize = true };
     readonly ComboBox _hotkey = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
     readonly Label _hotkeyNote = new() { AutoSize = true, UseMnemonic = false };
     readonly Button _ffmpeg = new() { AutoSize = true };
@@ -41,7 +42,7 @@ internal sealed class SettingsForm : Form
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
-        ClientSize = new Size(520, 720);
+        ClientSize = new Size(520, 748);
         Font = SystemFonts.MessageBoxFont;
         BackColor = Theme.Bg;
         ForeColor = Theme.Text;
@@ -102,11 +103,14 @@ internal sealed class SettingsForm : Form
         _snap.Text = Loc.T("target.snap", "&Snap to screen edges");
         _snap.Checked = _target.SnapOn;
         _snap.CheckedChanged += (_, _) => { if (!_loading) _target.SetSnap(_snap.Checked); };
+        _showLabel.Text = Loc.T("target.showLabel", "Show the Drop &here label");
+        _showLabel.Checked = _target.ShowLabelOn;
+        _showLabel.CheckedChanged += (_, _) => { if (!_loading) _target.SetShowLabel(_showLabel.Checked); };
 
-        var appearance = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 6 };
+        var appearance = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 7 };
         appearance.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         appearance.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (int r = 0; r < 6; r++) appearance.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (int r = 0; r < 7; r++) appearance.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         appearance.Controls.Add(RowLabel(Loc.T("target.theme", "&Theme"), 0), 0, 0);
         appearance.Controls.Add(themePanel, 1, 0);
         appearance.Controls.Add(RowLabel(Loc.T("target.style", "Drop &box style"), 2), 0, 1);
@@ -119,6 +123,8 @@ internal sealed class SettingsForm : Form
         appearance.SetColumnSpan(_topMost, 2);
         appearance.Controls.Add(_snap, 0, 5);
         appearance.SetColumnSpan(_snap, 2);
+        appearance.Controls.Add(_showLabel, 0, 6);
+        appearance.SetColumnSpan(_showLabel, 2);
         var appearanceBox = Section(Loc.T("settings.appearance", "Appearance"), appearance);
 
         // ── Integrations ────────────────────────────────────────────────────

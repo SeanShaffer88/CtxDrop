@@ -97,12 +97,31 @@ public class SettingsTests
         using var d = new TestDir();
         var file = Path.Combine(d.Path, "config.json");
         SettingsStore.Load(file); // creates defaults
-        SettingsStore.Update(x => { x.DropTarget.Style = "pill"; x.DropTarget.Width = 200; x.DropTarget.Height = 150; }, file);
+        SettingsStore.Update(x => { x.DropTarget.Style = "edge"; x.DropTarget.Width = 200; x.DropTarget.Height = 150; }, file);
 
         var (again, _) = SettingsStore.Load(file);
-        Assert.Equal("pill", again.DropTarget.Style);
+        Assert.Equal("edge", again.DropTarget.Style);
         Assert.Equal(200, again.DropTarget.Width);
         Assert.Equal(150, again.DropTarget.Height);
+    }
+
+    [Fact]
+    public void DropTargetDesignSettings_RoundTrip()
+    {
+        using var d = new TestDir();
+        var file = Path.Combine(d.Path, "config.json");
+        SettingsStore.Load(file); // creates defaults
+        SettingsStore.Update(x =>
+        {
+            x.DropTarget.ShowLabel = false;
+            x.DropTarget.Edge = "top";
+            x.DropTarget.EdgeOffset = 120;
+        }, file);
+
+        var (again, _) = SettingsStore.Load(file);
+        Assert.False(again.DropTarget.ShowLabel);
+        Assert.Equal("top", again.DropTarget.Edge);
+        Assert.Equal(120, again.DropTarget.EdgeOffset);
     }
 
     [Fact]
@@ -112,7 +131,7 @@ public class SettingsTests
         var file = d.File("config.json", "{ \"dropTarget\": { \"style\": \"weird\", \"width\": 10, \"height\": 99999 } }");
         var (s, warning) = SettingsStore.Load(file);
         Assert.Null(warning);
-        Assert.Equal(DropBoxStyle.Classic, s.DropTarget.Style);
+        Assert.Equal(DropBoxStyle.Tile, s.DropTarget.Style);
         Assert.Equal(DropBoxStyle.MinSize, s.DropTarget.Width);
         Assert.Equal(DropBoxStyle.MaxSize, s.DropTarget.Height);
     }
@@ -120,19 +139,74 @@ public class SettingsTests
     [Fact]
     public void DropBoxStyle_Mapping()
     {
-        Assert.Equal("classic", DropBoxStyle.Normalize(null));
-        Assert.Equal("classic", DropBoxStyle.Normalize("nope"));
-        Assert.Equal("pill", DropBoxStyle.Normalize(" PILL "));
+        // The three designs, and the default for anything missing or unknown.
+        Assert.Equal("tile", DropBoxStyle.Normalize(null));
+        Assert.Equal("tile", DropBoxStyle.Normalize("nope"));
+        Assert.Equal("tile", DropBoxStyle.Normalize(" TILE "));
+        Assert.Equal("edge", DropBoxStyle.Normalize("Edge"));
+        Assert.Equal("minimal", DropBoxStyle.Normalize(" MINIMAL"));
+        // The old style set maps to its nearest design on load.
+        Assert.Equal("tile", DropBoxStyle.Normalize("classic"));
+        Assert.Equal("tile", DropBoxStyle.Normalize("rounded"));
+        Assert.Equal("tile", DropBoxStyle.Normalize(" PILL "));
+        Assert.Equal("minimal", DropBoxStyle.Normalize("ghost"));
         Assert.Equal(DropBoxStyle.MinSize, DropBoxStyle.ClampSize(1));
         Assert.Equal(DropBoxStyle.MaxSize, DropBoxStyle.ClampSize(100_000));
-        Assert.Equal(50f, DropBoxStyle.CornerRadius(DropBoxStyle.Pill, 100, 1.0));
-        Assert.Equal(0f, DropBoxStyle.CornerRadius(DropBoxStyle.Ghost, 100, 1.0));
-        Assert.Equal(21f, DropBoxStyle.CornerRadius(DropBoxStyle.Classic, 100, 1.5));
-        Assert.Equal(24f, DropBoxStyle.CornerRadius(DropBoxStyle.Rounded, 100, 1.0));
-        Assert.True(DropBoxStyle.Borderless(DropBoxStyle.Ghost));
-        Assert.False(DropBoxStyle.Borderless(DropBoxStyle.Classic));
-        Assert.Equal(0.7, DropBoxStyle.IdleOpacityFactor(DropBoxStyle.Ghost));
-        Assert.Equal(1.0, DropBoxStyle.IdleOpacityFactor(DropBoxStyle.Rounded));
+        Assert.Equal(21f, DropBoxStyle.CornerRadius(DropBoxStyle.Tile, 100, 1.5));
+        Assert.Equal(14f, DropBoxStyle.CornerRadius(DropBoxStyle.Edge, 100, 1.0));
+        Assert.Equal(8f, DropBoxStyle.CornerRadius(DropBoxStyle.Minimal, 100, 1.0));
+        // The label: the setting rules, except Minimal, which never shows it.
+        Assert.True(DropBoxStyle.ShowsLabel(DropBoxStyle.Tile, true));
+        Assert.True(DropBoxStyle.ShowsLabel(DropBoxStyle.Edge, true));
+        Assert.False(DropBoxStyle.ShowsLabel(DropBoxStyle.Tile, false));
+        Assert.False(DropBoxStyle.ShowsLabel(DropBoxStyle.Minimal, true));
+        Assert.False(DropBoxStyle.ShowsLabel(DropBoxStyle.Minimal, false));
+    }
+
+    [Fact]
+    public void DropBoxStyle_EdgeGeometry()
+    {
+        var area = new Rectangle(0, 0, 1920, 1040); // a working area above a taskbar
+        // Thickness is the saved cross size, held to the tab range.
+        Assert.Equal(DropBoxStyle.EdgeMinThickness, DropBoxStyle.EdgeThickness(10));
+        Assert.Equal(36, DropBoxStyle.EdgeThickness(36));
+        Assert.Equal(DropBoxStyle.EdgeMaxThickness, DropBoxStyle.EdgeThickness(500));
+        // Edges normalize, with right as the fallback.
+        Assert.Equal("left", DropBoxStyle.NormalizeEdge(" LEFT "));
+        Assert.Equal("right", DropBoxStyle.NormalizeEdge(null));
+        Assert.Equal("right", DropBoxStyle.NormalizeEdge("middle"));
+        Assert.True(DropBoxStyle.EdgeIsVertical("left"));
+        Assert.True(DropBoxStyle.EdgeIsVertical("right"));
+        Assert.False(DropBoxStyle.EdgeIsVertical("top"));
+        Assert.False(DropBoxStyle.EdgeIsVertical("bottom"));
+        // A right tab hugs the right edge, runs its length down it, and centers by default.
+        Assert.Equal(new Rectangle(1920 - 36, (1040 - 200) / 2, 36, 200),
+            DropBoxStyle.EdgeBounds(area, "right", 200, 36, -1));
+        // An explicit offset sits that far from the top; an oversized one clamps to the end.
+        Assert.Equal(new Rectangle(1920 - 36, 50, 36, 200),
+            DropBoxStyle.EdgeBounds(area, "right", 200, 36, 50));
+        Assert.Equal(new Rectangle(1920 - 36, 1040 - 200, 36, 200),
+            DropBoxStyle.EdgeBounds(area, "right", 200, 36, 99999));
+        // The other three edges mirror the same rules.
+        Assert.Equal(new Rectangle(0, 50, 36, 200), DropBoxStyle.EdgeBounds(area, "left", 200, 36, 50));
+        Assert.Equal(new Rectangle(50, 0, 300, 36), DropBoxStyle.EdgeBounds(area, "top", 300, 36, 50));
+        Assert.Equal(new Rectangle(50, 1040 - 36, 300, 36), DropBoxStyle.EdgeBounds(area, "bottom", 300, 36, 50));
+        // A length longer than the edge clamps to the edge.
+        Assert.Equal(new Rectangle(1920 - 36, 0, 36, 1040),
+            DropBoxStyle.EdgeBounds(area, "right", 5000, 36, -1));
+        // The offset of a placed tab round-trips through EdgeBounds.
+        var placed = DropBoxStyle.EdgeBounds(area, "bottom", 300, 36, 240);
+        Assert.Equal(240, DropBoxStyle.EdgeOffsetFor("bottom", placed.Location, area));
+        // The nearest edge is the one a dropped tab re-docks to.
+        Assert.Equal("left", DropBoxStyle.NearestEdge(new Point(10, 500), area));
+        Assert.Equal("right", DropBoxStyle.NearestEdge(new Point(1900, 500), area));
+        Assert.Equal("top", DropBoxStyle.NearestEdge(new Point(900, 5), area));
+        Assert.Equal("bottom", DropBoxStyle.NearestEdge(new Point(900, 1035), area));
+        // Only the two free corners round.
+        Assert.Equal((false, true, true, false), DropBoxStyle.EdgeFreeCorners("left"));
+        Assert.Equal((true, false, false, true), DropBoxStyle.EdgeFreeCorners("right"));
+        Assert.Equal((false, false, true, true), DropBoxStyle.EdgeFreeCorners("top"));
+        Assert.Equal((true, true, false, false), DropBoxStyle.EdgeFreeCorners("bottom"));
     }
 
     [Fact]

@@ -5,6 +5,11 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **The drop box has three new designs**: Tile, Edge Tab, and Minimal take the place of the four old styles. A style you saved before loads as its nearest design. No action is needed. The dashed border is gone. Every design has a solid border.
+- **The Tile is solid graphite**: the tile rests with a graphite face and a near-white icon. It takes color only when a drop is ready. Color now means ready.
+- **The Edge Tab docks to a screen edge**: pick a side in the settings. Drag the tab along its edge to move it. Drag it to a new edge to dock it there. It never floats free.
+- **Minimal is a small square with the icon only**: it rests at a small size. It opens to the full tile size while files drag over it. It folds back after the drop.
+- **A setting hides the tile label**: turn off Show the Drop here label in the Settings window. The tile then shows the icon only. Minimal never shows the label.
 - **Setup lives in a Settings window**: theme, style, opacity, language, the shortcut links, the hotkey, FFmpeg, and the AI tools are set in one window. The tile menu no longer holds setup. Hover a theme or a style in the window. The box shows the look at once, as the menu did. Close the window with no pick and the box goes back to the picked look.
 - **Chains, watches, and history share one Manage window**: pick a page on the left. The editor opens on the right. A page that is done steps back to the window. It does not close to the desktop. The tray watch entry opens the window at the watches page. The picker footer opens it too.
 - **The tile menu keeps work only**: Lock position, Choose files, and Paste stay on the tile. Manage and Settings open their windows from the same menu. Exit stays.

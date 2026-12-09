@@ -95,6 +95,7 @@ public static class ActionRegistry
     static readonly Func<InputItem, bool> Always = _ => true;
     static readonly Func<InputItem, bool> NotGdi = i => !i.GdiDecodable;
     static bool IsDoc(InputItem i, string family) => Usable(i) && i.Kind == FileKind.Document && i.Format == family;
+    static bool IsEbook(InputItem i) => Usable(i) && i.Ext is ".epub" or ".mobi" or ".azw3" or ".fb2";
     static bool IsText(InputItem i, params string[] exts) => Usable(i) && i.Kind == FileKind.Text && exts.Contains(i.Ext);
     static bool IsHtml(InputItem i) => IsText(i, ".html", ".htm");
     static bool IsCsv(InputItem i) => IsText(i, ".csv", ".tsv");
@@ -294,6 +295,31 @@ public static class ActionRegistry
             Accepts = i => Usable(i) && IsDoc(i, "pdf"),
             Params = [new("first", "First page", ParamKind.Int, "1", Min: 1, Max: 100000),
                       new("last", "Last page", ParamKind.Int, "0", Min: 0, Max: 100000, Hint: "0 = to the end")],
+        });
+
+        // ── Ebooks (Calibre for convert and metadata; the cover needs no tool) ──
+        a.Add(new DropAction
+        {
+            Id = "ebook.convert", Title = "Convert ebook…", Detail = "To EPUB, MOBI, AZW3, PDF or text · needs Calibre", Section = Sections.Document,
+            RequiredCapability = Capability.Calibre, Run = Handlers.ConvertEbook,
+            Accepts = IsEbook,
+            Params = [new("bookformat", "Format", ParamKind.Choice, "epub",
+                Choices: ["epub", "mobi", "azw3", "pdf", "txt"],
+                ChoiceLabels: ["EPUB", "MOBI", "AZW3 (Kindle)", "PDF", "Plain text"])],
+        });
+        a.Add(new DropAction
+        {
+            Id = "ebook.cover", Title = "Extract cover image", Detail = "The book's cover, beside the book", Section = Sections.Document,
+            Run = Handlers.ExtractEbookCover,
+            Accepts = i => Usable(i) && i.Ext == ".epub",
+        });
+        a.Add(new DropAction
+        {
+            Id = "ebook.meta", Title = "Set title and author…", Detail = "Writes a copy with the new values · needs Calibre", Section = Sections.Document,
+            RequiredCapability = Capability.Calibre, Run = Handlers.SetEbookMeta,
+            Accepts = IsEbook,
+            Params = [new("title", "Title", ParamKind.Text, "", Optional: true),
+                      new("author", "Author", ParamKind.Text, "", Optional: true)],
         });
 
         // ── Text and data ────────────────────────────────────────────────────────

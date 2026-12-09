@@ -36,9 +36,10 @@ public class DocumentTests
         Assert.Equal(["doc.pdf", "doc.compare", "doc.odp"], For(pptx));
         Assert.Equal(["doc.compare", "doc.pdf.merge", "doc.pdf.pages", "doc.pdftotext", "doc.pdf.images", "doc.pdf.split", "doc.pdf.compress"], For(pdf));
         // The built-in document rows go through Office — except Merge PDFs (Poppler's
-        // pdfunite) and Extract pages (Ghostscript); descriptor rows (Pandoc, Poppler,
-        // Ghostscript, Calibre) are external tools and do not use Office either.
-        Assert.All(Actions.Where(a => a.Section == Sections.Document && a.Descriptor is null && a.Id != "doc.pdf.merge" && a.Id != "doc.pdf.pages"), a => Assert.True(a.NeedsOffice));
+        // pdfunite), Extract pages (Ghostscript) and the ebook rows (Calibre; the cover
+        // needs no tool); descriptor rows (Pandoc, Poppler, Ghostscript, Calibre) are
+        // external tools and do not use Office either.
+        Assert.All(Actions.Where(a => a.Section == Sections.Document && a.Descriptor is null && a.Id != "doc.pdf.merge" && a.Id != "doc.pdf.pages" && !a.Id.StartsWith("ebook.")), a => Assert.True(a.NeedsOffice));
         Assert.DoesNotContain(Actions.Where(a => a.Section != Sections.Document), a => a.NeedsOffice);
     }
 

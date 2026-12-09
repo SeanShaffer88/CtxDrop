@@ -6,6 +6,9 @@ The release workflow copies the section matching the tag into the GitHub release
 ## [Unreleased]
 
 - **Extract frames can take every frame**: the action gains an Every frame mode and a JPG choice. The mode writes each frame of the first real video track in order. It makes no rate conversion. Cover art is not a track. The set-rate mode stays as it was.
+- **Convert an ebook**: a new action takes EPUB, MOBI, AZW3, and FB2 files. It writes EPUB, MOBI, AZW3, PDF, or plain text. You pick the format. The action needs Calibre.
+- **Take the cover out of a book**: a new action writes the cover image of an EPUB beside the book. The action needs no extra tool.
+- **Set a book title and author**: a new action writes a copy with the new title and author. The first file does not change. The action needs Calibre.
 
 ## [0.18.0] - 2026-12-09
 

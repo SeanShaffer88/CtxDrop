@@ -7,17 +7,16 @@ namespace CtxDrop.UI;
 /// The compact always-on-top drop target shown when the exe is started without files.
 /// Dropping files here feeds the exact same pipeline as dropping them on the exe.
 /// Left-drag moves it (unless locked); right-click opens Lock/Unlock and Exit.
+/// The box has four visual styles (see DropBoxStyle) and, while unlocked, resizes by its edges.
 /// </summary>
 internal sealed class DropTargetForm : Form
 {
-    const int LogicalSize = 92;
-
     readonly AppHost _host;
     readonly ContextMenuStrip _menu = new();
     readonly ToolStripMenuItem _lockItem;
     readonly ToolStripMenuItem _ffmpegItem;
     readonly ToolStripMenuItem _chooseItem, _sendToItem, _desktopItem, _settingsItem, _languageItem, _aiItem, _exitItem;
-    readonly ToolStripMenuItem _pasteItem, _themeItem, _windowItem, _topItem, _snapItem, _opacityItem, _trayItem;
+    readonly ToolStripMenuItem _pasteItem, _themeItem, _styleItem, _windowItem, _topItem, _snapItem, _opacityItem, _trayItem;
     bool _snap = true;
     readonly ToolTip _tip = new() { InitialDelay = 600 };
     readonly bool _elevated = IsElevated();
@@ -26,7 +25,11 @@ internal sealed class DropTargetForm : Form
     bool _pressed, _moving;
     Point _pressScreen, _pressOffset;
     Font? _glyphFont, _labelFont, _smallGlyphFont;
-    int _fontDpi;
+    int _fontDpi, _fontBasis;
+    string _style = DropBoxStyle.Classic;
+    int _logicalW = DropBoxStyle.DefaultSize, _logicalH = DropBoxStyle.DefaultSize;
+    double _baseOpacity = 1.0;
+    bool _menuOpen;
 
     public DropTargetForm(AppHost host)
     {
@@ -55,6 +58,8 @@ internal sealed class DropTargetForm : Form
         _pasteItem = new ToolStripMenuItem("", null, (_, _) => PasteFromClipboard()) { ShortcutKeyDisplayString = "Ctrl+V" };
         _themeItem = new ToolStripMenuItem("");
         _themeItem.DropDown.Renderer = new ThemedMenuRenderer();
+        _styleItem = new ToolStripMenuItem("");
+        _styleItem.DropDown.Renderer = new ThemedMenuRenderer();
         _topItem = new ToolStripMenuItem("", null, (_, _) => SetTopMost(!TopMost));
         _snapItem = new ToolStripMenuItem("", null, (_, _) => SetSnap(!_snap));
         _opacityItem = new ToolStripMenuItem("");
@@ -64,9 +69,10 @@ internal sealed class DropTargetForm : Form
         _trayItem = new ToolStripMenuItem("", null, (_, _) => _host.UseSystemTray());
         _windowItem = new ToolStripMenuItem("");
         _windowItem.DropDown.Renderer = new ThemedMenuRenderer();
-        _windowItem.DropDownItems.AddRange([_topItem, _snapItem, _opacityItem, _trayItem]);
+        _windowItem.DropDownItems.AddRange([_snapItem, _opacityItem, _trayItem]);
         _menu.Items.AddRange([
             _lockItem,
+            _topItem,
             new ToolStripSeparator(),
             _chooseItem,
             _pasteItem,
@@ -76,6 +82,7 @@ internal sealed class DropTargetForm : Form
             _settingsItem,
             _languageItem,
             _themeItem,
+            _styleItem,
             _windowItem,
             _aiItem,
             _ffmpegItem,
@@ -83,8 +90,8 @@ internal sealed class DropTargetForm : Form
             _exitItem,
         ]);
         _menu.Renderer = new ThemedMenuRenderer();
-        _menu.Opening += (_, _) => RefreshMenu();
-        _menu.Closed += (_, _) => { _hover = ClientRectangle.Contains(PointToClient(Cursor.Position)); Invalidate(); };
+        _menu.Opening += (_, _) => { _menuOpen = true; UpdateOpacity(); RefreshMenu(); };
+        _menu.Closed += (_, _) => { _menuOpen = false; UpdateOpacity(); _hover = ClientRectangle.Contains(PointToClient(Cursor.Position)); Invalidate(); };
 
         var (settings, _) = SettingsStore.Load();
         _languageItem.DropDown.Renderer = _menu.Renderer;
@@ -92,7 +99,11 @@ internal sealed class DropTargetForm : Form
         _locked = settings.DropTarget.Locked;
         _snap = settings.DropTarget.SnapToEdges;
         TopMost = settings.DropTarget.AlwaysOnTop;
-        Opacity = settings.DropTarget.Opacity / 100.0;
+        _style = settings.DropTarget.Style;
+        _logicalW = settings.DropTarget.Width;
+        _logicalH = settings.DropTarget.Height;
+        _baseOpacity = settings.DropTarget.Opacity / 100.0;
+        UpdateOpacity();
         KeyPreview = true;
         RestorePosition(settings.DropTarget);
         UpdateTooltip();
@@ -115,7 +126,7 @@ internal sealed class DropTargetForm : Form
     {
         base.OnHandleCreated(e);
         Native.ApplyChrome(Handle, Theme.Dark, rounded: true, border: Theme.Border);
-        Resize96();
+        ApplySize();
         KeepClearOfTaskbar();
     }
 
@@ -128,15 +139,82 @@ internal sealed class DropTargetForm : Form
         if (to != Location) { Location = to; SavePosition(); }
     }
 
-    void Resize96()
+    /// <summary>Applies the saved logical size (DPI-scaled, never larger than the working area), then the style shape.</summary>
+    void ApplySize()
     {
-        var size = new Size(S(LogicalSize), S(LogicalSize));
+        var area = Screen.FromPoint(Location).WorkingArea;
+        int min = Math.Min(S(DropBoxStyle.MinSize), Math.Min(area.Width, area.Height));
+        var size = new Size(
+            Math.Clamp(S(_logicalW), min, Math.Max(min, area.Width)),
+            Math.Clamp(S(_logicalH), min, Math.Max(min, area.Height)));
+        MinimumSize = new Size(min, min);
         if (Size != size) Size = size;
-        if (!Native.IsWindows11)
+        ApplyShape();
+    }
+
+    /// <summary>
+    /// Shapes the window to the current style. Classic on Windows 11 keeps the DWM corner
+    /// preference, as before; every other case clips by a region built from the style radius.
+    /// </summary>
+    void ApplyShape()
+    {
+        if (!IsHandleCreated) return;
+        var old = Region;
+        if (_style == DropBoxStyle.Classic && Native.IsWindows11)
         {
-            using var path = Theme.Rounded(new Rectangle(Point.Empty, size), S(14));
+            Region = null;
+        }
+        else
+        {
+            using var path = Theme.Rounded(new Rectangle(Point.Empty, Size), DropBoxStyle.CornerRadius(_style, Height, DeviceDpi / 96.0));
             Region = new Region(path);
         }
+        old?.Dispose();
+    }
+
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+        ApplyShape(); // the region follows the size (Pill's radius is half the height)
+    }
+
+    // ── Resize by the edges (unlocked only; the lock also locks the size) ────────
+
+    const int WmNcHitTest = 0x0084;
+    const int HtClient = 1, HtLeft = 10, HtRight = 11, HtTop = 12, HtTopLeft = 13, HtTopRight = 14,
+        HtBottom = 15, HtBottomLeft = 16, HtBottomRight = 17;
+
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        if (m.Msg != WmNcHitTest || _locked || m.Result != (IntPtr)HtClient) return;
+        int raw = m.LParam.ToInt32();
+        var p = PointToClient(new Point((short)(raw & 0xFFFF), (short)((raw >> 16) & 0xFFFF)));
+        int edge = S(7);
+        bool left = p.X < edge, right = p.X >= Width - edge, top = p.Y < edge, bottom = p.Y >= Height - edge;
+        if (!left && !right && !top && !bottom) return;
+        m.Result = (IntPtr)(
+            top && left ? HtTopLeft : top && right ? HtTopRight :
+            bottom && left ? HtBottomLeft : bottom && right ? HtBottomRight :
+            left ? HtLeft : right ? HtRight : top ? HtTop : HtBottom);
+    }
+
+    protected override void OnResizeBegin(EventArgs e)
+    {
+        base.OnResizeBegin(e);
+        MaximumSize = Screen.FromRectangle(Bounds).WorkingArea.Size; // no larger than the working area
+    }
+
+    protected override void OnResizeEnd(EventArgs e)
+    {
+        base.OnResizeEnd(e);
+        int w = DropBoxStyle.ClampSize((int)Math.Round(Width * 96.0 / DeviceDpi));
+        int h = DropBoxStyle.ClampSize((int)Math.Round(Height * 96.0 / DeviceDpi));
+        if (w == _logicalW && h == _logicalH) return;
+        _logicalW = w;
+        _logicalH = h;
+        var p = Location; // a left/top-edge resize also moved the box
+        SettingsNotice.Remember(this, s => { s.DropTarget.Width = w; s.DropTarget.Height = h; s.DropTarget.X = p.X; s.DropTarget.Y = p.Y; });
     }
 
     // ── Position & lock (persisted) ──────────────────────────────────────────────
@@ -144,7 +222,7 @@ internal sealed class DropTargetForm : Form
     void RestorePosition(DropTargetSettings saved)
     {
         // Physical pixels: a size estimate is enough to validate; the real size is set once the handle exists.
-        var size = new Size(LogicalSize, LogicalSize);
+        var size = new Size(_logicalW, _logicalH);
         var areas = Screen.AllScreens.Select(s => s.WorkingArea).ToList();
         Location = Placement.RestoreSaved(saved.X, saved.Y, size, areas)
             ?? Placement.DefaultTarget(size, Screen.PrimaryScreen?.WorkingArea ?? areas[0], 48);
@@ -186,16 +264,17 @@ internal sealed class DropTargetForm : Form
         _pasteItem.Text = Loc.T("target.paste", "&Paste from clipboard");
         _pasteItem.Enabled = ClipboardHasContent();
         _windowItem.Text = Loc.T("target.window", "&Window");
-        _topItem.Text = Loc.T("target.onTop", "&Always on top");
+        _topItem.Text = Loc.T("target.onTop", "Alwa&ys on top");
         _topItem.Checked = TopMost;
         _snapItem.Text = Loc.T("target.snap", "&Snap to screen edges");
         _snapItem.Checked = _snap;
         _opacityItem.Text = Loc.T("target.opacity", "&Opacity");
         _trayItem.Text = Loc.T("target.useTray", "&Use system tray instead");
         _trayItem.Checked = false;
-        int current = (int)Math.Round(Opacity * 100);
+        int current = (int)Math.Round(_baseOpacity * 100);
         foreach (ToolStripMenuItem o in _opacityItem.DropDownItems) o.Checked = (int)o.Tag! == current;
         RefreshThemes();
+        RefreshStyles();
         var (settings, _) = SettingsStore.Load();
         RefreshLanguages(settings.Language);
         var ff = FfmpegLocator.Find(settings);
@@ -311,6 +390,7 @@ internal sealed class DropTargetForm : Form
     {
         if (_dragOver == value) return;
         _dragOver = value;
+        UpdateOpacity(); // Ghost turns solid while files hover over it
         Invalidate();
     }
 
@@ -415,6 +495,52 @@ internal sealed class DropTargetForm : Form
         Invalidate();
     }
 
+    void RefreshStyles()
+    {
+        _styleItem.Text = Loc.T("target.style", "Drop &box style");
+        _styleItem.DropDownItems.Clear();
+        foreach (var (id, english) in DropBoxStyle.Names)
+        {
+            var styleId = id;
+            _styleItem.DropDownItems.Add(new ToolStripMenuItem(Loc.T("style." + id, english), null, (_, _) => ApplyBoxStyle(styleId))
+            {
+                Checked = _style == id,
+            });
+        }
+    }
+
+    void ApplyBoxStyle(string id)
+    {
+        _style = DropBoxStyle.Normalize(id);
+        SettingsNotice.Remember(this, s => s.DropTarget.Style = _style);
+        ApplyShape();
+        UpdateOpacity();
+        Invalidate();
+    }
+
+    /// <summary>
+    /// The opacity the window actually shows: the user's setting, rested at the style's
+    /// idle factor (Ghost) unless files hover, the menu is open, or the box has focus.
+    /// </summary>
+    void UpdateOpacity()
+    {
+        double target = _baseOpacity;
+        if (!_dragOver && !_menuOpen && !Focused) target *= DropBoxStyle.IdleOpacityFactor(_style);
+        if (Math.Abs(Opacity - target) > 0.001) Opacity = target;
+    }
+
+    protected override void OnGotFocus(EventArgs e)
+    {
+        base.OnGotFocus(e);
+        UpdateOpacity();
+    }
+
+    protected override void OnLostFocus(EventArgs e)
+    {
+        base.OnLostFocus(e);
+        UpdateOpacity();
+    }
+
     void SetTopMost(bool on)
     {
         TopMost = on;
@@ -429,8 +555,9 @@ internal sealed class DropTargetForm : Form
 
     void SetOpacity(int pct)
     {
-        Opacity = pct / 100.0;
+        _baseOpacity = pct / 100.0;
         SettingsNotice.Remember(this, s => s.DropTarget.Opacity = pct);
+        UpdateOpacity();
     }
 
     static bool ClipboardHasContent()
@@ -501,18 +628,22 @@ internal sealed class DropTargetForm : Form
     protected override void OnDpiChanged(DpiChangedEventArgs e)
     {
         base.OnDpiChanged(e);
-        Resize96();
+        ApplySize();
         Invalidate();
     }
 
     void EnsureFonts()
     {
-        if (_fontDpi == DeviceDpi && _glyphFont != null) return;
+        // Font sizes scale with the smaller side, so a resized box keeps its proportions;
+        // at the classic 92-unit size they come out as the long-standing 28/12/11 px.
+        int basis = Math.Min(Width, Height);
+        if (_fontDpi == DeviceDpi && _fontBasis == basis && _glyphFont != null) return;
         _fontDpi = DeviceDpi;
+        _fontBasis = basis;
         _glyphFont?.Dispose(); _labelFont?.Dispose(); _smallGlyphFont?.Dispose();
-        _glyphFont = new Font(Theme.IconFont, S(28), GraphicsUnit.Pixel);
-        _smallGlyphFont = new Font(Theme.IconFont, S(11), GraphicsUnit.Pixel);
-        _labelFont = new Font("Segoe UI Semibold", S(12), GraphicsUnit.Pixel);
+        _glyphFont = new Font(Theme.IconFont, Math.Max(8, (int)Math.Round(basis * 0.30)), GraphicsUnit.Pixel);
+        _smallGlyphFont = new Font(Theme.IconFont, Math.Max(6, (int)Math.Round(basis * 0.12)), GraphicsUnit.Pixel);
+        _labelFont = new Font("Segoe UI Semibold", Math.Max(7, (int)Math.Round(basis * 0.13)), GraphicsUnit.Pixel);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -528,27 +659,35 @@ internal sealed class DropTargetForm : Form
         g.Clear(fill);
 
         // Inner dashed drop zone; turns solid accent while files are over it.
-        var zone = Rectangle.Inflate(bounds, -S(7), -S(7));
-        using (var path = Theme.Rounded(zone, S(10)))
-        using (var pen = new Pen(_dragOver ? Theme.Accent : Theme.Blend(Theme.Border, Theme.Accent, _hover ? 0.5 : 0.2), _dragOver ? S(3) : S(1.5)))
+        // Ghost draws no border at all. Layout below uses fractions of the box, so any
+        // size keeps the classic proportions (at 92 units they match the old fixed offsets).
+        if (!DropBoxStyle.Borderless(_style))
         {
+            float radius = _style == DropBoxStyle.Classic
+                ? S(10)
+                : Math.Max(0f, DropBoxStyle.CornerRadius(_style, bounds.Height, DeviceDpi / 96.0) - S(7));
+            var zone = Rectangle.Inflate(bounds, -S(7), -S(7));
+            using var path = Theme.Rounded(zone, radius);
+            using var pen = new Pen(_dragOver ? Theme.Accent : Theme.Blend(Theme.Border, Theme.Accent, _hover ? 0.5 : 0.2), _dragOver ? S(3) : S(1.5));
             if (!_dragOver) pen.DashPattern = [3f, 2.5f];
             g.DrawPath(pen, path);
         }
 
+        int minSide = Math.Min(bounds.Width, bounds.Height);
         var glyphColor = _dragOver || _hover ? Theme.Accent : Theme.Text;
-        var glyphRect = new Rectangle(0, S(14), bounds.Width, S(40));
+        var glyphRect = new Rectangle(0, (int)Math.Round(bounds.Height * 0.15), bounds.Width, (int)Math.Round(bounds.Height * 0.43));
         TextRenderer.DrawText(g, _elevated ? Theme.GlyphWarning : Theme.GlyphDownload, _glyphFont, glyphRect,
             _elevated ? Theme.Warning : glyphColor, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
         var label = _dragOver ? Loc.T("target.release", "Release") : Loc.T("target.dropHere", "Drop here");
-        var labelRect = new Rectangle(0, S(56), bounds.Width, S(20));
+        var labelRect = new Rectangle(0, (int)Math.Round(bounds.Height * 0.61), bounds.Width, (int)Math.Round(bounds.Height * 0.22));
         TextRenderer.DrawText(g, label, _labelFont, labelRect, _dragOver ? Theme.Text : Theme.SubText,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
         if (_locked && !_dragOver)
         {
-            var lockRect = new Rectangle(bounds.Right - S(24), S(10), S(14), S(14));
+            int lockSize = (int)Math.Round(minSide * 0.15);
+            var lockRect = new Rectangle(bounds.Right - (int)Math.Round(minSide * 0.26), (int)Math.Round(minSide * 0.11), lockSize, lockSize);
             TextRenderer.DrawText(g, Theme.GlyphLock, _smallGlyphFont, lockRect, Theme.SubText,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }

@@ -42,12 +42,15 @@ public class KeyboardAccessTests
     static readonly string[][][] Groups =
     [
         [ // the drop target's menu, top level
-            ["target.lock", "target.unlock"], ["target.choose"], ["target.paste"], ["target.sendTo"],
-            ["target.desktop"], ["target.settings"], ["target.language"], ["target.theme"], ["target.window"],
+            ["target.lock", "target.unlock"], ["target.onTop"], ["target.choose"], ["target.paste"], ["target.sendTo"],
+            ["target.desktop"], ["target.settings"], ["target.language"], ["target.theme"], ["target.style"], ["target.window"],
             ["target.ai"], ["target.ffmpegMissing", "target.ffmpegFound"], ["target.exit"],
         ],
         [ // the Window submenu
-            ["target.onTop"], ["target.snap"], ["target.opacity"], ["target.useTray"],
+            ["target.snap"], ["target.opacity"], ["target.useTray"],
+        ],
+        [ // the Drop box style submenu
+            ["style.classic"], ["style.rounded"], ["style.pill"], ["style.ghost"],
         ],
         [ // the AI tools submenu
             ["target.aiClaudeCode"], ["target.aiJson"], ["target.aiCodex"], ["target.aiGuide"],
@@ -107,6 +110,25 @@ public class KeyboardAccessTests
         // The picker is the host's one flow, not a second dialog built in the form.
         Assert.Contains("_host.ChooseFiles(this, Bounds)", form);
         Assert.DoesNotContain("new OpenFileDialog", form);
+    }
+
+    [Fact]
+    public void Drop_box_options_are_wired()
+    {
+        var form = UiSource("DropTargetForm.cs");
+        // Always on top is a top-level, checkable menu item (it sat in the Window submenu before).
+        Assert.Contains("_topItem", form);
+        Assert.Contains("SetTopMost(!TopMost)", form);
+        Assert.Contains("s.DropTarget.AlwaysOnTop", form);
+        // The style submenu reads the persisted style and applies a picked one at once.
+        Assert.Contains("Loc.T(\"target.style\"", form);
+        Assert.Contains("DropBoxStyle.Names", form);
+        Assert.Contains("s.DropTarget.Style", form);
+        // Resize rides the hit test, is gated on the position lock, and persists the size.
+        Assert.Contains("WmNcHitTest", form);
+        Assert.Contains("_locked", form);
+        Assert.Contains("s.DropTarget.Width", form);
+        Assert.Contains("s.DropTarget.Height", form);
     }
 
     [Fact]

@@ -5,9 +5,9 @@ using Xunit;
 namespace CtxDrop.Tests;
 
 /// <summary>
-/// Keyboard access: the drop target's menu, its Window and AI submenus, and the Backups
-/// window buttons carry one mnemonic each, unique within the menu or dialog that shows
-/// them, in every language. The theme buttons are in the Tab order, the drop target
+/// Keyboard access: the drop target's menu, its Window and AI submenus, the Backups
+/// window buttons, and the action row's right-click menu carry one mnemonic each,
+/// unique within the menu or dialog that shows them, in every language. The theme buttons are in the Tab order, the drop target
 /// opens its menu from the keyboard, and the Backups list and report have spoken names.
 /// The checks read the locale files and the UI source, the same way LocalizationTests
 /// scans the source, because the forms themselves need a Windows desktop to run.
@@ -57,6 +57,9 @@ public class KeyboardAccessTests
         ],
         [ // the Backups window buttons
             ["backups.restore"], ["backups.delete"], ["backups.close"],
+        ],
+        [ // the action row's right-click menu in the menu window
+            ["menu.addFavorite", "menu.removeFavorite"], ["menu.hide", "menu.unhide"], ["menu.showHidden"],
         ],
     ];
 
@@ -129,6 +132,19 @@ public class KeyboardAccessTests
         Assert.Contains("_locked", form);
         Assert.Contains("s.DropTarget.Width", form);
         Assert.Contains("s.DropTarget.Height", form);
+    }
+
+    [Fact]
+    public void Favorites_and_recent_sections_are_wired()
+    {
+        var form = UiSource("MenuForm.cs");
+        // Favorites lead the list under their own header; recents follow; dead ids prune at load.
+        Assert.Contains("Loc.T(\"menu.favorites\"", form);
+        Assert.Contains("_settings.RecentActions", form);
+        Assert.Contains("ActionLists.Prune", form);
+        // Every job run records itself as recent in the one runner all surfaces share.
+        var jobs = File.ReadAllText(Path.Combine(SourceDir, "Core", "Jobs.cs"));
+        Assert.Contains("ActionLists.RecordRun", jobs);
     }
 
     [Fact]

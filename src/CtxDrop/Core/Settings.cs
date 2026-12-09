@@ -47,11 +47,13 @@ public sealed class Settings
     public List<CustomActionDef> CustomActions { get; set; } = [];
     public Dictionary<string, Dictionary<string, string>> LastParams { get; set; } = [];
     public Dictionary<string, List<ParameterPreset>> ParameterPresets { get; set; } = [];
-    /// <summary>Action ids shown first in the menu, in this order.</summary>
+    /// <summary>Favorite action ids, shown first in the menu in pin order (right-click a row to pin or unpin).</summary>
     public List<string> PinnedActions { get; set; } = [];
+    /// <summary>Action ids the user ran, newest first, capped at <see cref="ActionLists.MaxRecent"/>; shown under Favorites in the menu.</summary>
+    public List<string> RecentActions { get; set; } = [];
     /// <summary>Action ids left out of the menu (right-click → Show hidden actions brings them back).</summary>
     public List<string> HiddenActions { get; set; } = [];
-    /// <summary>The last action run from the menu; offered first as "Recent" when it fits the files.</summary>
+    /// <summary>The most recent action run, on any surface; always the head of <see cref="RecentActions"/>.</summary>
     public string? LastAction { get; set; }
 
     /// <summary>Set when config.json couldn't be parsed: we then never write over the user's file.</summary>
@@ -78,6 +80,7 @@ public sealed class Settings
             foreach (var preset in presets) preset.Name = preset.Name.Trim();
         }
         PinnedActions = (PinnedActions ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
+        RecentActions = (RecentActions ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().Take(ActionLists.MaxRecent).ToList();
         HiddenActions = (HiddenActions ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
         Language = Loc.Normalize(Language) ?? "auto";
         Theme = string.IsNullOrWhiteSpace(Theme) ? "system" : Theme.Trim().ToLowerInvariant();

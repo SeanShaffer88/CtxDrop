@@ -624,6 +624,7 @@
   "target.desktop": "Cri&ar atalho na área de trabalho",
   "target.dropHere": "Solte aqui",
   "target.exit": "&Sair",
+  "target.ffmpegChecking": "Procurando FFmpeg…",
   "target.ffmpegFound": "FFmpeg encontrado ✓  (&localizar outro…)",
   "target.ffmpegMissing": "FFmpeg &não encontrado — configurar…",
   "target.hotkey": "Tecla de atalh&o",

@@ -624,6 +624,7 @@
   "target.desktop": "Des&ktopverknüpfung erstellen",
   "target.dropHere": "Hier ablegen",
   "target.exit": "&Beenden",
+  "target.ffmpegChecking": "FFmpeg wird gesucht…",
   "target.ffmpegFound": "FFmpeg gefu&nden ✓  (anderes wählen…)",
   "target.ffmpegMissing": "FFmpeg &nicht gefunden — einrichten…",
   "target.hotkey": "&Hotkey",

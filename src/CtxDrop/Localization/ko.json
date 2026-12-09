@@ -604,6 +604,7 @@
   "target.desktop": "바탕 화면 바로 가기 만들기 (&D)",
   "target.dropHere": "여기에 놓기",
   "target.exit": "끝내기 (&E)",
+  "target.ffmpegChecking": "FFmpeg 찾는 중…",
   "target.ffmpegFound": "FFmpeg 찾음 ✓  (다른 파일 지정…) (&F)",
   "target.ffmpegMissing": "FFmpeg 없음 — 설정… (&F)",
   "target.hotkey": "단축키 (&H)",

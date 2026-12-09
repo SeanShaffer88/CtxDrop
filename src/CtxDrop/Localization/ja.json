@@ -604,6 +604,7 @@
   "target.desktop": "デスクトップにショートカットを作成 (&D)",
   "target.dropHere": "ここにドロップ",
   "target.exit": "終了 (&E)",
+  "target.ffmpegChecking": "FFmpeg を探しています…",
   "target.ffmpegFound": "FFmpeg あり ✓  (別のものを指定…) (&F)",
   "target.ffmpegMissing": "FFmpeg が見つかりません — セットアップ… (&F)",
   "target.hotkey": "ホットキー (&H)",

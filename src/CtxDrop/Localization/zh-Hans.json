@@ -604,6 +604,7 @@
   "target.desktop": "创建桌面快捷方式 (&D)",
   "target.dropHere": "拖放到这里",
   "target.exit": "退出 (&E)",
+  "target.ffmpegChecking": "正在查找 FFmpeg…",
   "target.ffmpegFound": "已找到 FFmpeg ✓（指定其他…） (&F)",
   "target.ffmpegMissing": "未找到 FFmpeg — 设置… (&F)",
   "target.hotkey": "快捷键 (&H)",

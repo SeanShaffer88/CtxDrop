@@ -3,6 +3,12 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
+## [Unreleased]
+
+- **The Settings window opens at once**: the FFmpeg check no longer runs while the window opens. The check runs after the window shows. Later opens use the result of the last check.
+- **The Chains page shows its Create a chain button**: with no chain picked, the button now stands in place of the blank editor. A pick brings the editor back.
+- **Themed lists and text boxes have no white border**: the painter takes the stock light edge off. The surface color marks the edge instead.
+
 ## [0.20.1] - 2026-12-09
 
 - **The Settings and Manage windows now wear the dark theme on every control**: one painter walks each window and colors the whole tree. Lists, menus, and text boxes no longer stay white. Section titles no longer vanish. The picked row in a list wears the accent color.

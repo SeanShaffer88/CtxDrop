@@ -3,6 +3,10 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
+## [Unreleased]
+
+- **A new action shrinks a picture to a set size**: pick the size limit in KB. Pick Keep format, JPEG, or WebP. The action writes a copy under the limit. It lowers the quality first. It shrinks the picture next. A picture that is already under the limit is copied as it is. A picture that cannot fit is skipped with a plain reason.
+
 ## [0.17.0] - 2026-12-08
 
 - **A global hotkey shows or hides the drop box**: press Ctrl+Alt+D in any app. The box hides. Press the key again. The box comes to the front.

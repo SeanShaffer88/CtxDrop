@@ -14,8 +14,10 @@ internal sealed class MenuForm : Form
         public DropAction? Action;
         public int Count, Shortcut;
         public bool FfmpegMissing, OfficeMissing, Warn, Hidden;
+        /// <summary>The start view's last row: choosing it swaps the short list for the full grouped list.</summary>
+        public bool AllActions;
         public string Title = "";
-        public bool Selectable => Action != null;
+        public bool Selectable => Action != null || AllActions;
 
         /// <summary>What screen readers say for the row (the list is owner-drawn, so they read this text).</summary>
         public override string ToString()
@@ -115,6 +117,10 @@ internal sealed class MenuForm : Form
         return ok;
     }
     bool _activatedOnce, _modal, _closeWhenStopped, _showHidden;
+    /// <summary>True while the picker shows its compact start view (pinned and suggested
+    /// actions plus the All actions row). Typing, or choosing All actions, swaps to the
+    /// full grouped list; clearing the search or pressing Esc swaps back.</summary>
+    bool _startView = true;
     CancellationTokenSource? _cts;
     int _lastSel = -1, _fontDpi;
 
@@ -122,7 +128,7 @@ internal sealed class MenuForm : Form
     readonly Label _title = new() { AutoEllipsis = true, UseMnemonic = false };
     readonly Label _sub = new() { AutoEllipsis = true, UseMnemonic = false };
     readonly Panel _filterWrap = new();
-    readonly TextBox _filter = new() { BorderStyle = BorderStyle.None, PlaceholderText = Loc.T("menu.filter", "Type to filter actions") };
+    readonly TextBox _filter = new() { BorderStyle = BorderStyle.None, PlaceholderText = Loc.T("menu.search", "Search actions…") };
     readonly ThinBar _bar = new() { Dock = DockStyle.Top, Visible = false };
     readonly ListBox _list = new()
     {
@@ -184,13 +190,21 @@ internal sealed class MenuForm : Form
         Controls.Add(_footer);
         Controls.Add(_header);
 
-        _filter.TextChanged += (_, _) => { if (_phase == Phase.Menu) RebuildRows(); };
+        _filter.TextChanged += (_, _) =>
+        {
+            if (_phase != Phase.Menu) return;
+            if (_filter.TextLength == 0) _startView = true; // an empty search is the start view again
+            RebuildRows();
+        };
+        // The search box opens focused, and a focused box hides the standard cue
+        // banner — keep the "Search actions…" label on show (see Native.SetCueBanner).
+        _filter.HandleCreated += (_, _) => Native.SetCueBanner(_filter.Handle, Loc.T("menu.search", "Search actions…"));
         _list.MeasureItem += (_, e) => e.ItemHeight = e.Index >= 0 && e.Index < _list.Items.Count ? RowHeight(_list.Items[e.Index]) : S(30);
         _list.DrawItem += DrawItem;
         _list.MouseMove += ListMouseMove;
         _list.MouseClick += ListMouseClick;
         _list.MouseUp += ListMouseUp;
-        _list.SelectedIndexChanged += (_, _) => KeepSelectionOnActions();
+        _list.SelectedIndexChanged += (_, _) => { KeepSelectionOnActions(); UpdateEffectLine(); };
         _list.DragEnter += (_, e) =>
         {
             _dropActionId = null;
@@ -309,7 +323,7 @@ internal sealed class MenuForm : Form
         var known = _actions.Select(a => a.Id).ToHashSet();
         _settings.PinnedActions = ActionLists.Prune(_settings.PinnedActions, known);
         _settings.RecentActions = ActionLists.Prune(_settings.RecentActions, known, ActionLists.MaxRecent);
-        _title.Text = _items.Count == 1 ? _items[0].Name : _items.Count == 0 ? Loc.T("menu.nothing", "Nothing to work with") : Loc.N("count.items", _items.Count, "{0} item", "{0} items");
+        _title.Text = _items.Count == 1 ? ShortName(_items[0].Name) : _items.Count == 0 ? Loc.T("menu.nothing", "Nothing to work with") : Loc.N("count.items", _items.Count, "{0} item", "{0} items");
         _sub.Text = Summary();
         var details = _ingest!.Problems.Concat(_items.Where(i => i.Note != null).Select(i => $"{i.Name}: {i.Note}")).Take(25).ToList();
         _tip.SetToolTip(_sub, details.Count > 0 ? string.Join(Environment.NewLine, details) : null);
@@ -322,7 +336,11 @@ internal sealed class MenuForm : Form
             BeginInvoke(() =>
             {
                 if (IsDisposed || _phase != Phase.Menu) return;
-                var row = _list.Items.OfType<Row>().FirstOrDefault(r => r.Action?.Id == preferred && r.Selectable);
+                Row? FindRow() => _list.Items.OfType<Row>().FirstOrDefault(r => r.Action?.Id == preferred && r.Selectable);
+                var row = FindRow();
+                // The start view is short: an action it leaves out is in the full list,
+                // not a mismatch — swap views and look again before saying so.
+                if (row is null && _startView) { _startView = false; RebuildRows(); row = FindRow(); }
                 if (row != null) Execute(row);
                 else _sub.Text = Loc.T("menu.mismatch", "Those files don't match the dropped action. Choose an action below.");
             });
@@ -428,27 +446,72 @@ internal sealed class MenuForm : Form
             }
         }
 
-        // Favorites come first, then the recent actions; neither group is repeated below.
-        // An action can sit in both groups — it ran lately and the user pinned it.
-        var top = new HashSet<string>();
-        var favorites = _settings.PinnedActions.Select(id => usable.FirstOrDefault(x => x.Action.Id == id)).Where(x => x.Action != null).ToList();
-        AddGroup(Loc.T("menu.favorites", "Favorites"), 0, favorites);
-        foreach (var f in favorites) top.Add(f.Action.Id);
-        var recents = _settings.RecentActions.Select(id => usable.FirstOrDefault(x => x.Action.Id == id)).Where(x => x.Action != null).ToList();
-        AddGroup(Loc.T("menu.recent", "Recent"), 0, recents);
-        foreach (var r in recents) top.Add(r.Action.Id);
-
-        // Saved chains follow, under their own header; a chain never repeats in its
-        // section group below (its section is File, like any file action).
-        var chainRows = usable.Where(x => x.Action.Chain != null && !top.Contains(x.Action.Id)).ToList();
-        AddGroup(Loc.T("menu.chains", "Chains"), 0, chainRows);
-        foreach (var c in chainRows) top.Add(c.Action.Id);
-
-        foreach (var section in Sections.Ordered(_items))
+        // The start view: a short list of pinned and suggested actions, then the row
+        // that opens the full list. SuggestedActions does the picking; the favorites
+        // keep their own header, the rest sit under Suggested.
+        void AddStartRows()
         {
-            var kind = Sections.KindOf(section);
-            AddGroup(Loc.Section(section), kind is { } k ? _items.Count(i => i.Kind == k) : 0,
-                usable.Where(x => x.Action.Section == section && x.Action.Chain is null && !top.Contains(x.Action.Id)));
+            var picked = SuggestedActions.Pick(usable.Select(x => x.Action).ToList(), _items, _settings.PinnedActions);
+            var pinned = _settings.PinnedActions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var favs = picked.Where(a => pinned.Contains(a.Id)).ToList();
+            var rest = picked.Where(a => !pinned.Contains(a.Id)).ToList();
+            if (favs.Count > 0)
+            {
+                rows.Add(new Row { Header = Loc.T("menu.favorites", "Favorites") });
+                foreach (var a in favs) rows.Add(StartRow(a));
+            }
+            if (rest.Count > 0)
+            {
+                rows.Add(new Row { Header = Loc.T("menu.suggested", "Suggested") });
+                foreach (var a in rest) rows.Add(StartRow(a));
+            }
+            if (picked.Count > 0)
+                rows.Add(new Row { AllActions = true, Title = Loc.T("menu.allActions", "All actions"), Shortcut = shortcut <= 9 ? shortcut++ : 0 });
+
+            Row StartRow(DropAction a)
+            {
+                var accepted = a.Targets(_items);
+                return new Row
+                {
+                    Action = a,
+                    Count = accepted.Count,
+                    Title = Loc.ActionTitle(a, accepted.Count),
+                    Shortcut = shortcut <= 9 ? shortcut++ : 0,
+                    FfmpegMissing = _tools.Ffmpeg is null && accepted.Any(x => a.NeedsFfmpeg(x)),
+                    OfficeMissing = _tools.Office is null && a.NeedsOffice,
+                    Hidden = hidden.Contains(a.Id),
+                };
+            }
+        }
+
+        if (_startView && words.Length == 0 && _items.Count > 0)
+        {
+            AddStartRows();
+        }
+        else
+        {
+            // Favorites come first, then the recent actions; neither group is repeated below.
+            // An action can sit in both groups — it ran lately and the user pinned it.
+            var top = new HashSet<string>();
+            var favorites = _settings.PinnedActions.Select(id => usable.FirstOrDefault(x => x.Action.Id == id)).Where(x => x.Action != null).ToList();
+            AddGroup(Loc.T("menu.favorites", "Favorites"), 0, favorites);
+            foreach (var f in favorites) top.Add(f.Action.Id);
+            var recents = _settings.RecentActions.Select(id => usable.FirstOrDefault(x => x.Action.Id == id)).Where(x => x.Action != null).ToList();
+            AddGroup(Loc.T("menu.recent", "Recent"), 0, recents);
+            foreach (var r in recents) top.Add(r.Action.Id);
+
+            // Saved chains follow, under their own header; a chain never repeats in its
+            // section group below (its section is File, like any file action).
+            var chainRows = usable.Where(x => x.Action.Chain != null && !top.Contains(x.Action.Id)).ToList();
+            AddGroup(Loc.T("menu.chains", "Chains"), 0, chainRows);
+            foreach (var c in chainRows) top.Add(c.Action.Id);
+
+            foreach (var section in Sections.Ordered(_items))
+            {
+                var kind = Sections.KindOf(section);
+                AddGroup(Loc.Section(section), kind is { } k ? _items.Count(i => i.Kind == k) : 0,
+                    usable.Where(x => x.Action.Section == section && x.Action.Chain is null && !top.Contains(x.Action.Id)));
+            }
         }
         if (_items.Count > 0 && !rows.Any(r => r.Selectable))
             rows.Add(new Row { Info = words.Length > 0 ? Loc.F("menu.noMatch", "No actions match “{0}”", _filter.Text.Trim()) : Loc.T("menu.noActions", "No actions for these files") });
@@ -456,7 +519,37 @@ internal sealed class MenuForm : Form
         SetListItems(rows);
         var first = rows.FindIndex(r => r.Selectable);
         if (first >= 0) Select(first);
+        UpdateEffectLine();
         if (IsHandleCreated && _phase == Phase.Menu) Relayout();
+    }
+
+    /// <summary>A long file name for the header: the middle goes, the start and the
+    /// extension stay, so the name is still recognizable at a glance.</summary>
+    static string ShortName(string name)
+    {
+        const int max = 36;
+        if (name.Length <= max) return name;
+        int tail = Math.Clamp(Path.GetExtension(name).Length + 8, 8, 14);
+        return name[..(max - 1 - tail)] + "…" + name[^tail..];
+    }
+
+    /// <summary>The registry by id, for resolving chain steps in the effect line and
+    /// the review step.</summary>
+    Dictionary<string, DropAction> RegistryById() =>
+        _actions.ToDictionary(a => a.Id, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The footer's strip in the menu phase: what the marked action will do, in one
+    /// sentence, before it runs. It replaces the key hints while the menu is up (the
+    /// hints live on in the rows' number badges); other phases set their own footer.
+    /// </summary>
+    void UpdateEffectLine()
+    {
+        if (_phase != Phase.Menu) return;
+        var row = _list.SelectedItem as Row;
+        _hint.Text = row?.Action is { } a
+            ? EffectLine.For(a, row.Count, _settings.OutputLocation, RegistryById())
+            : EffectLine.For(null, _items.Count, _settings.OutputLocation);
     }
 
     static bool Matches(DropAction a, string[] words)
@@ -470,7 +563,9 @@ internal sealed class MenuForm : Form
 
     async void Execute(Row row)
     {
-        if (row.Action is not { } action || _phase != Phase.Menu) return;
+        if (_phase != Phase.Menu) return;
+        if (row.AllActions) { _startView = false; RebuildRows(); return; }
+        if (row.Action is not { } action) return;
         try { await RunActionAsync(action); }
         catch (Exception ex)
         {
@@ -507,6 +602,15 @@ internal sealed class MenuForm : Form
             Remember(s => s.LastParams[id] = saved);
         }
 
+        // An action that changes the original files themselves gets one review step
+        // first: the effect line and the file names, then Run or Cancel. Everything
+        // else stays one click.
+        if (EffectLine.ChangesOriginals(a, RegistryById()) && !ConfirmOriginals(a, targets))
+        {
+            _filter.Focus();
+            return;
+        }
+
         if (a.Instant != null)
         {
             ActionLists.RecordRun(_settings, a.Id);
@@ -515,6 +619,27 @@ internal sealed class MenuForm : Form
             return;
         }
         await RunJobsAsync(a, targets, values);
+    }
+
+    /// <summary>The review step for an action that changes its original files: what it
+    /// does (the same line the footer strip shows) and the files it will touch.</summary>
+    bool ConfirmOriginals(DropAction a, List<InputItem> targets)
+    {
+        var run = new TaskDialogButton(Loc.T("review.run", "Run"));
+        var names = targets.Take(12).Select(t => t.Name).ToList();
+        var text = EffectLine.For(a, targets.Count, _settings.OutputLocation, RegistryById())
+            + "\n\n" + string.Join("\n", names);
+        if (targets.Count > names.Count)
+            text += "\n" + Loc.F("watch.previewMore", "… and {0} more files", targets.Count - names.Count);
+        var page = new TaskDialogPage
+        {
+            Caption = "CtxDrop",
+            Heading = Loc.T("review.heading", "Change the original files?"),
+            Text = text,
+            Icon = TaskDialogIcon.Warning,
+            Buttons = { run, TaskDialogButton.Cancel },
+        };
+        return ShowTask(page, out var clicked) && clicked == run;
     }
 
     async Task RunJobsAsync(DropAction a, List<InputItem> targets, IReadOnlyDictionary<string, string> values, string? resumeId = null)
@@ -992,7 +1117,9 @@ internal sealed class MenuForm : Form
                         if (_list.SelectedItem is Row r) Execute(r);
                         return true;
                     case Keys.Escape:
-                        if (_filter.TextLength > 0) _filter.Clear(); else Close();
+                        if (_filter.TextLength > 0) _filter.Clear();
+                        else if (!_startView) { _startView = true; RebuildRows(); }
+                        else Close();
                         return true;
                 }
                 if (_filter.TextLength == 0 && ShortcutDigit(keyData) is int n)
@@ -1291,7 +1418,7 @@ internal sealed class MenuForm : Form
                 var titleRect = new Rectangle(x, r.Y, Math.Min(titleSize.Width + S(2), right - x), r.Height);
                 TextRenderer.DrawText(g, row.Title, _fBody, titleRect, textColor, OneLine | TextFormatFlags.NoPadding);
 
-                if (Loc.ActionDetail(row.Action!) is { } detail && titleRect.Right + S(12) < right)
+                if (row.Action != null && Loc.ActionDetail(row.Action) is { } detail && titleRect.Right + S(12) < right)
                 {
                     var detailRect = new Rectangle(titleRect.Right + S(10), r.Y, right - titleRect.Right - S(10), r.Height);
                     TextRenderer.DrawText(g, detail, _fSmall, detailRect, Theme.SubText, OneLine | TextFormatFlags.NoPadding);

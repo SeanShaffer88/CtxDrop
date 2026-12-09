@@ -13,6 +13,15 @@ internal static class Native
     [DllImport("kernel32.dll", SetLastError = true)] public static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint processId);
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] public static extern int SetWindowTheme(IntPtr hwnd, string? appName, string? idList);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
+
+    /// <summary>
+    /// Sets a text box's cue banner and keeps it on show while the box holds the
+    /// focus (the second argument of EM_SETCUEBANNER). The WinForms PlaceholderText
+    /// property hides its banner on focus — and the menu's search box opens focused,
+    /// so it read as a blank box.
+    /// </summary>
+    public static void SetCueBanner(IntPtr hWnd, string text) => SendMessage(hWnd, 0x1501, (IntPtr)1, text);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern uint GetLongPathNameW(string shortPath, StringBuilder? longPath, uint bufferLength);
 
     public static bool IsWindows11 => Environment.OSVersion.Version.Build >= 22000;

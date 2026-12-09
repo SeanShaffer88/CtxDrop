@@ -625,7 +625,11 @@ internal sealed class MenuForm : Form
 
         _title.Text = failed > 0 ? Loc.T("done.errors", "Finished with errors") : canceled > 0 ? Loc.T("status.canceled", "Canceled") : Loc.T("status.done", "Done");
         _sub.Text = string.Join("  ·  ", parts);
+        // Undo covers this run only, and only the batches it recorded as completed.
+        var undoBatches = UndoNotice.BatchesForRun(_settings, _jobs.Select(j => j.Result).OfType<JobResult>());
         var buttons = new List<(string, Action)> { (Loc.T("button.close", "Close"), Close) };
+        if (undoBatches.Count > 0)
+            buttons.Add((Loc.T("button.undo", "&Undo"), () => UndoLastRun(undoBatches)));
         if (outputs.Count > 0)
         {
             buttons.Add((outputs.Count == 1 ? Loc.T("button.copyPath", "Copy path") : Loc.T("button.copyPaths", "Copy paths"), CopyOutputs));
@@ -636,12 +640,51 @@ internal sealed class MenuForm : Form
         Relayout();
 
         if (_closeWhenStopped) { Close(); return; }
-        if (_settings.CloseWhenDone && failed == 0 && canceled == 0)
+        // No auto-close while Undo is on offer: the window would be gone before the click.
+        if (_settings.CloseWhenDone && failed == 0 && canceled == 0 && undoBatches.Count == 0)
         {
             var timer = new System.Windows.Forms.Timer { Interval = 1500 };
             timer.Tick += (_, _) => { timer.Dispose(); if (!IsDisposed && _phase == Phase.Done) Close(); };
             timer.Start();
         }
+    }
+
+    /// <summary>Undoes the run this notice reports, after the same kind of confirm the
+    /// Backups window asks for a delete. The restore is BackupStore's own — the path the
+    /// Backups window and the CLI share — and its report lines replace the done text.
+    /// The Undo button goes away with them: a batch restores once from here.</summary>
+    void UndoLastRun(List<BackupBatch> batches)
+    {
+        var live = batches.Where(UndoNotice.CanUndo).ToList();
+        if (live.Count == 0) return;
+        var undo = new TaskDialogButton(Loc.T("button.undo", "&Undo"));
+        var page = new TaskDialogPage
+        {
+            Caption = "CtxDrop",
+            Heading = Loc.T("done.undoHeading", "Undo this run?"),
+            Text = Loc.F("done.undoText", "{0} · {1} in, {2} out\n\nThe original files go back as they were. The files this run made are removed.",
+                live[0].ActionTitle, live.Sum(b => b.Inputs.Count), live.Sum(b => b.Outputs.Count)),
+            Icon = TaskDialogIcon.Warning,
+            Buttons = { undo, TaskDialogButton.Cancel },
+        };
+        if (!ShowTask(page, out var clicked) || clicked != undo) return;
+
+        var lines = new List<string>();
+        try
+        {
+            foreach (var batch in live) lines.AddRange(BackupStore.Restore(batch));
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Undo from the done notice failed", ex);
+            _sub.Text = ex.Message; // the button stays, so the user can retry or use the Backups window
+            return;
+        }
+        _title.Text = Loc.T("done.undone", "Undone");
+        _sub.Text = string.Join("  ·  ", lines);
+        SetFooter(Loc.T("footer.escClose", "Esc to close"), (Loc.T("button.close", "Close"), Close));
+        _list.Invalidate();
+        Relayout();
     }
 
     List<string> Outputs() => _jobs.SelectMany(j => j.Result?.Outputs ?? []).ToList();

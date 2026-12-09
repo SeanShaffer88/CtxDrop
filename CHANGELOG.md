@@ -11,6 +11,7 @@ The release workflow copies the section matching the tag into the GitHub release
 - **The app can watch a folder**: pick one folder and one action in the new Watch folder dialog. The dialog sits in the tray menu and in the drop box menu. New files in the folder run through the action on their own. Each run uses the normal run path. Each run keeps its backup and its undo.
 - **The watch waits for each file**: a file runs when its size stops changing. A file that keeps changing for 30 seconds is skipped. Files the action does not take are skipped. One bad file never stops the watch.
 - **The watch shows its state**: the dialog and the tray show on, off, folder missing, or stopped. A missing folder pauses the watch. The watch starts again when the folder returns. Files already in the folder are checked only when you turn the watch on.
+- **The done notice has an Undo button**: a run that saved a backup gets an Undo button next to the done text. One click asks first. The confirm names the action and the file counts. Undo puts the original files back. It removes the files the run made. The notice then shows what the undo did. A run with no backup shows no button.
 
 ## [0.16.0] - 2026-12-08
 

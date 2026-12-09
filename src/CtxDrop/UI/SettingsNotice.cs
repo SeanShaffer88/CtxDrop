@@ -16,7 +16,7 @@ internal static class SettingsNotice
         if (why is null) { _shown = false; return true; }
         if (_shown) return false;
         _shown = true;
-        var open = new TaskDialogButton(Loc.T("target.settings", "Open settings file"));
+        var open = new TaskDialogButton(Loc.T("target.settings", "&Open settings file"));
         var page = new TaskDialogPage
         {
             Caption = "CtxDrop",

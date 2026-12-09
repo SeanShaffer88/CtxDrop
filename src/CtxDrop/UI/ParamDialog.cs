@@ -39,6 +39,7 @@ internal sealed class ParamDialog : Form
         table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
+        int fieldTab = 0; // Tab visits the fields in row order
         foreach (var p in action.Params)
         {
             var value = initial.TryGetValue(p.Key, out var v) ? v : p.Default;
@@ -46,7 +47,7 @@ internal sealed class ParamDialog : Form
             switch (p.Kind)
             {
                 case ParamKind.Bool:
-                    input = new CheckBox { Text = Loc.ParamLabel(p), Checked = value == "true", AutoSize = true, ForeColor = Theme.Text, Margin = new Padding(3, 6, 3, 6) };
+                    input = new CheckBox { Text = Loc.ParamLabel(p), Checked = value == "true", AutoSize = true, ForeColor = Theme.Text, Margin = new Padding(3, 6, 3, 6), TabIndex = fieldTab++ };
                     table.Controls.Add(input);
                     table.SetColumnSpan(input, 2);
                     _inputs[p.Key] = input;
@@ -77,6 +78,7 @@ internal sealed class ParamDialog : Form
             // The label is a separate control with no mnemonic, so a screen reader would find
             // the input unnamed without this: the input carries its label as its accessible name.
             input.AccessibleName = Loc.ParamLabel(p);
+            input.TabIndex = fieldTab++;
             var label = new Label { Text = Loc.ParamLabel(p), AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 12, 3), ForeColor = Theme.Text, UseMnemonic = false };
             table.Controls.Add(label);
             table.Controls.Add(input);
@@ -97,20 +99,31 @@ internal sealed class ParamDialog : Form
         {
             RefreshPresets();
             _presets.AccessibleName = Loc.T("preset.name", "Preset name");
+            _presets.TabIndex = 0;
+            _presetName.TabIndex = 1;
             var apply = Theme.MakeButton(Loc.T("preset.load", "Load"), Font, (_, _) => ApplyPreset());
             var save = Theme.MakeButton(Loc.T("preset.save", "Save"), Font, (_, _) => SavePreset());
             var delete = Theme.MakeButton(Loc.T("preset.delete", "Delete"), Font, (_, _) => DeletePreset());
+            apply.TabIndex = 2;
+            save.TabIndex = 3;
+            delete.TabIndex = 4;
             presetButtons.Controls.AddRange([_presets, _presetName, apply, save, delete]);
         }
 
         var ok = Theme.MakeButton(Loc.T("button.run", "Run"), Font, (_, _) => Accept());
         var cancel = Theme.MakeButton(Loc.T("button.cancel", "Cancel"), Font, (_, _) => { DialogResult = DialogResult.Cancel; Close(); });
+        ok.TabIndex = 0; // the panel flows right-to-left, so Run reads first, then Cancel
+        cancel.TabIndex = 1;
         ok.MinimumSize = cancel.MinimumSize = new Size(84, 0);
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Top, WrapContents = false };
         buttons.Controls.Add(cancel);
         buttons.Controls.Add(ok);
         CancelButton = cancel;
 
+        // Tab order follows the reading order: presets, then fields, then Run/Cancel.
+        presetButtons.TabIndex = 0;
+        table.TabIndex = 1;
+        buttons.TabIndex = 2;
         Controls.Add(buttons);
         Controls.Add(table);
         if (action.Params.Count > 0) Controls.Add(presetButtons);

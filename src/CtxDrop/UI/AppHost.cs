@@ -57,11 +57,13 @@ internal sealed class AppHost : ApplicationContext
         {
             _target.Show();
             _target.BringToFront();
+            _target.Activate(); // keyboard focus, so Enter/Menu key reach its menu
             return;
         }
         _target = new DropTargetForm(this);
         Track(_target);
         _target.Show();
+        _target.Activate();
     }
 
     public void UseSystemTray()
@@ -78,12 +80,12 @@ internal sealed class AppHost : ApplicationContext
         _trayMenu.Items.Add(Loc.T("tray.choose", "Choose files…"), null, (_, _) => ChooseFiles());
         _trayMenu.Items.Add(Loc.T("tray.showTarget", "Show drop target"), null, (_, _) => ShowDropTargetFromTray());
         _trayMenu.Items.Add(new ToolStripSeparator());
-        _trayMenu.Items.Add(Loc.T("target.settings", "Open settings file"), null, (_, _) =>
+        _trayMenu.Items.Add(Loc.T("target.settings", "&Open settings file"), null, (_, _) =>
         {
             if (!File.Exists(AppPaths.ConfigFile)) SettingsStore.TrySave(new Settings());
             ShellOps.OpenInNotepad(AppPaths.ConfigFile);
         });
-        _trayMenu.Items.Add(Loc.T("target.exit", "Exit"), null, (_, _) => ExitApp());
+        _trayMenu.Items.Add(Loc.T("target.exit", "&Exit"), null, (_, _) => ExitApp());
         _trayIcon = new NotifyIcon
         {
             Icon = Theme.AppIcon,
@@ -111,10 +113,13 @@ internal sealed class AppHost : ApplicationContext
         _trayMenu = null;
     }
 
-    void ChooseFiles()
+    void ChooseFiles() => ChooseFiles(null, null);
+
+    /// <summary>The one file-picker flow: the tray menu and the drop target both end here.</summary>
+    public void ChooseFiles(IWin32Window? owner, Rectangle? anchor)
     {
         using var dialog = new OpenFileDialog { Multiselect = true, Title = Loc.T("target.chooseTitle", "Choose files for CtxDrop") };
-        if (dialog.ShowDialog() == DialogResult.OK && dialog.FileNames.Length > 0) OpenMenu(dialog.FileNames, null);
+        if (dialog.ShowDialog(owner) == DialogResult.OK && dialog.FileNames.Length > 0) OpenMenu(dialog.FileNames, anchor);
     }
 
     /// <summary>Exit from the drop target: close everything; running menus ask before stopping work.</summary>

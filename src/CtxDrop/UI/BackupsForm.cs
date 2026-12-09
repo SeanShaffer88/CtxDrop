@@ -38,27 +38,33 @@ internal sealed class BackupsForm : Form
 
         var root = new Label
         {
-            Dock = DockStyle.Top, AutoSize = true, UseMnemonic = false, Padding = new Padding(0, 0, 0, 8),
+            Dock = DockStyle.Top, AutoSize = true, UseMnemonic = false, Padding = new Padding(0, 0, 0, 8), TabIndex = 0,
             Text = Loc.F("backups.root", "Backup folder: {0}", BackupStore.Root(settings)),
         };
         _list.BackColor = Theme.Bg;
         _list.ForeColor = Theme.Text;
+        _list.AccessibleName = Loc.T("backups.listName", "Backup list");
+        _list.TabIndex = 1;
         _list.DoubleClick += (_, _) => { if (_restore.Enabled) RestoreSelected(); };
         _list.SelectedIndexChanged += (_, _) => UpdateButtons();
         _report.BackColor = Theme.Bg;
         _report.ForeColor = Theme.Text;
+        _report.AccessibleName = Loc.T("backups.reportName", "Report");
+        _report.TabIndex = 3;
 
-        _restore.Text = Loc.T("backups.restore", "Restore");
+        _restore.Text = Loc.T("backups.restore", "&Restore");
+        _restore.TabIndex = 0;
         _restore.Click += (_, _) => RestoreSelected();
-        _delete.Text = Loc.T("backups.delete", "Delete");
+        _delete.Text = Loc.T("backups.delete", "&Delete");
+        _delete.TabIndex = 1;
         _delete.Click += (_, _) => DeleteSelected();
-        var close = new Button { Text = Loc.T("button.close", "Close"), AutoSize = true, DialogResult = DialogResult.Cancel };
+        var close = new Button { Text = Loc.T("backups.close", "&Close"), AutoSize = true, DialogResult = DialogResult.Cancel, TabIndex = 2 };
         CancelButton = close;
 
         var buttons = new FlowLayoutPanel
         {
             Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft,
-            AutoSize = true, Padding = new Padding(0, 8, 0, 0),
+            AutoSize = true, Padding = new Padding(0, 8, 0, 0), TabIndex = 2,
         };
         buttons.Controls.Add(close);
         buttons.Controls.Add(_delete);
@@ -106,7 +112,7 @@ internal sealed class BackupsForm : Form
     void DeleteSelected()
     {
         if (Selected is not { } batch) return;
-        var yes = new TaskDialogButton(Loc.T("backups.delete", "Delete"));
+        var yes = new TaskDialogButton(Loc.T("backups.delete", "&Delete"));
         var page = new TaskDialogPage
         {
             Caption = "CtxDrop",

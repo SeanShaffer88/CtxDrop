@@ -9,6 +9,9 @@ The release workflow copies the section matching the tag into the GitHub release
 - **Screen readers name the option fields**: each field in the options window now carries its label as its accessible name.
 - **The progress bar can no longer jump back**: progress reports from two threads could arrive out of order. The reports now stay in order.
 - **A clearer command-line error**: `run` with `--set` or `--out-dir` and no value said "unknown option". The message now names the option and what it needs.
+- **The drop target works from the keyboard**: click the drop target, or start the app. Press Enter or the Menu key. The right-click menu opens. Each menu item has a key letter. The Choose files item opens the same file picker as the tray menu.
+- **Buttons take the Tab key**: the buttons in the menu window and the options window are in the Tab order. The order follows the reading order. A button with keyboard focus shows an accent border.
+- **The Backups window names its controls**: Restore, Delete, and Close have key letters. The backup list and the report have names for screen readers. The Tab order is list, Restore, Delete, Close, report.
 
 ## [0.13.0] - 2026-12-08
 

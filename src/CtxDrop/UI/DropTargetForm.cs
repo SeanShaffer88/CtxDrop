@@ -360,7 +360,7 @@ internal sealed class DropTargetForm : Form
 
     void RefreshAiItems()
     {
-        _aiItem.Text = Loc.T("target.ai", "&AI tools");
+        _aiItem.Text = Loc.T("target.ai", "A&I tools");
         _aiItem.DropDownItems.Clear();
         var exe = Environment.ProcessPath ?? Path.Combine(AppPaths.ExeDir, "CtxDrop.exe");
         _aiItem.DropDownItems.Add(Loc.T("target.aiClaudeCode", "&Copy Claude Code command"), null, (_, _) => CopyNotify(AiSetup.ClaudeCode(exe)));

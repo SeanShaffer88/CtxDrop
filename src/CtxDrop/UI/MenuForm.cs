@@ -313,7 +313,7 @@ internal sealed class MenuForm : Form
         _sub.Text = Summary();
         var details = _ingest!.Problems.Concat(_items.Where(i => i.Note != null).Select(i => $"{i.Name}: {i.Note}")).Take(25).ToList();
         _tip.SetToolTip(_sub, details.Count > 0 ? string.Join(Environment.NewLine, details) : null);
-        SetFooter(Loc.T("footer.menu", "↑↓ Enter  ·  1–9  ·  type to filter  ·  Esc"), (Loc.T("button.settings", "Settings"), OpenSettings), (Loc.T("button.backups", "Backups"), OpenBackups));
+        SetFooter(Loc.T("footer.menu", "↑↓ Enter  ·  1–9  ·  type to filter  ·  Esc"), (Loc.T("button.settings", "Settings"), OpenSettings), (Loc.T("button.backups", "Backups"), OpenBackups), (Loc.T("button.chains", "Chains…"), OpenChains));
         RebuildRows();
         Relayout();
         _filter.Focus();
@@ -438,11 +438,17 @@ internal sealed class MenuForm : Form
         AddGroup(Loc.T("menu.recent", "Recent"), 0, recents);
         foreach (var r in recents) top.Add(r.Action.Id);
 
+        // Saved chains follow, under their own header; a chain never repeats in its
+        // section group below (its section is File, like any file action).
+        var chainRows = usable.Where(x => x.Action.Chain != null && !top.Contains(x.Action.Id)).ToList();
+        AddGroup(Loc.T("menu.chains", "Chains"), 0, chainRows);
+        foreach (var c in chainRows) top.Add(c.Action.Id);
+
         foreach (var section in Sections.Ordered(_items))
         {
             var kind = Sections.KindOf(section);
             AddGroup(Loc.Section(section), kind is { } k ? _items.Count(i => i.Kind == k) : 0,
-                usable.Where(x => x.Action.Section == section && !top.Contains(x.Action.Id)));
+                usable.Where(x => x.Action.Section == section && x.Action.Chain is null && !top.Contains(x.Action.Id)));
         }
         if (_items.Count > 0 && !rows.Any(r => r.Selectable))
             rows.Add(new Row { Info = words.Length > 0 ? Loc.F("menu.noMatch", "No actions match “{0}”", _filter.Text.Trim()) : Loc.T("menu.noActions", "No actions for these files") });
@@ -772,6 +778,28 @@ internal sealed class MenuForm : Form
         try { dlg.ShowDialog(this); }
         finally { _modal = false; }
         if (!IsDisposed) Activate();
+    }
+
+    /// <summary>The chain editor. It writes nothing until the user saves; a save can
+    /// add, rename or remove the very rows this menu shows, so the settings, the
+    /// registry and the rows are all reloaded before the menu continues.</summary>
+    void OpenChains()
+    {
+        using var dlg = new ChainsForm();
+        _modal = true;
+        DialogResult res;
+        try { res = dlg.ShowDialog(this); }
+        finally { _modal = false; }
+        if (IsDisposed) return;
+        Activate();
+        if (res != DialogResult.OK) { _filter.Focus(); return; }
+        var (s, _) = SettingsStore.Load();
+        _settings = s;
+        _actions = ActionRegistry.Create(_settings);
+        var known = _actions.Select(a => a.Id).ToHashSet();
+        _settings.PinnedActions = ActionLists.Prune(_settings.PinnedActions, known);
+        _settings.RecentActions = ActionLists.Prune(_settings.RecentActions, known, ActionLists.MaxRecent);
+        RebuildRows();
     }
 
     void ShowError(string heading, string text)

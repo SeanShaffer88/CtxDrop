@@ -173,6 +173,9 @@ public sealed class JobRunner(int maxParallel)
             // untouched. A rejected output is quarantined in the batch, not deleted.
             foreach (var t in ctx.Targets)
             {
+                // A composite handler (a chain) proves and commits each step's outputs
+                // itself, mid-run; those are already on disk and recorded as they are.
+                if (t.Committed) continue;
                 if (await OutputVerifier.VerifyAsync(t, tools, ct).ConfigureAwait(false) is { } problem)
                 {
                     var kept = BackupStore.Quarantine(batch, t);
@@ -185,7 +188,7 @@ public sealed class JobRunner(int maxParallel)
                 }
             }
 
-            foreach (var t in ctx.Targets) OutputPlanner.Commit(t);
+            foreach (var t in ctx.Targets) if (!t.Committed) OutputPlanner.Commit(t);
             var outputs = ctx.Targets.Select(t => t.FinalPath).ToList();
             var msg = ctx.Message;
             if (ctx.Targets.Any(t => t.Fallback))

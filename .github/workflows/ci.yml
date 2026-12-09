@@ -36,15 +36,21 @@ jobs:
           --logger "trx;LogFileName=test-results.trx"
 
       # Proof-build the real .paf.exe on every PR (DevTools portableapps
-      # doc 22 §10): the packaging only ran in the release job, so the
+      # docs/24): the packaging only ran in the release job, so the
       # v0.7.0 tree gap reached the release run before anything caught
-      # it. build-paf.ps1 self-verifies: it extracts the built package
-      # with 7-Zip and hashes the compiled-in banner before succeeding.
+      # it. The build is the shared DevTools build: make-portable.ps1
+      # stages the tree and fetches build-paf.ps1, check-package.py and
+      # tools-manifest.json at the DevTools commit pinned in
+      # packaging/portableapps.json. The shared build runs the
+      # release-mode preflight before it builds and the read-back check
+      # on the built file before it passes.
+      - uses: actions/setup-python@v5
+
       - name: Package (PAF proof build)
         shell: pwsh
         run: |
           dotnet publish src/CtxDrop/CtxDrop.csproj -c Release -r win-x64 --self-contained true -p:EnableCompressionInSingleFile=true -o artifacts/package -nologo
-          ./packaging/build-paf.ps1 -PayloadDir artifacts/package -OutputDir artifacts/paf-proof
+          ./packaging/make-portable.ps1 -PayloadDir artifacts/package -OutputDir artifacts/paf-proof
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4

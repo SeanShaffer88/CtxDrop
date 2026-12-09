@@ -6,6 +6,7 @@ The release workflow copies the section matching the tag into the GitHub release
 ## [Unreleased]
 
 - **Extract frames can take every frame**: the action gains an Every frame mode and a JPG choice. The mode writes each frame of the first real video track in order. It makes no rate conversion. Cover art is not a track. The set-rate mode stays as it was.
+- **A new action shrinks a video to a set size**: pick the size limit in MB. The action plans the bitrate from the clip length. It runs a two-pass encode. It writes an MP4 copy under the limit. Sound keeps a set share of the size. A clip that cannot fit at a watchable quality is skipped with a plain reason.
 
 ## [0.18.0] - 2026-12-09
 

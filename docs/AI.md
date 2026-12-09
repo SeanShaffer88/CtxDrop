@@ -120,7 +120,7 @@ Run `actions --json` for the authoritative list, including the user's custom act
 
 | Kind | Ids |
 |---|---|
-| Video | `video.gif`, `video.gif.small`, `video.gif.custom` (fps, width, start, length), `video.mp4`, `video.compress`, `video.webm`, `video.mkv`, `video.mp3`, `video.wav`, `video.mute`, `video.trim` (start, end, precise), `video.scale` (height), `video.rotate` (rotate: cw, ccw, 180), `video.still` (at), `video.frames` (fps) |
+| Video | `video.gif`, `video.gif.small`, `video.gif.custom` (fps, width, start, length), `video.mp4`, `video.compress`, `video.webm`, `video.mkv`, `video.mp3`, `video.wav`, `video.mute`, `video.trim` (start, end, precise), `video.scale` (height), `video.rotate` (rotate: cw, ccw, 180), `video.still` (at), `video.frames` (fps, framesmode, framesformat) |
 | Image | `image.png`, `image.jpg`, `image.webp`, `image.half`, `image.fit1920`, `image.fit1280`, `image.resize` (percent, maxw, maxh), `image.compress`, `image.strip`, `image.rotcw`, `image.rotccw`, `image.flip`, `image.gray`, `image.invert`, `image.trim`, `image.square`, `image.thumb`, `image.ico`, `image.pdf`, `image.combine` (layout: grid, row, column), `image.compare` (tolerance 0–255), `image.gif2mp4` |
 | Audio | `audio.mp3`, `audio.m4a`, `audio.wav`, `audio.flac`, `audio.ogg`, `audio.normalize`, `audio.mono`, `audio.waveform`, `audio.trim` (start, end) |
 | Document | `doc.pdf`, `doc.docx`, `doc.odt`, `doc.rtf`, `doc.txt`, `doc.html`, `doc.xlsx`, `doc.ods`, `doc.csv`, `doc.pptx`, `doc.odp`, `doc.compare` (format: html, diff; ignorespace) |

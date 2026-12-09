@@ -161,8 +161,16 @@ public static class ActionRegistry
             [new("tempo", "Speed", ParamKind.Choice, "1.5",
                 Choices: ["0.5", "0.75", "1.25", "1.5", "2.0"],
                 ChoiceLabels: ["0.5× (half speed)", "0.75×", "1.25×", "1.5×", "2× (double speed)"])]));
-        a.Add(Video("video.frames", "Extract frames…", "PNG sequence into a folder", Handlers.Frames,
-            [new("fps", "Frames per second", ParamKind.Number, "1", 0.01, 120)]));
+        a.Add(Video("video.frames", "Extract frames…", "PNG or JPG sequence into a folder", Handlers.Frames,
+            [
+                new("fps", "Frames per second", ParamKind.Number, "1", 0.01, 120),
+                new("framesmode", "Frame mode", ParamKind.Choice, "rate",
+                    Choices: ["rate", "every"],
+                    ChoiceLabels: ["At a set rate", "Every frame"]),
+                new("framesformat", "Frame format", ParamKind.Choice, "png",
+                    Choices: ["png", "jpg"],
+                    ChoiceLabels: ["PNG", "JPG"]),
+            ]));
 
         // ── Image ────────────────────────────────────────────────────────────────
         a.Add(Image("image.png", "Convert to PNG", null, (c, ct) => Handlers.ConvertImage(c, ct, "png"), i => i.Format != "png"));

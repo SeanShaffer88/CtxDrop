@@ -3,6 +3,10 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
+## [Unreleased]
+
+- **Extract frames can take every frame**: the action gains an Every frame mode and a JPG choice. The mode writes each frame of the first real video track in order. It makes no rate conversion. Cover art is not a track. The set-rate mode stays as it was.
+
 ## [0.18.0] - 2026-12-09
 
 - **The watch takes many rules**: add one rule per folder. Each rule has its own folder, action, and preset. One rule can pause. The other rules keep watch. The tray shows how many folders are watched.

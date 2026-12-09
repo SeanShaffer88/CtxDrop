@@ -5,6 +5,11 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **All screens now use the chosen language**: the resume prompt and the preset row in the options window showed English text in every language. They now use the language you pick.
+- **Screen readers name the option fields**: each field in the options window now carries its label as its accessible name.
+- **The progress bar can no longer jump back**: progress reports from two threads could arrive out of order. The reports now stay in order.
+- **A clearer command-line error**: `run` with `--set` or `--out-dir` and no value said "unknown option". The message now names the option and what it needs.
+
 ## [0.13.0] - 2026-12-08
 
 - **Large batches**: the run shows progress for each file. The run shows the name of the file in work. A stopped run is saved. At the next start, the app offers resume or discard.

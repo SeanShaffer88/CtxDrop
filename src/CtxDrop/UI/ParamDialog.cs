@@ -6,7 +6,7 @@ internal sealed class ParamDialog : Form
     readonly DropAction _action;
     readonly Dictionary<string, Control> _inputs = [];
     readonly ComboBox _presets = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
-    readonly TextBox _presetName = new() { Width = 120, PlaceholderText = "Preset name" };
+    readonly TextBox _presetName = new() { Width = 120, PlaceholderText = Loc.T("preset.name", "Preset name"), AccessibleName = Loc.T("preset.name", "Preset name") };
     readonly Label _error = new() { AutoSize = true, Visible = false, UseMnemonic = false };
     readonly Settings _settings;
     readonly Action<Action<Settings>> _remember;
@@ -74,6 +74,9 @@ internal sealed class ParamDialog : Form
                     input = new TextBox { Text = value, Width = 160, PlaceholderText = Loc.ParamHint(p) ?? "", BackColor = Theme.Surface, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle };
                     break;
             }
+            // The label is a separate control with no mnemonic, so a screen reader would find
+            // the input unnamed without this: the input carries its label as its accessible name.
+            input.AccessibleName = Loc.ParamLabel(p);
             var label = new Label { Text = Loc.ParamLabel(p), AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 12, 3), ForeColor = Theme.Text, UseMnemonic = false };
             table.Controls.Add(label);
             table.Controls.Add(input);
@@ -93,9 +96,10 @@ internal sealed class ParamDialog : Form
         if (action.Params.Count > 0)
         {
             RefreshPresets();
-            var apply = Theme.MakeButton("Load", Font, (_, _) => ApplyPreset());
-            var save = Theme.MakeButton("Save", Font, (_, _) => SavePreset());
-            var delete = Theme.MakeButton("Delete", Font, (_, _) => DeletePreset());
+            _presets.AccessibleName = Loc.T("preset.name", "Preset name");
+            var apply = Theme.MakeButton(Loc.T("preset.load", "Load"), Font, (_, _) => ApplyPreset());
+            var save = Theme.MakeButton(Loc.T("preset.save", "Save"), Font, (_, _) => SavePreset());
+            var delete = Theme.MakeButton(Loc.T("preset.delete", "Delete"), Font, (_, _) => DeletePreset());
             presetButtons.Controls.AddRange([_presets, _presetName, apply, save, delete]);
         }
 
@@ -186,12 +190,12 @@ internal sealed class ParamDialog : Form
     void SavePreset()
     {
         var name = _presetName.Text.Trim();
-        if (name.Length is < 1 or > 40) { Fail("Enter a preset name (1–40 characters)."); return; }
+        if (name.Length is < 1 or > 40) { Fail(Loc.T("preset.nameRequired", "Enter a preset name (1–40 characters).")); return; }
         var values = ReadValues();
         if (values is null) return;
         var presets = _settings.ParameterPresets.TryGetValue(_action.Id, out var existing) ? existing : [];
         var updated = presets.Where(p => !p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (updated.Count >= 20) { Fail("This action already has 20 presets. Delete one first."); return; }
+        if (updated.Count >= 20) { Fail(Loc.T("preset.tooMany", "This action already has 20 presets. Delete one first.")); return; }
         updated.Add(new ParameterPreset { Name = name, Values = values });
         _settings.ParameterPresets[_action.Id] = updated;
         var id = _action.Id;

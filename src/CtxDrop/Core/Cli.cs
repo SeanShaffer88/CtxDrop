@@ -339,15 +339,19 @@ public static class Cli
                 case "--json": json = true; break;
                 case "--force": force = true; break;
                 case "--gui": break;
-                case "--set" or "-p" when i + 1 < args.Count:
+                case "--set" or "-p":
                 {
+                    if (i + 1 >= args.Count)
+                        throw new AutomationException("usage", "--set needs a value: --set key=value.", Automation.ExitUsage);
                     var kv = args[++i];
                     int eq = kv.IndexOf('=');
                     if (eq <= 0) throw new AutomationException("usage", $"--set needs key=value, got '{kv}'.", Automation.ExitUsage);
                     ps[kv[..eq].Trim()] = kv[(eq + 1)..];
                     break;
                 }
-                case "--out-dir" or "-o" when i + 1 < args.Count:
+                case "--out-dir" or "-o":
+                    if (i + 1 >= args.Count)
+                        throw new AutomationException("usage", "--out-dir needs a folder path.", Automation.ExitUsage);
                     outDir = args[++i];
                     break;
                 default:

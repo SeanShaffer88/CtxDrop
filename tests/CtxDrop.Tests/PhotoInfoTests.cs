@@ -288,4 +288,22 @@ public class PhotoInfoTests
         Assert.Contains(FNumber, props.Keys);
         Assert.DoesNotContain(props.Keys, k => k <= 0x001F);
     }
+
+    [Fact]
+    public void HeicAndAvif_probe_metadata_keeps_camera_details_but_not_location_or_serials()
+    {
+        const string json = """
+        {"format":{"tags":{
+          "make":"Apple","model":"iPhone","date_time_original":"2025-03-04T12:13:14Z",
+          "lens_model":"iPhone back camera","gps_latitude":"47.6","body_serial_number":"private"
+        }}}
+        """;
+        var props = PhotoInfo.ParseProbeJson(json).ToDictionary(p => p.Id, p => p.Value!);
+        Assert.Equal("Apple", Text(props[MakeTag]));
+        Assert.Equal("iPhone", Text(props[Model]));
+        Assert.Equal("2025:03:04 12:13:14", Text(props[Taken]));
+        Assert.Equal("iPhone back camera", Text(props[0xA434]));
+        Assert.DoesNotContain(GpsLatitude, props.Keys);
+        Assert.DoesNotContain(BodySerial, props.Keys);
+    }
 }

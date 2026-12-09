@@ -4,6 +4,8 @@ namespace CtxDrop;
 
 internal static class Program
 {
+    static int _crashLogOpened;
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -72,7 +74,17 @@ internal static class Program
     static void Report(Exception ex)
     {
         Log.Error("UI exception", ex);
-        MessageBox.Show(Loc.F("error.crash", "Something went wrong:\n\n{0}\n\nDetails were written to {1}", ex.Message, AppPaths.LogFile),
+        MessageBox.Show(Loc.F("error.crash", "Something went wrong:\n\n{0}\n\nDetails were written to {1}", SecretRedactor.Redact(ex.Message), AppPaths.LogFile),
             "CtxDrop", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        OpenCrashLogOnce();
+    }
+
+    static void OpenCrashLogOnce()
+    {
+        bool isCi = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CI"))
+            || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("GITHUB_ACTIONS"));
+        if (!Environment.UserInteractive || isCi || Interlocked.Exchange(ref _crashLogOpened, 1) != 0) return;
+        try { ShellOps.OpenInNotepad(AppPaths.LogFile); }
+        catch (Exception ex) { Log.Error("Opening the crash log failed", ex); }
     }
 }

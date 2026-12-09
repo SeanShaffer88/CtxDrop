@@ -5,6 +5,11 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **Large batches** show file-level progress and the name of the file currently being processed. Interrupted runs are saved locally; on the next launch CtxDrop offers to resume or discard them.
+- **Options dialogs** can save, load and delete named parameter presets, including common FFmpeg settings. Drag files onto an action row to run that action on the dropped files.
+- **System tray mode** can replace the floating drop target from its Window menu; the tray icon keeps Choose files, Show drop target and Exit available.
+- **HEIC/AVIF photo details** can be carried into JPEG/TIFF results when FFmpeg's `ffprobe` reads the source. The verified FFmpeg setup now installs `ffprobe.exe` alongside `ffmpeg.exe`; GPS, serial numbers and maker notes remain excluded.
+
 ## [0.12.0] - 2026-12-08
 
 - **Join video files**: drop two or more video files. The tool makes one MP4. The files can have mixed sizes and mixed formats. The first file sets the picture size. A file with no sound gets a silent track. The tool reads each file with ffprobe first. A file that is not a video stops the run. The message names the file.

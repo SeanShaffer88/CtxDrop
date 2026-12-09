@@ -240,6 +240,7 @@ internal static class MediaHandlers
                 using var img = await ImageOps.LoadReducedAsync(c, c.Items[i], ct, dest.Width, dest.Height).ConfigureAwait(false);
                 g.DrawImage(img, dest);
                 c.Progress.Report(0.8 * (i + 1) / c.Items.Count);
+                c.ReportBatchProgress(i + 1, c.Items[i].Name);
             }
         }
         var o = c.NewOutputIn(c.Item.Dir, Handlers.BatchStem(c) + (layout == "grid" ? " contact sheet" : " combined"), ".png");

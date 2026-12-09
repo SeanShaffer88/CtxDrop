@@ -26,6 +26,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="CtxDrop.Core" />
+    <Using Include="CtxDrop.Domain" />
   </ItemGroup>
 
 </Project>

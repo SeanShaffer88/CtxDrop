@@ -37,18 +37,36 @@ internal sealed class MenuForm : Form
     {
         public required string Name;
         public int Index;
-        public JobStatus Status = JobStatus.Queued;
+        public int InputCount = 1, BatchCompleted, BatchTotal;
+        public string? CurrentItem;
+        public JobStatus Status { get; private set; } = JobStatus.Queued;
         public double Value;
         public JobResult? Result;
-        public bool Finished;
+        public bool Finished => JobStatusRules.IsTerminal(Status);
+
+        public bool TryTransition(JobStatus next)
+        {
+            try
+            {
+                Status = JobStatusRules.Advance(Status, next);
+                return true;
+            }
+            catch (InvalidOperationException ex)
+            {
+                Log.Error($"Menu job {Name}: refused status change {Status} → {next}", ex);
+                return false;
+            }
+        }
 
         public override string ToString() =>
-            ResultText(this) is { Length: > 0 } result ? $"{Name}, {StatusText(this)}, {result}" : $"{Name}, {StatusText(this)}";
+            ResultText(this) is { Length: > 0 } result ? $"{Name}, {StatusText(this)}, {result}"
+                : CurrentItem is { Length: > 0 } current ? $"{Name}, {StatusText(this)}, {current}" : $"{Name}, {StatusText(this)}";
     }
 
     static string StatusText(JobRow job) => job.Status switch
     {
         JobStatus.Queued => Loc.T("status.waiting", "Waiting"),
+        JobStatus.Running when job.BatchTotal > 1 => $"{job.BatchCompleted}/{job.BatchTotal} files",
         JobStatus.Running => $"{job.Value * 100:0}%",
         JobStatus.Done => Loc.T("status.done", "Done"),
         JobStatus.Skipped => Loc.T("status.skipped", "Skipped"),
@@ -66,6 +84,10 @@ internal sealed class MenuForm : Form
     readonly AppHost _host;
     readonly IReadOnlyList<string> _raw;
     readonly Rectangle? _anchor;
+    readonly string? _preferredActionId;
+    PendingRun? _resumeRun;
+    string? _pendingRunId;
+    string? _dropActionId;
     readonly Point _launchCursor = Cursor.Position;
 
     Settings _settings = new();
@@ -117,11 +139,13 @@ internal sealed class MenuForm : Form
     readonly ToolTip _tip = new();
     Font _fTitle = null!, _fBody = null!, _fSmall = null!, _fSmallBold = null!;
 
-    public MenuForm(AppHost host, IReadOnlyList<string> rawPaths, Rectangle? anchor)
+    public MenuForm(AppHost host, IReadOnlyList<string> rawPaths, Rectangle? anchor, string? preferredActionId = null, PendingRun? resumeRun = null)
     {
         _host = host;
         _raw = rawPaths;
         _anchor = anchor;
+        _preferredActionId = preferredActionId;
+        _resumeRun = resumeRun;
 
         Text = "CtxDrop";
         Icon = Theme.AppIcon;
@@ -148,6 +172,7 @@ internal sealed class MenuForm : Form
 
         _list.BackColor = Theme.Bg;
         _list.ForeColor = Theme.Text;
+        _list.AllowDrop = true;
         _footer.BackColor = Theme.Bg;
         _hint.ForeColor = Theme.SubText;
         _footer.Controls.Add(_hint);
@@ -166,6 +191,31 @@ internal sealed class MenuForm : Form
         _list.MouseClick += ListMouseClick;
         _list.MouseUp += ListMouseUp;
         _list.SelectedIndexChanged += (_, _) => KeepSelectionOnActions();
+        _list.DragEnter += (_, e) =>
+        {
+            _dropActionId = null;
+            e.Effect = e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
+        };
+        _list.DragOver += (_, e) =>
+        {
+            if (e.Data?.GetDataPresent(DataFormats.FileDrop) != true) { e.Effect = DragDropEffects.None; return; }
+            e.Effect = DragDropEffects.Copy;
+            int index = _list.IndexFromPoint(_list.PointToClient(new Point(e.X, e.Y)));
+            if (index >= 0 && _list.Items[index] is Row { Action: { } action } row)
+            {
+                _dropActionId = action.Id;
+                if (_list.SelectedIndex != index) Select(index);
+            }
+            else _dropActionId = null;
+        };
+        _list.DragLeave += (_, _) => _dropActionId = null;
+        _list.DragDrop += (_, e) =>
+        {
+            var actionId = _dropActionId;
+            _dropActionId = null;
+            if (e.Data?.GetData(DataFormats.FileDrop) is string[] paths && paths.Length > 0)
+                _host.OpenMenu(paths, null, actionId);
+        };
 
         DragEnter += (_, e) => e.Effect = e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
         DragDrop += (_, e) =>
@@ -263,6 +313,58 @@ internal sealed class MenuForm : Form
         RebuildRows();
         Relayout();
         _filter.Focus();
+        if (_resumeRun != null) BeginInvoke(OfferResume);
+        if (_preferredActionId is { } preferred)
+            BeginInvoke(() =>
+            {
+                if (IsDisposed || _phase != Phase.Menu) return;
+                var row = _list.Items.OfType<Row>().FirstOrDefault(r => r.Action?.Id == preferred && r.Selectable);
+                if (row != null) Execute(row);
+                else _sub.Text = "Those files don't match the dropped action. Choose an action below.";
+            });
+    }
+
+    void OfferResume()
+    {
+        if (_resumeRun is not { } pending || IsDisposed || _phase != Phase.Menu) return;
+        _resumeRun = null;
+        var action = _actions.FirstOrDefault(a => a.Id == pending.ActionId);
+        var targets = action?.Targets(_items) ?? [];
+        if (action is null || targets.Count == 0)
+        {
+            var discard = new TaskDialogButton("Discard saved run");
+            var page = new TaskDialogPage
+            {
+                Caption = "CtxDrop",
+                Heading = "A saved run can't be resumed",
+                Text = "Its action is no longer available for these files. You can discard the saved run; otherwise it remains in the queue.",
+                Icon = TaskDialogIcon.Warning,
+                Buttons = { discard, TaskDialogButton.Cancel },
+            };
+            if (ShowTask(page, out var clicked) && clicked == discard) PendingRuns.Remove(pending.Id);
+            return;
+        }
+
+        var resume = new TaskDialogButton("Resume");
+        var discardRun = new TaskDialogButton("Discard");
+        var later = new TaskDialogButton("Later");
+        var prompt = new TaskDialogPage
+        {
+            Caption = "CtxDrop",
+            Heading = "Resume an interrupted action?",
+            Text = $"{Loc.ActionTitle(action, targets.Count)} · {targets.Count} files\n\nThe action may repeat work completed just before the app closed.",
+            Icon = TaskDialogIcon.Information,
+            Buttons = { resume, discardRun, later },
+        };
+        if (!ShowTask(prompt, out var selected)) return;
+        if (selected == discardRun) PendingRuns.Remove(pending.Id);
+        else if (selected == resume)
+        {
+            var values = action.Params.ToDictionary(p => p.Key, p => p.Default);
+            foreach (var (key, value) in pending.Parameters)
+                if (values.ContainsKey(key)) values[key] = value;
+            _ = RunJobsAsync(action, targets, values, pending.Id);
+        }
     }
 
     string Summary()
@@ -388,7 +490,7 @@ internal sealed class MenuForm : Form
 
         if (a.Params.Count > 0)
         {
-            using var dlg = new ParamDialog(a, values, targets.Count);
+            using var dlg = new ParamDialog(a, values, targets.Count, _settings, Remember);
             DialogResult res;
             _modal = true;
             try { res = dlg.ShowDialog(this); } finally { _modal = false; }
@@ -410,9 +512,18 @@ internal sealed class MenuForm : Form
         await RunJobsAsync(a, targets, values);
     }
 
-    async Task RunJobsAsync(DropAction a, List<InputItem> targets, IReadOnlyDictionary<string, string> values)
+    async Task RunJobsAsync(DropAction a, List<InputItem> targets, IReadOnlyDictionary<string, string> values, string? resumeId = null)
     {
         if (!TryEnter(Phase.Running)) return;
+        var queued = new PendingRun
+        {
+            Id = resumeId ?? Guid.NewGuid().ToString("N"),
+            ActionId = a.Id,
+            Paths = [.. _raw],
+            Parameters = new Dictionary<string, string>(values),
+        };
+        _pendingRunId = queued.Id;
+        if (!PendingRuns.Save(queued)) Log.Error("The running action could not be added to the persistent queue.");
         TopMost = false;
         var groups = a.Mode == ActionMode.Batch
             ? [targets]
@@ -420,7 +531,11 @@ internal sealed class MenuForm : Form
 
         _jobs.Clear();
         for (int i = 0; i < groups.Count; i++)
-            _jobs.Add(new JobRow { Name = groups[i].Count == 1 ? groups[i][0].Name : Loc.N("count.files", groups[i].Count, "{0} file", "{0} files"), Index = i });
+            _jobs.Add(new JobRow
+            {
+                Name = groups[i].Count == 1 ? groups[i][0].Name : Loc.N("count.files", groups[i].Count, "{0} file", "{0} files"),
+                Index = i, InputCount = groups[i].Count, BatchTotal = groups[i].Count,
+            });
 
         _title.Text = Loc.ActionTitle(a, targets.Count);
         _bar.Value = 0;
@@ -433,6 +548,8 @@ internal sealed class MenuForm : Form
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         await Task.WhenAll(groups.Select((g, i) => RunOneAsync(a, g, values, _jobs[i], ct)));
+        if (_pendingRunId is { } pendingId) PendingRuns.Remove(pendingId);
+        _pendingRunId = null;
         EnterDone();
     }
 
@@ -441,29 +558,47 @@ internal sealed class MenuForm : Form
         var progress = new Progress<double>(v =>
         {
             if (job.Finished || IsDisposed) return;
-            job.Status = JobStatus.Running;
+            if (!job.TryTransition(JobStatus.Running)) return;
             job.Value = v;
             InvalidateJob(job);
             UpdateOverall();
         });
-        var result = await _host.Runner.RunAsync(a, group, values, _settings, _tools, progress, ct);
+        var batchProgress = new Progress<(int Completed, int Total, string? Current)>(v =>
+        {
+            if (job.Finished || IsDisposed) return;
+            if (!job.TryTransition(JobStatus.Running)) return;
+            job.BatchCompleted = v.Completed;
+            job.BatchTotal = v.Total;
+            job.CurrentItem = v.Current;
+            InvalidateJob(job);
+            UpdateRunningSubtitle();
+        });
+        var result = await _host.Runner.RunAsync(a, group, values, _settings, _tools, progress, ct, batchProgress);
         if (IsDisposed) return;
-        job.Finished = true;
         job.Result = result;
-        job.Status = result.Status;
+        if (job.Status == JobStatus.Queued && result.Status != JobStatus.Canceled)
+            job.TryTransition(JobStatus.Running);
+        job.TryTransition(result.Status);
         job.Value = 1;
         InvalidateJob(job);
         UpdateOverall();
         UpdateRunningSubtitle();
     }
 
-    void UpdateOverall() => _bar.Value = _jobs.Count == 0 ? 0 : _jobs.Average(j => j.Finished ? 1 : j.Value);
+    void UpdateOverall()
+    {
+        int total = _jobs.Sum(j => Math.Max(1, j.InputCount));
+        _bar.Value = total == 0 ? 0 : _jobs.Sum(j => Math.Max(1, j.InputCount) * (j.Finished ? 1 : j.Value)) / total;
+    }
 
     void UpdateRunningSubtitle()
     {
         if (_phase != Phase.Running) return;
         int done = _jobs.Count(j => j.Finished);
-        _sub.Text = Loc.F("run.progress", "{0} of {1} finished", done, _jobs.Count);
+        int totalFiles = _jobs.Sum(j => Math.Max(1, j.InputCount));
+        int doneFiles = _jobs.Sum(j => j.Finished ? Math.Max(1, j.InputCount) : j.BatchTotal > 1 ? j.BatchCompleted : 0);
+        _sub.Text = Loc.F("run.progress", "{0} of {1} files · {2} of {3} jobs finished",
+            doneFiles, totalFiles, done, _jobs.Count);
     }
 
     void EnterDone()
@@ -814,7 +949,7 @@ internal sealed class MenuForm : Form
     {
         Row { Header: not null } => S(30),
         Row => S(36),
-        JobRow => S(48),
+        JobRow => S(58),
         _ => S(30),
     };
 
@@ -1003,10 +1138,12 @@ internal sealed class MenuForm : Form
         TextRenderer.DrawText(g, status, _fSmall, new Rectangle(r.Right - pad - statusW, top.Y, statusW, top.Height), statusColor,
             OneLine | TextFormatFlags.Right | TextFormatFlags.NoPadding);
 
-        var lower = new Rectangle(r.X + pad, r.Y + S(27), r.Width - pad * 2, S(16));
+        var lower = new Rectangle(r.X + pad, r.Y + S(27), r.Width - pad * 2, S(13));
         if (job.Status == JobStatus.Running)
         {
-            var track = new Rectangle(lower.X, lower.Y + S(6), lower.Width, S(4));
+            if (job.BatchTotal > 1 && job.CurrentItem is { } current)
+                TextRenderer.DrawText(g, current, _fSmall, lower, Theme.SubText, OneLine | TextFormatFlags.NoPadding);
+            var track = new Rectangle(lower.X, r.Y + S(45), lower.Width, S(4));
             Theme.FillRounded(g, track, Theme.Surface, S(2));
             var fill = track with { Width = Math.Max(S(4), (int)(track.Width * job.Value)) };
             Theme.FillRounded(g, fill, Theme.Accent, S(2));

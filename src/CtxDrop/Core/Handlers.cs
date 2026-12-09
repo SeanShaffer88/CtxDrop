@@ -136,7 +136,7 @@ internal static class Handlers
         var (w, h) = ImageOps.FitWithin(bmp.Width, bmp.Height, 2560, 2560);
         using var resized = (w, h) == (bmp.Width, bmp.Height) ? null : ImageOps.Resize(bmp, w, h);
         var o = c.NewSuffixed("_small", ".jpg");
-        ImageOps.Save(resized ?? bmp, o.TempPath, "jpeg", 75, PhotoInfo.Read(c.Item.Path));
+        ImageOps.Save(resized ?? bmp, o.TempPath, "jpeg", 75, PhotoInfo.Read(c.Item.Path, c.Tools.Ffmpeg));
         if (new FileInfo(o.TempPath).Length >= c.Item.Size)
         {
             c.Drop(o);
@@ -235,6 +235,7 @@ internal static class Handlers
             for (int i = 0; i < c.Items.Count; i++)
             {
                 ct.ThrowIfCancellationRequested();
+                c.ReportBatchProgress(i, c.Items[i].Name);
                 using var bmp = await ImageOps.LoadAsync(c, c.Items[i], ct).ConfigureAwait(false);
                 using var flat = ImageOps.Flatten(bmp, Color.White);
                 using var ms = new MemoryStream();
@@ -245,6 +246,7 @@ internal static class Handlers
                 }
                 pdf.AddPage(new PdfWriter.Page(ms.ToArray(), flat.Width, flat.Height, bmp.HorizontalResolution, bmp.VerticalResolution));
                 c.Progress.Report(0.9 * (i + 1) / c.Items.Count);
+                c.ReportBatchProgress(i + 1, c.Items[i].Name);
             }
             pdf.Finish();
         }
@@ -349,8 +351,10 @@ internal static class Handlers
         var sb = new StringBuilder();
         string last = "";
         double reported = 0;
-        foreach (var item in c.Items)
+        for (int index = 0; index < c.Items.Count; index++)
         {
+            var item = c.Items[index];
+            c.ReportBatchProgress(index, item.Name);
             using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             await using var fs = new FileStream(item.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
                 1 << 16, FileOptions.SequentialScan | FileOptions.Asynchronous);
@@ -364,6 +368,7 @@ internal static class Handlers
             }
             last = Convert.ToHexString(sha.GetHashAndReset()).ToLowerInvariant();
             sb.AppendLine(c.Items.Count == 1 ? last : $"{last}  {item.RelativePath}");
+            c.ReportBatchProgress(index + 1, item.Name);
         }
         c.ClipboardText = sb.ToString().TrimEnd();
         c.Message = c.Items.Count == 1 ? $"SHA-256 {last}" : $"{c.Items.Count} hashes";
@@ -396,11 +401,13 @@ internal static class Handlers
         await using (var fs = new FileStream(o.TempPath, FileMode.CreateNew, FileAccess.Write))
         using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
         {
-            foreach (var item in c.Items)
+            for (int index = 0; index < c.Items.Count; index++)
             {
+                var item = c.Items[index];
+                c.ReportBatchProgress(index, item.Name);
                 ct.ThrowIfCancellationRequested();
                 await using var src = OpenForArchive(item, skipped);
-                if (src is null) { done += item.Size; continue; }
+                if (src is null) { done += item.Size; c.ReportBatchProgress(index + 1, item.Name); continue; }
                 var name = item.RelativePath.Replace('\\', '/');
                 for (int n = 2; !names.Add(name); n++)
                     name = $"{Path.GetFileNameWithoutExtension(item.RelativePath)} ({n}){item.Ext}";
@@ -410,6 +417,7 @@ internal static class Handlers
                 await using (var dst = entry.Open())
                     await CopyAsync(src, dst, n => { done += n; c.Progress.Report(Math.Min(0.99, (double)done / total)); }, ct).ConfigureAwait(false);
                 added++;
+                c.ReportBatchProgress(index + 1, item.Name);
             }
         }
         c.Message = ArchiveMessage(added, new FileInfo(o.TempPath).Length, skipped);

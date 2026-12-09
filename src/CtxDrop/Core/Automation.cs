@@ -285,6 +285,7 @@ public static class Automation
                 ["status"] = r.Status.ToString().ToLowerInvariant(),
                 ["outputs"] = Strings(r.Outputs),
                 ["message"] = r.Message,
+                ["error_code"] = r.Failure?.Code,
                 ["text"] = r.ClipboardText,
             });
         }

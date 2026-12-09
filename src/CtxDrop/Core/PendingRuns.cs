@@ -1,0 +1,96 @@
+using System.Text.Json;
+
+namespace CtxDrop.Core;
+
+/// <summary>A run interrupted by an app restart; paths and parameters stay on this computer.</summary>
+public sealed class PendingRun
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string ActionId { get; set; } = "";
+    public List<string> Paths { get; set; } = [];
+    public Dictionary<string, string> Parameters { get; set; } = [];
+    public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Small atomic journal so an interrupted action can be explicitly resumed or discarded.</summary>
+public static class PendingRuns
+{
+    static readonly object Gate = new();
+    static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = true,
+    };
+
+    public static IReadOnlyList<PendingRun> Load(string? path = null)
+    {
+        path ??= AppPaths.QueueFile;
+        lock (Gate)
+        {
+            try { return Read(path); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                Log.Error("Reading the saved queue failed", ex);
+                return [];
+            }
+        }
+    }
+
+    public static bool Save(PendingRun run, string? path = null)
+    {
+        path ??= AppPaths.QueueFile;
+        lock (Gate)
+        {
+            try
+            {
+                var runs = Read(path);
+                runs.RemoveAll(x => x.Id == run.Id);
+                runs.Add(run);
+                if (runs.Count > 20) runs = runs.TakeLast(20).ToList();
+                Write(runs, path);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                Log.Error("Saving the queue failed", ex);
+                return false;
+            }
+        }
+    }
+
+    public static bool Remove(string id, string? path = null)
+    {
+        path ??= AppPaths.QueueFile;
+        lock (Gate)
+        {
+            try
+            {
+                var runs = Read(path);
+                if (runs.RemoveAll(x => x.Id == id) == 0) return true;
+                Write(runs, path);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                Log.Error("Updating the saved queue failed", ex);
+                return false;
+            }
+        }
+    }
+
+    static List<PendingRun> Read(string path)
+    {
+        if (!File.Exists(path)) return [];
+        var runs = JsonSerializer.Deserialize<List<PendingRun>>(File.ReadAllText(path), Json) ?? [];
+        return runs.Where(r => r is not null && !string.IsNullOrWhiteSpace(r.Id)
+            && !string.IsNullOrWhiteSpace(r.ActionId) && r.Paths is { Count: > 0 }).ToList();
+    }
+
+    static void Write(List<PendingRun> runs, string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tmp = path + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(runs, Json));
+        File.Move(tmp, path, overwrite: true);
+    }
+}

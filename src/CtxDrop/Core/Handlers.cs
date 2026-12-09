@@ -64,11 +64,39 @@ internal static class Handlers
         return Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.Still(c.Item.Path, o.TempPath, at), c.Progress, ct);
     }
 
-    public static Task Frames(JobContext c, CancellationToken ct)
+    public static async Task Frames(JobContext c, CancellationToken ct)
     {
-        var fps = c.Num("fps", 1);
         var o = c.NewFolder("_frames");
-        return Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.Frames(c.Item.Path, o.TempPath, fps), c.Progress, ct);
+        if (c.Str("framesmode") == "every")
+        {
+            var jpg = c.Str("framesformat") == "jpg";
+            var index = await ProbeFirstRealVideoAsync(c, ct).ConfigureAwait(false);
+            await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.FramesEvery(c.Item.Path, o.TempPath, jpg, index), c.Progress, ct).ConfigureAwait(false);
+            return;
+        }
+        var fps = c.Num("fps", 1);
+        await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.Frames(c.Item.Path, o.TempPath, fps), c.Progress, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The index of the file's first real video track, for the every-frame run.
+    /// ffprobe ships with FFmpeg; when it cannot be found or cannot read the file,
+    /// the first video stream stands (the common shape). A file whose only video
+    /// stream is cover art has no track to take frames from.
+    /// </summary>
+    static async Task<int> ProbeFirstRealVideoAsync(JobContext c, CancellationToken ct)
+    {
+        var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, c.Settings, "ffprobe.exe");
+        if (ffprobe is null) return 0;
+        var lines = new List<string>();
+        var result = await ProcessRunner.RunAsync(ffprobe,
+            ["-v", "quiet", "-print_format", "json", "-show_streams", c.Item.Path],
+            line => { lock (lines) lines.Add(line); }, null, null, ct).ConfigureAwait(false);
+        if (result.ExitCode != 0) return 0;
+        var index = FrameProbe.FirstRealVideoIndex(string.Join("\n", lines));
+        if (index < 0)
+            throw new ToolException($"'{c.Item.Name}' has no video track to take frames from.");
+        return index;
     }
 
     static (double Start, double? Length) Range(JobContext c)

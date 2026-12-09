@@ -227,6 +227,20 @@ public static class FfArgs
     public static List<string> Frames(string input, string folder, double fps) =>
         ["-i", input, "-vf", $"fps={F(fps)}", Path.Combine(folder, "frame_%05d.png")];
 
+    /// <summary>
+    /// Every frame of one video track, in display order, with no frame-rate
+    /// conversion: frame sync is passthrough, so nothing is dropped or duplicated.
+    /// The track is picked by its index among the file's video streams (see
+    /// FrameProbe) so cover art is never the source. JPG writes at q:v 2.
+    /// </summary>
+    public static List<string> FramesEvery(string input, string folder, bool jpg, int videoIndex)
+    {
+        var a = new List<string> { "-i", input, "-map", $"0:v:{videoIndex}", "-fps_mode", "passthrough" };
+        if (jpg) { a.Add("-q:v"); a.Add("2"); }
+        a.Add(Path.Combine(folder, jpg ? "frame_%09d.jpg" : "frame_%09d.png"));
+        return a;
+    }
+
     public static List<string> Still(string input, string output, double at)
     {
         var a = In(input, at, null);
@@ -413,6 +427,39 @@ public static class VideoJoin
         catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
             throw new ToolException($"Couldn't read '{fileName}' as a video file.");
+        }
+    }
+}
+
+/// <summary>
+/// Finds the first real video track in ffprobe JSON. A cover image rides along as a
+/// video stream with the attached-picture flag; it is not a track. The result is the
+/// stream's index among the file's video streams, ready for "-map 0:v:N", or -1 when
+/// the file holds no real video track (or the probe text cannot be read).
+/// </summary>
+public static class FrameProbe
+{
+    public static int FirstRealVideoIndex(string json)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            var streams = doc.RootElement.GetProperty("streams");
+            var index = 0;
+            foreach (var s in streams.EnumerateArray())
+            {
+                if (s.GetProperty("codec_type").GetString() != "video") continue;
+                var attached = s.TryGetProperty("disposition", out var d)
+                    && d.TryGetProperty("attached_pic", out var p)
+                    && p.ValueKind == System.Text.Json.JsonValueKind.Number && p.GetInt32() == 1;
+                if (!attached) return index;
+                index++;
+            }
+            return -1;
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            return -1;
         }
     }
 }

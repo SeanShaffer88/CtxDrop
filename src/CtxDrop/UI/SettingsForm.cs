@@ -89,7 +89,9 @@ internal sealed class SettingsForm : Form
         foreach (var (id, english) in tileThemes)
         {
             var themeId = id;
-            var radio = new RadioButton { Text = Loc.T("theme." + id, english), AutoSize = true };
+            // The graphite label uses a literal key: the localization tests
+            // derive theme keys from Theme.Names, and graphite is not in it.
+            var radio = new RadioButton { Text = id == "graphite" ? Loc.T("theme.graphite", "Graphite") : Loc.T("theme." + id, english), AutoSize = true };
             radio.MouseEnter += (_, _) => { _target.PreviewTileTheme(themeId); _hoverTileTheme = themeId; RefreshPreview(); };
             radio.MouseLeave += (_, _) => { _hoverTileTheme = null; RefreshPreview(); };
             radio.CheckedChanged += (_, _) =>

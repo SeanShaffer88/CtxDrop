@@ -51,6 +51,29 @@ public class ExcellenceTests
     }
 
     [Fact]
+    public async Task Progress_reports_never_go_backwards_under_concurrent_reports()
+    {
+        // The creep timer and a reporting handler call Report from different threads.
+        // The tracker promises the delivered sequence never goes backwards; a report
+        // decided under the lock but delivered after it would break that promise.
+        var recorder = new Recorder();
+        using var tracker = new ProgressTracker(recorder);
+        var rng = new Random(42);
+        var values = Enumerable.Range(0, 2000).Select(_ => rng.NextDouble()).ToArray();
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(i => Task.Run(() =>
+        {
+            for (int j = i; j < values.Length; j += 8) tracker.Report(values[j]);
+        })));
+        tracker.Complete();
+
+        List<double> seen;
+        lock (recorder.Values) seen = [.. recorder.Values];
+        Assert.NotEmpty(seen);
+        Assert.Equal(seen.OrderBy(v => v), seen);
+        Assert.Equal(1, seen[^1]);
+    }
+
+    [Fact]
     public async Task Cancel_mid_run_commits_nothing_and_leaves_no_temp()
     {
         using var d = new TestDir();

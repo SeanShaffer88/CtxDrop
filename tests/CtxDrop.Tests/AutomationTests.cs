@@ -147,6 +147,22 @@ public class AutomationTests
     }
 
     [Fact]
+    public async Task Cli_option_without_a_value_names_what_it_needs()
+    {
+        // A trailing --set used to be reported as an "unknown option"; the message
+        // now names the option and what it needs instead.
+        var e = new StringWriter();
+        int code = await Cli.RunAsync(["run", "file.hash", "--set"], new StringWriter(), e);
+        Assert.Equal(2, code);
+        Assert.Contains("--set needs a value", e.ToString());
+
+        e = new StringWriter();
+        code = await Cli.RunAsync(["run", "file.hash", "--out-dir"], new StringWriter(), e);
+        Assert.Equal(2, code);
+        Assert.Contains("--out-dir needs a folder path", e.ToString());
+    }
+
+    [Fact]
     public async Task Mcp_initialize_negotiates_and_lists_tools()
     {
         var init = await McpServer.HandleAsync("initialize", new JsonObject { ["protocolVersion"] = "2025-06-18" }, new Settings(), CancellationToken.None);

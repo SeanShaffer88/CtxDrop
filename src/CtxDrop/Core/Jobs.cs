@@ -94,12 +94,15 @@ sealed class ProgressTracker : IProgress<double>, IDisposable
     {
         if (_done && value < 1) return;
         value = Math.Clamp(value, 0, 1);
+        // The report to the caller happens inside the lock: the creep timer and a handler
+        // report from different threads, and deciding under the lock but reporting after it
+        // would let a smaller value be delivered after a larger one — the bar would jump back.
         lock (_lock)
         {
             if (value <= _current) return;
             _current = value;
+            _inner.Report(value);
         }
-        _inner.Report(value);
     }
 
     public void Complete()

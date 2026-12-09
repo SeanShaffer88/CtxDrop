@@ -320,7 +320,7 @@ internal sealed class MenuForm : Form
                 if (IsDisposed || _phase != Phase.Menu) return;
                 var row = _list.Items.OfType<Row>().FirstOrDefault(r => r.Action?.Id == preferred && r.Selectable);
                 if (row != null) Execute(row);
-                else _sub.Text = "Those files don't match the dropped action. Choose an action below.";
+                else _sub.Text = Loc.T("menu.mismatch", "Those files don't match the dropped action. Choose an action below.");
             });
     }
 
@@ -332,12 +332,12 @@ internal sealed class MenuForm : Form
         var targets = action?.Targets(_items) ?? [];
         if (action is null || targets.Count == 0)
         {
-            var discard = new TaskDialogButton("Discard saved run");
+            var discard = new TaskDialogButton(Loc.T("resume.discardRun", "Discard saved run"));
             var page = new TaskDialogPage
             {
                 Caption = "CtxDrop",
-                Heading = "A saved run can't be resumed",
-                Text = "Its action is no longer available for these files. You can discard the saved run; otherwise it remains in the queue.",
+                Heading = Loc.T("resume.cantHeading", "A saved run can't be resumed"),
+                Text = Loc.T("resume.cantText", "Its action is no longer available for these files. You can discard the saved run; otherwise it remains in the queue."),
                 Icon = TaskDialogIcon.Warning,
                 Buttons = { discard, TaskDialogButton.Cancel },
             };
@@ -345,14 +345,14 @@ internal sealed class MenuForm : Form
             return;
         }
 
-        var resume = new TaskDialogButton("Resume");
-        var discardRun = new TaskDialogButton("Discard");
-        var later = new TaskDialogButton("Later");
+        var resume = new TaskDialogButton(Loc.T("resume.resume", "Resume"));
+        var discardRun = new TaskDialogButton(Loc.T("resume.discard", "Discard"));
+        var later = new TaskDialogButton(Loc.T("resume.later", "Later"));
         var prompt = new TaskDialogPage
         {
             Caption = "CtxDrop",
-            Heading = "Resume an interrupted action?",
-            Text = $"{Loc.ActionTitle(action, targets.Count)} · {targets.Count} files\n\nThe action may repeat work completed just before the app closed.",
+            Heading = Loc.T("resume.heading", "Resume an interrupted action?"),
+            Text = Loc.F("resume.text", "{0} · {1} files\n\nThe action may repeat work completed just before the app closed.", Loc.ActionTitle(action, targets.Count), targets.Count),
             Icon = TaskDialogIcon.Information,
             Buttons = { resume, discardRun, later },
         };

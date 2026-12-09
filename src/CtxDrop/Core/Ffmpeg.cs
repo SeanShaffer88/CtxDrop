@@ -288,6 +288,34 @@ public static class FfArgs
         return a;
     }
 
+    /// <summary>One chapter of an audio file, stream-copied: the same codec in the same
+    /// container, cut on packet boundaries. Used when the input format carries over
+    /// unchanged; other formats re-encode the chapter range through AudioConvert.</summary>
+    public static List<string> ChapterSlice(string input, string output, double start, double? length)
+    {
+        var a = In(input, start, length);
+        a.AddRange(["-map", "0:a:0", "-vn", "-map_metadata", "0", "-c", "copy", output]);
+        return a;
+    }
+
+    /// <summary>
+    /// Joins audio parts into one M4B with a chapter per part. Like JoinAudio, every
+    /// input is decoded and joined with the concat filter; the chapter block rides in
+    /// as one more input (an FFMETADATA file, see AudiobookChapters.BuildMetadata)
+    /// and is mapped onto the result.
+    /// </summary>
+    public static List<string> MergeAudiobook(IReadOnlyList<string> inputs, string metadataFile, string output)
+    {
+        var a = new List<string>();
+        foreach (var input in inputs) { a.Add("-i"); a.Add(input); }
+        a.Add("-i"); a.Add(metadataFile);
+        var filter = string.Concat(inputs.Select((_, i) => $"[{i}:a:0]")) + $"concat=n={inputs.Count}:v=0:a=1[a]";
+        a.AddRange(["-filter_complex", filter, "-map", "[a]",
+            "-map_metadata", inputs.Count.ToString(CultureInfo.InvariantCulture),
+            .. AudioCodec(Path.GetExtension(output)), "-movflags", "+faststart", output]);
+        return a;
+    }
+
     /// <summary>Re-encodes one clip to the join target shape: scaled and padded to the
     /// target frame, the target frame rate, house H.264, and AAC stereo at 48 kHz. A
     /// clip with no audio track gets a silent track, so every part has the same streams
@@ -358,7 +386,7 @@ public static class FfArgs
     {
         ".mp3" => ["-c:a", "libmp3lame", "-b:a", "192k"],
         ".wav" => ["-c:a", "pcm_s16le"],
-        ".m4a" => ["-c:a", "aac", "-b:a", "192k"],
+        ".m4a" or ".m4b" => ["-c:a", "aac", "-b:a", "192k"],
         ".flac" => ["-c:a", "flac"],
         ".ogg" => ["-c:a", "libvorbis", "-q:a", "5"],
         ".opus" => ["-c:a", "libopus", "-b:a", "128k"],
@@ -462,5 +490,118 @@ public static class FrameProbe
             return -1;
         }
     }
+}
+
+/// <summary>One chapter of an audiobook: a 1-based number, start and end in seconds, and its title when the file names it.</summary>
+public sealed record ChapterInfo(int Number, double Start, double End, string? Title);
+
+/// <summary>
+/// The audiobook chapter plan: chapters read from ffprobe JSON, and the FFMETADATA
+/// block that writes chapters back into a merged file. Parsing and building are
+/// pure, so tests feed them literal text — the same level the video join plan
+/// is proven at.
+/// </summary>
+public static class AudiobookChapters
+{
+    /// <summary>
+    /// The chapters embedded in one file, in order. A file with no chapters gives an
+    /// empty list; a chapter whose times can't be read is left out (it can't be cut).
+    /// Text that isn't probe JSON at all is refused plainly.
+    /// </summary>
+    public static IReadOnlyList<ChapterInfo> ParseChapters(string json, string fileName)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("chapters", out var chapters)
+                || chapters.ValueKind != System.Text.Json.JsonValueKind.Array)
+                return [];
+            var list = new List<ChapterInfo>();
+            foreach (var ch in chapters.EnumerateArray())
+            {
+                if (!TryTime(ch, "start_time", out var start) || !TryTime(ch, "end_time", out var end)) continue;
+                string? title = null;
+                if (ch.TryGetProperty("tags", out var tags) && tags.TryGetProperty("title", out var t)
+                    && t.ValueKind == System.Text.Json.JsonValueKind.String && t.GetString() is { } s && s.Trim().Length > 0)
+                    title = s.Trim();
+                list.Add(new ChapterInfo(list.Count + 1, start, end, title));
+            }
+            return list;
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException)
+        {
+            throw new ToolException($"Couldn't read '{fileName}' as an audio file.");
+        }
+    }
+
+    static bool TryTime(System.Text.Json.JsonElement ch, string key, out double seconds)
+    {
+        seconds = 0;
+        return ch.TryGetProperty(key, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String
+            && double.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out seconds) && seconds >= 0;
+    }
+
+    /// <summary>The file's length in seconds from the same probe JSON; 0 when the probe does not say.</summary>
+    public static double ParseDuration(string json)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("format", out var format)
+                && format.TryGetProperty("duration", out var d)
+                && d.ValueKind == System.Text.Json.JsonValueKind.String
+                && double.TryParse(d.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0)
+                return v;
+        }
+        catch (System.Text.Json.JsonException) { /* no readable length: 0 says so */ }
+        return 0;
+    }
+
+    /// <summary>
+    /// The FFMETADATA text that gives each part its own chapter, in order: the chapter
+    /// boundaries are the parts' lengths laid end to end, in milliseconds. Titles
+    /// escape the characters the format treats as special (= ; # \ and line breaks).
+    /// </summary>
+    public static string BuildMetadata(IReadOnlyList<(string Title, double Duration)> parts)
+    {
+        var sb = new System.Text.StringBuilder(";FFMETADATA1\n");
+        long at = 0;
+        foreach (var (title, duration) in parts)
+        {
+            var length = Math.Max(0, (long)Math.Round(duration * 1000));
+            sb.Append("[CHAPTER]\nTIMEBASE=1/1000\n");
+            sb.Append("START=").Append(at).Append('\n');
+            sb.Append("END=").Append(at + length).Append('\n');
+            sb.Append("title=").Append(Escape(title)).Append('\n');
+            at += length;
+        }
+        return sb.ToString();
+    }
+
+    static string Escape(string value)
+    {
+        var sb = new System.Text.StringBuilder(value.Length);
+        foreach (var ch in value)
+        {
+            switch (ch)
+            {
+                case '\\': case '=': case ';': case '#':
+                    sb.Append('\\').Append(ch); break;
+                case '\n':
+                    sb.Append('\\').Append('\n'); break;
+                case '\r':
+                    break; // dropped: a chapter title is one line
+                default:
+                    sb.Append(ch); break;
+            }
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>"03 - The Long Night.m4b" — or just the number when the chapter has no title. Made file-name-safe.</summary>
+    public static string FileName(ChapterInfo chapter, string ext) =>
+        OutputPlanner.SafeStem(chapter.Title is { } t
+            ? $"{chapter.Number.ToString("D2", CultureInfo.InvariantCulture)} - {t}"
+            : chapter.Number.ToString("D2", CultureInfo.InvariantCulture)) + ext;
 }
 

@@ -253,6 +253,15 @@ public static class ActionRegistry
             Selection = items => items.Count >= 2 ? null : $"needs at least 2 audio files ({items.Count} given)",
             SelectionNote = "2 or more files",
         });
+        a.Add(Audio("audiobook.chapters", "Split into chapters", "One file per chapter · into a folder", Handlers.SplitChapters));
+        a.Add(new DropAction
+        {
+            Id = "audiobook.merge", Title = "Merge into audiobook", Detail = "One M4B with a chapter per file, in drop order", Section = Sections.Audio,
+            Mode = ActionMode.Batch, NeedsFfmpeg = Always, Run = Handlers.MergeAudiobook,
+            Accepts = IsAudio,
+            Selection = items => items.Count >= 2 ? null : $"needs at least 2 audio files ({items.Count} given)",
+            SelectionNote = "2 or more files",
+        });
         a.Add(Audio("audio.mono", "Convert to mono", null, MediaHandlers.Mono));
         a.Add(Audio("audio.waveform", "Waveform image", "PNG", MediaHandlers.Waveform));
         a.Add(Audio("audio.trim", "Trim…", "Cut a segment by time", Handlers.TrimAudio,

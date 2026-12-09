@@ -6,6 +6,8 @@ The release workflow copies the section matching the tag into the GitHub release
 ## [Unreleased]
 
 - **Extract frames can take every frame**: the action gains an Every frame mode and a JPG choice. The mode writes each frame of the first real video track in order. It makes no rate conversion. Cover art is not a track. The set-rate mode stays as it was.
+- **An audiobook splits into its chapters**: drop one audio file. The new Split into chapters action writes one file per chapter into a folder. Each file name has the chapter number and the chapter title. A file with no chapters is skipped with a plain reason.
+- **Audio files merge into one audiobook**: drop two or more audio files. The new Merge into audiobook action writes one M4B file. Each input file becomes one chapter. The chapter title is the file name. A file with no readable length stops the run before work starts.
 
 ## [0.18.0] - 2026-12-09
 

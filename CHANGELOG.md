@@ -5,6 +5,10 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **The drop popup opens as a compact action picker**: the first screen shows a short list. Your pinned favorites come first. Suggested actions for the dropped files come next. The rest sit under All actions, one click away. The full list still searches as before.
+- **The search box has a label**: the box says Search actions…. The label stays in view while you type. The box no longer reads as blank.
+- **A bottom line says what the marked action will do**: mark an action and the line speaks first. It can say the result goes to the clipboard. It can say a copy is made beside the original. It can say how many files a rename will touch.
+- **Actions that change the original files ask first**: a rename, and any action that can write to the original files, shows a review step. The step lists the files. Run starts the work. Cancel goes back to the picker. All other actions still run with one click.
 - **Chains appear in the Send To menu**: each saved chain gets one link in the Explorer Send To folder. The link name is CtxDrop plus the chain name. Pick the link and the chain runs on the files you picked. The links stay in step with your chains. A renamed or deleted chain loses its link. The plain CtxDrop link does not change.
 - **A watch rule can run a chain**: the watch action list holds chains too. Pick a chain as the rule action. The chain runs with the presets in its steps.
 - **A watch rule can match files by type or name**: give a rule a match list. An item is a file type, like .png, or a name pattern, like IMG_*. The watch takes only files that match. An empty list takes all files, as before.

@@ -5,7 +5,7 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.20.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.20.1** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -17,7 +17,20 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 > services are OS-agnostic, so Linux and macOS are a matter of implementing one
 > interface - see [ROADMAP.md](ROADMAP.md).
 
-## What's new in 0.20.0
+## What's new in 0.20.1
+
+- **The Settings and Manage windows read right in the dark
+  theme**: every control takes the theme colors now. No white
+  lists. No faint section titles. The Appearance and Integrations
+  sections show their controls again.
+- **Settings is compact**: sections use titles and space, not
+  boxes. A live preview sits beside the look controls. A size
+  control sets the tile size. A missing log file says so.
+- **Manage uses top tabs**: Chains, Watch folders, and Undo
+  backups sit at the top. Chain steps carry numbers. No chain
+  picked shows a Create a chain button.
+
+## What was new in 0.20.0
 
 - **The 147 actions are easier to trust and repeat**: watched
   folders no longer trigger themselves. A stopped run resumes with

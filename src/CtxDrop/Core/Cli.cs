@@ -8,7 +8,7 @@ namespace CtxDrop.Core;
 /// </summary>
 public static class Cli
 {
-    static readonly string[] Commands = ["help", "version", "actions", "detect", "run", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo"];
+    static readonly string[] Commands = ["help", "version", "actions", "detect", "run", "chains", "run-chain", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo"];
 
     /// <summary>
     /// True when argv is a command rather than files to open. Explorer, Send To and drops always pass
@@ -143,8 +143,32 @@ public static class Cli
                             stdout.WriteLine("\nFFmpeg isn't installed; actions marked (ffmpeg) need it: CtxDrop.exe ffmpeg install");
                         if (r["libreoffice_found"]?.GetValue<bool>() == false)
                             stdout.WriteLine($"\nLibreOffice isn't installed; actions marked (libreoffice) need it: winget install {OfficeLocator.WingetId}");
+                        PrintChains(stdout, r["chains"]!.AsArray());
                     }
                     return Automation.ExitOk;
+                }
+
+                case "chains":
+                {
+                    var r = Automation.ListChains(settings);
+                    if (json) Write(stdout, r);
+                    else
+                    {
+                        var arr = r["chains"]!.AsArray();
+                        if (arr.Count == 0) stdout.WriteLine("No chains saved yet. Chains are made in the menu (Chains…).");
+                        PrintChains(stdout, arr, header: null);
+                    }
+                    return Automation.ExitOk;
+                }
+
+                case "run-chain":
+                {
+                    if (opts.Rest.Count < 1) throw new AutomationException("usage", "Usage: CtxDrop.exe run-chain <name> [--out-dir DIR] [--json] <files…>", Automation.ExitUsage);
+                    var progress = json ? null : new Progress<string>(m => stderr.WriteLine(m));
+                    var r = await Automation.RunChainAsync(opts.Rest[0], [.. opts.Rest.Skip(1)], opts.OutDir, settings, progress, ct).ConfigureAwait(false);
+                    if (json) Write(stdout, r);
+                    else PrintResults(r);
+                    return r["ok"]!.GetValue<bool>() ? Automation.ExitOk : Automation.ExitFailed;
                 }
 
                 case "run":
@@ -154,17 +178,7 @@ public static class Cli
                     var progress = json ? null : new Progress<string>(m => stderr.WriteLine(m));
                     var r = await Automation.RunAsync(req, settings, progress, ct).ConfigureAwait(false);
                     if (json) Write(stdout, r);
-                    else
-                    {
-                        foreach (var res in r["results"]!.AsArray())
-                        {
-                            var status = (string)res!["status"]!;
-                            foreach (var o in res["outputs"]!.AsArray()) stdout.WriteLine(o!.GetValue<string>());
-                            if (res["text"] is { } t) stdout.WriteLine(t.GetValue<string>());
-                            if (status is "failed" or "skipped" or "canceled")
-                                stderr.WriteLine($"{status}: {string.Join(", ", res["inputs"]!.AsArray().Select(x => (string?)x))}: {res["message"]}");
-                        }
-                    }
+                    else PrintResults(r);
                     return r["ok"]!.GetValue<bool>() ? Automation.ExitOk : Automation.ExitFailed;
                 }
 
@@ -313,6 +327,29 @@ public static class Cli
             if (json) Write(stdout, Automation.Error(code, message));
             stderr.WriteLine("error: " + message);
         }
+
+        void PrintResults(JsonObject r)
+        {
+            foreach (var res in r["results"]!.AsArray())
+            {
+                var status = (string)res!["status"]!;
+                foreach (var o in res["outputs"]!.AsArray()) stdout.WriteLine(o!.GetValue<string>());
+                if (res["text"] is { } t) stdout.WriteLine(t.GetValue<string>());
+                if (status is "failed" or "skipped" or "canceled")
+                    stderr.WriteLine($"{status}: {string.Join(", ", res["inputs"]!.AsArray().Select(x => (string?)x))}: {res["message"]}");
+            }
+        }
+
+        void PrintChains(TextWriter w, JsonArray chains, string? header = "Chains:")
+        {
+            if (chains.Count == 0) return;
+            if (header != null) w.WriteLine("\n" + header);
+            foreach (var c in chains)
+            {
+                var steps = string.Join(" -> ", c!["steps"]!.AsArray().Select(s => (string?)s!["title"] ?? (string)s["action"]!));
+                w.WriteLine($"  {(string)c["name"]!}  {steps}");
+            }
+        }
     }
 
     static void Write(TextWriter w, JsonNode node)
@@ -395,6 +432,10 @@ public static class Cli
           CtxDrop.exe detect  [--json] <files…>        file type of each file (by content, not just extension)
           CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json] <files…>
                                                        run an action; prints the files it created
+          CtxDrop.exe chains [--json]                  list the saved action chains and their steps
+          CtxDrop.exe run-chain <name> [--out-dir DIR] [--json] <files…>
+                                                       run a saved chain: its steps run in order,
+                                                       each step's outputs feeding the next
           CtxDrop.exe ffmpeg [status|install] [--json]  check for FFmpeg, or download the pinned build
           CtxDrop.exe libreoffice [--json]              check for LibreOffice (document conversions)
           CtxDrop.exe deps [--json]                     packs and the tools they need: what's installed, what's missing

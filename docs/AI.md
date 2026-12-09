@@ -55,6 +55,8 @@ The drop target's right-click menu has **AI tools**, which copies these snippets
 | `ctxdrop_list_actions` | Lists action ids with their parameters (`type`, `default`, `min`/`max`) and whether they need FFmpeg or LibreOffice. Pass `paths` to list only the actions that apply to those files. |
 | `ctxdrop_detect_files` | Reports each file's kind and format, detected from content (magic bytes). Folders are expanded. |
 | `ctxdrop_run_action` | Runs `action` on `paths` with optional `params` and `output_dir`. Returns every created file in `outputs`. |
+| `ctxdrop_list_chains` | Lists the saved action chains with their steps (action id, title, preset). |
+| `ctxdrop_run_chain` | Runs the saved chain `name` on `paths`: its steps run in order as one job with one undo backup, each step's outputs feeding the next. **Ask the user first.** |
 | `ctxdrop_ffmpeg_status` | Says whether FFmpeg is available. |
 | `ctxdrop_libreoffice_status` | Says whether LibreOffice is installed (needed for document conversions) and how the user can install it. CtxDrop never installs it. |
 | `ctxdrop_install_ffmpeg` | Downloads the pinned FFmpeg build (~114 MB), checks its SHA-256 and installs it. **Ask the user first.** |
@@ -67,6 +69,8 @@ Paths must be absolute. Results come back as JSON in both `structuredContent` an
 CtxDrop.exe actions [--json] [files…]
 CtxDrop.exe detect  [--json] <files…>
 CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json] <files…>
+CtxDrop.exe chains [--json]
+CtxDrop.exe run-chain <name> [--out-dir DIR] [--json] <files…>
 CtxDrop.exe ffmpeg [status|install] [--json]
 CtxDrop.exe libreoffice [--json]
 CtxDrop.exe language [auto|<code>] [--json]

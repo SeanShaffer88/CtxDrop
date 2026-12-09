@@ -3,6 +3,10 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
+## [Unreleased]
+
+- **Action chains run several actions as one job**: save a chain in the new Chains dialog. The menu lists chains in their own group. Drop files on a chain. Each step takes the files the step before it made. A step can use a saved preset for its values. The chain makes one backup. One undo restores the files you dropped. The command line and the MCP server list chains and run a chain by name.
+
 ## [0.17.0] - 2026-12-08
 
 - **A global hotkey shows or hides the drop box**: press Ctrl+Alt+D in any app. The box hides. Press the key again. The box comes to the front.

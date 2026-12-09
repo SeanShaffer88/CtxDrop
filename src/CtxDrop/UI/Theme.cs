@@ -126,6 +126,12 @@ internal static class Theme
     /// flat with the surface and the border color, and a button tagged "primary"
     /// takes the accent with its on-accent text. A control tagged "skip" keeps
     /// its own colors (the accent swatch in Settings is one: its face IS a color).
+    /// List boxes, text boxes and number spinners also lose their border: the
+    /// stock edge is drawn in a fixed light color whatever the palette says —
+    /// the white frames around the Chains lists in v0.20.1 — so the surface
+    /// color against the background carries the edge instead. Combo boxes
+    /// keep theirs: they draw it from the surface colors and already read
+    /// right next to the borderless inputs.
     /// </summary>
     public static void PaintTree(Control root, Palette palette)
     {
@@ -152,7 +158,22 @@ internal static class Theme
                 case Panel: // TableLayoutPanel and FlowLayoutPanel are Panels
                     c.BackColor = bg;
                     break;
-                case ListBox or ComboBox or TextBoxBase or NumericUpDown:
+                case ListBox lb:
+                    lb.BackColor = surface;
+                    lb.ForeColor = text;
+                    lb.BorderStyle = BorderStyle.None;
+                    break;
+                case TextBoxBase tb:
+                    tb.BackColor = surface;
+                    tb.ForeColor = text;
+                    tb.BorderStyle = BorderStyle.None;
+                    break;
+                case NumericUpDown nud:
+                    nud.BackColor = surface;
+                    nud.ForeColor = text;
+                    nud.BorderStyle = BorderStyle.None;
+                    break;
+                case ComboBox:
                     c.BackColor = surface;
                     c.ForeColor = text;
                     break;

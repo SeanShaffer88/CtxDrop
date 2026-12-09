@@ -644,6 +644,7 @@
   "target.desktop": "Создать &ярлык на рабочем столе",
   "target.dropHere": "Перетащите сюда",
   "target.exit": "В&ыход",
+  "target.ffmpegChecking": "Поиск FFmpeg…",
   "target.ffmpegFound": "FFmpeg найден ✓  (&указать другой…)",
   "target.ffmpegMissing": "FFmpeg не на&йден — установить…",
   "target.hotkey": "&Горячая клавиша",

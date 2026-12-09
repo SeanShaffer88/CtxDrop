@@ -243,6 +243,51 @@ public class KeyboardAccessTests
     }
 
     [Fact]
+    public void Settings_window_probes_ffmpeg_after_first_paint()
+    {
+        var settings = UiSource("SettingsForm.cs");
+        // The FFmpeg probe — a settings load, nine path checks, and a walk of
+        // every PATH folder — never runs while the window opens. The first
+        // open defers it until the window is up and shows a looking-for line
+        // meanwhile; later opens read the kept result; only a setup or
+        // locate run probes again.
+        Assert.Contains("target.ffmpegChecking", settings);
+        Assert.Contains("Shown +=", settings);
+        Assert.Contains("BeginInvoke(() => RefreshFfmpeg())", settings);
+        Assert.Contains("_ffmpegProbed", settings);
+        Assert.Contains("RefreshFfmpeg(reprobe: true)", settings);
+        // The constructor holds no bare probe call: the only RefreshFfmpeg
+        // calls in it ride the Shown deferral and the click handler.
+        var ctor = settings[..settings.IndexOf("static TableLayoutPanel RadioGrid", StringComparison.Ordinal)];
+        Assert.DoesNotContain("\n        RefreshFfmpeg();", ctor);
+    }
+
+    [Fact]
+    public void Chains_empty_state_replaces_the_editor_instead_of_covering_it()
+    {
+        var form = UiSource("ChainsForm.cs");
+        // The Create a chain offer and the editor are both docked to fill;
+        // shown together, the editor paints over the offer and the button
+        // never appears. The page shows exactly one of them at a time.
+        Assert.Contains("_empty.Visible = empty", form);
+        Assert.Contains("_editor.Visible = !empty", form);
+        Assert.DoesNotContain("BringToFront", form);
+    }
+
+    [Fact]
+    public void Themed_lists_and_text_inputs_have_no_light_border()
+    {
+        var theme = UiSource("Theme.cs");
+        // The stock border of a list box, a text box and a number spinner is
+        // drawn in a fixed light color; the tree painter removes it so the
+        // surface color carries the edge in every window it paints.
+        Assert.Contains("case ListBox", theme);
+        Assert.Contains("case TextBoxBase", theme);
+        Assert.Contains("case NumericUpDown", theme);
+        Assert.Contains("BorderStyle = BorderStyle.None", theme);
+    }
+
+    [Fact]
     public void Settings_window_has_a_size_control_and_a_no_log_line()
     {
         var settings = UiSource("SettingsForm.cs");

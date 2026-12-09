@@ -624,6 +624,7 @@
   "target.desktop": "Cre&ar acceso directo en el escritorio",
   "target.dropHere": "Suelta aquí",
   "target.exit": "&Salir",
+  "target.ffmpegChecking": "Buscando FFmpeg…",
   "target.ffmpegFound": "&FFmpeg encontrado ✓  (buscar otro…)",
   "target.ffmpegMissing": "&FFmpeg no encontrado — configurar…",
   "target.hotkey": "Ataj&o de teclado",

@@ -18,7 +18,10 @@ namespace CtxDrop.UI;
 /// closes without a pick, both surfaces go back to the picked look. The whole
 /// tree is painted from the palette by Theme.PaintTree — stock controls do
 /// not follow a form's colors on their own (v0.20.0 shipped white lists and
-/// unreadable captions here before the painter existed).
+/// unreadable captions here before the painter existed). The window paints
+/// before it probes: the FFmpeg lookup walks the disk and the PATH, so it
+/// runs after the window is up, and later windows reuse its result (see
+/// RefreshFfmpeg).
 /// </summary>
 internal sealed class SettingsForm : Form
 {
@@ -54,6 +57,12 @@ internal sealed class SettingsForm : Form
     readonly ComboBox _hotkey = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210 };
     readonly Label _hotkeyNote = new() { AutoSize = true, UseMnemonic = false };
     readonly Button _ffmpeg = new() { AutoSize = true };
+
+    // The FFmpeg probe result, kept across windows (the window itself is
+    // made fresh for every open): where FFmpeg was found, or null for not
+    // found, from the last probe this run of the app made.
+    static string? _ffmpegKnown;
+    static bool _ffmpegProbed;
     readonly Label _aiStatus = new() { AutoSize = true, UseMnemonic = false };
     readonly Button _log = new() { AutoSize = true };
     readonly Label _noLog = new() { AutoSize = true, UseMnemonic = false };
@@ -310,8 +319,15 @@ internal sealed class SettingsForm : Form
         _hotkeyNote.Text = Loc.T("target.hotkeyInUse", "That shortcut is used by another app");
         _hotkeyNote.Visible = _host.HotkeyInUse;
 
-        _ffmpeg.Click += (_, _) => { SetUpFfmpeg(); RefreshFfmpeg(); };
-        RefreshFfmpeg();
+        _ffmpeg.Click += (_, _) => { SetUpFfmpeg(); RefreshFfmpeg(reprobe: true); };
+        if (_ffmpegProbed) ShowFfmpegState();
+        else
+        {
+            // The window paints first; the probe runs once it is up, and the
+            // button shows a looking-for line until the result lands.
+            _ffmpeg.Text = Loc.T("target.ffmpegChecking", "Looking for FFmpeg…");
+            Shown += (_, _) => BeginInvoke(() => RefreshFfmpeg());
+        }
 
         var exe = Environment.ProcessPath ?? Path.Combine(AppPaths.ExeDir, "CtxDrop.exe");
         var aiClaude = AiButton(Loc.T("target.aiClaudeCode", "&Copy Claude Code command"), () => CopyNotify(AiSetup.ClaudeCode(exe)));
@@ -622,11 +638,31 @@ internal sealed class SettingsForm : Form
         else FfmpegSetup.Locate(this);
     }
 
-    void RefreshFfmpeg()
+    /// <summary>
+    /// Fills the FFmpeg button from the probe result, probing first when
+    /// there is no kept result — or when a setup or locate run just finished
+    /// (reprobe), because it may have changed where FFmpeg lives. The probe
+    /// is a settings load plus FfmpegLocator.Find: nine path checks and a
+    /// walk of every PATH folder, each a disk hit that can sit behind a slow
+    /// drive. It never runs while a window opens — the constructor defers
+    /// the first probe until the window is up, and later windows read the
+    /// kept result — so the window paints at once either way.
+    /// </summary>
+    void RefreshFfmpeg(bool reprobe = false)
     {
-        var (settings, _) = SettingsStore.Load();
-        var ff = FfmpegLocator.Find(settings);
-        _ffmpeg.Text = ff is null
+        if (IsDisposed) return;
+        if (reprobe || !_ffmpegProbed)
+        {
+            var (settings, _) = SettingsStore.Load();
+            _ffmpegKnown = FfmpegLocator.Find(settings);
+            _ffmpegProbed = true;
+        }
+        ShowFfmpegState();
+    }
+
+    void ShowFfmpegState()
+    {
+        _ffmpeg.Text = _ffmpegKnown is null
             ? Loc.T("target.ffmpegMissing", "&FFmpeg not found — set up…")
             : Loc.T("target.ffmpegFound", "&FFmpeg found ✓  (locate another…)");
     }

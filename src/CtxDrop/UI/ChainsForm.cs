@@ -26,6 +26,7 @@ internal sealed class ChainsForm : Form
     readonly ComboBox _preset = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
     readonly Label _status = new() { AutoSize = true, UseMnemonic = false };
     readonly Panel _empty = new() { Dock = DockStyle.Fill, Visible = false };
+    readonly TableLayoutPanel _editor;
 
     /// <summary>True when hosted as a page of the Manage window: a save still
     /// saves (and says so through <see cref="Saved"/>), but the end of a save or
@@ -127,12 +128,12 @@ internal sealed class ChainsForm : Form
         right.Controls.Add(_status, 0, 6);
         right.SetColumnSpan(_status, 2);
 
-        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, TabIndex = 0 };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        grid.Controls.Add(left, 0, 0);
-        grid.Controls.Add(right, 1, 0);
+        _editor = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, TabIndex = 0 };
+        _editor.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
+        _editor.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        _editor.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        _editor.Controls.Add(left, 0, 0);
+        _editor.Controls.Add(right, 1, 0);
 
         // The empty state: one centered offer where the blank panes would be.
         // It does what the New button does; the button is the primary action,
@@ -166,7 +167,7 @@ internal sealed class ChainsForm : Form
         buttons.Controls.Add(cancel);
         buttons.Controls.Add(save);
 
-        Controls.Add(grid);
+        Controls.Add(_editor);
         Controls.Add(_empty);
         Controls.Add(buttons);
 
@@ -219,12 +220,17 @@ internal sealed class ChainsForm : Form
         RefreshEmptyState();
     }
 
-    /// <summary>Shows the Create a chain offer while no chain is picked, and
-    /// brings it in front of the (blank) editor panes; a pick hides it again.</summary>
+    /// <summary>Shows the Create a chain offer while no chain is picked, in
+    /// place of the editor — never over it. The offer and the editor are both
+    /// docked to fill, and shown together the editor paints over the offer:
+    /// the shipped window showed the blank panes and no button, standalone
+    /// and hosted alike. So only one of them is ever visible; a pick brings
+    /// the editor back.</summary>
     void RefreshEmptyState()
     {
-        _empty.Visible = Current is null;
-        if (_empty.Visible) _empty.BringToFront();
+        bool empty = Current is null;
+        _empty.Visible = empty;
+        _editor.Visible = !empty;
     }
 
     void NameEdited()

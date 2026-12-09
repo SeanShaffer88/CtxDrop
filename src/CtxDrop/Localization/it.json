@@ -624,6 +624,7 @@
   "target.desktop": "Crea co&llegamento sul desktop",
   "target.dropHere": "Rilascia qui",
   "target.exit": "&Esci",
+  "target.ffmpegChecking": "Ricerca di FFmpeg…",
   "target.ffmpegFound": "FFmpeg tro&vato ✓  (scegline un altro…)",
   "target.ffmpegMissing": "FFmpeg n&on trovato — configura…",
   "target.hotkey": "Scorciatoia da tastiera (&H)",

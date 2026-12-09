@@ -624,6 +624,7 @@
   "target.desktop": "Créer un raccourci sur le &Bureau",
   "target.dropHere": "Déposer ici",
   "target.exit": "&Quitter",
+  "target.ffmpegChecking": "Recherche de FFmpeg…",
   "target.ffmpegFound": "FFmpeg trouvé ✓  (en choisir un &autre…)",
   "target.ffmpegMissing": "FFmpeg &introuvable — installer…",
   "target.hotkey": "Raccourci clavier (&H)",

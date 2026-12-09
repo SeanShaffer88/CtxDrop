@@ -3,6 +3,10 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
+## [Unreleased]
+
+- **A new action shrinks a video to a set size**: pick the size limit in MB. The action plans the bitrate from the clip length. It runs a two-pass encode. It writes an MP4 copy under the limit. Sound keeps a set share of the size. A clip that cannot fit at a watchable quality is skipped with a plain reason.
+
 ## [0.18.0] - 2026-12-09
 
 - **The watch takes many rules**: add one rule per folder. Each rule has its own folder, action, and preset. One rule can pause. The other rules keep watch. The tray shows how many folders are watched.

@@ -149,6 +149,8 @@ public static class ActionRegistry
             [new("rotate", "Direction", ParamKind.Choice, "cw", Choices: ["cw", "ccw", "180"],
                 ChoiceLabels: ["90° clockwise", "90° counter-clockwise", "180°"])]));
         a.Add(Video("video.normalize", "Normalize loudness", "EBU R128 · −16 LUFS · to MP4", MediaHandlers.NormalizeVideo));
+        a.Add(Video("video.fit", "Shrink to a set size…", "Writes an MP4 copy under the size limit", Handlers.FitVideo,
+            [new("maxmb", "Max size (MB)", ParamKind.Number, "25", 1, 10240, Hint: "the copy must stay under this size")]));
         a.Add(new DropAction
         {
             Id = "video.join", Title = "Join video files", Detail = "One MP4, in drop order · mixed sizes are fitted to the first file", Section = Sections.Video,

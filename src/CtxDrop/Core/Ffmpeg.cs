@@ -263,6 +263,35 @@ public static class FfArgs
         .. H264Out, output,
     ];
 
+    static string Bitrate(long bitsPerSecond) => $"{Math.Max(1, bitsPerSecond / 1000)}k";
+
+    /// <summary>Pass 1 of the two-pass fit encode: runs the clip at the planned picture
+    /// bitrate and writes only the rate-control statistics (the picture goes to the null
+    /// sink, the sound is not encoded at all). Both passes share the log prefix.</summary>
+    public static List<string> FitPass1(string input, string logPrefix, long videoBitrate) =>
+    [
+        "-i", input, "-map", "0:v:0", "-vf", EvenScale,
+        "-c:v", "libx264", "-preset", "medium", "-b:v", Bitrate(videoBitrate), "-pix_fmt", "yuv420p",
+        "-pass", "1", "-passlogfile", logPrefix, "-an", "-f", "null", "NUL",
+    ];
+
+    /// <summary>Pass 2 of the two-pass fit encode: spends the pass-1 statistics at the
+    /// same picture bitrate and writes the MP4. Sound is AAC at the planned bitrate;
+    /// a silent clip (planned rate 0) stays silent.</summary>
+    public static List<string> FitPass2(string input, string output, string logPrefix, long videoBitrate, long audioBitrate)
+    {
+        var a = new List<string>
+        {
+            "-i", input, "-map", "0:v:0", "-map", "0:a?", "-vf", EvenScale,
+            "-c:v", "libx264", "-preset", "medium", "-b:v", Bitrate(videoBitrate), "-pix_fmt", "yuv420p",
+            "-pass", "2", "-passlogfile", logPrefix,
+        };
+        if (audioBitrate > 0) a.AddRange(["-c:a", "aac", "-b:a", Bitrate(audioBitrate)]);
+        else a.Add("-an");
+        a.AddRange(["-movflags", "+faststart", output]);
+        return a;
+    }
+
     /// <summary>Joins audio files end to end. Every input is decoded and joined with the
     /// concat filter, so mixed formats, sample rates and bitrates are all fine.</summary>
     public static List<string> JoinAudio(IReadOnlyList<string> inputs, string output)

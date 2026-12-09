@@ -583,6 +583,54 @@ internal static class Handlers
     }
 
     /// <summary>
+    /// Shrinks one video to a set file size: probe the clip, plan the bitrate with
+    /// <see cref="VideoFit"/>, then run a two-pass libx264 encode at that bitrate
+    /// (pass 1 gathers statistics, pass 2 writes the MP4; each pass reports its
+    /// half of the progress). A clip whose plan falls under the picture floor
+    /// skips before any work. The encoded file is measured before the run may
+    /// call itself done: the output verifier proves a file decodes, but the size
+    /// is this handler's own check, so an over-limit result is dropped and the
+    /// run skips — it never passes as a success.
+    /// </summary>
+    public static async Task FitVideo(JobContext c, CancellationToken ct)
+    {
+        long limit = (long)(c.Num("maxmb", 25) * 1024 * 1024);
+        var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, c.Settings, "ffprobe.exe")
+            ?? throw new ToolException("'Shrink to a set size' needs ffprobe, which ships with FFmpeg. Run 'CtxDrop.exe deps' for the guided install.");
+        var probe = await ProbeAsync(ffprobe, c.Item, ct).ConfigureAwait(false);
+        if (probe.Duration <= 0)
+            throw new ToolException($"Couldn't tell how long '{c.Item.Name}' runs, so it can't be shrunk to a set size.");
+        var plan = VideoFit.Plan(probe.Duration, probe.HasAudio, limit);
+        if (plan is null)
+        {
+            c.Skip("Even the smallest copy is over the limit.");
+            return;
+        }
+        var o = c.NewSuffixed("_fitted", ".mp4");
+        var dir = Path.Combine(Path.GetTempPath(), "CtxDrop", "fit-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var logPrefix = Path.Combine(dir, "pass");
+            var first = new Progress<double>(v => c.Progress.Report(v * 0.5));
+            await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.FitPass1(c.Item.Path, logPrefix, plan.VideoBitrate),
+                first, ct, probe.Duration).ConfigureAwait(false);
+            var second = new Progress<double>(v => c.Progress.Report(0.5 + v * 0.5));
+            await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.FitPass2(c.Item.Path, o.TempPath, logPrefix, plan.VideoBitrate, plan.AudioBitrate),
+                second, ct, probe.Duration).ConfigureAwait(false);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { /* temp cleanup is best-effort */ }
+        }
+        if (new FileInfo(o.TempPath).Length > limit)
+        {
+            c.Drop(o);
+            c.Skip("Even the smallest copy is over the limit.");
+        }
+    }
+
+    /// <summary>
     /// Joins two or more audio files into one MP3, in the order they were dropped.
     /// The concat filter decodes every input, so mixed formats are fine.
     /// </summary>

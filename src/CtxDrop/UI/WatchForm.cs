@@ -26,6 +26,8 @@ internal sealed class WatchForm : Form
     readonly TextBox _folder = new() { ReadOnly = true, Dock = DockStyle.Fill };
     readonly ComboBox _action = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
     readonly ComboBox _preset = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+    readonly TextBox _match = new() { Dock = DockStyle.Fill };
+    readonly ListBox _previewList = new() { Dock = DockStyle.Fill, IntegralHeight = false };
     readonly Label _status = new() { AutoSize = true, UseMnemonic = false };
     Entry? _current;
 
@@ -42,7 +44,7 @@ internal sealed class WatchForm : Form
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
-        ClientSize = new Size(560, 486);
+        ClientSize = new Size(560, 648);
         Font = SystemFonts.MessageBoxFont;
         BackColor = Theme.Bg;
         ForeColor = Theme.Text;
@@ -89,18 +91,21 @@ internal sealed class WatchForm : Form
         _action.SelectedIndexChanged += (_, _) => FillPresets(null);
         _preset.TabIndex = 10;
         _preset.AccessibleName = Loc.T("watch.presetName", "Preset");
+        _match.TabIndex = 12;
+        _match.AccessibleName = Loc.T("watch.match", "&Match:").Replace("&", "").TrimEnd(':');
 
         var note = new Label
         {
-            Text = Loc.T("watch.note", "Files already in the folder are checked when you turn the watch on. Subfolders are not watched."),
+            Text = Loc.T("watch.note", "Files already in the folder are checked when you turn the watch on. Subfolders are not watched.")
+                + " " + Loc.T("watch.matchHint", "The match list takes extensions like .png and name patterns like IMG_*, split by commas. An empty match list takes every file."),
             AutoSize = true, UseMnemonic = false, MaximumSize = new Size(532, 0),
         };
 
-        var editor = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 5, TabIndex = 2 };
+        var editor = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 6, TabIndex = 2 };
         editor.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         editor.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         editor.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        for (int r = 0; r < 5; r++) editor.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (int r = 0; r < 6; r++) editor.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         editor.Controls.Add(_enabled, 0, 0);
         editor.SetColumnSpan(_enabled, 3);
         editor.Controls.Add(RowLabel(Loc.T("watch.folder", "&Folder:"), 4), 0, 1);
@@ -112,17 +117,34 @@ internal sealed class WatchForm : Form
         editor.Controls.Add(RowLabel(Loc.T("watch.preset", "&Preset:"), 9), 0, 3);
         editor.Controls.Add(_preset, 1, 3);
         editor.SetColumnSpan(_preset, 2);
-        editor.Controls.Add(_status, 0, 4);
+        editor.Controls.Add(RowLabel(Loc.T("watch.match", "&Match:"), 11), 0, 4);
+        editor.Controls.Add(_match, 1, 4);
+        editor.SetColumnSpan(_match, 2);
+        editor.Controls.Add(_status, 0, 5);
         editor.SetColumnSpan(_status, 3);
 
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, TabIndex = 0 };
+        var previewButton = new Button { Text = Loc.T("watch.preview", "Prev&iew"), AutoSize = true, TabIndex = 13 };
+        previewButton.Click += (_, _) => ShowPreview();
+        _previewList.TabIndex = 14;
+        _previewList.AccessibleName = Loc.T("watch.preview", "Prev&iew").Replace("&", "");
+        var previewHead = new FlowLayoutPanel { AutoSize = true, TabIndex = 3 };
+        previewHead.Controls.Add(previewButton);
+        var previewPanel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, TabIndex = 3 };
+        previewPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        previewPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 110));
+        previewPanel.Controls.Add(previewHead, 0, 0);
+        previewPanel.Controls.Add(_previewList, 0, 1);
+
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, TabIndex = 0 };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 118));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.Controls.Add(listArea, 0, 0);
         root.Controls.Add(editor, 0, 1);
-        root.Controls.Add(note, 0, 2);
+        root.Controls.Add(previewPanel, 0, 2);
+        root.Controls.Add(note, 0, 3);
 
         var save = new Button { Text = Loc.T("watch.save", "&Save"), AutoSize = true, TabIndex = 0 };
         save.Click += (_, _) => Save();
@@ -158,6 +180,7 @@ internal sealed class WatchForm : Form
     static WatchSettings Copy(WatchSettings rule) => new()
     {
         Enabled = rule.Enabled, Folder = rule.Folder, ActionId = rule.ActionId, Preset = rule.Preset,
+        Match = rule.Match,
     };
 
     static Label RowLabel(string text, int tabIndex) => new()
@@ -196,6 +219,8 @@ internal sealed class WatchForm : Form
         int at = _actions.FindIndex(a => a.Id.Equals(_current.Rule.ActionId, StringComparison.OrdinalIgnoreCase));
         _action.SelectedIndex = at >= 0 ? at : _actions.Count > 0 ? 0 : -1;
         FillPresets(_current.Rule.Preset);
+        _match.Text = _current.Rule.Match;
+        _previewList.Items.Clear();
         RefreshStatus();
     }
 
@@ -208,8 +233,34 @@ internal sealed class WatchForm : Form
         _current.Rule.ActionId = _action.SelectedIndex >= 0 && _action.SelectedIndex < _actions.Count
             ? _actions[_action.SelectedIndex].Id : _current.Rule.ActionId;
         _current.Rule.Preset = _preset.SelectedIndex > 0 ? _preset.SelectedItem as string : null;
+        _current.Rule.Match = _match.Text.Trim();
         int at = _entries.IndexOf(_current);
         if (at >= 0 && at < _list.Items.Count) _list.Items[at] = RuleLabel(_current);
+    }
+
+    /// <summary>Shows what the rule being edited would do with the files now in its
+    /// folder: one row per file, taken or skipped (and why), with the output folder
+    /// for the taken ones. The check is the watch's own, so the list cannot promise
+    /// what a real run would not do. Long folders stop at a cap, with a count line.</summary>
+    void ShowPreview()
+    {
+        CommitEditor();
+        _previewList.Items.Clear();
+        if (_current is null) return;
+        var rule = _current.Rule;
+        var action = _action.SelectedIndex >= 0 && _action.SelectedIndex < _actions.Count
+            ? _actions[_action.SelectedIndex] : null;
+        var rows = WatchFiles.Preview(rule.Folder, rule.Match, action, _settings);
+        const int cap = 50;
+        foreach (var row in rows.Take(cap))
+            _previewList.Items.Add(row.Accepted
+                ? Loc.F("watch.previewTake", "{0} → {1}", row.Name, row.OutputDir)
+                : Loc.F("watch.previewSkip", "{0} — skipped: {1}", row.Name,
+                    row.SkipReason == "match"
+                        ? Loc.T("watch.previewNoMatch", "the match rule does not take it")
+                        : Loc.T("watch.previewNoAction", "the action does not take it")));
+        if (rows.Count > cap)
+            _previewList.Items.Add(Loc.F("watch.previewMore", "… and {0} more files", rows.Count - cap));
     }
 
     void AddRule()

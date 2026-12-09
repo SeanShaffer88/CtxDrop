@@ -5,6 +5,11 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **Chains appear in the Send To menu**: each saved chain gets one link in the Explorer Send To folder. The link name is CtxDrop plus the chain name. Pick the link and the chain runs on the files you picked. The links stay in step with your chains. A renamed or deleted chain loses its link. The plain CtxDrop link does not change.
+- **A watch rule can run a chain**: the watch action list holds chains too. Pick a chain as the rule action. The chain runs with the presets in its steps.
+- **A watch rule can match files by type or name**: give a rule a match list. An item is a file type, like .png, or a name pattern, like IMG_*. The watch takes only files that match. An empty list takes all files, as before.
+- **The watch editor shows a preview**: press Preview in the watch editor. The list shows each file in the folder. It shows if the rule takes the file. It shows why the rule skips a file. For a taken file, it shows the output folder.
+
 - **A watch never picks up its own outputs**: a watch run now writes its outputs to a CtxDrop output subfolder inside the watched folder. The watch sees top-level files only. An output in the subfolder never starts a new run. The watch also skips any path from that subfolder, as a second guard.
 - **A resumed run uses the exact files it started with**: a run saved for resume now keeps the expanded file list from the drop. A dropped folder is not opened again at resume time. New files in the folder do not join the resumed run. Files gone since the drop are still reported and skipped, as before.
 - **Themes and box styles preview as you hover**: hold the mouse over a theme or a drop box style in the menu. The box takes the look at once. Move away and close the menu, and the box goes back to the picked look. A click still picks the look for good.

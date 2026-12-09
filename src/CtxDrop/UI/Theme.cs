@@ -128,11 +128,15 @@ internal static class Theme
         var b = new Button
         {
             Text = text, Font = font, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Text, TabStop = false,
+            FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Text, TabStop = true,
             UseVisualStyleBackColor = false, Cursor = Cursors.Hand,
         };
         b.FlatAppearance.BorderColor = Border;
         b.FlatAppearance.MouseOverBackColor = Hover;
+        // A flat button's own focus cue is easy to miss, so keyboard focus also gets a
+        // thicker accent border; mouse hover keeps the plain border.
+        b.GotFocus += (_, _) => { b.FlatAppearance.BorderColor = Accent; b.FlatAppearance.BorderSize = 2; };
+        b.LostFocus += (_, _) => { b.FlatAppearance.BorderColor = Border; b.FlatAppearance.BorderSize = 1; };
         b.Click += onClick;
         return b;
     }

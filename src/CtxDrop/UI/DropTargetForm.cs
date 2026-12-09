@@ -175,23 +175,23 @@ internal sealed class DropTargetForm : Form
     void RefreshMenu()
     {
         _lockItem.Checked = _locked;
-        _lockItem.Text = _locked ? Loc.T("target.unlock", "Unlock position") : Loc.T("target.lock", "Lock position");
-        _chooseItem.Text = Loc.T("target.choose", "Choose files…");
-        _sendToItem.Text = Loc.T("target.sendTo", "Add to Send To menu");
-        _desktopItem.Text = Loc.T("target.desktop", "Create desktop shortcut");
-        _settingsItem.Text = Loc.T("target.settings", "Open settings file");
-        _languageItem.Text = Loc.T("target.language", "Language");
-        _exitItem.Text = Loc.T("target.exit", "Exit");
+        _lockItem.Text = _locked ? Loc.T("target.unlock", "&Unlock position") : Loc.T("target.lock", "&Lock position");
+        _chooseItem.Text = Loc.T("target.choose", "&Choose files…");
+        _sendToItem.Text = Loc.T("target.sendTo", "Add to &Send To menu");
+        _desktopItem.Text = Loc.T("target.desktop", "Create &desktop shortcut");
+        _settingsItem.Text = Loc.T("target.settings", "&Open settings file");
+        _languageItem.Text = Loc.T("target.language", "L&anguage");
+        _exitItem.Text = Loc.T("target.exit", "&Exit");
         RefreshAiItems();
-        _pasteItem.Text = Loc.T("target.paste", "Paste from clipboard");
+        _pasteItem.Text = Loc.T("target.paste", "&Paste from clipboard");
         _pasteItem.Enabled = ClipboardHasContent();
-        _windowItem.Text = Loc.T("target.window", "Window");
-        _topItem.Text = Loc.T("target.onTop", "Always on top");
+        _windowItem.Text = Loc.T("target.window", "&Window");
+        _topItem.Text = Loc.T("target.onTop", "&Always on top");
         _topItem.Checked = TopMost;
-        _snapItem.Text = Loc.T("target.snap", "Snap to screen edges");
+        _snapItem.Text = Loc.T("target.snap", "&Snap to screen edges");
         _snapItem.Checked = _snap;
-        _opacityItem.Text = Loc.T("target.opacity", "Opacity");
-        _trayItem.Text = Loc.T("target.useTray", "Use system tray instead");
+        _opacityItem.Text = Loc.T("target.opacity", "&Opacity");
+        _trayItem.Text = Loc.T("target.useTray", "&Use system tray instead");
         _trayItem.Checked = false;
         int current = (int)Math.Round(Opacity * 100);
         foreach (ToolStripMenuItem o in _opacityItem.DropDownItems) o.Checked = (int)o.Tag! == current;
@@ -199,7 +199,7 @@ internal sealed class DropTargetForm : Form
         var (settings, _) = SettingsStore.Load();
         RefreshLanguages(settings.Language);
         var ff = FfmpegLocator.Find(settings);
-        _ffmpegItem.Text = ff is null ? Loc.T("target.ffmpegMissing", "FFmpeg not found — set up…") : Loc.T("target.ffmpegFound", "FFmpeg found ✓  (locate another…)");
+        _ffmpegItem.Text = ff is null ? Loc.T("target.ffmpegMissing", "&FFmpeg not found — set up…") : Loc.T("target.ffmpegFound", "&FFmpeg found ✓  (locate another…)");
         _ffmpegItem.ToolTipText = ff;
     }
 
@@ -274,6 +274,13 @@ internal sealed class DropTargetForm : Form
     {
         base.OnKeyDown(e);
         if (e.KeyData == (Keys.Control | Keys.V)) { e.Handled = true; PasteFromClipboard(); }
+        // Keyboard path to the right-click menu: Enter, the Menu key, or Shift+F10.
+        // (Esc needs no code here: the open menu closes itself on Esc, as before.)
+        else if (e.KeyCode is Keys.Enter or Keys.Apps || e.KeyData == (Keys.Shift | Keys.F10))
+        {
+            e.Handled = true;
+            _menu.Show(this, new Point(0, Height));
+        }
     }
 
     // ── File drops (OLE drag-and-drop; moving the window never triggers these) ──
@@ -309,12 +316,7 @@ internal sealed class DropTargetForm : Form
 
     // ── Actions from the context menu ────────────────────────────────────────────
 
-    void ChooseFiles()
-    {
-        using var ofd = new OpenFileDialog { Multiselect = true, Title = Loc.T("target.chooseTitle", "Choose files for CtxDrop") };
-        if (ofd.ShowDialog(this) == DialogResult.OK && ofd.FileNames.Length > 0)
-            _host.OpenMenu(ofd.FileNames, Bounds);
-    }
+    void ChooseFiles() => _host.ChooseFiles(this, Bounds); // the one picker flow, shared with the tray
 
     void MakeShortcut(string path, string where)
     {
@@ -358,14 +360,14 @@ internal sealed class DropTargetForm : Form
 
     void RefreshAiItems()
     {
-        _aiItem.Text = Loc.T("target.ai", "AI tools");
+        _aiItem.Text = Loc.T("target.ai", "A&I tools");
         _aiItem.DropDownItems.Clear();
         var exe = Environment.ProcessPath ?? Path.Combine(AppPaths.ExeDir, "CtxDrop.exe");
-        _aiItem.DropDownItems.Add(Loc.T("target.aiClaudeCode", "Copy Claude Code command"), null, (_, _) => CopyNotify(AiSetup.ClaudeCode(exe)));
-        _aiItem.DropDownItems.Add(Loc.T("target.aiJson", "Copy MCP config (Claude Desktop, Cursor…)"), null, (_, _) => CopyNotify(AiSetup.McpJson(exe)));
-        _aiItem.DropDownItems.Add(Loc.T("target.aiCodex", "Copy Codex config"), null, (_, _) => CopyNotify(AiSetup.CodexToml(exe)));
+        _aiItem.DropDownItems.Add(Loc.T("target.aiClaudeCode", "&Copy Claude Code command"), null, (_, _) => CopyNotify(AiSetup.ClaudeCode(exe)));
+        _aiItem.DropDownItems.Add(Loc.T("target.aiJson", "Copy &MCP config (Claude Desktop, Cursor…)"), null, (_, _) => CopyNotify(AiSetup.McpJson(exe)));
+        _aiItem.DropDownItems.Add(Loc.T("target.aiCodex", "Copy Code&x config"), null, (_, _) => CopyNotify(AiSetup.CodexToml(exe)));
         _aiItem.DropDownItems.Add(new ToolStripSeparator());
-        _aiItem.DropDownItems.Add(Loc.T("target.aiGuide", "Open AI guide"), null, (_, _) => ShellOps.OpenUrl(AiSetup.GuideUrl));
+        _aiItem.DropDownItems.Add(Loc.T("target.aiGuide", "&Open AI guide"), null, (_, _) => ShellOps.OpenUrl(AiSetup.GuideUrl));
     }
 
     void CopyNotify(string text)
@@ -391,7 +393,7 @@ internal sealed class DropTargetForm : Form
 
     void RefreshThemes()
     {
-        _themeItem.Text = Loc.T("target.theme", "Theme");
+        _themeItem.Text = Loc.T("target.theme", "&Theme");
         _themeItem.DropDownItems.Clear();
         foreach (var (id, english) in Theme.Names)
         {

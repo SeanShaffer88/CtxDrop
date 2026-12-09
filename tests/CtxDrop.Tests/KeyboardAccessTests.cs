@@ -1,0 +1,133 @@
+using System.Text.Json;
+using CtxDrop.Core;
+using Xunit;
+
+namespace CtxDrop.Tests;
+
+/// <summary>
+/// Keyboard access: the drop target's menu, its Window and AI submenus, and the Backups
+/// window buttons carry one mnemonic each, unique within the menu or dialog that shows
+/// them, in every language. The theme buttons are in the Tab order, the drop target
+/// opens its menu from the keyboard, and the Backups list and report have spoken names.
+/// The checks read the locale files and the UI source, the same way LocalizationTests
+/// scans the source, because the forms themselves need a Windows desktop to run.
+/// </summary>
+public class KeyboardAccessTests
+{
+    static string SourceDir
+    {
+        get
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "CtxDrop.slnx"))) dir = dir.Parent;
+            return Path.Combine(dir!.FullName, "src", "CtxDrop");
+        }
+    }
+
+    static Dictionary<string, string> LoadFile(string code) =>
+        JsonSerializer.Deserialize<Dictionary<string, string>>(
+            File.ReadAllText(Path.Combine(SourceDir, "Localization", code + ".json")))!;
+
+    public static IEnumerable<object[]> Languages()
+    {
+        yield return ["en"];
+        foreach (var l in Loc.Languages.Where(l => l.Code != "en")) yield return [l.Code];
+    }
+
+    static Dictionary<string, string> Table(string code) =>
+        code == "en" ? LocalizationTests.EnglishKeys().Simple : LoadFile(code);
+
+    // Slots: items that replace each other in one menu slot (Lock/Unlock, the two FFmpeg
+    // states) form one slot; a letter may repeat inside a slot but never across slots.
+    static readonly string[][][] Groups =
+    [
+        [ // the drop target's menu, top level
+            ["target.lock", "target.unlock"], ["target.choose"], ["target.paste"], ["target.sendTo"],
+            ["target.desktop"], ["target.settings"], ["target.language"], ["target.theme"], ["target.window"],
+            ["target.ai"], ["target.ffmpegMissing", "target.ffmpegFound"], ["target.exit"],
+        ],
+        [ // the Window submenu
+            ["target.onTop"], ["target.snap"], ["target.opacity"], ["target.useTray"],
+        ],
+        [ // the AI tools submenu
+            ["target.aiClaudeCode"], ["target.aiJson"], ["target.aiCodex"], ["target.aiGuide"],
+        ],
+        [ // the Backups window buttons
+            ["backups.restore"], ["backups.delete"], ["backups.close"],
+        ],
+    ];
+
+    static char? Mnemonic(string text)
+    {
+        for (int i = 0; i + 1 < text.Length; i++)
+            if (text[i] == '&' && text[i + 1] != '&') return char.ToLowerInvariant(text[i + 1]);
+        return null;
+    }
+
+    [Theory, MemberData(nameof(Languages))]
+    public void Menu_mnemonics_exist_and_never_clash(string code)
+    {
+        var table = Table(code);
+        foreach (var group in Groups)
+        {
+            var seen = new Dictionary<char, string>();
+            foreach (var slot in group)
+            {
+                foreach (var key in slot)
+                {
+                    var text = table[key];
+                    Assert.True(text.Count(c => c == '&') == 1, $"{code}:{key} needs exactly one mnemonic marker: \"{text}\"");
+                    var letter = Mnemonic(text);
+                    Assert.True(letter != null, $"{code}:{key} has no mnemonic letter: \"{text}\"");
+                    if (seen.TryGetValue(letter!.Value, out var other))
+                        Assert.True(slot.Contains(other), $"{code}: mnemonic '{letter}' clashes between {other} and {key}");
+                    else seen[letter.Value] = key;
+                }
+            }
+        }
+    }
+
+    static string UiSource(string file) => File.ReadAllText(Path.Combine(SourceDir, "UI", file));
+
+    [Fact]
+    public void Theme_buttons_are_in_the_tab_order_with_a_focus_cue()
+    {
+        var theme = UiSource("Theme.cs");
+        Assert.Contains("TabStop = true", theme);
+        Assert.Contains("GotFocus", theme); // the accent border that shows keyboard focus
+    }
+
+    [Fact]
+    public void Drop_target_opens_its_menu_from_the_keyboard()
+    {
+        var form = UiSource("DropTargetForm.cs");
+        Assert.Contains("Keys.Enter", form);
+        Assert.Contains("Keys.Apps", form);
+        Assert.Contains("_menu.Show", form);
+        // The picker is the host's one flow, not a second dialog built in the form.
+        Assert.Contains("_host.ChooseFiles(this, Bounds)", form);
+        Assert.DoesNotContain("new OpenFileDialog", form);
+    }
+
+    [Fact]
+    public void Backups_window_names_its_controls_and_orders_its_tabs()
+    {
+        var form = UiSource("BackupsForm.cs");
+        Assert.Contains("_list.AccessibleName", form);
+        Assert.Contains("_report.AccessibleName", form);
+        Assert.Contains("backups.close", form);
+        Assert.Contains("_list.TabIndex = 1", form);
+        Assert.Contains("_report.TabIndex = 3", form);
+        Assert.Contains("_restore.TabIndex = 0", form);
+        Assert.Contains("_delete.TabIndex = 1", form);
+    }
+
+    [Fact]
+    public void Dialogs_assign_tab_indexes_in_reading_order()
+    {
+        Assert.Contains("TabIndex", UiSource("ParamDialog.cs"));
+        Assert.Contains("TabIndex", UiSource("MenuForm.cs"));
+        Assert.Contains("_presets.TabIndex = 0", UiSource("ParamDialog.cs"));
+        Assert.Contains("ok.TabIndex = 0", UiSource("ParamDialog.cs"));
+    }
+}

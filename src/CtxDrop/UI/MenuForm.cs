@@ -877,7 +877,11 @@ internal sealed class MenuForm : Form
         foreach (Control c in _buttons.Controls) c.Dispose();
         _buttons.Controls.Clear();
         foreach (var (text, onClick) in buttons)
-            _buttons.Controls.Add(Theme.MakeButton(text, _fSmall ?? Font, (_, _) => onClick()));
+        {
+            var b = Theme.MakeButton(text, _fSmall ?? Font, (_, _) => onClick());
+            b.TabIndex = _buttons.Controls.Count; // Tab visits the footer buttons in reading order
+            _buttons.Controls.Add(b);
+        }
         if (_fSmall != null) StyleFooterButtons();
     }
 

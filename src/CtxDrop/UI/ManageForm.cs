@@ -5,22 +5,27 @@ internal enum ManagePage { Chains, Watches, History }
 
 /// <summary>
 /// One window for the three editors: chains, watch rules, and run history
-/// (the undo backups). A list on the left picks the page; each page is the
-/// editor form itself, hosted in the panel on the right (top level off, no
+/// (the undo backups). A tab strip at the top picks the page; the picked tab
+/// wears the accent, like a selected row in a list. Each page is the editor
+/// form itself, hosted in the panel under the tabs (top level off, no
 /// border, docked to fill). The editors keep their own save flows — a save
 /// still saves. What changes is the end: a page that finishes hides and gives
-/// the page list the focus, so the user lands back in this window and picks
-/// the next page, instead of the editor vanishing as a dialog.
+/// the tab strip the focus, so the user lands back in this window and picks
+/// the next page, instead of the editor vanishing as a dialog. The whole
+/// tree is painted from the palette by Theme.PaintTree.
 /// </summary>
 internal sealed class ManageForm : Form
 {
     readonly AppHost _host;
-    readonly ListBox _pages = new() { Dock = DockStyle.Fill, IntegralHeight = false };
+    readonly Button _tabChains = new() { AutoSize = true, TabIndex = 0 };
+    readonly Button _tabWatches = new() { AutoSize = true, TabIndex = 1 };
+    readonly Button _tabHistory = new() { AutoSize = true, TabIndex = 2 };
     readonly Panel _pageHost = new() { Dock = DockStyle.Fill };
     ChainsForm? _chainsPage;
     WatchForm? _watchPage;
     BackupsForm? _historyPage;
     Form? _currentPage;
+    ManagePage? _activePage;
 
     /// <summary>True when the chains page saved while this window was open.
     /// The picker reads it after the window closes and reloads its rows,
@@ -41,32 +46,35 @@ internal sealed class ManageForm : Form
         ClientSize = new Size(840, 680);
         MinimumSize = new Size(720, 660);
         Font = SystemFonts.MessageBoxFont;
-        BackColor = Theme.Bg;
-        ForeColor = Theme.Text;
         Padding = new Padding(14);
 
-        _pages.Items.AddRange([
-            Loc.T("chains.title", "Chains"),
-            Loc.T("watch.title", "Watch folder"),
-            Loc.T("backups.title", "Undo backups"),
-        ]);
-        _pages.AccessibleName = Text;
-        _pages.TabIndex = 0;
-        _pages.SelectedIndexChanged += (_, _) =>
+        _tabChains.Text = Loc.T("chains.title", "Chains");
+        _tabWatches.Text = Loc.T("manage.watch", "Watch folders");
+        _tabHistory.Text = Loc.T("backups.title", "Undo backups");
+        _tabChains.Click += (_, _) => ShowPage(ManagePage.Chains);
+        _tabWatches.Click += (_, _) => ShowPage(ManagePage.Watches);
+        _tabHistory.Click += (_, _) => ShowPage(ManagePage.History);
+        var tabs = new FlowLayoutPanel
         {
-            if (_pages.SelectedIndex >= 0) ShowPage((ManagePage)_pages.SelectedIndex);
+            Dock = DockStyle.Fill, AutoSize = true, TabIndex = 0,
+            Padding = new Padding(0, 0, 0, 8),
         };
+        tabs.Controls.Add(_tabChains);
+        tabs.Controls.Add(_tabWatches);
+        tabs.Controls.Add(_tabHistory);
 
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, TabIndex = 0 };
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, TabIndex = 0 };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        root.Controls.Add(_pages, 0, 0);
-        root.Controls.Add(_pageHost, 1, 0);
+        root.Controls.Add(tabs, 0, 0);
+        root.Controls.Add(_pageHost, 0, 1);
         Controls.Add(root);
 
+        Theme.PaintTree(this);
+
         KeyPreview = true;
-        _pages.SelectedIndex = (int)page;
+        ShowPage(page);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -85,17 +93,41 @@ internal sealed class ManageForm : Form
         };
         if (_currentPage is not null && _currentPage != form) _currentPage.Hide();
         _currentPage = form;
+        _activePage = page;
         if (!form.Visible) form.Show();
+        RefreshTabs();
+    }
+
+    /// <summary>The picked tab wears the accent, the rest wear the surface —
+    /// the same rule the lists follow, so selection reads the same everywhere.</summary>
+    void RefreshTabs()
+    {
+        foreach (var (button, page) in new[]
+        {
+            (_tabChains, ManagePage.Chains), (_tabWatches, ManagePage.Watches), (_tabHistory, ManagePage.History),
+        })
+        {
+            bool active = _activePage == page;
+            button.BackColor = active ? Theme.Accent : Theme.Surface;
+            button.ForeColor = active ? Theme.OnAccentFor(Theme.CurrentPalette) : Theme.Text;
+            button.FlatAppearance.BorderColor = active ? Theme.Accent : Theme.Border;
+            button.FlatAppearance.MouseOverBackColor = active
+                ? Theme.Blend(Theme.Accent, Theme.OnAccentFor(Theme.CurrentPalette), 0.15)
+                : Theme.Hover;
+        }
     }
 
     /// <summary>A page asked to finish: hide it and hand the focus back to the
-    /// page list. The page keeps its state; picking it again shows it as it was.</summary>
+    /// tab strip. The page keeps its state; picking its tab again shows it as
+    /// it was.</summary>
     void HidePage(Form page)
     {
         page.Hide();
         if (_currentPage == page) _currentPage = null;
-        _pages.SelectedIndex = -1; // so picking the same page again reopens it
-        _pages.Focus();
+        var tab = page == _chainsPage ? _tabChains : page == _watchPage ? _tabWatches : _tabHistory;
+        _activePage = null; // so picking the same tab again reopens its page
+        RefreshTabs();
+        tab.Focus();
     }
 
     T Embed<T>(T form) where T : Form

@@ -156,7 +156,7 @@ internal sealed class WatchForm : Form
         root.Controls.Add(previewPanel, 0, 2);
         root.Controls.Add(note, 0, 3);
 
-        var save = new Button { Text = Loc.T("watch.save", "&Save"), AutoSize = true, TabIndex = 0 };
+        var save = new Button { Text = Loc.T("watch.save", "&Save"), AutoSize = true, TabIndex = 0, Tag = "primary" };
         save.Click += (_, _) => Save();
         var cancel = new Button
         {
@@ -175,6 +175,10 @@ internal sealed class WatchForm : Form
 
         Controls.Add(root);
         Controls.Add(buttons);
+
+        Theme.PaintTree(this);
+        Theme.OwnerDrawList(_list);
+        Theme.OwnerDrawList(_previewList);
 
         foreach (var a in _actions) _action.Items.Add(Loc.ActionTitle(a));
         RefreshList(-1);

@@ -680,6 +680,26 @@ internal sealed class DropTargetForm : Form
         UpdateOpacity();
     }
 
+    /// <summary>The box's saved size in logical (96-DPI) pixels, as the drag resize keeps it.</summary>
+    internal Size LogicalSize => new(_logicalW, _logicalH);
+
+    /// <summary>
+    /// Sets the box's size from the Settings window: the same clamp, save, and
+    /// re-layout the end of a drag resize performs (see OnResizeEnd), so the
+    /// number in the window and the box on screen cannot drift apart.
+    /// </summary>
+    internal void SetTileSize(int w, int h)
+    {
+        w = DropBoxStyle.ClampSize(w);
+        h = DropBoxStyle.ClampSize(h);
+        if (w == _logicalW && h == _logicalH) return;
+        _logicalW = w;
+        _logicalH = h;
+        var p = Location; // keep the saved spot in step, as a resize does
+        SettingsNotice.Remember(this, s => { s.DropTarget.Width = w; s.DropTarget.Height = h; s.DropTarget.X = p.X; s.DropTarget.Y = p.Y; });
+        ApplySize();
+    }
+
     static bool ClipboardHasContent()
     {
         try { return Clipboard.ContainsFileDropList() || Clipboard.ContainsImage() || Clipboard.ContainsText(); }

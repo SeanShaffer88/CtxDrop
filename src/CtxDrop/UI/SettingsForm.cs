@@ -5,14 +5,20 @@ namespace CtxDrop.UI;
 /// <summary>
 /// The settings window: everything that is setup, in one place, apart from the
 /// work. Three sections — Appearance (the tile theme, the popup theme, the
-/// accent, box style, opacity, language, and the box's switches), Integrations
-/// (shortcuts, the hotkey, FFmpeg, the AI tools, the tray switch), and Logs
-/// and files. Every control applies at once through the drop box's own
-/// setters, so what the window shows is what the box does. Hovering a tile
-/// theme or a style row previews it on the box; hovering a popup theme row
-/// previews it on this window; if the window closes without a pick, both
-/// surfaces go back to the picked look. A preview strip under the pickers
-/// shows the tile at rest and ready for a drop, and follows every pick.
+/// accent, box style, size, opacity, language, and the box's switches),
+/// Integrations (shortcuts, the hotkey, FFmpeg, the AI tools, the tray switch),
+/// and Logs and files. The sections are compact: a bold title and spacing do
+/// the work a group box outline used to do, and the window is only as tall as
+/// its content. In Appearance the controls sit on the left and a live preview
+/// of the tile — at rest and ready for a drop — sits on the right and follows
+/// every control, the size included. Every control applies at once through
+/// the drop box's own setters, so what the window shows is what the box does.
+/// Hovering a tile theme or a style row previews it on the box; hovering a
+/// popup theme row previews it on this window's whole tree; if the window
+/// closes without a pick, both surfaces go back to the picked look. The whole
+/// tree is painted from the palette by Theme.PaintTree — stock controls do
+/// not follow a form's colors on their own (v0.20.0 shipped white lists and
+/// unreadable captions here before the painter existed).
 /// </summary>
 internal sealed class SettingsForm : Form
 {
@@ -30,23 +36,27 @@ internal sealed class SettingsForm : Form
 
     readonly RadioButton _accentMatch = new() { AutoSize = true };
     readonly RadioButton _accentCustom = new() { AutoSize = true };
-    readonly Button _accentSwatch = new() { Size = new Size(44, 24), FlatStyle = FlatStyle.Flat };
-    readonly TileSwatch _swatchIdle = new() { Size = new Size(84, 84), Anchor = AnchorStyles.None };
-    readonly TileSwatch _swatchReady = new() { Size = new Size(84, 84), Anchor = AnchorStyles.None };
-    readonly Font _swatchGlyphFont = new(Theme.IconFont, 25, GraphicsUnit.Pixel);
-    readonly Font _swatchLabelFont = new("Segoe UI Semibold", 11, GraphicsUnit.Pixel);
-    readonly Font _swatchLockFont = new(Theme.IconFont, 10, GraphicsUnit.Pixel);
+    readonly Button _accentSwatch = new() { Size = new Size(44, 24), FlatStyle = FlatStyle.Flat, Tag = "skip" };
+    readonly TileSwatch _swatchIdle = new() { Size = new Size(120, 120), Anchor = AnchorStyles.None };
+    readonly TileSwatch _swatchReady = new() { Size = new Size(120, 120), Anchor = AnchorStyles.None };
+    readonly Font _swatchGlyphFont = new(Theme.IconFont, 34, GraphicsUnit.Pixel);
+    readonly Font _swatchLabelFont = new("Segoe UI Semibold", 12, GraphicsUnit.Pixel);
+    readonly Font _swatchLockFont = new(Theme.IconFont, 12, GraphicsUnit.Pixel);
+    readonly Font _sectionFont;
 
-    readonly ComboBox _opacity = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
-    readonly ComboBox _language = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+    readonly NumericUpDown _sizeW = new();
+    readonly NumericUpDown _sizeH = new();
+    readonly ComboBox _opacity = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 90 };
+    readonly ComboBox _language = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
     readonly CheckBox _topMost = new() { AutoSize = true };
     readonly CheckBox _snap = new() { AutoSize = true };
     readonly CheckBox _showLabel = new() { AutoSize = true };
-    readonly ComboBox _hotkey = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+    readonly ComboBox _hotkey = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210 };
     readonly Label _hotkeyNote = new() { AutoSize = true, UseMnemonic = false };
     readonly Button _ffmpeg = new() { AutoSize = true };
     readonly Label _aiStatus = new() { AutoSize = true, UseMnemonic = false };
     readonly Button _log = new() { AutoSize = true };
+    readonly Label _noLog = new() { AutoSize = true, UseMnemonic = false };
 
     static readonly int[] Opacities = [100, 85, 70, 50, 35];
 
@@ -69,11 +79,11 @@ internal sealed class SettingsForm : Form
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
-        ClientSize = new Size(520, 980);
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Font = SystemFonts.MessageBoxFont;
-        BackColor = Theme.Bg;
-        ForeColor = Theme.Text;
         Padding = new Padding(14);
+        _sectionFont = new Font(Font, FontStyle.Bold);
 
         // ── Appearance ──────────────────────────────────────────────────────
         // The pickers are radio groups, like the menus they replace: the &
@@ -81,10 +91,7 @@ internal sealed class SettingsForm : Form
         // The tile theme list is graphite first, then the app themes.
         var tileThemes = new List<(string Id, string English)> { ("graphite", "Graphite") };
         tileThemes.AddRange(Theme.Names);
-        var tileThemePanel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4 };
-        tileThemePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        tileThemePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        for (int r = 0; r < 4; r++) tileThemePanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var tileThemePanel = RadioGrid();
         int at = 0;
         foreach (var (id, english) in tileThemes)
         {
@@ -106,12 +113,9 @@ internal sealed class SettingsForm : Form
             at++;
         }
 
-        // The popup theme previews on this window itself: the form takes the
-        // hovered palette's colors without anything being saved or applied.
-        var popupThemePanel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4 };
-        popupThemePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        popupThemePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        for (int r = 0; r < 4; r++) popupThemePanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        // The popup theme previews on this window itself: the whole tree takes
+        // the hovered palette's colors without anything being saved or applied.
+        var popupThemePanel = RadioGrid();
         at = 0;
         foreach (var (id, english) in Theme.Names)
         {
@@ -128,7 +132,7 @@ internal sealed class SettingsForm : Form
             at++;
         }
 
-        var stylePanel = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
+        var stylePanel = new FlowLayoutPanel { AutoSize = true };
         foreach (var (id, english) in DropBoxStyle.Names)
         {
             var styleId = id;
@@ -161,16 +165,44 @@ internal sealed class SettingsForm : Form
         };
         _accentSwatch.Click += (_, _) => PickAccentColor();
         RefreshSwatch();
-        var accentRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
+        var accentRow = new FlowLayoutPanel { AutoSize = true };
         accentRow.Controls.Add(_accentMatch);
         accentRow.Controls.Add(_accentCustom);
         accentRow.Controls.Add(_accentSwatch);
 
-        // The preview strip: the tile at rest and ready for a drop, painted by
-        // TileFace from the section's current state (see RefreshPreview).
-        var preview = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
-        preview.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        preview.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        // The tile's size, in logical pixels: the same value the drag resize
+        // saves, edited here through the box's own setter.
+        foreach (var box in new[] { _sizeW, _sizeH })
+        {
+            box.Minimum = DropBoxStyle.MinSize;
+            box.Maximum = DropBoxStyle.MaxSize;
+            box.Width = 64;
+            box.AccessibleName = PlainLabel("settings.size", "Si&ze");
+            box.ValueChanged += (_, _) => SizeEdited();
+        }
+        _sizeW.Value = _target.LogicalSize.Width;
+        _sizeH.Value = _target.LogicalSize.Height;
+        var timesLabel = new Label
+        {
+            Text = "×", AutoSize = true, UseMnemonic = false,
+            Anchor = AnchorStyles.Left, Padding = new Padding(0, 4, 0, 0),
+        };
+        var sizeRow = new TableLayoutPanel { AutoSize = true, ColumnCount = 3, RowCount = 1 };
+        sizeRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        sizeRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        sizeRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        sizeRow.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        sizeRow.Controls.Add(_sizeW, 0, 0);
+        sizeRow.Controls.Add(timesLabel, 1, 0);
+        sizeRow.Controls.Add(_sizeH, 2, 0);
+
+        // The preview: the tile at rest and ready for a drop, painted by
+        // TileFace from the section's current state (see RefreshPreview). It
+        // sits beside the controls and keeps the tile's proportions, so the
+        // size control's effect shows here as it happens.
+        var preview = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = 2, Margin = new Padding(18, 2, 0, 0) };
+        preview.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        preview.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         preview.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         preview.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var idleLabel = new Label
@@ -220,39 +252,46 @@ internal sealed class SettingsForm : Form
             if (!_loading) _target.SetShowLabel(_showLabel.Checked);
             RefreshPreview();
         };
+        var switches = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+        switches.Controls.Add(_topMost);
+        switches.Controls.Add(_snap);
+        switches.Controls.Add(_showLabel);
 
-        var appearance = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 10 };
-        appearance.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        appearance.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (int r = 0; r < 10; r++) appearance.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        appearance.Controls.Add(RowLabel(Loc.T("settings.tileTheme", "&Tile theme"), 0), 0, 0);
-        appearance.Controls.Add(tileThemePanel, 1, 0);
-        appearance.Controls.Add(RowLabel(Loc.T("settings.popupTheme", "&Popup theme"), 1), 0, 1);
-        appearance.Controls.Add(popupThemePanel, 1, 1);
-        appearance.Controls.Add(RowLabel(Loc.T("target.style", "Drop &box style"), 2), 0, 2);
-        appearance.Controls.Add(stylePanel, 1, 2);
-        appearance.Controls.Add(accentRow, 0, 3);
-        appearance.SetColumnSpan(accentRow, 2);
-        appearance.Controls.Add(preview, 0, 4);
-        appearance.SetColumnSpan(preview, 2);
-        appearance.Controls.Add(RowLabel(Loc.T("target.opacity", "&Opacity"), 4), 0, 5);
-        appearance.Controls.Add(_opacity, 1, 5);
-        appearance.Controls.Add(RowLabel(Loc.T("target.language", "L&anguage"), 5), 0, 6);
-        appearance.Controls.Add(_language, 1, 6);
-        appearance.Controls.Add(_topMost, 0, 7);
-        appearance.SetColumnSpan(_topMost, 2);
-        appearance.Controls.Add(_snap, 0, 8);
-        appearance.SetColumnSpan(_snap, 2);
-        appearance.Controls.Add(_showLabel, 0, 9);
-        appearance.SetColumnSpan(_showLabel, 2);
-        var appearanceBox = Section(Loc.T("settings.appearance", "Appearance"), appearance);
+        var appearanceGrid = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = 8 };
+        appearanceGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        appearanceGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        for (int r = 0; r < 8; r++) appearanceGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        appearanceGrid.Controls.Add(RowLabel(Loc.T("settings.tileTheme", "&Tile theme"), 0), 0, 0);
+        appearanceGrid.Controls.Add(tileThemePanel, 1, 0);
+        appearanceGrid.Controls.Add(RowLabel(Loc.T("settings.popupTheme", "&Popup theme"), 1), 0, 1);
+        appearanceGrid.Controls.Add(popupThemePanel, 1, 1);
+        appearanceGrid.Controls.Add(RowLabel(Loc.T("target.style", "Drop &box style"), 2), 0, 2);
+        appearanceGrid.Controls.Add(stylePanel, 1, 2);
+        appearanceGrid.Controls.Add(RowLabel(Loc.T("settings.size", "Si&ze"), 3), 0, 3);
+        appearanceGrid.Controls.Add(sizeRow, 1, 3);
+        appearanceGrid.Controls.Add(accentRow, 0, 4);
+        appearanceGrid.SetColumnSpan(accentRow, 2);
+        appearanceGrid.Controls.Add(RowLabel(Loc.T("target.opacity", "&Opacity"), 4), 0, 5);
+        appearanceGrid.Controls.Add(_opacity, 1, 5);
+        appearanceGrid.Controls.Add(RowLabel(Loc.T("target.language", "L&anguage"), 5), 0, 6);
+        appearanceGrid.Controls.Add(_language, 1, 6);
+        appearanceGrid.Controls.Add(switches, 0, 7);
+        appearanceGrid.SetColumnSpan(switches, 2);
+
+        var appearanceBody = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = 1 };
+        appearanceBody.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        appearanceBody.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        appearanceBody.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        appearanceBody.Controls.Add(appearanceGrid, 0, 0);
+        appearanceBody.Controls.Add(preview, 1, 0);
+        var appearanceBox = Section(Loc.T("settings.appearance", "Appearance"), appearanceBody);
 
         // ── Integrations ────────────────────────────────────────────────────
         var sendTo = new Button { Text = Loc.T("target.sendTo", "Add to &Send To menu"), AutoSize = true };
         sendTo.Click += (_, _) => MakeShortcut(ShellOps.SendToShortcut, Loc.T("target.whereSendTo", "Send To"));
         var desktop = new Button { Text = Loc.T("target.desktop", "Create &desktop shortcut"), AutoSize = true };
         desktop.Click += (_, _) => MakeShortcut(ShellOps.DesktopShortcut, Loc.T("target.whereDesktop", "the desktop"));
-        var shortcutRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
+        var shortcutRow = new FlowLayoutPanel { AutoSize = true };
         shortcutRow.Controls.Add(sendTo);
         shortcutRow.Controls.Add(desktop);
 
@@ -279,7 +318,7 @@ internal sealed class SettingsForm : Form
         var aiJson = AiButton(Loc.T("target.aiJson", "Copy &MCP config (Claude Desktop, Cursor…)"), () => CopyNotify(AiSetup.McpJson(exe)));
         var aiCodex = AiButton(Loc.T("target.aiCodex", "Copy Code&x config"), () => CopyNotify(AiSetup.CodexToml(exe)));
         var aiGuide = AiButton(Loc.T("target.aiGuide", "&Open AI guide"), () => ShellOps.OpenUrl(AiSetup.GuideUrl));
-        var aiRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
+        var aiRow = new FlowLayoutPanel { AutoSize = true };
         aiRow.Controls.Add(aiClaude);
         aiRow.Controls.Add(aiJson);
         aiRow.Controls.Add(aiCodex);
@@ -288,9 +327,9 @@ internal sealed class SettingsForm : Form
         var tray = new Button { Text = Loc.T("target.useTray", "&Use system tray instead"), AutoSize = true };
         tray.Click += (_, _) => { Close(); _host.UseSystemTray(); };
 
-        var integrations = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 7 };
+        var integrations = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = 7 };
         integrations.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        integrations.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        integrations.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         for (int r = 0; r < 7; r++) integrations.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         integrations.Controls.Add(shortcutRow, 0, 0);
         integrations.SetColumnSpan(shortcutRow, 2);
@@ -309,23 +348,25 @@ internal sealed class SettingsForm : Form
         var integrationsBox = Section(Loc.T("settings.integrations", "Integrations"), integrations);
 
         // ── Logs and files ──────────────────────────────────────────────────
+        // No log yet is a fact to state, not a dead button to offer.
+        bool hasLog = File.Exists(AppPaths.LogFile);
         _log.Text = Loc.T("target.log", "Open lo&g file");
-        _log.Enabled = File.Exists(AppPaths.LogFile);
+        _log.Visible = hasLog;
         _log.Click += (_, _) => ShellOps.OpenInNotepad(AppPaths.LogFile);
+        _noLog.Text = Loc.T("settings.noLog", "No log file yet");
+        _noLog.Visible = !hasLog;
+        _noLog.Padding = new Padding(0, 4, 8, 0);
         var settingsFile = new Button { Text = Loc.T("target.settings", "&Open settings file"), AutoSize = true };
         settingsFile.Click += (_, _) =>
         {
             if (!File.Exists(AppPaths.ConfigFile)) SettingsStore.TrySave(new Settings());
             ShellOps.OpenInNotepad(AppPaths.ConfigFile);
         };
-        var logsRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
+        var logsRow = new FlowLayoutPanel { AutoSize = true };
         logsRow.Controls.Add(_log);
+        logsRow.Controls.Add(_noLog);
         logsRow.Controls.Add(settingsFile);
-        var logs = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 1 };
-        logs.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        logs.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        logs.Controls.Add(logsRow, 0, 0);
-        var logsBox = Section(Loc.T("settings.logs", "Logs and files"), logs);
+        var logsBox = Section(Loc.T("settings.logs", "Logs and files"), logsRow);
 
         // ── Root ────────────────────────────────────────────────────────────
         var close = new Button
@@ -336,22 +377,22 @@ internal sealed class SettingsForm : Form
         CancelButton = close;
         var buttons = new FlowLayoutPanel
         {
-            Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft,
-            AutoSize = true, Padding = new Padding(0, 8, 0, 0),
+            Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft,
+            AutoSize = true, Padding = new Padding(0, 4, 0, 0),
         };
         buttons.Controls.Add(close);
 
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var root = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, RowCount = 4 };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        for (int r = 0; r < 4; r++) root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.Controls.Add(appearanceBox, 0, 0);
         root.Controls.Add(integrationsBox, 0, 1);
         root.Controls.Add(logsBox, 0, 2);
+        root.Controls.Add(buttons, 0, 3);
 
         Controls.Add(root);
-        Controls.Add(buttons);
+
+        PaintSelf(Theme.For(Theme.Current));
 
         // A popup theme that was only hovered leaves with the window: this
         // window wears the picked popup theme again before it closes, and the
@@ -362,23 +403,43 @@ internal sealed class SettingsForm : Form
         _loading = false;
     }
 
-    /// <summary>Paints this window with a palette, without applying or saving it:
-    /// the popup theme's hover preview, and its restore.</summary>
-    void PaintSelf(Theme.Palette palette)
+    static TableLayoutPanel RadioGrid()
     {
-        BackColor = Theme.RgbOf(palette.Bg);
-        ForeColor = Theme.RgbOf(palette.Text);
-        Invalidate(true);
+        var panel = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = 4 };
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        for (int r = 0; r < 4; r++) panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        return panel;
+    }
+
+    /// <summary>Paints this window's whole tree with a palette, without applying
+    /// or saving it: the popup theme's hover preview, and its restore.</summary>
+    void PaintSelf(Theme.Palette palette) => Theme.PaintTree(this, palette);
+
+    /// <summary>The size boxes hand their value to the box's own setter, the
+    /// same save the drag resize makes; the preview follows at once.</summary>
+    void SizeEdited()
+    {
+        if (_loading) return;
+        _target.SetTileSize((int)_sizeW.Value, (int)_sizeH.Value);
+        RefreshPreview();
     }
 
     /// <summary>
-    /// Repaints the preview strip from the section's current state: the hovered
+    /// Repaints the preview from the section's current state: the hovered
     /// design or tile theme while there is one, else the picked ones; the tile
     /// palette those resolve to; the accent in effect; and the label setting.
-    /// The window's opacity is not simulated.
+    /// The swatches keep the tile size's proportions, so the size control
+    /// shows its effect here too. The window's opacity is not simulated.
     /// </summary>
     void RefreshPreview()
     {
+        int w = (int)_sizeW.Value, h = (int)_sizeH.Value;
+        double scale = Math.Min(132.0 / w, 132.0 / h);
+        var swatchSize = new Size(
+            Math.Max(30, (int)Math.Round(w * scale)), Math.Max(30, (int)Math.Round(h * scale)));
+        if (_swatchIdle.Size != swatchSize) { _swatchIdle.Size = swatchSize; _swatchReady.Size = swatchSize; }
+
         var styleId = _hoverStyle ?? _selStyle;
         var palette = Theme.For(_hoverTileTheme ?? _selTileTheme);
         var accent = Theme.AccentFor(palette);
@@ -444,11 +505,12 @@ internal sealed class SettingsForm : Form
             _swatchGlyphFont.Dispose();
             _swatchLabelFont.Dispose();
             _swatchLockFont.Dispose();
+            _sectionFont.Dispose();
         }
         base.Dispose(disposing);
     }
 
-    /// <summary>One square of the preview strip: a tile face painted by TileFace, like the live tile.</summary>
+    /// <summary>One square of the preview: a tile face painted by TileFace, like the live tile.</summary>
     sealed class TileSwatch : Control
     {
         public string StyleId = DropBoxStyle.Tile;
@@ -493,15 +555,30 @@ internal sealed class SettingsForm : Form
         Padding = new Padding(0, 4, 8, 4),
     };
 
-    static GroupBox Section(string title, Control content)
+    /// <summary>
+    /// A section: a bold title over its content, slightly indented. Spacing
+    /// separates the sections — the group box outline is gone, and with it the
+    /// caption the visual styles renderer painted in its own color.
+    /// </summary>
+    Control Section(string title, Control body)
     {
-        var box = new GroupBox
+        var stack = new TableLayoutPanel
         {
-            Text = title, Dock = DockStyle.Fill, AutoSize = true,
-            Padding = new Padding(10, 6, 10, 10),
+            AutoSize = true, ColumnCount = 1, RowCount = 2,
+            Margin = new Padding(0, 0, 0, 16),
         };
-        box.Controls.Add(content);
-        return box;
+        stack.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        stack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        stack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var head = new Label
+        {
+            Text = title, Font = _sectionFont, AutoSize = true,
+            UseMnemonic = false, Margin = new Padding(0, 0, 0, 6),
+        };
+        body.Margin = new Padding(10, 0, 0, 0);
+        stack.Controls.Add(head, 0, 0);
+        stack.Controls.Add(body, 0, 1);
+        return stack;
     }
 
     Button AiButton(string text, Action onClick)

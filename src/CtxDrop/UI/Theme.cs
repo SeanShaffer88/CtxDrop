@@ -96,6 +96,146 @@ internal static class Theme
     public static Color Success => Rgb(_p.Success);
     public static Color Warning => Rgb(_p.Warning);
 
+    /// <summary>The palette the windows currently wear (the drop target wears its own).</summary>
+    public static Palette CurrentPalette => _p;
+
+    /// <summary>
+    /// A readable text color on a palette's accent: near-black on a light accent,
+    /// white on a dark one. Selection rows and primary buttons paint their text
+    /// with it, so the accent can carry the words on it in every theme.
+    /// </summary>
+    public static Color OnAccentFor(Palette p)
+    {
+        var a = AccentFor(p);
+        double luminance = (0.299 * a.R + 0.587 * a.G + 0.114 * a.B) / 255.0;
+        return luminance > 0.6 ? Color.FromArgb(0x1B, 0x1B, 0x1B) : Color.White;
+    }
+
+    /// <summary>Paints a control tree with the applied palette (see <see cref="PaintTree(Control, Palette)"/>).</summary>
+    public static void PaintTree(Control root) => PaintTree(root, _p);
+
+    /// <summary>
+    /// Paints a whole control tree from a palette. Setting a form's own colors is
+    /// not enough: stock controls do not follow them. List boxes, combo boxes and
+    /// text boxes keep the system window color (white), group box captions are
+    /// drawn by the visual styles renderer in a fixed light-theme color, and
+    /// buttons render with the light system style — the Settings and Manage
+    /// windows shipped that way in v0.20.0, dark forms full of white lists and
+    /// unreadable captions. This walk is the one place that knows the mapping:
+    /// containers take the background, input controls the surface, buttons go
+    /// flat with the surface and the border color, and a button tagged "primary"
+    /// takes the accent with its on-accent text. A control tagged "skip" keeps
+    /// its own colors (the accent swatch in Settings is one: its face IS a color).
+    /// </summary>
+    public static void PaintTree(Control root, Palette palette)
+    {
+        var bg = Rgb(palette.Bg);
+        var surface = Rgb(palette.Surface);
+        var hover = Rgb(palette.Hover);
+        var text = Rgb(palette.Text);
+        var border = Rgb(palette.Border);
+        var accent = AccentFor(palette);
+        var onAccent = OnAccentFor(palette);
+        foreach (var c in SelfAndDescendants(root))
+        {
+            if ((c.Tag as string)?.Contains("skip") == true) continue;
+            switch (c)
+            {
+                case Form f:
+                    f.BackColor = bg;
+                    f.ForeColor = text;
+                    break;
+                case GroupBox g:
+                    g.BackColor = bg;
+                    g.ForeColor = text;
+                    break;
+                case Panel: // TableLayoutPanel and FlowLayoutPanel are Panels
+                    c.BackColor = bg;
+                    break;
+                case ListBox or ComboBox or TextBoxBase or NumericUpDown:
+                    c.BackColor = surface;
+                    c.ForeColor = text;
+                    break;
+                case Button b:
+                    b.FlatStyle = FlatStyle.Flat;
+                    b.UseVisualStyleBackColor = false;
+                    if ((b.Tag as string)?.Contains("primary") == true)
+                    {
+                        b.BackColor = accent;
+                        b.ForeColor = onAccent;
+                        b.FlatAppearance.BorderColor = accent;
+                        b.FlatAppearance.MouseOverBackColor = Blend(accent, onAccent, 0.15);
+                        b.FlatAppearance.MouseDownBackColor = Blend(accent, onAccent, 0.28);
+                    }
+                    else
+                    {
+                        b.BackColor = surface;
+                        b.ForeColor = text;
+                        b.FlatAppearance.BorderColor = border;
+                        b.FlatAppearance.MouseOverBackColor = hover;
+                        b.FlatAppearance.MouseDownBackColor = bg;
+                    }
+                    break;
+                case RadioButton or CheckBox:
+                    c.BackColor = bg;
+                    c.ForeColor = text;
+                    break;
+                case LinkLabel ll:
+                    ll.ForeColor = text;
+                    ll.LinkColor = accent;
+                    ll.ActiveLinkColor = accent;
+                    ll.VisitedLinkColor = accent;
+                    break;
+                case Label l:
+                    l.ForeColor = text;
+                    break;
+            }
+        }
+    }
+
+    static IEnumerable<Control> SelfAndDescendants(Control root)
+    {
+        yield return root;
+        foreach (Control child in root.Controls)
+            foreach (var c in SelfAndDescendants(child))
+                yield return c;
+    }
+
+    /// <summary>Makes a list box draw its rows from the applied palette (see <see cref="OwnerDrawList(ListBox, Palette)"/>).</summary>
+    public static void OwnerDrawList(ListBox list) => OwnerDrawList(list, _p);
+
+    /// <summary>
+    /// Makes a list box draw its own rows from a palette: the surface color at
+    /// rest, the accent for the selected row, with on-accent text on it. A stock
+    /// list box keeps the system window color and the system selection blue
+    /// whatever the window wears, so every list in the Settings and Manage
+    /// windows goes through here.
+    /// </summary>
+    public static void OwnerDrawList(ListBox list, Palette palette)
+    {
+        list.DrawMode = DrawMode.OwnerDrawFixed;
+        var surface = Rgb(palette.Surface);
+        var text = Rgb(palette.Text);
+        var accent = AccentFor(palette);
+        var onAccent = OnAccentFor(palette);
+        list.DrawItem += (_, e) =>
+        {
+            if (e.Index < 0 || e.Index >= list.Items.Count) return;
+            bool selected = (e.State & DrawItemState.Selected) != 0;
+            using var brush = new SolidBrush(selected ? accent : surface);
+            e.Graphics.FillRectangle(brush, e.Bounds);
+            var rect = new Rectangle(e.Bounds.X + 4, e.Bounds.Y, Math.Max(0, e.Bounds.Width - 6), e.Bounds.Height);
+            TextRenderer.DrawText(e.Graphics, list.Items[e.Index]?.ToString() ?? "", list.Font, rect,
+                selected ? onAccent : text,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+            if (!selected && (e.State & DrawItemState.Focus) != 0)
+            {
+                using var pen = new Pen(accent);
+                e.Graphics.DrawRectangle(pen, e.Bounds.X, e.Bounds.Y, e.Bounds.Width - 1, e.Bounds.Height - 1);
+            }
+        };
+    }
+
     public static readonly string IconFont = PickIconFont();
     public const string GlyphDownload = "", GlyphLock = "", GlyphWarning = "";
 

@@ -6,6 +6,7 @@ The release workflow copies the section matching the tag into the GitHub release
 ## [Unreleased]
 
 - **Extract frames can take every frame**: the action gains an Every frame mode and a JPG choice. The mode writes each frame of the first real video track in order. It makes no rate conversion. Cover art is not a track. The set-rate mode stays as it was.
+- **A new action edits audio tags**: set the title, artist, album, year, track, and genre of many files in one drop. The action can clear the old tags first. It copies the sound. It makes no new encode. The input files stay as they are.
 
 ## [0.18.0] - 2026-12-09
 

@@ -90,6 +90,10 @@ public static class ActionRegistry
     static bool Usable(InputItem i) => i.Readable && i.Size > 0;
     static bool IsVideo(InputItem i) => Usable(i) && i.Kind == FileKind.Video;
     static bool IsAudio(InputItem i) => Usable(i) && i.Kind == FileKind.Audio;
+    // Formats whose tags FFmpeg writes back reliably. WAV is out: its tag
+    // chunk holds only some fields, and many players never read it.
+    static bool IsTaggableAudio(InputItem i) => IsAudio(i)
+        && i.Ext is ".mp3" or ".m4a" or ".m4b" or ".flac" or ".ogg" or ".opus";
     static bool IsStill(InputItem i) => Usable(i) && i.Kind == FileKind.Image && !i.Animated;
     static bool IsAnimatedGif(InputItem i) => Usable(i) && i.Kind == FileKind.Image && i.Animated;
     static readonly Func<InputItem, bool> Always = _ => true;
@@ -257,6 +261,15 @@ public static class ActionRegistry
         a.Add(Audio("audio.waveform", "Waveform image", "PNG", MediaHandlers.Waveform));
         a.Add(Audio("audio.trim", "Trim…", "Cut a segment by time", Handlers.TrimAudio,
             ps: [Start, new("end", "End time", ParamKind.Time, "", Optional: true, Hint: "blank = to the end")]));
+        a.Add(Audio("audio.tags", "Edit tags…", "Title, artist, album and more · no re-encode", Handlers.SetTags,
+            accepts: IsTaggableAudio,
+            ps: [new("title", "Title", ParamKind.Text, "", Optional: true),
+                 new("artist", "Artist", ParamKind.Text, "", Optional: true),
+                 new("album", "Album", ParamKind.Text, "", Optional: true),
+                 new("year", "Year", ParamKind.Text, "", Optional: true, Hint: "4 digits, e.g. 2026"),
+                 new("track", "Track", ParamKind.Text, "", Optional: true, Hint: "e.g. 3 or 3/12"),
+                 new("genre", "Genre", ParamKind.Text, "", Optional: true),
+                 new("clear", "Clear existing tags first", ParamKind.Bool, "false")]));
 
         // ── Documents (LibreOffice) ──────────────────────────────────────────────
         bool AnyOffice(InputItem i) => IsDoc(i, "word") || IsDoc(i, "sheet") || IsDoc(i, "slides");

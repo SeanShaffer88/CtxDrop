@@ -130,6 +130,16 @@ internal static class Handlers
         return Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.AudioConvert(c.Item.Path, o.TempPath, start, length), c.Progress, ct, length);
     }
 
+    public static Task SetTags(JobContext c, CancellationToken ct)
+    {
+        string P(string key) => c.Str(key)?.Trim() ?? "";
+        var tags = new AudioTags(P("title"), P("artist"), P("album"), P("year"), P("track"), P("genre"));
+        var clear = c.Bool("clear");
+        if (!tags.AnySet && !clear) { c.Skip("Set at least one tag."); return Task.CompletedTask; }
+        var o = c.NewSuffixed("_tagged", c.Item.Ext);
+        return Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.TagAudio(c.Item.Path, o.TempPath, tags, clear), c.Progress, ct);
+    }
+
     // ── Image ────────────────────────────────────────────────────────────────────
 
     public static async Task ConvertImage(JobContext c, CancellationToken ct, string fmt)

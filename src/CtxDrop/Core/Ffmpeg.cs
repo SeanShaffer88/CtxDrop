@@ -262,6 +262,34 @@ public static class FfArgs
         return a;
     }
 
+    /// <summary>
+    /// Rewrites the tags of an audio file: the audio stream is copied, never
+    /// re-encoded. Only the fields the user set are written; a field left empty
+    /// keeps its old value, unless <paramref name="clear"/> drops all existing
+    /// metadata first. Vorbis-comment formats (FLAC, OGG, Opus) name the track
+    /// field "tracknumber"; ID3 and MP4 name it "track".
+    /// </summary>
+    public static List<string> TagAudio(string input, string output, AudioTags tags, bool clear)
+    {
+        var a = new List<string> { "-i", input, "-map", "0", "-c", "copy" };
+        if (clear) { a.Add("-map_metadata"); a.Add("-1"); }
+        var ext = Path.GetExtension(output).ToLowerInvariant();
+        var trackKey = ext is ".flac" or ".ogg" or ".opus" ? "tracknumber" : "track";
+        void Meta(string key, string value)
+        {
+            if (value.Length == 0) return;
+            a.Add("-metadata"); a.Add($"{key}={value}");
+        }
+        Meta("title", tags.Title);
+        Meta("artist", tags.Artist);
+        Meta("album", tags.Album);
+        Meta("date", tags.Date);
+        Meta(trackKey, tags.Track);
+        Meta("genre", tags.Genre);
+        a.Add(output);
+        return a;
+    }
+
     public static List<string> Normalize(string input, string output) =>
     [
         "-i", input, "-map", "0:a:0", "-vn", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000",
@@ -369,6 +397,13 @@ public static List<string> GifToMp4(string input, string output) =>
         "-i", input, "-movflags", "+faststart", "-pix_fmt", "yuv420p", "-vf", EvenScale,
         "-c:v", "libx264", "-crf", "20", "-an", output,
     ];
+}
+
+/// <summary>The tag values a user set for an audio file; an empty field leaves that tag as it is.</summary>
+public sealed record AudioTags(string Title, string Artist, string Album, string Date, string Track, string Genre)
+{
+    public bool AnySet => Title.Length > 0 || Artist.Length > 0 || Album.Length > 0
+        || Date.Length > 0 || Track.Length > 0 || Genre.Length > 0;
 }
 
 /// <summary>What ffprobe reports about one video file: enough to plan a join.</summary>

@@ -3,7 +3,7 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
-## [Unreleased]
+## [0.17.0] - 2026-12-08
 
 - **A global hotkey shows or hides the drop box**: press Ctrl+Alt+D in any app. The box hides. Press the key again. The box comes to the front.
 - **You can change the hotkey**: open the menu on the drop box. Open the Hotkey menu. Pick a chord from the list, or pick Off. The change works at once. No restart is needed.

@@ -5,7 +5,7 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.16.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.17.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -17,7 +17,22 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 > services are OS-agnostic, so Linux and macOS are a matter of implementing one
 > interface - see [ROADMAP.md](ROADMAP.md).
 
-## What's new in 0.16.0
+## What's new in 0.17.0
+
+- **A global hotkey shows or hides the drop box**: press Ctrl+Alt+D
+  in any app. Pick another chord in the drop box menu, or turn the
+  hotkey off. The change works at once.
+- **The app can watch a folder**: pick one folder and one action.
+  New files run through the action on their own. Each run keeps its
+  backup and its undo.
+- **The done notice has an Undo button**: a run that saved a backup
+  gets an Undo button. One click asks first. Undo puts the original
+  files back.
+- **The portable build uses shared build tools**: one build script
+  and one preflight serve all projects. The build fetches the tools
+  from DevTools at a pinned commit.
+
+## What was new in 0.16.0
 
 - **Favorites sit at the top of the menu**: right-click an action.
   Click Add to favorites. The action gets a row in the Favorites

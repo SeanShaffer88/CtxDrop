@@ -141,6 +141,10 @@ public sealed class JobRunner(int maxParallel)
         if (Preflight.Check(action, items, settings, tools, planner) is { } refusal)
             return new JobResult(JobStatus.Failed, [], refusal, null);
 
+        // The job starts here, from every surface (menu, CLI and MCP all run through
+        // this method), so it counts as a recent action. Recording never fails a run.
+        ActionLists.RecordRun(settings, action.Id);
+
         // Every run gets moving progress, even when its handler can't report any itself.
         using var tracker = new ProgressTracker(progress);
         var ctx = new JobContext

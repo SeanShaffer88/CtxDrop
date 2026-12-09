@@ -305,6 +305,10 @@ internal sealed class MenuForm : Form
     {
         if (!TryEnter(Phase.Menu)) return;
         _actions = ActionRegistry.Create(_settings);
+        // Favorites and recents name actions by id; one that left the registry drops out silently.
+        var known = _actions.Select(a => a.Id).ToHashSet();
+        _settings.PinnedActions = ActionLists.Prune(_settings.PinnedActions, known);
+        _settings.RecentActions = ActionLists.Prune(_settings.RecentActions, known, ActionLists.MaxRecent);
         _title.Text = _items.Count == 1 ? _items[0].Name : _items.Count == 0 ? Loc.T("menu.nothing", "Nothing to work with") : Loc.N("count.items", _items.Count, "{0} item", "{0} items");
         _sub.Text = Summary();
         var details = _ingest!.Problems.Concat(_items.Where(i => i.Note != null).Select(i => $"{i.Name}: {i.Note}")).Take(25).ToList();
@@ -424,16 +428,15 @@ internal sealed class MenuForm : Form
             }
         }
 
-        // Recent (the last action, to repeat it) and pinned actions come first; they aren't repeated below.
+        // Favorites come first, then the recent actions; neither group is repeated below.
+        // An action can sit in both groups — it ran lately and the user pinned it.
         var top = new HashSet<string>();
-        if (_settings.LastAction is { } lastId && !_settings.PinnedActions.Contains(lastId) && usable.FirstOrDefault(x => x.Action.Id == lastId) is { Action: not null } recent)
-        {
-            AddGroup(Loc.T("menu.recent", "Recent"), 0, [recent]);
-            top.Add(lastId);
-        }
-        var pinned = _settings.PinnedActions.Select(id => usable.FirstOrDefault(x => x.Action.Id == id)).Where(x => x.Action != null).ToList();
-        AddGroup(Loc.T("menu.pinned", "Pinned"), 0, pinned);
-        foreach (var p in pinned) top.Add(p.Action.Id);
+        var favorites = _settings.PinnedActions.Select(id => usable.FirstOrDefault(x => x.Action.Id == id)).Where(x => x.Action != null).ToList();
+        AddGroup(Loc.T("menu.favorites", "Favorites"), 0, favorites);
+        foreach (var f in favorites) top.Add(f.Action.Id);
+        var recents = _settings.RecentActions.Select(id => usable.FirstOrDefault(x => x.Action.Id == id)).Where(x => x.Action != null).ToList();
+        AddGroup(Loc.T("menu.recent", "Recent"), 0, recents);
+        foreach (var r in recents) top.Add(r.Action.Id);
 
         foreach (var section in Sections.Ordered(_items))
         {
@@ -477,13 +480,8 @@ internal sealed class MenuForm : Form
         if (_tools.Office is null && a.NeedsOffice) { ExplainOffice(); return; }
         if (_tools.Ffmpeg is null && targets.Any(a.NeedsFfmpeg) && !PromptForFfmpeg()) return;
 
-        var actionId = a.Id;
-        if (_settings.LastAction != actionId)
-        {
-            _settings.LastAction = actionId;
-            Remember(s => s.LastAction = actionId);
-        }
-
+        // Runs record themselves as recent in JobRunner (every surface passes through
+        // it); instant actions run here instead, so they record at their own run point.
         var values = a.Params.ToDictionary(p => p.Key, p => p.Default);
         if (_settings.LastParams.TryGetValue(a.Id, out var last))
             foreach (var (k, v) in last) if (values.ContainsKey(k)) values[k] = v;
@@ -505,6 +503,7 @@ internal sealed class MenuForm : Form
 
         if (a.Instant != null)
         {
+            ActionLists.RecordRun(_settings, a.Id);
             a.Instant(targets);
             Close();
             return;
@@ -1020,14 +1019,14 @@ internal sealed class MenuForm : Form
         {
             var id = a.Id;
             bool pinned = _settings.PinnedActions.Contains(id), hidden = _settings.HiddenActions.Contains(id);
-            menu.Items.Add(pinned ? Loc.T("menu.unpin", "Unpin") : Loc.T("menu.pin", "Pin to top"), null, (_, _) =>
+            menu.Items.Add(pinned ? Loc.T("menu.removeFavorite", "&Remove from favorites") : Loc.T("menu.addFavorite", "&Add to favorites"), null, (_, _) =>
                 ChangeLists(s => { s.PinnedActions.Remove(id); if (!pinned) s.PinnedActions.Add(id); }));
-            menu.Items.Add(hidden ? Loc.T("menu.unhide", "Show in menu again") : Loc.T("menu.hide", "Hide this action"), null, (_, _) =>
+            menu.Items.Add(hidden ? Loc.T("menu.unhide", "Show in &menu again") : Loc.T("menu.hide", "&Hide this action"), null, (_, _) =>
                 ChangeLists(s => { s.HiddenActions.Remove(id); if (!hidden) { s.HiddenActions.Add(id); s.PinnedActions.Remove(id); } }));
             menu.Items.Add(new ToolStripSeparator());
         }
         int hiddenCount = _settings.HiddenActions.Count;
-        var show = new ToolStripMenuItem(Loc.F("menu.showHidden", "Show hidden actions ({0})", hiddenCount), null, (_, _) => { _showHidden = !_showHidden; RebuildRows(); })
+        var show = new ToolStripMenuItem(Loc.F("menu.showHidden", "&Show hidden actions ({0})", hiddenCount), null, (_, _) => { _showHidden = !_showHidden; RebuildRows(); })
         {
             Checked = _showHidden, Enabled = hiddenCount > 0 || _showHidden,
         };

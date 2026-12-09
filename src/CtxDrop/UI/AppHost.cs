@@ -18,9 +18,22 @@ internal sealed class AppHost : ApplicationContext
 
     public JobRunner Runner { get; }
 
-    /// <summary>The folder watch. It starts at launch when the saved rule is on —
-    /// without the startup scan; that scan runs only when the user turns the watch on.</summary>
-    public FolderWatchService Watch { get; }
+    sealed class WatchRuntime
+    {
+        public required string Folder;
+        public required FolderWatchService Service;
+    }
+
+    readonly List<WatchRuntime> _watches = [];
+
+    /// <summary>The running folder watches, one per enabled rule. Each service is anchored
+    /// to its rule's folder: a folder change replaces the service, while an action or preset
+    /// change restarts nothing — every run reads the saved rule fresh.</summary>
+    public IReadOnlyList<FolderWatchService> Watches => _watches.Select(w => w.Service).ToList();
+
+    /// <summary>The running watch for one folder, or null when that folder is not watched.</summary>
+    public FolderWatchService? WatchServiceFor(string folder) =>
+        _watches.FirstOrDefault(w => w.Folder.Equals(folder, StringComparison.OrdinalIgnoreCase))?.Service;
 
     public AppHost()
     {
@@ -30,8 +43,33 @@ internal sealed class AppHost : ApplicationContext
         Runner = new JobRunner(settings.MaxParallelJobs);
         _hotkey.Pressed += ToggleDropTarget;
         _hotkey.Apply(settings.Hotkey);
-        Watch = new FolderWatchService(AcceptsWatchedFile, RunWatchedFileAsync, () => !AnyModalOpen());
-        if (settings.Watch.Enabled) Watch.Start(settings.Watch, scanExisting: false);
+        // The watches start at launch without the startup scan; that scan runs only
+        // when the user turns a watch on in the dialog.
+        foreach (var rule in EnabledRules(settings)) StartWatch(rule, scanExisting: false);
+    }
+
+    /// <summary>The enabled rules, one per folder: two rules on one folder would fight
+    /// over the same files, so the first one wins.</summary>
+    static List<WatchSettings> EnabledRules(Settings settings) =>
+        settings.WatchRules.Where(r => r.Enabled)
+            .GroupBy(r => r.Folder, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First()).ToList();
+
+    void StartWatch(WatchSettings rule, bool scanExisting)
+    {
+        var folder = rule.Folder;
+        var service = new FolderWatchService(
+            path => AcceptsWatchedFile(folder, path),
+            (path, ct) => RunWatchedFileAsync(folder, path, ct),
+            () => !AnyModalOpen());
+        _watches.Add(new WatchRuntime { Folder = folder, Service = service });
+        service.Start(rule, scanExisting);
+    }
+
+    void StopWatch(WatchRuntime runtime)
+    {
+        _watches.Remove(runtime);
+        runtime.Service.Dispose();
     }
 
     /// <summary>The global hotkey choice now in force (a <see cref="HotkeyChord"/> id).</summary>
@@ -144,13 +182,14 @@ internal sealed class AppHost : ApplicationContext
     void RefreshTrayWatch()
     {
         if (_trayWatchStatus is null) return;
-        _trayWatchStatus.Text = Watch.State switch
-        {
-            WatchState.Watching => Loc.T("watch.statusWatching", "Watch: on"),
-            WatchState.FolderMissing => Loc.T("watch.statusMissing", "Watch: folder missing"),
-            WatchState.Stopped => Loc.T("watch.statusStopped", "Watch: stopped after an error"),
-            _ => Loc.T("watch.statusOff", "Watch: off"),
-        };
+        var states = _watches.Select(w => w.Service.State).ToList();
+        int watching = states.Count(s => s == WatchState.Watching);
+        _trayWatchStatus.Text =
+            states.Contains(WatchState.Stopped) ? Loc.T("watch.statusStopped", "Watch: stopped after an error")
+            : watching > 0 && _watches.Count > 1 ? Loc.N("watch.watching", watching, "Watch: on · {0} folder", "Watch: on · {0} folders")
+            : watching > 0 ? Loc.T("watch.statusWatching", "Watch: on")
+            : states.Contains(WatchState.FolderMissing) ? Loc.T("watch.statusMissing", "Watch: folder missing")
+            : Loc.T("watch.statusOff", "Watch: off");
     }
 
     /// <summary>The watch dialog, shared by the tray menu and the drop box menu. It writes
@@ -162,18 +201,27 @@ internal sealed class AppHost : ApplicationContext
     }
 
     /// <summary>
-    /// Applies the saved watch rule after the dialog saves. Turning the watch on — or
-    /// pointing it at a new folder — starts it with the one startup scan. A save that
-    /// only changes the action or the preset restarts nothing: every run reads the
-    /// settings fresh, so the change applies from the next file on.
+    /// Applies the saved watch rules after the dialog saves. A rule that is new, points
+    /// at a new folder, or sits stopped starts with the one startup scan. A save that
+    /// only changes a rule's action or preset restarts nothing: every run reads the
+    /// settings fresh, so the change applies from the next file on. A rule that is
+    /// gone or off stops.
     /// </summary>
     public void ApplyWatchSettings()
     {
         var (settings, _) = SettingsStore.Load();
-        if (!settings.Watch.Enabled) { Watch.Stop(); return; }
-        if (Watch.State is WatchState.Off or WatchState.Stopped
-            || Watch.ConfiguredFolder != settings.Watch.Folder)
-            Watch.Start(settings.Watch, scanExisting: true);
+        var enabled = EnabledRules(settings);
+        foreach (var runtime in _watches.ToList())
+            if (!enabled.Any(r => r.Folder.Equals(runtime.Folder, StringComparison.OrdinalIgnoreCase)))
+                StopWatch(runtime);
+        foreach (var rule in enabled)
+        {
+            var runtime = _watches.FirstOrDefault(
+                w => w.Folder.Equals(rule.Folder, StringComparison.OrdinalIgnoreCase));
+            if (runtime is null) StartWatch(rule, scanExisting: true);
+            else if (runtime.Service.State is WatchState.Off or WatchState.Stopped)
+                runtime.Service.Start(rule, scanExisting: true);
+        }
     }
 
     /// <summary>True while any window in this process is modal (an options dialog, a
@@ -191,12 +239,20 @@ internal sealed class AppHost : ApplicationContext
         }
     }
 
-    /// <summary>The watch's accept filter: the saved action must take this file.</summary>
-    bool AcceptsWatchedFile(string path)
+    /// <summary>The saved rule for one watched folder, read fresh at run time, or null
+    /// when the rule is off or gone.</summary>
+    static WatchSettings? RuleFor(Settings settings, string folder) =>
+        settings.WatchRules.FirstOrDefault(r => r.Enabled
+            && r.Folder.Equals(folder, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The watch's accept filter: the rule's saved action must take this file.</summary>
+    bool AcceptsWatchedFile(string folder, string path)
     {
         var (settings, _) = SettingsStore.Load();
+        var rule = RuleFor(settings, folder);
+        if (rule is null) return false;
         var action = Automation.RunnableActions(settings)
-            .FirstOrDefault(a => a.Id.Equals(settings.Watch.ActionId, StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(a => a.Id.Equals(rule.ActionId, StringComparison.OrdinalIgnoreCase));
         if (action is null) return false;
         var (items, _, _) = Automation.Inspect([path], settings);
         return items.Count == 1 && WatchFiles.Accepts(action, items[0]);
@@ -204,16 +260,16 @@ internal sealed class AppHost : ApplicationContext
 
     /// <summary>One watch run, through the same headless path the CLI and MCP use, so
     /// backup, verify, progress, and undo all work as usual. Marked as a watch run in the log.</summary>
-    async Task RunWatchedFileAsync(string path, CancellationToken ct)
+    async Task RunWatchedFileAsync(string folder, string path, CancellationToken ct)
     {
         var (settings, _) = SettingsStore.Load();
-        var watch = settings.Watch;
-        if (!watch.Enabled || watch.ActionId.Length == 0) return;
-        Log.Info($"Watch run: {path} through {watch.ActionId}.");
+        var rule = RuleFor(settings, folder);
+        if (rule is null || rule.ActionId.Length == 0) return;
+        Log.Info($"Watch run: {path} through {rule.ActionId}.");
         try
         {
             var result = await Automation.RunAsync(
-                new Automation.RunRequest(watch.ActionId, [path], WatchParams(settings), null),
+                new Automation.RunRequest(rule.ActionId, [path], WatchParams(settings, rule), null),
                 settings, null, ct).ConfigureAwait(false);
             Log.Info($"Watch run finished for {path}: ok={result["ok"]}.");
         }
@@ -227,16 +283,15 @@ internal sealed class AppHost : ApplicationContext
         }
     }
 
-    /// <summary>The parameter source for watch runs: the saved preset when one is named
+    /// <summary>The parameter source for watch runs: the rule's saved preset when one is named
     /// and still exists, else the action's last-used values, else its defaults.</summary>
-    static IReadOnlyDictionary<string, string> WatchParams(Settings settings)
+    static IReadOnlyDictionary<string, string> WatchParams(Settings settings, WatchSettings rule)
     {
-        var watch = settings.Watch;
-        if (watch.Preset is { } name
-            && settings.ParameterPresets.TryGetValue(watch.ActionId, out var presets)
+        if (rule.Preset is { } name
+            && settings.ParameterPresets.TryGetValue(rule.ActionId, out var presets)
             && presets.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.Ordinal)) is { } preset)
             return preset.Values;
-        return settings.LastParams.TryGetValue(watch.ActionId, out var last)
+        return settings.LastParams.TryGetValue(rule.ActionId, out var last)
             ? last
             : new Dictionary<string, string>();
     }
@@ -321,7 +376,8 @@ internal sealed class AppHost : ApplicationContext
         if (disposing)
         {
             _hotkey.Dispose();
-            Watch.Dispose();
+            foreach (var runtime in _watches) runtime.Service.Dispose();
+            _watches.Clear();
             _ui.Dispose();
         }
         base.Dispose(disposing);

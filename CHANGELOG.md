@@ -3,6 +3,12 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
+## [Unreleased]
+
+- **The watch takes many rules**: add one rule per folder. Each rule has its own folder, action, and preset. One rule can pause. The other rules keep watch. The tray shows how many folders are watched.
+- **Old watch settings move on their own**: a config with the one old rule loads as a list with that rule. No step is needed.
+- **The roadmap names the real state**: the safety foundation shipped in v0.8.0. The Next list names the work in flight.
+
 ## [0.17.0] - 2026-12-08
 
 - **A global hotkey shows or hides the drop box**: press Ctrl+Alt+D in any app. The box hides. Press the key again. The box comes to the front.

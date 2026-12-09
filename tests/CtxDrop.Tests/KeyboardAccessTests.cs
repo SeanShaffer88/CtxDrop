@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using CtxDrop.Core;
 using Xunit;
 
@@ -48,11 +49,14 @@ public class KeyboardAccessTests
         ],
         [ // the Settings window: the appearance labels and switches (the theme and
           // style names themselves are a radio group each; the themes carry no &)
-            ["target.theme"], ["target.style"], ["target.opacity"], ["target.language"], ["target.onTop"], ["target.snap"],
-            ["target.showLabel"],
+            ["settings.tileTheme"], ["settings.popupTheme"], ["target.style"], ["target.opacity"], ["target.language"],
+            ["target.onTop"], ["target.snap"], ["target.showLabel"],
         ],
         [ // the Settings window: the box design radio group
             ["style.tile"], ["style.edge"], ["style.minimal"],
+        ],
+        [ // the Settings window: the accent radio group
+            ["settings.accentMatch"], ["settings.accentCustom"],
         ],
         [ // the Settings window: the integration buttons and the hotkey label
           // (the chord names and Off are combo items; combo items show no mnemonic)
@@ -143,6 +147,52 @@ public class KeyboardAccessTests
         Assert.Contains("_locked", form);
         Assert.Contains("s.DropTarget.Width", form);
         Assert.Contains("s.DropTarget.Height", form);
+    }
+
+    [Fact]
+    public void Tile_theme_and_accent_are_wired()
+    {
+        var settings = UiSource("SettingsForm.cs");
+        var form = UiSource("DropTargetForm.cs");
+        // The window offers two theme pickers: the tile's (graphite first) and the popup's.
+        Assert.Contains("settings.tileTheme", settings);
+        Assert.Contains("settings.popupTheme", settings);
+        Assert.Contains("PreviewTileTheme", settings);
+        Assert.Contains("SetTileTheme", settings);
+        // The box persists the tile theme apart from the popup theme, and its face
+        // paints from the tile palette, not the applied one.
+        Assert.Contains("s.TileTheme", form);
+        Assert.Contains("Theme.For(_tileTheme)", form);
+        // The accent row hands its pick to the box, which saves it and sets the
+        // override on Theme; the app sets the saved override at startup.
+        Assert.Contains("settings.accentMatch", settings);
+        Assert.Contains("settings.accentCustom", settings);
+        Assert.Contains("s.Accent", form);
+        Assert.Contains("SetAccentOverride", form);
+        Assert.Contains("SetAccentOverride", UiSource("Theme.cs"));
+        Assert.Contains("SetAccentOverride(startSettings.Accent)", File.ReadAllText(Path.Combine(SourceDir, "Program.cs")));
+        // The preview strip paints both states through TileFace, from the one color math.
+        Assert.Contains("TileFace.Paint", settings);
+        Assert.Contains("FaceColorsFor", settings);
+        Assert.Contains("settings.previewIdle", settings);
+        Assert.Contains("settings.previewReady", settings);
+    }
+
+    [Fact]
+    public void Tile_theme_ids_cover_the_picker()
+    {
+        // Every id the tile picker offers — graphite plus each app theme in
+        // Theme.Names — is a value Settings.Normalize keeps; the two lists
+        // (Settings.cs and Theme.cs) cannot drift apart silently.
+        var theme = UiSource("Theme.cs");
+        var ids = Regex.Matches(theme, "\\(\"(\\w+)\",\\s*\"").Select(m => m.Groups[1].Value).ToList();
+        Assert.Equal(7, ids.Count); // the app themes in Names
+        foreach (var id in ids.Append("graphite"))
+        {
+            var s = new Settings { TileTheme = id };
+            s.Normalize();
+            Assert.Equal(id, s.TileTheme);
+        }
     }
 
     [Fact]

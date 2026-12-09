@@ -5,6 +5,11 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **The tile and the popup take separate themes**: pick one theme for the drop tile. Pick another theme for the windows and menus. One pick does not change the other.
+- **The tile starts on graphite**: a tile with no theme pick of its own wears graphite. Pick any other theme for the tile in the Settings window. The popup keeps the theme it had.
+- **The accent can match Windows or use a custom color**: Match Windows leaves each theme its own accent. A custom color is the accent on every surface, tile and windows alike.
+- **The Appearance section shows a live preview**: two squares show the tile at rest and ready for a drop. The squares follow each pick in the section as you make it.
+
 - **The drop box has three new designs**: Tile, Edge Tab, and Minimal take the place of the four old styles. A style you saved before loads as its nearest design. No action is needed. The dashed border is gone. Every design has a solid border.
 - **The Tile is solid graphite**: the tile rests with a graphite face and a near-white icon. It takes color only when a drop is ready. Color now means ready.
 - **The Edge Tab docks to a screen edge**: pick a side in the settings. Drag the tab along its edge to move it. Drag it to a new edge to dock it there. It never floats free.

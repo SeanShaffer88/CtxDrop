@@ -21,8 +21,14 @@ public sealed class Settings
 
     /// <summary>UI language: "auto" (Windows display language) or a code from <see cref="Loc.Languages"/>.</summary>
     public string Language { get; set; } = "auto";
-    /// <summary>UI look: system, light, dark, amoled, neon, industrial or contrast.</summary>
+    /// <summary>UI look for the windows and menus: system, light, dark, amoled, neon, industrial or contrast.</summary>
     public string Theme { get; set; } = "system";
+    /// <summary>UI look for the drop target only: graphite (the default) or any of the app themes.
+    /// Empty = unset; Normalize settles an unset or unknown value on graphite.</summary>
+    public string TileTheme { get; set; } = "";
+    /// <summary>Custom accent color as "#RRGGBB"; empty = no custom accent, so each theme
+    /// paints with its own accent (the Windows accent where a theme carries none).</summary>
+    public string Accent { get; set; } = "";
 
     public DropTargetSettings DropTarget { get; set; } = new();
 
@@ -127,12 +133,35 @@ public sealed class Settings
         Hotkey = HotkeyChord.Normalize(Hotkey);
         Language = Loc.Normalize(Language) ?? "auto";
         Theme = string.IsNullOrWhiteSpace(Theme) ? "system" : Theme.Trim().ToLowerInvariant();
+        TileTheme = NormalizeTileTheme(TileTheme);
+        Accent = NormalizeAccent(Accent);
         DropTarget.Opacity = Math.Clamp(DropTarget.Opacity, 25, 100);
         DropTarget.Style = DropBoxStyle.Normalize(DropTarget.Style);
         DropTarget.Edge = DropBoxStyle.NormalizeEdge(DropTarget.Edge);
         if (DropTarget.EdgeOffset is < 0) DropTarget.EdgeOffset = null; // a negative offset means "centered"
         DropTarget.Width = DropBoxStyle.ClampSize(DropTarget.Width);
         DropTarget.Height = DropBoxStyle.ClampSize(DropTarget.Height);
+    }
+
+    /// <summary>The tile theme ids: graphite plus the app themes (Theme.Names in the UI layer;
+    /// KeyboardAccessTests pins the two lists together).</summary>
+    static readonly HashSet<string> TileThemeIds = new(StringComparer.Ordinal)
+        { "graphite", "system", "light", "dark", "amoled", "neon", "industrial", "contrast" };
+
+    /// <summary>Settles a saved tile theme: an unset or unknown value becomes graphite, the tile's default look.</summary>
+    static string NormalizeTileTheme(string? id)
+    {
+        var v = id?.Trim().ToLowerInvariant() ?? "";
+        return TileThemeIds.Contains(v) ? v : "graphite";
+    }
+
+    /// <summary>Settles a saved accent: "#RRGGBB", uppercased — or empty for no custom accent.</summary>
+    static string NormalizeAccent(string? hex)
+    {
+        var v = hex?.Trim() ?? "";
+        if (v.Length != 7 || v[0] != '#') return "";
+        for (int i = 1; i < v.Length; i++) if (!Uri.IsHexDigit(v[i])) return "";
+        return v.ToUpperInvariant();
     }
 
     static void NormalizeWatchRule(WatchSettings rule)

@@ -290,6 +290,31 @@ public class ToolsTests
     }
 
     [Fact]
+    public void Custom_accent_overrides_every_palette_until_cleared()
+    {
+        try
+        {
+            Theme.Apply("neon");
+            var paletteAccent = Theme.Accent;
+            Theme.SetAccentOverride("#123456");
+            var custom = Color.FromArgb(0x12, 0x34, 0x56);
+            // The applied surface, an unapplied palette, and the tile's graphite all take it.
+            Assert.Equal(custom, Theme.Accent);
+            Assert.Equal(custom, Theme.AccentFor(Theme.For("light")));
+            Assert.Equal(custom, Theme.AccentFor(Theme.Graphite));
+            // A theme change does not clear the override.
+            Theme.Apply("dark");
+            Assert.Equal(custom, Theme.Accent);
+            // Clearing it restores each palette's own accent.
+            Theme.SetAccentOverride("");
+            Theme.Apply("neon");
+            Assert.Equal(paletteAccent, Theme.Accent);
+            Assert.Equal(paletteAccent, Theme.AccentFor(Theme.For("neon")));
+        }
+        finally { Theme.SetAccentOverride(null); Theme.Apply("system"); }
+    }
+
+    [Fact]
     public void Settings_normalize_new_fields()
     {
         var s = new Settings { Theme = "  NEON ", PinnedActions = ["a", "a", " "], HiddenActions = null! };

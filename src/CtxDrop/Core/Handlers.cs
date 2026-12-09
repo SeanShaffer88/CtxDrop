@@ -144,6 +144,70 @@ internal static class Handlers
         }
     }
 
+    /// <summary>
+    /// Writes a copy that fits under the size limit the user set. "Keep format" keeps JPEG
+    /// as JPEG and PNG as PNG; anything else becomes JPEG. A file already under the limit
+    /// in the output format is copied as-is — a re-encode would only cost quality. Otherwise
+    /// <see cref="ImageFit"/> searches quality (JPEG/WebP) and scale (all formats) against
+    /// real encodes to a scratch file; the winning encode is written to the output and its
+    /// size is proven before the run may call itself done, so an over-limit file never
+    /// passes as a success. When nothing fits, the job skips with the reason.
+    /// </summary>
+    public static async Task FitImage(JobContext c, CancellationToken ct)
+    {
+        long limit = (long)c.Int("maxkb", 500) * 1024;
+        string fmt = c.Str("fitformat") switch
+        {
+            "jpeg" => "jpeg",
+            "webp" => "webp",
+            _ => c.Item.Format is "jpeg" or "png" ? c.Item.Format : "jpeg",
+        };
+        // WebP encodes through FFmpeg: fail with the plain reason before any work is done.
+        if (fmt == "webp") _ = c.FfmpegExe;
+
+        var item = c.Item;
+        var o = c.NewSuffixed("_fitted", fmt == item.Format ? item.Ext : ImageOps.ExtFor(fmt));
+
+        if (item.Size <= limit && fmt == item.Format)
+        {
+            File.Copy(item.Path, o.TempPath);
+            return;
+        }
+
+        using var bmp = await ImageOps.LoadAsync(c, ct).ConfigureAwait(false);
+        var scratch = ImageOps.TempFile(ImageOps.ExtFor(fmt));
+        try
+        {
+            async Task<long> Encode(string path, int w, int h, int quality)
+            {
+                using var frame = (w, h) == (bmp.Width, bmp.Height) ? null : ImageOps.Resize(bmp, w, h);
+                // The search encodes to the same scratch path again and again, and
+                // ImageOps.Save creates its file new — it refuses a path that exists.
+                // Clear the target first, or every encode after the first one fails.
+                ImageOps.TryDelete(path);
+                await ImageOps.SaveAsync(c, frame ?? bmp, path, fmt, ct, quality: quality).ConfigureAwait(false);
+                return new FileInfo(path).Length;
+            }
+
+            var fit = await ImageFit.FitAsync(bmp.Width, bmp.Height, limit, fmt != "png",
+                (w, h, q) => Encode(scratch, w, h, q), ct).ConfigureAwait(false);
+            if (fit is null)
+            {
+                c.Drop(o);
+                c.Skip("Even the smallest copy is over the limit.");
+                return;
+            }
+            c.Progress.Report(0.7);
+            long written = await Encode(o.TempPath, fit.Width, fit.Height, fit.Quality).ConfigureAwait(false);
+            if (written > limit)
+            {
+                c.Drop(o);
+                c.Skip("Even the smallest copy is over the limit.");
+            }
+        }
+        finally { ImageOps.TryDelete(scratch); }
+    }
+
     public static async Task StripMetadata(JobContext c, CancellationToken ct)
     {
         var item = c.Item;

@@ -9,6 +9,7 @@ internal sealed class AppHost : ApplicationContext
 {
     readonly Control _ui = new();
     readonly List<Form> _forms = [];
+    readonly GlobalHotkey _hotkey = new();
     DropTargetForm? _target;
     NotifyIcon? _trayIcon;
     ContextMenuStrip? _trayMenu;
@@ -22,6 +23,38 @@ internal sealed class AppHost : ApplicationContext
         _ = _ui.Handle; // marshaling target for requests from the instance pipe
         var (settings, _) = SettingsStore.Load();
         Runner = new JobRunner(settings.MaxParallelJobs);
+        _hotkey.Pressed += ToggleDropTarget;
+        _hotkey.Apply(settings.Hotkey);
+    }
+
+    /// <summary>The global hotkey choice now in force (a <see cref="HotkeyChord"/> id).</summary>
+    public string HotkeyChordId => _hotkey.ChordId;
+
+    /// <summary>True when another app owns the current chord, so the hotkey is off for this run.</summary>
+    public bool HotkeyInUse => _hotkey.InUse;
+
+    /// <summary>Saves a new hotkey choice and applies it at once; no restart.</summary>
+    public void SetHotkey(string id)
+    {
+        SettingsStore.Update(s => s.Hotkey = id);
+        _hotkey.Apply(id);
+    }
+
+    /// <summary>
+    /// The global hotkey: hides the visible box (to the tray when tray mode is on, a plain
+    /// hide otherwise), or shows a hidden or tray-bound box in front with keyboard focus.
+    /// </summary>
+    public void ToggleDropTarget()
+    {
+        if (_target is { IsDisposed: false } t)
+        {
+            if (!t.Visible) { t.Show(); t.BringToFront(); t.Activate(); }
+            else if (SettingsStore.Load().Settings.DropTarget.UseSystemTray) UseSystemTray();
+            else t.Hide();
+            return;
+        }
+        if (_trayIcon != null) ShowDropTargetFromTray();
+        else ShowDropTarget();
     }
 
     public void Open(IReadOnlyList<string> args)
@@ -173,7 +206,11 @@ internal sealed class AppHost : ApplicationContext
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _ui.Dispose();
+        if (disposing)
+        {
+            _hotkey.Dispose();
+            _ui.Dispose();
+        }
         base.Dispose(disposing);
     }
 }

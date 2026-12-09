@@ -5,7 +5,7 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.18.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.19.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -17,7 +17,23 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 > services are OS-agnostic, so Linux and macOS are a matter of implementing one
 > interface - see [ROADMAP.md](ROADMAP.md).
 
-## What's new in 0.18.0
+## What's new in 0.19.0
+
+- **24 new actions, 147 in all**: shrink a video to a set size,
+  split and merge audiobooks, convert ebooks and take their covers,
+  edit audio tags, fade, silence and noise tools, split audio by
+  length, silence or cue sheet, print files, make and copy
+  playlists, open ISO files, check checksum files, make and open
+  comic files, convert, shift, extract and embed subtitles, rename
+  files, and read the text in a PDF.
+- **The done notice gains an Open outputs button**: one file opens
+  its folder with the file selected. The button has an Open With
+  item and room for pinned programs.
+- **Video join works again, and frames can take every frame**: the
+  join reads its probe data from the right stream. Extract frames
+  gains an Every frame mode and a JPG choice.
+
+## What was new in 0.18.0
 
 - **The watch takes many rules**: add one rule per folder. Each rule
   has its own folder, action, and preset. One rule can pause. The

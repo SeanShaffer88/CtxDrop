@@ -26,6 +26,9 @@ public sealed class Settings
 
     public DropTargetSettings DropTarget { get; set; } = new();
 
+    /// <summary>The one watch rule: while the app runs, new files in a folder run through one action.</summary>
+    public WatchSettings Watch { get; set; } = new();
+
     /// <summary>Action packs to load ("*" = all, the default). Packs organize actions; disabling one hides its actions.</summary>
     public List<string> EnabledPacks { get; set; } = ["*"];
     /// <summary>Pack ids to hide even when enabled (wins over <see cref="EnabledPacks"/>).</summary>
@@ -67,6 +70,12 @@ public sealed class Settings
         JpegQuality = Math.Clamp(JpegQuality, 1, 100);
         MaxFolderFiles = Math.Clamp(MaxFolderFiles, 1, 100_000);
         DropTarget ??= new();
+        Watch ??= new();
+        Watch.Folder = Watch.Folder?.Trim() ?? "";
+        Watch.ActionId = Watch.ActionId?.Trim() ?? "";
+        Watch.Preset = string.IsNullOrWhiteSpace(Watch.Preset) ? null : Watch.Preset.Trim();
+        // A watch with no folder or no action can never run; fall back to off, never to a guess.
+        if (Watch.Folder.Length == 0 || Watch.ActionId.Length == 0) Watch.Enabled = false;
         EnabledPacks = (EnabledPacks ?? ["*"]).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim().ToLowerInvariant()).ToList();
         if (EnabledPacks.Count == 0) EnabledPacks = ["*"];
         DisabledPacks = (DisabledPacks ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim().ToLowerInvariant()).ToList();
@@ -110,6 +119,16 @@ public sealed class DropTargetSettings
     public int Width { get; set; } = DropBoxStyle.DefaultSize;
     /// <summary>Box height in logical (96-DPI) pixels.</summary>
     public int Height { get; set; } = DropBoxStyle.DefaultSize;
+}
+
+/// <summary>One watch rule (see FolderWatchService): new files in <see cref="Folder"/> run through one action.</summary>
+public sealed class WatchSettings
+{
+    public bool Enabled { get; set; }
+    public string Folder { get; set; } = "";
+    public string ActionId { get; set; } = "";
+    /// <summary>Name of a saved parameter preset for the action; null = the action's last-used values.</summary>
+    public string? Preset { get; set; }
 }
 
 /// <summary>A user-defined command. Arguments are passed as an argv array; no shell is ever involved.</summary>

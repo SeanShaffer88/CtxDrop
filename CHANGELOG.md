@@ -3,6 +3,12 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
+## [Unreleased]
+
+- **The app can watch a folder**: pick one folder and one action in the new Watch folder dialog. The dialog sits in the tray menu and in the drop box menu. New files in the folder run through the action on their own. Each run uses the normal run path. Each run keeps its backup and its undo.
+- **The watch waits for each file**: a file runs when its size stops changing. A file that keeps changing for 30 seconds is skipped. Files the action does not take are skipped. One bad file never stops the watch.
+- **The watch shows its state**: the dialog and the tray show on, off, folder missing, or stopped. A missing folder pauses the watch. The watch starts again when the folder returns. Files already in the folder are checked only when you turn the watch on.
+
 ## [0.16.0] - 2026-12-08
 
 - **Favorites sit at the top of the menu**: right-click an action. Click Add to favorites. The action gets a row in the new Favorites group at the top. The group keeps your pin order. Right-click again to remove it. The old Pin name is gone. The saved pins stay.

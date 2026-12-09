@@ -1,0 +1,313 @@
+namespace CtxDrop.Core;
+
+/// <summary>What the folder watch is doing right now, in words the tray and the dialog can show.</summary>
+public enum WatchState { Off, Watching, FolderMissing, Stopped }
+
+/// <summary>
+/// Decides when a file that just landed has finished arriving: its size must stay the
+/// same for one quiet interval, and the wait gives up after a timeout. Pure logic over
+/// (size, time) samples, so it is tested without real files or a real clock.
+/// </summary>
+public sealed class FileStability(TimeSpan quietInterval, TimeSpan timeout)
+{
+    public enum Verdict { Waiting, Ready, TimedOut }
+
+    long _lastSize = -1;
+    DateTime _firstSeen;
+    DateTime _lastChange;
+    bool _started;
+
+    public Verdict Sample(long size, DateTime now)
+    {
+        if (!_started)
+        {
+            _started = true;
+            _firstSeen = now;
+            _lastChange = now;
+            _lastSize = size;
+            return Verdict.Waiting;
+        }
+        if (size != _lastSize)
+        {
+            _lastSize = size;
+            _lastChange = now;
+        }
+        else if (now - _lastChange >= quietInterval)
+        {
+            return Verdict.Ready;
+        }
+        return now - _firstSeen >= timeout ? Verdict.TimedOut : Verdict.Waiting;
+    }
+}
+
+/// <summary>The small pieces of the watch that are not the watcher itself.</summary>
+public static class WatchFiles
+{
+    /// <summary>Files directly in the folder (subfolders are not watched), in name order.
+    /// A missing or unreadable folder gives an empty list, never an error.</summary>
+    public static List<string> TopLevelFiles(string folder)
+    {
+        try
+        {
+            if (!Directory.Exists(folder)) return [];
+            return Directory.EnumerateFiles(folder)
+                .OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error($"Listing the watch folder {folder} failed", ex);
+            return [];
+        }
+    }
+
+    /// <summary>The watch runs only actions with a background handler, and only on files they accept.</summary>
+    public static bool Accepts(DropAction action, InputItem item) => action.Run != null && action.Accepts(item);
+}
+
+/// <summary>
+/// Watches one folder and runs each new file through one action, one job at a time.
+/// The FileSystemWatcher is a thin adapter: its events only enqueue paths. Readiness
+/// (<see cref="FileStability"/>), the accept filter, and the run itself belong to the
+/// host and the normal pipeline, so a watch run gets the same backup, verify, and undo
+/// as any other run. A bad file never stops the watch; a watcher error restarts the
+/// watcher once, then stops it; a missing folder pauses the watch until it returns.
+/// While a modal dialog is open the host defers runs, and files wait in line.
+/// </summary>
+public sealed class FolderWatchService : IDisposable
+{
+    readonly Func<string, bool> _accepts;
+    readonly Func<string, CancellationToken, Task> _runFile;
+    readonly Func<bool> _canRunNow;
+    readonly object _gate = new();
+    readonly Queue<string> _queue = [];
+    readonly HashSet<string> _queued = new(StringComparer.OrdinalIgnoreCase);
+    readonly SemaphoreSlim _signal = new(0);
+    FileSystemWatcher? _watcher;
+    CancellationTokenSource? _cts;
+    System.Threading.Timer? _folderTimer;
+    WatchSettings? _settings;
+    bool _restartedAfterError;
+    bool _disposed;
+
+    public FolderWatchService(Func<string, bool> accepts, Func<string, CancellationToken, Task> runFile,
+        Func<bool> canRunNow)
+    {
+        _accepts = accepts;
+        _runFile = runFile;
+        _canRunNow = canRunNow;
+    }
+
+    public WatchState State { get; private set; } = WatchState.Off;
+
+    /// <summary>Runs the host finished for the watch since the app started, whatever their result.</summary>
+    public int FilesRunThisSession { get; private set; }
+
+    /// <summary>The folder the current rule names, or null while no rule is loaded.</summary>
+    public string? ConfiguredFolder => _settings?.Folder;
+
+    public event Action? StateChanged;
+
+    /// <summary>
+    /// Starts (or restarts) the watch for one rule. The startup scan of files already in
+    /// the folder runs only when <paramref name="scanExisting"/> is set — the host sets it
+    /// when the user turns the watch on in the dialog, never at app launch.
+    /// </summary>
+    public void Start(WatchSettings settings, bool scanExisting)
+    {
+        if (_disposed) return;
+        Stop();
+        _settings = settings;
+        _restartedAfterError = false;
+        _cts = new CancellationTokenSource();
+        _folderTimer = new System.Threading.Timer(_ => CheckFolder(), null,
+            TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+        if (Directory.Exists(settings.Folder))
+        {
+            StartWatcher();
+            SetState(WatchState.Watching);
+            if (scanExisting)
+                foreach (var file in WatchFiles.TopLevelFiles(settings.Folder)) Enqueue(file);
+        }
+        else
+        {
+            SetState(WatchState.FolderMissing);
+        }
+        _ = RunLoop(_cts.Token);
+    }
+
+    public void Stop()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = null;
+        _folderTimer?.Dispose();
+        _folderTimer = null;
+        StopWatcher();
+        lock (_gate) { _queue.Clear(); _queued.Clear(); }
+        while (_signal.Wait(0)) { }
+        _settings = null;
+        SetState(WatchState.Off);
+    }
+
+    void StartWatcher()
+    {
+        StopWatcher();
+        var watcher = new FileSystemWatcher(_settings!.Folder)
+        {
+            IncludeSubdirectories = false,
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.Size,
+        };
+        watcher.Created += (_, e) => Enqueue(e.FullPath);
+        watcher.Renamed += (_, e) => Enqueue(e.FullPath);
+        watcher.Error += (_, e) => OnWatcherError(e.GetException());
+        watcher.EnableRaisingEvents = true;
+        _watcher = watcher;
+    }
+
+    void StopWatcher()
+    {
+        if (_watcher is null) return;
+        _watcher.EnableRaisingEvents = false;
+        _watcher.Dispose();
+        _watcher = null;
+    }
+
+    void OnWatcherError(Exception? ex)
+    {
+        Log.Error($"The watch on {_settings?.Folder} hit an error", ex);
+        if (_disposed || _settings is null) return;
+        if (!_restartedAfterError && Directory.Exists(_settings.Folder))
+        {
+            _restartedAfterError = true;
+            try
+            {
+                StartWatcher();
+                Log.Info("The watch was restarted after the error.");
+                return;
+            }
+            catch (Exception rex) { Log.Error("Restarting the watch failed", rex); }
+        }
+        StopWatcher();
+        SetState(WatchState.Stopped);
+    }
+
+    /// <summary>The folder can vanish or return at any time; the watch follows it.</summary>
+    void CheckFolder()
+    {
+        if (_disposed || _settings is null) return;
+        bool exists = Directory.Exists(_settings.Folder);
+        if (State == WatchState.Watching && !exists)
+        {
+            StopWatcher();
+            Log.Info($"The watch folder {_settings.Folder} is gone; the watch is paused.");
+            SetState(WatchState.FolderMissing);
+        }
+        else if (State == WatchState.FolderMissing && exists)
+        {
+            try
+            {
+                StartWatcher();
+                Log.Info($"The watch folder {_settings.Folder} is back; the watch runs again.");
+                SetState(WatchState.Watching);
+            }
+            catch (Exception ex) { Log.Error("Restarting the watch on the returned folder failed", ex); }
+        }
+    }
+
+    void Enqueue(string path)
+    {
+        lock (_gate)
+        {
+            if (!_queued.Add(path)) return;
+            _queue.Enqueue(path);
+        }
+        _signal.Release();
+    }
+
+    async Task RunLoop(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try { await _signal.WaitAsync(ct).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return; }
+            string path;
+            lock (_gate)
+            {
+                if (_queue.Count == 0) continue;
+                path = _queue.Dequeue();
+            }
+            try { await ProcessAsync(path, ct).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return; }
+            catch (Exception ex) { Log.Error($"The watch could not process {path}", ex); }
+            finally { lock (_gate) _queued.Remove(path); }
+        }
+    }
+
+    async Task ProcessAsync(string path, CancellationToken ct)
+    {
+        if (!await WaitUntilReadyAsync(path, ct).ConfigureAwait(false)) return;
+
+        // A modal dialog defers the run; the file waits in line instead of dropping.
+        while (!_canRunNow())
+        {
+            await Task.Delay(1000, ct).ConfigureAwait(false);
+            if (!File.Exists(path)) return;
+        }
+
+        bool accepted;
+        try { accepted = _accepts(path); }
+        catch (Exception ex) { Log.Error($"The watch could not check {path}", ex); return; }
+        if (!accepted)
+        {
+            Log.Info($"Watch: skipped {path} (the action does not take it).");
+            return;
+        }
+
+        Log.Info($"Watch: running {path}.");
+        try { await _runFile(path, ct).ConfigureAwait(false); }
+        finally
+        {
+            FilesRunThisSession++;
+            StateChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Polls the file size until it holds still (see FileStability) or the wait runs out.</summary>
+    async Task<bool> WaitUntilReadyAsync(string path, CancellationToken ct)
+    {
+        var stability = new FileStability(TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(30));
+        while (true)
+        {
+            long size;
+            try { size = new FileInfo(path).Length; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Info($"Watch: {path} went away before it could run ({ex.Message}).");
+                return false;
+            }
+            switch (stability.Sample(size, DateTime.UtcNow))
+            {
+                case FileStability.Verdict.Ready: return true;
+                case FileStability.Verdict.TimedOut:
+                    Log.Info($"Watch: skipped {path} (its size kept changing for 30 seconds).");
+                    return false;
+            }
+            await Task.Delay(250, ct).ConfigureAwait(false);
+        }
+    }
+
+    void SetState(WatchState next)
+    {
+        if (State == next) return;
+        State = next;
+        StateChanged?.Invoke();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        Stop();
+        _signal.Dispose();
+    }
+}

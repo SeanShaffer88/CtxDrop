@@ -43,7 +43,7 @@ public class KeyboardAccessTests
     [
         [ // the drop target's menu, top level
             ["target.lock", "target.unlock"], ["target.onTop"], ["target.choose"], ["target.paste"], ["target.sendTo"],
-            ["target.desktop"], ["target.settings"], ["target.language"], ["target.theme"], ["target.style"], ["target.window"],
+            ["target.desktop"], ["target.settings"], ["target.watch"], ["target.language"], ["target.theme"], ["target.style"], ["target.window"],
             ["target.ai"], ["target.ffmpegMissing", "target.ffmpegFound"], ["target.exit"],
         ],
         [ // the Window submenu

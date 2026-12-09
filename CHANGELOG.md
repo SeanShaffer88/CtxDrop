@@ -9,6 +9,54 @@ The release workflow copies the section matching the tag into the GitHub release
 - **Options dialogs** can save, load and delete named parameter presets, including common FFmpeg settings. Drag files onto an action row to run that action on the dropped files.
 - **System tray mode** can replace the floating drop target from its Window menu; the tray icon keeps Choose files, Show drop target and Exit available.
 - **HEIC/AVIF photo details** can be carried into JPEG/TIFF results when FFmpeg's `ffprobe` reads the source. The verified FFmpeg setup now installs `ffprobe.exe` alongside `ffmpeg.exe`; GPS, serial numbers and maker notes remain excluded.
+
+## [0.12.0] - 2026-12-08
+
+- **Join video files**: drop two or more video files. The tool makes one MP4. The files can have mixed sizes and mixed formats. The first file sets the picture size. A file with no sound gets a silent track. The tool reads each file with ffprobe first. A file that is not a video stops the run. The message names the file.
+
+## [0.11.0] - 2026-12-08
+
+- **Four new tools**: **Normalize loudness** for video files. The tool uses the same target as the audio tool. **Join audio files** makes one MP3 from two or more audio files. The files can have mixed formats. **Add watermark** writes your text in the bottom-right corner of an image. **Extract pages** makes a new PDF from a page range. This tool needs Ghostscript.
+- **A new parameter kind**: an action can now ask for free text. The watermark text uses this kind. The settings window shows a text box. The check for text allows at most 200 characters.
+
+## [0.10.0] - 2026-12-08
+
+- **Undo has a screen now**: the menu has a **Backups** button. The button opens a list of all backup batches. The list shows the date, the action, and the size of each batch. Select a batch and click **Restore** to undo the run. Click **Delete** to remove a batch.
+- **AI tools can undo**: the MCP server has three new tools. `ctxdrop_list_backups` lists the batches. `ctxdrop_undo_backup` undoes one batch. `ctxdrop_delete_backup` deletes one batch.
+- **Media files get a full check**: the check now decodes the full stream of a media file up to 256 MB. A damaged stream fails the check. A larger file gets the stream check only.
+
+## [0.9.0] - 2026-12-08
+
+- **Progress always moves**: every run shows progress. The bar moves while the work runs. The bar shows done only when the work is done. This also works for tools that cannot report progress.
+- **Cancel always works**: press Esc, click Cancel, or press Ctrl+C. The run stops. The run writes no output files. The run leaves no partial files.
+- **Every tool passes a torture test**: the tests use corrupt files, very large files, a missing tool, a canceled run, and a blocked output path. The original file stays safe in each test. Each failure gives a short, clear message. The tests also check all defaults. Every setting has a correct default value. Every built-in tool runs with no choices from the user.
+
+## [0.8.0] - 2026-12-08
+
+- **Undo for every run**: every run that creates files now records a batch in a backup folder the user manages — a plain folder, listed by `CtxDrop.exe backups`, not a hidden store. `CtxDrop.exe undo` restores backed-up originals and removes what the run made; a file the user edited after the run is left in place and the report says so. Actions that hand a file to an outside program (custom actions) get a copy of the original taken before the run, so even those runs can be undone. Old batches clean up on their own (30 days, 2 GB, oldest first; both are settings). See docs/BACKUPS.md.
+- **Checks before and after every run**: before an action touches a file, the run confirms the files are still there and readable, the action's selection rule holds, the tool it needs is installed, and the output drive has room — a failed check stops the run with the reason and nothing is touched. After the run, every output is proven before it counts as done (it must exist, not be empty, and pass its format's check — a PDF must read as a PDF, an archive must open, a media file must have a stream). A result that fails is set aside in the batch's `quarantine` folder instead of being delivered, and the original stays untouched.
+- **Depth for the major types**: audio gains **Change volume** (half, quieter, louder, double); video gains **Change speed** (0.5×–2×, pitch preserved, re-encoded to MP4); images gain **Convert to AVIF** with a quality choice; PDFs gain three Poppler actions — **Merge PDFs** (two or more, in drop order), **PDF to images** (150 or 300 dpi, into a folder) and **Split PDF into pages** (one file per page, into a folder). The Poppler actions use the tools that ship beside pdftotext (pdfunite, pdftoppm, pdfseparate); Poppler stays locate-only, and running one without it explains the install.
+
+## [0.7.0] - 2026-12-08
+
+- **Photo details in more formats**: date taken, camera and lens, and exposure now also survive into PNG results (in an `eXIf` chunk) and WebP results (in an EXIF chunk), not just JPG and TIFF. They are also read from HEIC, HEIF and AVIF photos, whose EXIF sits in the file container rather than in the decoded picture. As before, GPS location, maker notes and serial numbers are never copied, and **Strip metadata** still removes everything.
+- **Portable is now a PortableApps package**: the portable download is `CtxDropPortable_<version>.paf.exe`, a real PortableApps.com installer, instead of the zip and 7z archives. It unpacks CtxDrop into a folder you pick; settings, the log and downloaded tools live in the package's `Data` folder, which upgrades keep. The installer and launcher carry CtxDrop's own icon and a custom banner. The Setup installer and the `.mcpb` bundle are unchanged.
+- **Large text files**: the line-based text actions - line endings, Convert to UTF-8, the line operations (sort, reverse, shuffle, trim, remove blank/duplicate lines, number) and Counts - now stream files instead of loading them whole, so they work on files up to 1 TB instead of stopping at 64 MB. Sorting spills to disk in sorted runs; nothing in these actions holds the whole file in memory. Actions that need the whole text (JSON, CSV, case changes, extract, codecs) still stop at 64 MB with a clear message.
+- **Big photos in batches**: **Images to PDF** writes each page as it goes, so a batch holds one photo at a time instead of every page. **Combine images** reads each photo's size from its header, plans the sheet, then loads each photo already shrunk to the space it fills - photos FFmpeg decodes (HEIC, AVIF, WebP) are decoded at that smaller size. Output size and quality are unchanged.
+
+## [0.6.0] - 2026-12-07
+
+- **Optional-tool actions**: thirteen new actions backed by tools CtxDrop locates but never downloads - SVG to PNG (ImageMagick), Compress to 7Z and Extract with 7-Zip, Markdown/DOCX/HTML conversions (Pandoc), OCR to text (Tesseract), Strip all metadata (ExifTool), PDF to text (Poppler), EPUB/MOBI conversion (Calibre) and Compress PDF (Ghostscript). They live in an "optional" pack (disable it in `config.json` like any pack); running one without its tool explains how to install it. `CtxDrop.exe deps` shows each tool's status.
+- **External packs**: third-party .NET assemblies in the pack folder (a `packs` folder beside `config.json`, or `"pluginDirectory"`) can now add external-CLI actions through the `ICtxDropPack` contract. Packs are validated on load - external-CLI rows only, no id collisions - and a broken pack is skipped with a diagnostic in `deps` instead of breaking the app. See `docs/PACKS.md` and `samples/SamplePack`.
+- **More FFmpeg actions**: Reverse video, Reduce noise, Extract audio (AAC), Reverse audio, and Change speed for audio. The Opus actions gained a bitrate choice.
+
+## [0.5.0] - 2026-12-07
+
+- **Action catalog and packs (0.5.0)**: every action now has a generated declarative descriptor - pack, file types, the external tool it needs, and (for external tools) an argv template - built from the registry itself, so menu, CLI, MCP and docs can't drift. Actions are grouped into packs (media, image, docs, text, archives, core), all on by default; `enabledPacks`/`disabledPacks` in `config.json` turn a pack off. New descriptor-driven actions: **Convert to OPUS** (audio) and **Extract audio (OPUS)** (video), using the Opus codec path FFmpeg already had. `CtxDrop.exe deps` (or `--deps`) lists packs and tool status; `docs/COVERAGE.md` is generated from the catalog by `tools/CoverageGen`.
+- **Low-memory mode**: `lowMemoryMode: true` in `config.json` runs one job at a time and refuses drops over the lower input limits with a clear message, instead of running out of memory mid-job.
+- **Platform services**: OS-specific work (reveal in Explorer, clipboard, data folder) now sits behind an `IPlatformServices` interface with a Windows implementation - the seam a future Linux/macOS port plugs into. No behavior change.
+- CI now runs on every push and pull request (build + tests + coverage, with badges in the README); added `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, issue/PR templates, `docs/TESTING.md`, `docs/RUNTIME.md` (.NET 10 is LTS; an earlier suggestion to downgrade to .NET 8 was rejected because .NET 8 is out of support), `docs/TROUBLESHOOTING.md`, `docs/KNOWN_ISSUES.md` and `docs/ADDING-AN-ACTION.md`.
+
 - Photos keep their details: image actions that write a JPG or TIFF (convert, resize, compress, rotate, flip, black and white, invert, trim, pad) keep the date taken, camera and lens, exposure, author, copyright and caption. Before, all of it was lost. GPS location, maker notes and serial numbers are never copied, and the rotation stays applied to the pixels. **Strip metadata** still removes everything.
 
 - Settings changes are no longer quietly forgotten while `config.json` has an error or can't be written. The drop target says "This change isn't saved" once (it still applies until CtxDrop closes) and offers to open the file; the menu shows the reason as its warning; `CtxDrop.exe language` fails with `settings_not_saved` (exit 1) instead of reporting success.

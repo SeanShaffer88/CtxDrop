@@ -3,4 +3,5 @@
   <Project Path="src/CtxDrop/CtxDrop.csproj" />
   <Project Path="tests/CtxDrop.Domain.Tests/CtxDrop.Domain.Tests.csproj" />
   <Project Path="tests/CtxDrop.Tests/CtxDrop.Tests.csproj" />
+  <Project Path="samples/SamplePack/SamplePack.csproj" />
 </Solution>

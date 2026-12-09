@@ -1,0 +1,6 @@
+- name: good first issue
+  color: "7057ff"
+  description: Scoped, low-context task suitable for new contributors
+- name: needs-triage
+  color: "fbca04"
+  description: Awaiting maintainer review

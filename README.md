@@ -1,10 +1,74 @@
 # CtxDrop
 
+[![CI](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml/badge.svg)](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/SeanShaffer88/CtxDrop/graph/badge.svg)](https://codecov.io/gh/SeanShaffer88/CtxDrop)
+
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or single portable `.exe` · 10 languages · works with AI tools (MCP + CLI) · current version **0.4.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.12.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
+
+**Having trouble?** See [Troubleshooting](docs/TROUBLESHOOTING.md) and
+[Known Issues](docs/KNOWN_ISSUES.md) before opening an issue. Want to help?
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+> **Platform support:** Windows 10/11 x64 today. The action catalog and platform
+> services are OS-agnostic, so Linux and macOS are a matter of implementing one
+> interface - see [ROADMAP.md](ROADMAP.md).
+
+## What's new in 0.12.0
+
+- **Join video files**: drop two or more video files. The tool makes one
+  MP4. The files can have mixed sizes and mixed formats. The first file
+  sets the picture size. A file with no sound gets a silent track.
+- Everything from 0.11.0 is still here - see the [changelog](CHANGELOG.md).
+
+## What was new in 0.11.0
+
+- **Normalize loudness for video**: the video tool uses the same loudness
+  target as the audio tool.
+- **Join audio files**: drop two or more audio files. The tool makes one
+  MP3. The files can have mixed formats.
+- **Add watermark**: the tool writes your text in the bottom-right corner
+  of an image.
+- **Extract pages**: the tool makes a new PDF from a page range. This tool
+  needs Ghostscript.
+- Everything from 0.10.0 is still here - see the [changelog](CHANGELOG.md).
+
+## What was new in 0.10.0
+
+- **Undo has a screen**: the menu has a **Backups** button. The button opens
+  a list of all backup batches. Select a batch. Click **Restore** to undo
+  the run. Click **Delete** to remove the batch.
+- **AI tools can undo**: an AI tool can list the batches. The tool can undo
+  one batch. The tool can delete one batch.
+- **Media files get a full check**: the check decodes the full stream of a
+  media file up to 256 MB. A damaged stream fails the check.
+- Everything from 0.9.0 is still here - see the [changelog](CHANGELOG.md).
+
+## What was new in 0.9.0
+
+- **Progress always moves**: the bar moves during each run. The bar shows
+  done only at the end. This works for all tools.
+- **Cancel always works**: press Esc or click Cancel. The run stops. The
+  run writes no files. Your original file stays safe.
+- **Stronger tests**: tests now use corrupt files, very large files, and a
+  missing tool. The tests check all default values. All built-in tools pass.
+- Everything from 0.8.0 is still here - see the [changelog](CHANGELOG.md).
+
+## What was new in 0.8.0
+
+- **Undo for every run**: each run records a batch in a backup folder you
+  control. `CtxDrop.exe undo` puts originals back and removes what the run
+  made. `CtxDrop.exe backups` lists, restores or deletes batches.
+- **Checks before and after**: a run first checks the files, the tool it
+  needs and the free space, then proves every output before calling it done.
+  A bad result is set aside in the batch's quarantine folder, never delivered.
+- **More for the major types**: Change volume for audio, Change speed for
+  video, Convert to AVIF for images, and Merge PDFs, PDF to images and
+  Split PDF into pages (these three use Poppler, if you have it).
+- Everything from 0.7.0 is still here - see the [changelog](CHANGELOG.md).
 
 ## Install
 
@@ -12,10 +76,11 @@ Windows 10/11 x64 · installer or single portable `.exe` · 10 languages · work
 
 **Portable**:
 
-1. Download `CtxDrop-<version>-win-x64.zip` or `.7z`. Both hold the same single `CtxDrop.exe`. Release notes list SHA-256 checksums.
-2. Put `CtxDrop.exe` anywhere, for example `%LocalAppData%\Programs\CtxDrop\`.
-3. Run it once and right-click the drop target → **Add to Send To menu** and/or **Create desktop shortcut**.
-4. Video/audio/WebP/HEIC need FFmpeg: CtxDrop offers a one-click download the first time you pick one of those actions (see [FFmpeg](#ffmpeg)).
+1. Download `CtxDropPortable_<version>.paf.exe` from [Releases](https://github.com/SeanShaffer88/CtxDrop/releases/latest) and run it. Release notes list SHA-256 checksums.
+2. Pick a folder; CtxDrop unpacks there as a PortableApps package. Run `CtxDropPortable.exe` in that folder.
+3. Settings, the log and downloaded tools stay in the package's `Data` folder, so the whole package can move with you, and upgrading keeps them.
+4. Run it once and right-click the drop target → **Add to Send To menu** and/or **Create desktop shortcut**.
+5. Video/audio/WebP/HEIC need FFmpeg: CtxDrop offers a one-click download the first time you pick one of those actions (see [FFmpeg](#ffmpeg)).
 
 Windows SmartScreen may warn about an unsigned download on first run: **More info → Run anyway**.
 
@@ -140,6 +205,9 @@ Outputs never overwrite existing files, and the same action ids, parameters and 
   "closeWhenDone": false,
   "ffmpegPath": null,
   "officePath": null,                // soffice.com, or LibreOffice's program folder
+  "disabledPacks": [],               // packs to hide: media, image, docs, text, archives, core (all on by default)
+  "lowMemoryMode": false,            // true: one job at a time, lower input limits
+  "dependencyPaths": {},             // optional tools by id, e.g. { "pandoc": "C:\\tools\\pandoc.exe" }
   "maxParallelJobs": 2,
   "jpegQuality": 90,
   "maxFolderFiles": 2000,

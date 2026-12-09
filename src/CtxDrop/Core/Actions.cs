@@ -39,6 +39,20 @@ public sealed class DropAction
     /// <summary>Immediate UI-thread work (copy path, reveal). The menu closes afterwards.</summary>
     public Action<IReadOnlyList<InputItem>>? Instant { get; init; }
 
+    /// <summary>Catalog descriptor for descriptor-driven (external-CLI) actions; null for hand-written ones (the catalog generates it).</summary>
+    public ActionDescriptor? Descriptor { get; init; }
+
+    /// <summary>External tool this action needs beyond FFmpeg/LibreOffice (mirrors the descriptor's requirement).</summary>
+    public Capability RequiredCapability { get; init; } = Capability.None;
+
+    /// <summary>
+    /// True when the action's work can change its input files themselves — an outside program
+    /// (custom actions) rather than the pipeline's own handlers, which only ever write to
+    /// reserved outputs. The runner copies each input into the run's backup batch before the
+    /// work starts, so undo can put the original back exactly as it was.
+    /// </summary>
+    public bool MayTouchInputs { get; init; }
+
     public Func<int, string>? TitleForCount { get; init; }
     public string TitleFor(int n) => TitleForCount?.Invoke(n) ?? Title;
 }
@@ -113,6 +127,9 @@ public static class ActionRegistry
         a.Add(Video("video.mkv", "Remux to MKV", "No re-encode · fast", Handlers.Remux, accepts: i => IsVideo(i) && i.Format != "mkv"));
         a.Add(Video("video.mp3", "Extract audio (MP3)", null, (c, ct) => Handlers.ExtractAudio(c, ct, ".mp3")));
         a.Add(Video("video.wav", "Extract audio (WAV)", null, (c, ct) => Handlers.ExtractAudio(c, ct, ".wav")));
+        a.Add(ExternalActions.Create(ExternalActions.ExtraRows[1], FileKind.Video));
+        foreach (var row in ExternalActions.MoreRows.Where(r => r.Category == Sections.Video))
+            a.Add(ExternalActions.Create(row, FileKind.Video));
         a.Add(Video("video.mute", "Remove audio", "No re-encode", Handlers.Mute));
         a.Add(Video("video.trim", "Trim…", "Cut a clip by time", Handlers.TrimVideo,
             [
@@ -128,6 +145,19 @@ public static class ActionRegistry
         a.Add(Video("video.rotate", "Rotate…", "Re-encodes to MP4", MediaHandlers.RotateVideo,
             [new("rotate", "Direction", ParamKind.Choice, "cw", Choices: ["cw", "ccw", "180"],
                 ChoiceLabels: ["90° clockwise", "90° counter-clockwise", "180°"])]));
+        a.Add(Video("video.normalize", "Normalize loudness", "EBU R128 · −16 LUFS · to MP4", MediaHandlers.NormalizeVideo));
+        a.Add(new DropAction
+        {
+            Id = "video.join", Title = "Join video files", Detail = "One MP4, in drop order · mixed sizes are fitted to the first file", Section = Sections.Video,
+            Mode = ActionMode.Batch, NeedsFfmpeg = Always, Run = Handlers.JoinVideos,
+            Accepts = IsVideo,
+            Selection = items => items.Count >= 2 ? null : $"needs at least 2 video files ({items.Count} given)",
+            SelectionNote = "2 or more files",
+        });
+        a.Add(Video("video.speed", "Change speed…", "Re-encodes to MP4", MediaHandlers.SpeedVideo,
+            [new("tempo", "Speed", ParamKind.Choice, "1.5",
+                Choices: ["0.5", "0.75", "1.25", "1.5", "2.0"],
+                ChoiceLabels: ["0.5× (half speed)", "0.75×", "1.25×", "1.5×", "2× (double speed)"])]));
         a.Add(Video("video.frames", "Extract frames…", "PNG sequence into a folder", Handlers.Frames,
             [new("fps", "Frames per second", ParamKind.Number, "1", 0.01, 120)]));
 
@@ -135,6 +165,8 @@ public static class ActionRegistry
         a.Add(Image("image.png", "Convert to PNG", null, (c, ct) => Handlers.ConvertImage(c, ct, "png"), i => i.Format != "png"));
         a.Add(Image("image.jpg", "Convert to JPG", "Quality {0}", (c, ct) => Handlers.ConvertImage(c, ct, "jpeg"), i => i.Format != "jpeg", detailArgs: [s.JpegQuality]));
         a.Add(Image("image.webp", "Convert to WebP", "Quality 85", (c, ct) => Handlers.ConvertImage(c, ct, "webp"), i => i.Format != "webp", ffmpeg: Always));
+        foreach (var row in ExternalActions.DepthRows.Where(r => r.Category == Sections.Image))
+            a.Add(ExternalActions.Create(row, FileKind.Image));
         a.Add(Image("image.half", "Resize to 50%", null, (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.ScalePercent(w, h, 50))));
         a.Add(Image("image.fit1920", "Fit within 1920 px", "Never upscales", (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.FitWithin(w, h, 1920, 1920))));
         a.Add(Image("image.fit1280", "Fit within 1280 px", "Never upscales", (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.FitWithin(w, h, 1280, 1280))));
@@ -149,6 +181,8 @@ public static class ActionRegistry
         a.Add(Image("image.rotcw", "Rotate 90° clockwise", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate90FlipNone, "_rotated")));
         a.Add(Image("image.rotccw", "Rotate 90° counter-clockwise", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate270FlipNone, "_rotated")));
         a.Add(Image("image.flip", "Flip horizontally", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.RotateNoneFlipX, "_flipped")));
+        a.Add(Image("image.watermark", "Add watermark…", "Text at the bottom-right corner", Handlers.Watermark, null,
+            [new("text", "Watermark text", ParamKind.Text, "", Optional: true, Hint: "e.g. © 2026 Alex")]));
         a.Add(Image("image.gray", "Black and white", null, MediaHandlers.Grayscale));
         a.Add(Image("image.invert", "Invert colors", null, MediaHandlers.Invert));
         a.Add(Image("image.trim", "Trim borders", "Crops plain edges", MediaHandlers.TrimBorders));
@@ -189,7 +223,18 @@ public static class ActionRegistry
             a.Add(Audio($"audio{e}", $"Convert to {label}", null, (c, ct) => Handlers.ConvertAudio(c, ct, e),
                 accepts: i => IsAudio(i) && !string.Equals(i.Ext, e, StringComparison.OrdinalIgnoreCase)));
         }
+        a.Add(ExternalActions.Create(ExternalActions.ExtraRows[0], FileKind.Audio));
+        foreach (var row in ExternalActions.MoreRows.Concat(ExternalActions.DepthRows).Where(r => r.Category == Sections.Audio))
+            a.Add(ExternalActions.Create(row, FileKind.Audio));
         a.Add(Audio("audio.normalize", "Normalize loudness", "EBU R128 · −16 LUFS", Handlers.Normalize));
+        a.Add(new DropAction
+        {
+            Id = "audio.join", Title = "Join audio files", Detail = "One MP3, in drop order", Section = Sections.Audio,
+            Mode = ActionMode.Batch, NeedsFfmpeg = Always, Run = Handlers.JoinAudio,
+            Accepts = IsAudio,
+            Selection = items => items.Count >= 2 ? null : $"needs at least 2 audio files ({items.Count} given)",
+            SelectionNote = "2 or more files",
+        });
         a.Add(Audio("audio.mono", "Convert to mono", null, MediaHandlers.Mono));
         a.Add(Audio("audio.waveform", "Waveform image", "PNG", MediaHandlers.Waveform));
         a.Add(Audio("audio.trim", "Trim…", "Cut a segment by time", Handlers.TrimAudio,
@@ -216,6 +261,22 @@ public static class ActionRegistry
             SelectionNote = "exactly 2 files, at least one a document", Params = CompareParams,
         });
         a.Add(Doc("doc.odp", "Convert to OpenDocument (.odp)", null, OfficeTarget.Odp, i => IsDoc(i, "slides") && i.Ext != ".odp"));
+        a.Add(new DropAction
+        {
+            Id = "doc.pdf.merge", Title = "Merge PDFs", Detail = "One PDF, in drop order · needs Poppler", Section = Sections.Document,
+            Mode = ActionMode.Batch, RequiredCapability = Capability.Poppler, Run = Handlers.MergePdfs,
+            Accepts = i => Usable(i) && IsDoc(i, "pdf"),
+            Selection = items => items.Count >= 2 ? null : $"needs at least 2 PDFs ({items.Count} given)",
+            SelectionNote = "2 or more files",
+        });
+        a.Add(new DropAction
+        {
+            Id = "doc.pdf.pages", Title = "Extract pages…", Detail = "A page range as a new PDF · needs Ghostscript", Section = Sections.Document,
+            RequiredCapability = Capability.Ghostscript, Run = Handlers.PdfPages,
+            Accepts = i => Usable(i) && IsDoc(i, "pdf"),
+            Params = [new("first", "First page", ParamKind.Int, "1", Min: 1, Max: 100000),
+                      new("last", "Last page", ParamKind.Int, "0", Min: 0, Max: 100000, Hint: "0 = to the end")],
+        });
 
         // ── Text and data ────────────────────────────────────────────────────────
         a.Add(Text("text.vtt", "Convert to WebVTT (.vtt)", "Subtitles for the web", Handlers.SrtToVtt, i => IsText(i, ".srt")));
@@ -350,11 +411,33 @@ public static class ActionRegistry
         a.Add(new DropAction
         {
             Id = "file.reveal", Title = "Show in Explorer", Section = Sections.File,
-            Instant = items => ShellOps.Reveal(items[0].Path),
+            Instant = items => PlatformServices.Current.RevealInFileManager(items[0].Path),
         });
 
+        // ── Optional tools ───────────────────────────────────────────────────────
+        // Descriptor rows for tools CtxDrop locates but never downloads. They are always
+        // registered (the localization key set must not depend on the machine); running one
+        // without its tool fails with the install hint from `CtxDrop.exe deps`.
+        foreach (var row in ExternalActions.OptionalRows)
+            // SVG is detected as text, so the ImageMagick row filters by extension only;
+            // the 7Z-compress row takes any kind. Both pass a null kind.
+            a.Add(ExternalActions.Create(row,
+                row.InputExtensions.Contains("*") || row.Id == "image.svg.png" ? null : Sections.KindOf(row.Category)));
+
+        // ── External packs ───────────────────────────────────────────────────────
+        // Assemblies from the pack folder (see PackLoader). Invalid packs contribute
+        // nothing and surface in `CtxDrop.exe deps` diagnostics instead of failing here.
+        var reserved = a.Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var pack in PackLoader.Load(s, reserved).Packs)
+            foreach (var row in pack.Rows)
+                a.Add(ExternalActions.Create(row, Sections.KindOf(row.Category)));
+
         a.AddRange(CustomActions.Create(s));
-        return a;
+        // Pack filter: every pack is enabled by default; a user can disable one in config.json.
+        // Descriptor-driven rows filter by their own pack; hand-written ones by section.
+        return a.Where(x => x.Descriptor is { } d
+            ? PackCatalog.IsEnabled(d.PackId, s)
+            : PackCatalog.IsEnabledForSection(x.Section, s)).ToList();
     }
 
     static DropAction Video(string id, string title, string? detail, Func<JobContext, CancellationToken, Task> run,
@@ -408,6 +491,9 @@ public static class CustomActions
                 Detail = Path.GetFileName(def.Exe),
                 Section = Sections.Custom,
                 Accepts = i => i.Readable && Matches(def.AppliesTo, i),
+                // A custom action hands the file to an outside program, which may rewrite it
+                // in place — the runner backs the input up first so the run can be undone.
+                MayTouchInputs = true,
                 Run = (c, ct) => Handlers.Custom(c, ct, def),
             };
         }

@@ -8,7 +8,7 @@ namespace CtxDrop.Core;
 /// </summary>
 public static class Cli
 {
-    static readonly string[] Commands = ["help", "version", "actions", "detect", "run", "ffmpeg", "libreoffice", "language", "mcp", "guide"];
+    static readonly string[] Commands = ["help", "version", "actions", "detect", "run", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo"];
 
     /// <summary>
     /// True when argv is a command rather than files to open. Explorer, Send To and drops always pass
@@ -18,7 +18,7 @@ public static class Cli
     {
         if (args.Count == 0) return false;
         var a = args[0].Trim();
-        if (a is "--help" or "-h" or "/?" or "--version" or "-v") return true;
+        if (a is "--help" or "-h" or "/?" or "--version" or "-v" or "--deps") return true;
         return Commands.Contains(a.ToLowerInvariant()) && a.IndexOfAny(['\\', '/', ':', '.']) < 0;
     }
 
@@ -46,6 +46,71 @@ public static class Cli
                     if (json) Write(stdout, new JsonObject { ["name"] = "CtxDrop", ["version"] = Automation.Version });
                     else stdout.WriteLine($"CtxDrop {Automation.Version}");
                     return Automation.ExitOk;
+
+                case "deps" or "--deps":
+                {
+                    var caps = new CapabilityRegistry(settings);
+                    if (json)
+                    {
+                        var packs = new JsonArray();
+                        foreach (var p in PackCatalog.All)
+                            packs.Add(new JsonObject
+                            {
+                                ["id"] = p.Id, ["name"] = p.DisplayName,
+                                ["enabled"] = PackCatalog.IsEnabled(p.Id, settings),
+                                ["actions"] = ActionCatalog.BuildAll(settings).Count(d => d.PackId == p.Id),
+                            });
+                        var tools = new JsonArray();
+                        foreach (var dep in ToolCatalog.All)
+                        {
+                            var cap = Enum.GetValues<Capability>().First(c => ToolCatalog.For(c)?.Id == dep.Id);
+                            tools.Add(new JsonObject
+                            {
+                                ["id"] = dep.Id, ["name"] = dep.DisplayName,
+                                ["found"] = caps.IsAvailable(cap), ["path"] = caps.PathFor(cap),
+                                ["winget"] = dep.WingetId,
+                            });
+                        }
+                        var external = new JsonArray();
+                        var load = PackLoader.Load(settings);
+                        foreach (var p in load.Packs)
+                            external.Add(new JsonObject
+                            {
+                                ["id"] = p.Info.Id, ["name"] = p.Info.DisplayName,
+                                ["enabled"] = PackCatalog.IsEnabled(p.Info.Id, settings),
+                                ["actions"] = p.Rows.Count, ["file"] = Path.GetFileName(p.AssemblyPath),
+                            });
+                        Write(stdout, new JsonObject
+                        {
+                            ["packs"] = packs, ["tools"] = tools, ["externalPacks"] = external,
+                            ["packDiagnostics"] = new JsonArray(load.Diagnostics.Select(d => (JsonNode?)JsonValue.Create(d)).ToArray()),
+                        });
+                    }
+                    else
+                    {
+                        var catalog = ActionCatalog.BuildAll(settings);
+                        stdout.WriteLine("Packs:");
+                        foreach (var p in PackCatalog.All)
+                            stdout.WriteLine($"  {p.Id,-10} {(PackCatalog.IsEnabled(p.Id, settings) ? "enabled " : "disabled")} {catalog.Count(d => d.PackId == p.Id)} actions  {p.DisplayName}");
+                        stdout.WriteLine("Tools:");
+                        foreach (var dep in ToolCatalog.All)
+                        {
+                            var cap = Enum.GetValues<Capability>().First(c => ToolCatalog.For(c)?.Id == dep.Id);
+                            var path = caps.PathFor(cap);
+                            stdout.WriteLine($"  {dep.Id,-14} {(path is not null ? "OK      " : "MISSING ")}{(path is not null ? path : dep.WingetId is not null ? "install: winget install " + dep.WingetId : "not installed")}");
+                        }
+                        var load = PackLoader.Load(settings);
+                        if (load.Packs.Count > 0 || load.Diagnostics.Count > 0)
+                        {
+                            stdout.WriteLine("External packs:");
+                            foreach (var p in load.Packs)
+                                stdout.WriteLine($"  {p.Info.Id,-10} {(PackCatalog.IsEnabled(p.Info.Id, settings) ? "enabled " : "disabled")} {p.Rows.Count} actions  {p.Info.DisplayName} ({Path.GetFileName(p.AssemblyPath)})");
+                            foreach (var d in load.Diagnostics)
+                                stdout.WriteLine($"  ! {d}");
+                        }
+                    }
+                    return Automation.ExitOk;
+                }
 
                 case "guide":
                     stdout.Write(Guide());
@@ -156,6 +221,62 @@ public static class Cli
                         if (opts.Rest.Count == 0)
                             foreach (var l in r["available"]!.AsArray()) stdout.WriteLine($"  {l!["code"],-8} {l["native_name"]}");
                     }
+                    return Automation.ExitOk;
+                }
+
+                case "backups":
+                {
+                    var sub = opts.Rest.Count > 0 ? opts.Rest[0].ToLowerInvariant() : "list";
+                    if (sub is "restore" or "delete")
+                    {
+                        if (opts.Rest.Count < 2)
+                            throw new AutomationException("usage", $"Usage: CtxDrop.exe backups {sub} <batch-id|latest>", Automation.ExitUsage);
+                        var batch = BackupStore.Find(settings, opts.Rest[1])
+                            ?? throw new AutomationException("not_found", $"No backup batch matches '{opts.Rest[1]}'.", Automation.ExitFailed);
+                        if (sub == "restore")
+                        {
+                            var lines = BackupStore.Restore(batch);
+                            if (json) Write(stdout, new JsonObject { ["batch"] = batch.Id, ["lines"] = new JsonArray(lines.Select(l => (JsonNode?)JsonValue.Create(l)).ToArray()) });
+                            else foreach (var l in lines) stdout.WriteLine(l);
+                        }
+                        else
+                        {
+                            BackupStore.Delete(batch);
+                            if (json) Write(stdout, new JsonObject { ["deleted"] = batch.Id });
+                            else stdout.WriteLine($"deleted backup {batch.Id}");
+                        }
+                        return Automation.ExitOk;
+                    }
+                    var all = BackupStore.List(settings);
+                    if (json)
+                    {
+                        var arr = new JsonArray();
+                        foreach (var b in all)
+                            arr.Add(new JsonObject
+                            {
+                                ["id"] = b.Id, ["created_utc"] = b.CreatedUtc, ["action"] = b.ActionId,
+                                ["status"] = b.Status, ["inputs"] = b.Inputs.Count, ["outputs"] = b.Outputs.Count,
+                                ["bytes"] = BackupStore.SizeOf(b),
+                            });
+                        Write(stdout, new JsonObject { ["root"] = BackupStore.Root(settings), ["batches"] = arr });
+                    }
+                    else
+                    {
+                        stdout.WriteLine($"backups: {BackupStore.Root(settings)}");
+                        if (all.Count == 0) stdout.WriteLine("  (none yet — a run that creates files records one)");
+                        foreach (var b in all)
+                            stdout.WriteLine($"  {b.Id}  {b.CreatedUtc.ToLocalTime():yyyy-MM-dd HH:mm}  {b.ActionTitle}  [{b.Status}]  {b.Inputs.Count} in, {b.Outputs.Count} out");
+                    }
+                    return Automation.ExitOk;
+                }
+
+                case "undo":
+                {
+                    var batch = BackupStore.Find(settings, opts.Rest.Count > 0 ? opts.Rest[0] : "latest")
+                        ?? throw new AutomationException("not_found", "Nothing to undo: no completed run has a backup batch.", Automation.ExitFailed);
+                    var lines = BackupStore.Restore(batch);
+                    if (json) Write(stdout, new JsonObject { ["batch"] = batch.Id, ["lines"] = new JsonArray(lines.Select(l => (JsonNode?)JsonValue.Create(l)).ToArray()) });
+                    else foreach (var l in lines) stdout.WriteLine(l);
                     return Automation.ExitOk;
                 }
 
@@ -272,7 +393,12 @@ public static class Cli
                                                        run an action; prints the files it created
           CtxDrop.exe ffmpeg [status|install] [--json]  check for FFmpeg, or download the pinned build
           CtxDrop.exe libreoffice [--json]              check for LibreOffice (document conversions)
+          CtxDrop.exe deps [--json]                     packs and the tools they need: what's installed, what's missing
           CtxDrop.exe language [auto|<code>] [--json]   show or set the UI language
+          CtxDrop.exe backups [--json]                  list the undo backups (a plain folder you manage)
+          CtxDrop.exe backups restore|delete <id>       restore a batch, or delete it
+          CtxDrop.exe undo [id] [--json]                undo the latest run (or one batch): restores
+                                                       backed-up originals and removes what the run made
           CtxDrop.exe mcp                               Model Context Protocol server on stdin/stdout
           CtxDrop.exe guide                             full guide for AI agents (Markdown)
           CtxDrop.exe version | help

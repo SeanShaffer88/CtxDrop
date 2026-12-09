@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore CtxDrop.slnx
+
+      - name: Build
+        run: dotnet build CtxDrop.slnx --no-restore -c Release
+
+      - name: Test with coverage
+        run: >
+          dotnet test CtxDrop.slnx --no-build -c Release
+          --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+          --logger "trx;LogFileName=test-results.trx"
+
+      # Proof-build the real .paf.exe on every PR (DevTools portableapps
+      # doc 22 §10): the packaging only ran in the release job, so the
+      # v0.7.0 tree gap reached the release run before anything caught
+      # it. build-paf.ps1 self-verifies: it extracts the built package
+      # with 7-Zip and hashes the compiled-in banner before succeeding.
+      - name: Package (PAF proof build)
+        shell: pwsh
+        run: |
+          dotnet publish src/CtxDrop/CtxDrop.csproj -c Release -r win-x64 --self-contained true -p:EnableCompressionInSingleFile=true -o artifacts/package -nologo
+          ./packaging/build-paf.ps1 -PayloadDir artifacts/package -OutputDir artifacts/paf-proof
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          directory: TestResults
+          fail_ci_if_error: false
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+      - name: Publish test results
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: xUnit
+          path: TestResults/*.trx
+          reporter: dotnet-trx

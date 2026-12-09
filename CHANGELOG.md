@@ -3,6 +3,15 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
+## [Unreleased]
+
+- **The Settings and Manage windows now wear the dark theme on every control**: one painter walks each window and colors the whole tree. Lists, menus, and text boxes no longer stay white. Section titles no longer vanish. The picked row in a list wears the accent color.
+- **The Settings sections are compact**: a bold title and spacing do the work of the old outlines. The window is only as tall as its content. No section stretches to fill empty space.
+- **A live preview sits beside the Appearance controls**: the Idle and Ready squares are larger. They keep the tile's proportions. A new size control sets the tile size in the window, and the preview follows it at once.
+- **The Manage window uses tabs at the top**: Chains, Watch folders, and Undo backups are tabs. The picked tab wears the accent color.
+- **The Chains page shows a Create a chain button when no chain is picked**: the button sits in the center and wears the accent. The saved list is narrow. The steps show their numbers.
+- **A missing log file says so in plain words**: the Logs and files section shows "No log file yet" when no log exists. It no longer offers a button that can do nothing.
+
 ## [0.20.0] - 2026-12-09
 
 - **Resize, shrink, and trim can run one sample file first**: drop two or more files and pick one of these actions. The first file runs alone. The menu shows the result: the picture itself for an image, the facts for a video. Each side shows the size before and after.

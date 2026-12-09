@@ -49,7 +49,7 @@ public class KeyboardAccessTests
         ],
         [ // the Settings window: the appearance labels and switches (the theme and
           // style names themselves are a radio group each; the themes carry no &)
-            ["settings.tileTheme"], ["settings.popupTheme"], ["target.style"], ["target.opacity"], ["target.language"],
+            ["settings.tileTheme"], ["settings.popupTheme"], ["target.style"], ["settings.size"], ["target.opacity"], ["target.language"],
             ["target.onTop"], ["target.snap"], ["target.showLabel"],
         ],
         [ // the Settings window: the box design radio group
@@ -196,6 +196,68 @@ public class KeyboardAccessTests
             s.Normalize();
             Assert.Equal(id, s.TileTheme);
         }
+    }
+
+    [Fact]
+    public void Settings_and_manage_windows_paint_their_trees()
+    {
+        // One painter walks each window's whole control tree: stock controls do
+        // not follow a form's colors (white lists, unreadable group captions),
+        // so every one of these windows must go through it, and the lists in
+        // the Manage window's editors must draw their own rows from the palette.
+        var theme = UiSource("Theme.cs");
+        Assert.Contains("PaintTree", theme);
+        Assert.Contains("OwnerDrawFixed", theme);
+        foreach (var file in new[] { "SettingsForm.cs", "ManageForm.cs", "ChainsForm.cs", "WatchForm.cs", "BackupsForm.cs" })
+            Assert.Contains("PaintTree", UiSource(file));
+        foreach (var file in new[] { "ChainsForm.cs", "WatchForm.cs", "BackupsForm.cs" })
+            Assert.Contains("OwnerDrawList", UiSource(file));
+        // The Settings window's popup-theme preview repaints the whole tree,
+        // not just the form's own background.
+        Assert.Contains("Theme.PaintTree(this, palette)", UiSource("SettingsForm.cs"));
+    }
+
+    [Fact]
+    public void Manage_window_uses_top_tabs()
+    {
+        var form = UiSource("ManageForm.cs");
+        // Three tabs across the top — chains, watch folders, undo backups —
+        // and no page list on the left any more.
+        Assert.Contains("chains.title", form);
+        Assert.Contains("manage.watch", form);
+        Assert.Contains("backups.title", form);
+        Assert.DoesNotContain("ListBox", form);
+    }
+
+    [Fact]
+    public void Chains_page_numbers_its_steps_and_offers_a_create_button()
+    {
+        var form = UiSource("ChainsForm.cs");
+        // The step rows carry their order as a number; the step data does not change.
+        Assert.Contains("{i + 1}. ", form);
+        // No chain picked: one centered Create a chain offer, in the accent
+        // (the primary tag the tree painter reads), instead of blank panes.
+        Assert.Contains("chains.create", form);
+        Assert.Contains("Tag = \"primary\"", form);
+        Assert.Contains("RefreshEmptyState", form);
+    }
+
+    [Fact]
+    public void Settings_window_has_a_size_control_and_a_no_log_line()
+    {
+        var settings = UiSource("SettingsForm.cs");
+        // The tile size is edited in the window, through the box's own setter —
+        // the same clamp and save the drag resize makes.
+        Assert.Contains("settings.size", settings);
+        Assert.Contains("SetTileSize", settings);
+        Assert.Contains("LogicalSize", settings);
+        // No log file yet is stated in plain words, not left as a dead button.
+        Assert.Contains("settings.noLog", settings);
+        var target = UiSource("DropTargetForm.cs");
+        Assert.Contains("SetTileSize", target);
+        Assert.Contains("LogicalSize", target);
+        Assert.Contains("s.DropTarget.Width", target);
+        Assert.Contains("s.DropTarget.Height", target);
     }
 
     [Fact]

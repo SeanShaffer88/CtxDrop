@@ -1,11 +1,16 @@
 namespace CtxDrop.UI;
 
 /// <summary>
-/// The chain editor: the saved chains on the left, the picked chain's name and
-/// steps on the right, and an add-step row (action + its parameter preset) under
-/// the steps. The dialog works on copies — nothing is written until the user
-/// saves, and a save is refused while a chain has no name, a name another chain
-/// already uses, or fewer than two steps.
+/// The chain editor: the saved chains in a narrow list on the left, the picked
+/// chain's name and its numbered steps on the right, and an add-step row
+/// (action + its parameter preset) under the steps. When no chain is picked —
+/// because there are none, or the pick was cleared — the editor area gives
+/// way to one clear offer: a Create a chain button in the accent, where the
+/// blank panes used to be. The dialog works on copies — nothing is written
+/// until the user saves, and a save is refused while a chain has no name, a
+/// name another chain already uses, or fewer than two steps. The whole tree
+/// is painted from the palette by Theme.PaintTree, and both lists draw their
+/// own rows through Theme.OwnerDrawList.
 /// </summary>
 internal sealed class ChainsForm : Form
 {
@@ -20,6 +25,7 @@ internal sealed class ChainsForm : Form
     readonly ComboBox _action = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
     readonly ComboBox _preset = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
     readonly Label _status = new() { AutoSize = true, UseMnemonic = false };
+    readonly Panel _empty = new() { Dock = DockStyle.Fill, Visible = false };
 
     /// <summary>True when hosted as a page of the Manage window: a save still
     /// saves (and says so through <see cref="Saved"/>), but the end of a save or
@@ -122,13 +128,28 @@ internal sealed class ChainsForm : Form
         right.SetColumnSpan(_status, 2);
 
         var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, TabIndex = 0 };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 200));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         grid.Controls.Add(left, 0, 0);
         grid.Controls.Add(right, 1, 0);
 
-        var save = new Button { Text = Loc.T("chains.save", "&Save"), AutoSize = true, TabIndex = 0 };
+        // The empty state: one centered offer where the blank panes would be.
+        // It does what the New button does; the button is the primary action,
+        // so it wears the accent.
+        var createChain = new Button
+        {
+            Text = Loc.T("chains.create", "&Create a chain"), AutoSize = true,
+            Anchor = AnchorStyles.None, Tag = "primary",
+        };
+        createChain.Click += (_, _) => NewChain();
+        var emptyCenter = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 1 };
+        emptyCenter.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        emptyCenter.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        emptyCenter.Controls.Add(createChain, 0, 0);
+        _empty.Controls.Add(emptyCenter);
+
+        var save = new Button { Text = Loc.T("chains.save", "&Save"), AutoSize = true, TabIndex = 0, Tag = "primary" };
         save.Click += (_, _) => Save();
         var cancel = new Button
         {
@@ -146,7 +167,12 @@ internal sealed class ChainsForm : Form
         buttons.Controls.Add(save);
 
         Controls.Add(grid);
+        Controls.Add(_empty);
         Controls.Add(buttons);
+
+        Theme.PaintTree(this);
+        Theme.OwnerDrawList(_chainList);
+        Theme.OwnerDrawList(_stepList);
 
         foreach (var a in _actions) _action.Items.Add(Loc.ActionTitle(a));
         if (_actions.Count > 0) _action.SelectedIndex = 0;
@@ -190,6 +216,15 @@ internal sealed class ChainsForm : Form
         _name.Enabled = _stepList.Enabled = def != null;
         RebuildSteps();
         _loading = false;
+        RefreshEmptyState();
+    }
+
+    /// <summary>Shows the Create a chain offer while no chain is picked, and
+    /// brings it in front of the (blank) editor panes; a pick hides it again.</summary>
+    void RefreshEmptyState()
+    {
+        _empty.Visible = Current is null;
+        if (_empty.Visible) _empty.BringToFront();
     }
 
     void NameEdited()
@@ -229,7 +264,10 @@ internal sealed class ChainsForm : Form
     {
         _stepList.Items.Clear();
         if (Current is not { } def) return;
-        foreach (var step in def.Steps) _stepList.Items.Add(StepText(step));
+        // The rows are numbered — the order is the point of a chain. The
+        // number is display text only; the steps themselves do not change.
+        for (int i = 0; i < def.Steps.Count; i++)
+            _stepList.Items.Add($"{i + 1}. {StepText(def.Steps[i])}");
     }
 
     void FillPresets()

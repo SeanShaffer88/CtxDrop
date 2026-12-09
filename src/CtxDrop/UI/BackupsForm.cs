@@ -63,6 +63,7 @@ internal sealed class BackupsForm : Form
         _report.TabIndex = 3;
 
         _restore.Text = Loc.T("backups.restore", "&Restore");
+        _restore.Tag = "primary"; // the window's main action wears the accent
         _restore.TabIndex = 0;
         _restore.Click += (_, _) => RestoreSelected();
         _delete.Text = Loc.T("backups.delete", "&Delete");
@@ -85,6 +86,14 @@ internal sealed class BackupsForm : Form
         Controls.Add(buttons);
         Controls.Add(_list);
         Controls.Add(root);
+
+        // One painter for the whole tree, and the list draws its own rows:
+        // a stock list box keeps the system window color and selection blue
+        // whatever the window wears. (The colors set on _list and _report
+        // above are the dialog's own start; the painter settles them.)
+        Theme.PaintTree(this);
+        Theme.OwnerDrawList(_list);
+
         Reload("");
     }
 

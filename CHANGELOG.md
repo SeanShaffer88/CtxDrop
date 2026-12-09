@@ -3,7 +3,7 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
-## [Unreleased]
+## [0.20.0] - 2026-12-09
 
 - **Resize, shrink, and trim can run one sample file first**: drop two or more files and pick one of these actions. The first file runs alone. The menu shows the result: the picture itself for an image, the facts for a video. Each side shows the size before and after.
 - **You choose after the sample**: Run the rest runs the other files with the same settings. Stop here keeps the sample output and ends the run. The done note says the rest did not run. A run of one file never shows the sample step.

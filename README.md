@@ -5,7 +5,7 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.19.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.20.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -17,7 +17,29 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 > services are OS-agnostic, so Linux and macOS are a matter of implementing one
 > interface - see [ROADMAP.md](ROADMAP.md).
 
-## What's new in 0.19.0
+## What's new in 0.20.0
+
+- **The 147 actions are easier to trust and repeat**: watched
+  folders no longer trigger themselves. A stopped run resumes with
+  the exact files it started with. Resize, Shrink, and Trim can run
+  one sample file first, so you see the result before the batch.
+- **Chains are one-click recipes**: each chain gets a link in the
+  Explorer Send To folder. A watch rule can run a chain and match
+  files by type or name. A rule shows its files before you turn it on.
+- **The picker opens short**: pinned and suggested actions come
+  first. The search box has a label. A bottom line says what the
+  marked action will do. Actions that change the original files
+  show a review step first.
+- **Setup has its own windows**: a Settings window holds the look,
+  the links, the hotkey, and the logs. Chains, watches, and history
+  share one Manage window. The tile menu keeps work only.
+- **The tile has three designs**: Tile rests solid graphite and
+  takes color only when a drop is ready. Edge Tab docks to a screen
+  edge. Minimal rests as a small icon and opens on drag-over. The
+  tile and the windows take separate themes. The accent can match
+  Windows or use a custom color.
+
+## What was new in 0.19.0
 
 - **24 new actions, 147 in all**: shrink a video to a set size,
   split and merge audiobooks, convert ebooks and take their covers,

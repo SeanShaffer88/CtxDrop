@@ -1,4 +1,5 @@
-# Builds the release: the PortableApps portable installer (packaging/build-paf.ps1), an MCP
+# Builds the release: the PortableApps portable installer (packaging/make-portable.ps1,
+# on the shared DevTools build), an MCP
 # bundle, and a CrimsonInstall installer (installer/installer.toml) when a CrimsonInstall
 # exe is available.
 #
@@ -55,13 +56,14 @@ New-Item -ItemType Directory $dist | Out-Null
 $expected = (Get-FileHash $exe -Algorithm SHA256).Hash
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-# Portable: a real PortableApps.com .paf.exe (packaging/build-paf.ps1) - never a zip.
-# The publish output folder is the payload; the builder copies it into App\CtxDrop.
+# Portable: a real PortableApps.com .paf.exe (packaging/make-portable.ps1, which stages
+# the tree and runs the shared DevTools build) - never a zip.
+# The publish output folder is the payload; the staging copies it into App\CtxDrop.
 $paf = $null
 if (-not $SkipPortable) {
-    & (Join-Path $root 'packaging\build-paf.ps1') -PayloadDir $stage -Version $Version -OutputDir $dist
+    & (Join-Path $root 'packaging\make-portable.ps1') -PayloadDir $stage -Version $Version -OutputDir $dist
     $paf = Join-Path $dist "CtxDropPortable_$Version.paf.exe"
-    if (-not (Test-Path $paf)) { throw "build-paf.ps1 did not produce $paf." }
+    if (-not (Test-Path $paf)) { throw "make-portable.ps1 did not produce $paf." }
 }
 
 # MCP bundle (.mcpb: a zip with manifest.json + server/CtxDrop.exe) for MCP clients that install bundles.

@@ -3,6 +3,11 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
+## [Unreleased]
+
+- **The done notice has an Open outputs button**: a run that ends done and leaves files on disk gets an Open outputs button next to Undo and Close. One file opens its folder with the file selected. Many files, or a folder, open the folder. The notice stays open while the button is on offer. A run that leaves one file gets a split button. The arrow section opens a menu with an Open With item. The item opens the Windows Open With dialog for that file.
+- **The Open menu takes pinned programs**: pin a program in the Open button menu. A click on the pin opens the run files in that program. The menu can hold eight pins. A pin for a program that is gone drops off the list on its own.
+
 ## [0.18.0] - 2026-12-09
 
 - **The watch takes many rules**: add one rule per folder. Each rule has its own folder, action, and preset. One rule can pause. The other rules keep watch. The tray shows how many folders are watched.

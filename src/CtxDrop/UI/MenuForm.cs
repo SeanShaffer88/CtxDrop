@@ -633,21 +633,21 @@ internal sealed class MenuForm : Form
         _sub.Text = string.Join("  ·  ", parts);
         // Undo covers this run only, and only the batches it recorded as completed.
         var undoBatches = UndoNotice.BatchesForRun(_settings, _jobs.Select(j => j.Result).OfType<JobResult>());
+        // Open outputs covers this run only, and only outputs a Done job left on disk.
+        var openOutputs = OpenOutputsNotice.OutputsForRun(_jobs.Select(j => j.Result).OfType<JobResult>());
         var buttons = new List<(string, Action)> { (Loc.T("button.close", "Close"), Close) };
         if (undoBatches.Count > 0)
             buttons.Add((Loc.T("button.undo", "&Undo"), () => UndoLastRun(undoBatches)));
         if (outputs.Count > 0)
-        {
             buttons.Add((outputs.Count == 1 ? Loc.T("button.copyPath", "Copy path") : Loc.T("button.copyPaths", "Copy paths"), CopyOutputs));
-            buttons.Add((Loc.T("button.openFolder", "Open folder"), OpenOutputFolder));
-        }
         SetFooter(outputs.Count > 0 ? Loc.T("footer.done", "O folder  ·  C copy  ·  Esc close") : failed > 0 ? Loc.T("footer.failed", "Click a failed row for details") : Loc.T("footer.escClose", "Esc to close"), [.. buttons]);
+        if (openOutputs.Count > 0) AddOpenOutputsButton(openOutputs);
         _list.Invalidate();
         Relayout();
 
         if (_closeWhenStopped) { Close(); return; }
-        // No auto-close while Undo is on offer: the window would be gone before the click.
-        if (_settings.CloseWhenDone && failed == 0 && canceled == 0 && undoBatches.Count == 0)
+        // No auto-close while Undo or Open outputs is on offer: the window would be gone before the click.
+        if (_settings.CloseWhenDone && failed == 0 && canceled == 0 && undoBatches.Count == 0 && openOutputs.Count == 0)
         {
             var timer = new System.Windows.Forms.Timer { Interval = 1500 };
             timer.Tick += (_, _) => { timer.Dispose(); if (!IsDisposed && _phase == Phase.Done) Close(); };
@@ -695,10 +695,120 @@ internal sealed class MenuForm : Form
 
     List<string> Outputs() => _jobs.SelectMany(j => j.Result?.Outputs ?? []).ToList();
 
-    void OpenOutputFolder()
+    /// <summary>Adds the Open outputs button to the done footer, after SetFooter has
+    /// placed the plain buttons. The button is a split button: a narrow arrow section
+    /// at its right edge opens a menu with the pinned programs, an Open With item for
+    /// a one-file run, and the items that pin or unpin a program.</summary>
+    void AddOpenOutputsButton(List<string> openOutputs)
     {
-        var outputs = Outputs();
-        if (outputs.Count > 0) ShellOps.Reveal(outputs[0]);
+        // The footer flows right to left, so the arrow goes in first and lands at
+        // the main button's right edge. Its tab stop still follows the main button.
+        Button arrow = null!;
+        arrow = Theme.MakeButton("▾", _fSmall ?? Font, (_, _) => ShowOpenMenu(arrow, openOutputs));
+        arrow.TabIndex = _buttons.Controls.Count + 1;
+        arrow.AccessibleName = Loc.T("menu.openWith", "Open &with…").Replace("&", "");
+        _buttons.Controls.Add(arrow);
+        var main = Theme.MakeButton(Loc.T("button.openOutputs", "&Open outputs"), _fSmall ?? Font, (_, _) => OpenOutputs());
+        main.TabIndex = _buttons.Controls.Count - 1;
+        _buttons.Controls.Add(main);
+        if (_fSmall != null) StyleFooterButtons();
+        // Join the two sections: no gap on the sides that face each other, and the
+        // arrow keeps only the room its glyph needs.
+        main.Margin = new Padding(main.Margin.Left, main.Margin.Top, 0, main.Margin.Bottom);
+        arrow.Margin = new Padding(0, arrow.Margin.Top, arrow.Margin.Right, arrow.Margin.Bottom);
+        arrow.Padding = new Padding(S(2), 0, S(2), 0);
+    }
+
+    void ShowOpenMenu(Control anchor, List<string> outputs)
+    {
+        var menu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer() };
+        var pins = ProgramPins.Clean(_settings.PinnedPrograms);
+        foreach (var pin in pins)
+        {
+            var p = pin;
+            // A pin name is user data: a doubled & shows as text, not a mnemonic.
+            menu.Items.Add(p.Name.Replace("&", "&&"), null, (_, _) => OpenInProgram(p, outputs));
+        }
+        // Open With keeps its single-file rule: it is offered only for a one-file run.
+        var openWith = OpenOutputsNotice.OpenWithTarget(outputs);
+        if (openWith != null)
+        {
+            if (menu.Items.Count > 0) menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(Loc.T("menu.openWith", "Open &with…"), null, (_, _) => ShellOps.OpenWith(openWith));
+        }
+        if (menu.Items.Count > 0) menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(Loc.T("menu.pinProgram", "Pin a &program…"), null, (_, _) => PinProgram());
+        if (pins.Count > 0)
+        {
+            var remove = new ToolStripMenuItem(Loc.T("menu.removePin", "&Remove a pin"));
+            foreach (var pin in pins)
+            {
+                var p = pin;
+                remove.DropDownItems.Add(p.Name.Replace("&", "&&"), null, (_, _) => RemovePin(p));
+            }
+            menu.Items.Add(remove);
+        }
+        _modal = true;
+        menu.Closed += (_, _) => { _modal = false; BeginInvoke(menu.Dispose); };
+        menu.Show(anchor, new Point(0, anchor.Height));
+    }
+
+    void OpenInProgram(PinnedProgram pin, List<string> outputs)
+    {
+        var args = ProgramPins.ArgsFor(outputs);
+        if (args.Count == 0) return;
+        try { ShellOps.StartProgram(pin.Exe, args); }
+        catch (Exception ex)
+        {
+            Log.Error("Opening a pinned program failed", ex);
+            _sub.Text = ex.Message;
+        }
+    }
+
+    void PinProgram()
+    {
+        using var dlg = new OpenFileDialog
+        {
+            Title = Loc.T("menu.pinProgram", "Pin a &program…").Replace("&", "").TrimEnd('…'),
+            Filter = "Programs (*.exe)|*.exe",
+            CheckFileExists = true,
+        };
+        DialogResult result;
+        _modal = true;
+        try { result = dlg.ShowDialog(this); }
+        finally { _modal = false; }
+        if (result != DialogResult.OK) return;
+
+        var pins = ProgramPins.Clean(_settings.PinnedPrograms);
+        switch (ProgramPins.TryAdd(pins, dlg.FileName))
+        {
+            case ProgramPins.AddResult.Added: SavePins(pins); break;
+            case ProgramPins.AddResult.NotExe: _sub.Text = Loc.T("done.pinNotExe", "That file is not a program. Pick an .exe file."); break;
+            case ProgramPins.AddResult.Duplicate: _sub.Text = Loc.T("done.pinDuplicate", "That program is already pinned."); break;
+            case ProgramPins.AddResult.Full: _sub.Text = Loc.F("done.pinFull", "The pin list is full ({0}). Remove a pin first.", ProgramPins.MaxPins); break;
+        }
+    }
+
+    void RemovePin(PinnedProgram pin)
+    {
+        var pins = ProgramPins.Clean(_settings.PinnedPrograms);
+        pins.RemoveAll(p => string.Equals(p.Exe, pin.Exe, StringComparison.OrdinalIgnoreCase));
+        SavePins(pins);
+    }
+
+    void SavePins(List<PinnedProgram> pins)
+    {
+        _settings.PinnedPrograms = pins;
+        if (SettingsStore.Update(s => s.PinnedPrograms = pins) is { } why) _sub.Text = why;
+    }
+
+    void OpenOutputs()
+    {
+        var target = OpenOutputsNotice.TargetFor(
+            OpenOutputsNotice.OutputsForRun(_jobs.Select(j => j.Result).OfType<JobResult>()));
+        if (target is null) return;
+        if (target.Kind == OpenOutputsNotice.TargetKind.RevealFile) ShellOps.Reveal(target.Path);
+        else ShellOps.OpenFolder(target.Path);
     }
 
     void CopyOutputs()
@@ -897,7 +1007,7 @@ internal sealed class MenuForm : Form
                 switch (keyData)
                 {
                     case Keys.Escape or Keys.Enter: Close(); return true;
-                    case Keys.O when _phase == Phase.Done: OpenOutputFolder(); return true;
+                    case Keys.O when _phase == Phase.Done: OpenOutputs(); return true;
                     case Keys.C when _phase == Phase.Done: CopyOutputs(); return true;
                 }
                 break;

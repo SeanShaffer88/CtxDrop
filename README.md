@@ -5,7 +5,7 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.14.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.15.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -17,7 +17,19 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 > services are OS-agnostic, so Linux and macOS are a matter of implementing one
 > interface - see [ROADMAP.md](ROADMAP.md).
 
-## What's new in 0.14.0
+## What's new in 0.15.0
+
+- **Always on top is in the main menu**: the item sits at the top level
+  of the drop box menu. The choice is saved. The change takes effect
+  at once.
+- **The drop box has four looks**: Classic, Rounded, Pill, and Ghost.
+  Pick one in the Drop box style menu. The looks change the shape of
+  the box, not just the color. Ghost rests at 70 % opacity. It turns
+  solid when files drag over it or when it has the keyboard focus.
+- **You can resize the drop box**: unlock the position first. Drag an
+  edge or a corner. The box keeps its new size at the next start.
+
+## What was new in 0.14.0
 
 - **All screens use the chosen language**: the resume prompt and the
   preset row in the options window showed English text in every

@@ -3,7 +3,7 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
-## [Unreleased]
+## [0.15.0] - 2026-12-08
 
 - **Always on top is in the main menu**: the item sits at the top level of the drop box menu. It was in the Window submenu before. The item keeps its check mark. The choice is saved. The change takes effect at once.
 - **The drop box has four looks**: Classic, Rounded, Pill, and Ghost. Pick one in the new Drop box style menu. The looks change the shape of the box, not just the color. Ghost has no border. Ghost rests at 70 % opacity. It turns solid when files drag over it or when it has the keyboard focus.

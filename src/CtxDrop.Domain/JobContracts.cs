@@ -39,7 +39,7 @@ public sealed record JobFailure(JobFailureKind Kind, string Message)
 }
 
 public sealed record JobResult(JobStatus Status, IReadOnlyList<string> Outputs, string? Message, string? ClipboardText,
-    JobFailure? Failure = null)
+    JobFailure? Failure = null, string? BackupBatchId = null)
 {
     public static readonly JobResult Canceled = new(JobStatus.Canceled, [], "Canceled", null);
 }

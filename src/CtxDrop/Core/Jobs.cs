@@ -198,6 +198,9 @@ public sealed class JobRunner(int maxParallel)
                 BackupStore.RecordOutputs(batch, ctx.Targets.Where(t => t.Committed));
                 BackupStore.Save(batch);
                 BackupStore.Prune(settings);
+                // The saved batch is a completed restore target; its id rides the result
+                // so the done notice can offer to undo this exact run.
+                return new JobResult(status, outputs, msg, ctx.ClipboardText, BackupBatchId: batch.Id);
             }
             return new JobResult(status, outputs, msg, ctx.ClipboardText);
         }

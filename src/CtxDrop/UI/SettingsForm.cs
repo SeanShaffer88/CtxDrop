@@ -1,19 +1,41 @@
+using System.Drawing.Drawing2D;
+
 namespace CtxDrop.UI;
 
 /// <summary>
 /// The settings window: everything that is setup, in one place, apart from the
-/// work. Three sections — Appearance (theme, box style, opacity, language, and
-/// the box's switches), Integrations (shortcuts, the hotkey, FFmpeg, the AI
-/// tools, the tray switch), and Logs and files. Every control applies at once
-/// through the drop box's own setters, so what the window shows is what the box
-/// does. Hovering a theme or a style row previews it on the box; if the window
-/// closes without a pick, the box goes back to the picked look.
+/// work. Three sections — Appearance (the tile theme, the popup theme, the
+/// accent, box style, opacity, language, and the box's switches), Integrations
+/// (shortcuts, the hotkey, FFmpeg, the AI tools, the tray switch), and Logs
+/// and files. Every control applies at once through the drop box's own
+/// setters, so what the window shows is what the box does. Hovering a tile
+/// theme or a style row previews it on the box; hovering a popup theme row
+/// previews it on this window; if the window closes without a pick, both
+/// surfaces go back to the picked look. A preview strip under the pickers
+/// shows the tile at rest and ready for a drop, and follows every pick.
 /// </summary>
 internal sealed class SettingsForm : Form
 {
     readonly DropTargetForm _target;
     readonly AppHost _host;
     bool _loading = true;
+
+    // The Appearance section's live state: what is picked, and what is only
+    // hovered. The preview strip paints the hovered value while there is one.
+    string _selTileTheme = "graphite";
+    string _selStyle = DropBoxStyle.Tile;
+    string? _hoverTileTheme;
+    string? _hoverStyle;
+    string _customHex = ""; // the custom accent this window knows; "" = none picked yet
+
+    readonly RadioButton _accentMatch = new() { AutoSize = true };
+    readonly RadioButton _accentCustom = new() { AutoSize = true };
+    readonly Button _accentSwatch = new() { Size = new Size(44, 24), FlatStyle = FlatStyle.Flat };
+    readonly TileSwatch _swatchIdle = new() { Size = new Size(84, 84), Anchor = AnchorStyles.None };
+    readonly TileSwatch _swatchReady = new() { Size = new Size(84, 84), Anchor = AnchorStyles.None };
+    readonly Font _swatchGlyphFont = new(Theme.IconFont, 25, GraphicsUnit.Pixel);
+    readonly Font _swatchLabelFont = new("Segoe UI Semibold", 11, GraphicsUnit.Pixel);
+    readonly Font _swatchLockFont = new(Theme.IconFont, 10, GraphicsUnit.Pixel);
 
     readonly ComboBox _opacity = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
     readonly ComboBox _language = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
@@ -33,6 +55,11 @@ internal sealed class SettingsForm : Form
         _target = target;
         _host = target.Host;
         var (settings, _) = SettingsStore.Load();
+        _selTileTheme = target.SavedTileThemeId;
+        _selStyle = target.SavedStyleId;
+        _customHex = settings.Accent;
+        _swatchIdle.GlyphFont = _swatchGlyphFont; _swatchIdle.LabelFont = _swatchLabelFont; _swatchIdle.LockFont = _swatchLockFont;
+        _swatchReady.GlyphFont = _swatchGlyphFont; _swatchReady.LabelFont = _swatchLabelFont; _swatchReady.LockFont = _swatchLockFont;
 
         Text = Loc.T("button.settings", "Settings");
         Icon = Theme.AppIcon;
@@ -42,7 +69,7 @@ internal sealed class SettingsForm : Form
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
-        ClientSize = new Size(520, 748);
+        ClientSize = new Size(520, 980);
         Font = SystemFonts.MessageBoxFont;
         BackColor = Theme.Bg;
         ForeColor = Theme.Text;
@@ -51,19 +78,53 @@ internal sealed class SettingsForm : Form
         // ── Appearance ──────────────────────────────────────────────────────
         // The pickers are radio groups, like the menus they replace: the &
         // in the names is a working mnemonic, a hover previews, a check picks.
-        var themePanel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4 };
-        themePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        themePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        for (int r = 0; r < 4; r++) themePanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        // The tile theme list is graphite first, then the app themes.
+        var tileThemes = new List<(string Id, string English)> { ("graphite", "Graphite") };
+        tileThemes.AddRange(Theme.Names);
+        var tileThemePanel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4 };
+        tileThemePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        tileThemePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        for (int r = 0; r < 4; r++) tileThemePanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         int at = 0;
+        foreach (var (id, english) in tileThemes)
+        {
+            var themeId = id;
+            // The graphite label uses a literal key: the localization tests
+            // derive theme keys from Theme.Names, and graphite is not in it.
+            var radio = new RadioButton { Text = id == "graphite" ? Loc.T("theme.graphite", "Graphite") : Loc.T("theme." + id, english), AutoSize = true };
+            radio.MouseEnter += (_, _) => { _target.PreviewTileTheme(themeId); _hoverTileTheme = themeId; RefreshPreview(); };
+            radio.MouseLeave += (_, _) => { _hoverTileTheme = null; RefreshPreview(); };
+            radio.CheckedChanged += (_, _) =>
+            {
+                if (!radio.Checked) return;
+                _selTileTheme = themeId;
+                if (!_loading) _target.SetTileTheme(themeId);
+                RefreshPreview();
+            };
+            if (id == _target.SavedTileThemeId) radio.Checked = true;
+            tileThemePanel.Controls.Add(radio, at % 2, at / 2);
+            at++;
+        }
+
+        // The popup theme previews on this window itself: the form takes the
+        // hovered palette's colors without anything being saved or applied.
+        var popupThemePanel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4 };
+        popupThemePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        popupThemePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        for (int r = 0; r < 4; r++) popupThemePanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        at = 0;
         foreach (var (id, english) in Theme.Names)
         {
             var themeId = id;
             var radio = new RadioButton { Text = Loc.T("theme." + id, english), AutoSize = true };
-            radio.MouseEnter += (_, _) => _target.PreviewTheme(themeId);
-            radio.CheckedChanged += (_, _) => { if (!_loading && radio.Checked) _target.SetTheme(themeId); };
+            radio.MouseEnter += (_, _) => PaintSelf(Theme.For(themeId));
+            radio.MouseLeave += (_, _) => PaintSelf(Theme.For(Theme.Current));
+            radio.CheckedChanged += (_, _) =>
+            {
+                if (!_loading && radio.Checked) { _target.SetTheme(themeId); PaintSelf(Theme.For(themeId)); }
+            };
             if (id == Theme.Current) radio.Checked = true;
-            themePanel.Controls.Add(radio, at % 2, at / 2);
+            popupThemePanel.Controls.Add(radio, at % 2, at / 2);
             at++;
         }
 
@@ -72,11 +133,60 @@ internal sealed class SettingsForm : Form
         {
             var styleId = id;
             var radio = new RadioButton { Text = Loc.T("style." + id, english), AutoSize = true };
-            radio.MouseEnter += (_, _) => _target.PreviewStyle(styleId);
-            radio.CheckedChanged += (_, _) => { if (!_loading && radio.Checked) _target.ApplyBoxStyle(styleId); };
+            radio.MouseEnter += (_, _) => { _target.PreviewStyle(styleId); _hoverStyle = styleId; RefreshPreview(); };
+            radio.MouseLeave += (_, _) => { _hoverStyle = null; RefreshPreview(); };
+            radio.CheckedChanged += (_, _) =>
+            {
+                if (!radio.Checked) return;
+                _selStyle = styleId;
+                if (!_loading) _target.ApplyBoxStyle(styleId);
+                RefreshPreview();
+            };
             if (id == _target.SavedStyleId) radio.Checked = true;
             stylePanel.Controls.Add(radio);
         }
+
+        // The accent: Match Windows leaves each theme its own accent; Custom
+        // sets one color for every surface. The swatch shows the custom color
+        // (or the accent now in effect, as the picker's starting point).
+        _accentMatch.Text = Loc.T("settings.accentMatch", "Match &Windows");
+        _accentCustom.Text = Loc.T("settings.accentCustom", "&Custom color");
+        _accentSwatch.FlatAppearance.BorderColor = Color.Gray;
+        if (_customHex.Length > 0) _accentCustom.Checked = true; else _accentMatch.Checked = true;
+        _accentMatch.CheckedChanged += (_, _) => { if (!_loading && _accentMatch.Checked) ApplyAccent(""); };
+        _accentCustom.CheckedChanged += (_, _) =>
+        {
+            if (_loading || !_accentCustom.Checked) return;
+            if (_customHex.Length > 0) ApplyAccent(_customHex); else PickAccentColor();
+        };
+        _accentSwatch.Click += (_, _) => PickAccentColor();
+        RefreshSwatch();
+        var accentRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
+        accentRow.Controls.Add(_accentMatch);
+        accentRow.Controls.Add(_accentCustom);
+        accentRow.Controls.Add(_accentSwatch);
+
+        // The preview strip: the tile at rest and ready for a drop, painted by
+        // TileFace from the section's current state (see RefreshPreview).
+        var preview = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
+        preview.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        preview.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        preview.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        preview.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var idleLabel = new Label
+        {
+            Text = Loc.T("settings.previewIdle", "Idle"), AutoSize = true, UseMnemonic = false,
+            Anchor = AnchorStyles.None, TextAlign = ContentAlignment.MiddleCenter,
+        };
+        var readyLabel = new Label
+        {
+            Text = Loc.T("settings.previewReady", "Ready"), AutoSize = true, UseMnemonic = false,
+            Anchor = AnchorStyles.None, TextAlign = ContentAlignment.MiddleCenter,
+        };
+        preview.Controls.Add(_swatchIdle, 0, 0);
+        preview.Controls.Add(_swatchReady, 1, 0);
+        preview.Controls.Add(idleLabel, 0, 1);
+        preview.Controls.Add(readyLabel, 1, 1);
 
         foreach (var pct in Opacities) _opacity.Items.Add($"{pct} %");
         _opacity.AccessibleName = PlainLabel("target.opacity", "&Opacity");
@@ -105,25 +215,35 @@ internal sealed class SettingsForm : Form
         _snap.CheckedChanged += (_, _) => { if (!_loading) _target.SetSnap(_snap.Checked); };
         _showLabel.Text = Loc.T("target.showLabel", "Show the Drop &here label");
         _showLabel.Checked = _target.ShowLabelOn;
-        _showLabel.CheckedChanged += (_, _) => { if (!_loading) _target.SetShowLabel(_showLabel.Checked); };
+        _showLabel.CheckedChanged += (_, _) =>
+        {
+            if (!_loading) _target.SetShowLabel(_showLabel.Checked);
+            RefreshPreview();
+        };
 
-        var appearance = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 7 };
+        var appearance = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 10 };
         appearance.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         appearance.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (int r = 0; r < 7; r++) appearance.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        appearance.Controls.Add(RowLabel(Loc.T("target.theme", "&Theme"), 0), 0, 0);
-        appearance.Controls.Add(themePanel, 1, 0);
-        appearance.Controls.Add(RowLabel(Loc.T("target.style", "Drop &box style"), 2), 0, 1);
-        appearance.Controls.Add(stylePanel, 1, 1);
-        appearance.Controls.Add(RowLabel(Loc.T("target.opacity", "&Opacity"), 4), 0, 2);
-        appearance.Controls.Add(_opacity, 1, 2);
-        appearance.Controls.Add(RowLabel(Loc.T("target.language", "L&anguage"), 5), 0, 3);
-        appearance.Controls.Add(_language, 1, 3);
-        appearance.Controls.Add(_topMost, 0, 4);
+        for (int r = 0; r < 10; r++) appearance.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        appearance.Controls.Add(RowLabel(Loc.T("settings.tileTheme", "&Tile theme"), 0), 0, 0);
+        appearance.Controls.Add(tileThemePanel, 1, 0);
+        appearance.Controls.Add(RowLabel(Loc.T("settings.popupTheme", "&Popup theme"), 1), 0, 1);
+        appearance.Controls.Add(popupThemePanel, 1, 1);
+        appearance.Controls.Add(RowLabel(Loc.T("target.style", "Drop &box style"), 2), 0, 2);
+        appearance.Controls.Add(stylePanel, 1, 2);
+        appearance.Controls.Add(accentRow, 0, 3);
+        appearance.SetColumnSpan(accentRow, 2);
+        appearance.Controls.Add(preview, 0, 4);
+        appearance.SetColumnSpan(preview, 2);
+        appearance.Controls.Add(RowLabel(Loc.T("target.opacity", "&Opacity"), 4), 0, 5);
+        appearance.Controls.Add(_opacity, 1, 5);
+        appearance.Controls.Add(RowLabel(Loc.T("target.language", "L&anguage"), 5), 0, 6);
+        appearance.Controls.Add(_language, 1, 6);
+        appearance.Controls.Add(_topMost, 0, 7);
         appearance.SetColumnSpan(_topMost, 2);
-        appearance.Controls.Add(_snap, 0, 5);
+        appearance.Controls.Add(_snap, 0, 8);
         appearance.SetColumnSpan(_snap, 2);
-        appearance.Controls.Add(_showLabel, 0, 6);
+        appearance.Controls.Add(_showLabel, 0, 9);
         appearance.SetColumnSpan(_showLabel, 2);
         var appearanceBox = Section(Loc.T("settings.appearance", "Appearance"), appearance);
 
@@ -233,8 +353,122 @@ internal sealed class SettingsForm : Form
         Controls.Add(root);
         Controls.Add(buttons);
 
+        // A popup theme that was only hovered leaves with the window: this
+        // window wears the picked popup theme again before it closes, and the
+        // box restores its own picked look (RestoreAppearance).
+        FormClosing += (_, _) => PaintSelf(Theme.For(Theme.Current));
         FormClosed += (_, _) => _target.RestoreAppearance();
+        RefreshPreview();
         _loading = false;
+    }
+
+    /// <summary>Paints this window with a palette, without applying or saving it:
+    /// the popup theme's hover preview, and its restore.</summary>
+    void PaintSelf(Theme.Palette palette)
+    {
+        BackColor = Theme.RgbOf(palette.Bg);
+        ForeColor = Theme.RgbOf(palette.Text);
+        Invalidate(true);
+    }
+
+    /// <summary>
+    /// Repaints the preview strip from the section's current state: the hovered
+    /// design or tile theme while there is one, else the picked ones; the tile
+    /// palette those resolve to; the accent in effect; and the label setting.
+    /// The window's opacity is not simulated.
+    /// </summary>
+    void RefreshPreview()
+    {
+        var styleId = _hoverStyle ?? _selStyle;
+        var palette = Theme.For(_hoverTileTheme ?? _selTileTheme);
+        var accent = Theme.AccentFor(palette);
+        bool labelOk = DropBoxStyle.ShowsLabel(styleId, _showLabel.Checked)
+            && !(styleId == DropBoxStyle.Edge && DropBoxStyle.EdgeIsVertical(_target.EdgeId));
+        PaintSwatch(_swatchIdle, styleId, palette, accent, TileState.Idle,
+            labelOk ? Loc.T("target.dropHere", "Drop here") : null);
+        PaintSwatch(_swatchReady, styleId, palette, accent, TileState.Ready,
+            labelOk ? Loc.T("target.release", "Release") : null);
+    }
+
+    void PaintSwatch(TileSwatch swatch, string styleId, Theme.Palette palette, Color accent, TileState state, string? label)
+    {
+        swatch.StyleId = styleId;
+        swatch.Edge = _target.EdgeId;
+        swatch.State = state;
+        swatch.LabelText = label;
+        swatch.AccentColor = accent;
+        swatch.Colors = DropTargetForm.FaceColorsFor(styleId, palette, accent, state, elevated: false);
+        swatch.Invalidate();
+    }
+
+    /// <summary>Applies an accent pick ("#RRGGBB", or "" for no custom accent) at once, through the box's setter.</summary>
+    void ApplyAccent(string hex)
+    {
+        _target.SetAccent(hex);
+        RefreshSwatch();
+        RefreshPreview();
+    }
+
+    void RefreshSwatch() =>
+        _accentSwatch.BackColor = _customHex.Length > 0 ? ColorTranslator.FromHtml(_customHex) : Theme.Accent;
+
+    /// <summary>
+    /// Opens the color picker for the custom accent, seeded with the custom
+    /// color — or the accent now in effect when there is none yet. A pick
+    /// checks Custom and applies at once; a cancel with no custom color to
+    /// fall back on returns the row to Match Windows.
+    /// </summary>
+    void PickAccentColor()
+    {
+        using var dlg = new ColorDialog
+        {
+            Color = _customHex.Length > 0 ? ColorTranslator.FromHtml(_customHex) : Theme.Accent,
+            FullOpen = true,
+        };
+        if (dlg.ShowDialog(this) != DialogResult.OK)
+        {
+            if (_customHex.Length == 0 && _accentCustom.Checked) _accentMatch.Checked = true;
+            RefreshSwatch();
+            return;
+        }
+        _customHex = $"#{dlg.Color.R:X2}{dlg.Color.G:X2}{dlg.Color.B:X2}";
+        if (_accentCustom.Checked) ApplyAccent(_customHex);
+        else _accentCustom.Checked = true; // its handler applies the color just stored
+        RefreshSwatch();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _swatchGlyphFont.Dispose();
+            _swatchLabelFont.Dispose();
+            _swatchLockFont.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
+    /// <summary>One square of the preview strip: a tile face painted by TileFace, like the live tile.</summary>
+    sealed class TileSwatch : Control
+    {
+        public string StyleId = DropBoxStyle.Tile;
+        public string Edge = "right";
+        public TileFaceColors Colors;
+        public Color AccentColor;
+        public TileState State;
+        public string? LabelText;
+        public Font? GlyphFont, LabelFont, LockFont;
+
+        public TileSwatch() =>
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            TileFace.Paint(e.Graphics, ClientRectangle, StyleId, Edge, Colors, AccentColor, State,
+                LabelText, Theme.GlyphDownload, sideBySide: false, locked: false,
+                DeviceDpi / 96.0, GlyphFont!, LabelFont!, LockFont!);
+        }
     }
 
     static string PlainLabel(string key, string english) => Loc.T(key, english).Replace("&", "").TrimEnd(':');

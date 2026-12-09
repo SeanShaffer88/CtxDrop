@@ -125,6 +125,71 @@ public class SettingsTests
     }
 
     [Fact]
+    public void TileThemeAndAccent_RoundTrip()
+    {
+        using var d = new TestDir();
+        var file = Path.Combine(d.Path, "config.json");
+        SettingsStore.Load(file); // creates defaults
+        SettingsStore.Update(x => { x.TileTheme = "neon"; x.Accent = "#12AB34"; }, file);
+
+        var (again, _) = SettingsStore.Load(file);
+        Assert.Equal("neon", again.TileTheme);
+        Assert.Equal("#12AB34", again.Accent);
+        Assert.Contains("\"tileTheme\"", File.ReadAllText(file));
+        Assert.Contains("\"accent\"", File.ReadAllText(file));
+    }
+
+    [Fact]
+    public void TileTheme_Normalize()
+    {
+        // Unset settles on graphite, the tile's default look.
+        var s = new Settings();
+        s.Normalize();
+        Assert.Equal("graphite", s.TileTheme);
+
+        // Known ids are kept (trimmed, lowercased): graphite and the app themes.
+        foreach (var id in new[] { "graphite", "system", "light", "dark", "amoled", "neon", "industrial", "contrast" })
+        {
+            s = new Settings { TileTheme = " " + id.ToUpperInvariant() + " " };
+            s.Normalize();
+            Assert.Equal(id, s.TileTheme);
+        }
+
+        // Anything else settles on graphite, never on a guess.
+        foreach (var bad in new[] { "plaid", "", "  ", "graphites" })
+        {
+            s = new Settings { TileTheme = bad };
+            s.Normalize();
+            Assert.Equal("graphite", s.TileTheme);
+        }
+    }
+
+    [Fact]
+    public void Accent_Normalize()
+    {
+        // Empty means no custom accent, and stays empty.
+        var s = new Settings();
+        s.Normalize();
+        Assert.Equal("", s.Accent);
+
+        // A valid hex color is kept, trimmed and uppercased.
+        s = new Settings { Accent = " #a1b2c3 " };
+        s.Normalize();
+        Assert.Equal("#A1B2C3", s.Accent);
+        s = new Settings { Accent = "#0F7B0F" };
+        s.Normalize();
+        Assert.Equal("#0F7B0F", s.Accent);
+
+        // Anything that is not "#" plus six hex digits becomes no custom accent.
+        foreach (var bad in new[] { "red", "123456", "#12345", "#1234567", "#GGGGGG", "#12 456", "#" })
+        {
+            s = new Settings { Accent = bad };
+            s.Normalize();
+            Assert.Equal("", s.Accent);
+        }
+    }
+
+    [Fact]
     public void DropBoxStyleAndSize_FallBackAndClampOnLoad()
     {
         using var d = new TestDir();

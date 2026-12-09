@@ -5,7 +5,9 @@ namespace CtxDrop.UI;
 
 /// <summary>
 /// Colors for every window, from one palette at a time. "system" follows the Windows app theme
-/// (light/dark) and accent color; the others are fixed looks picked from the drop target's menu.
+/// (light/dark) and accent color; the others are fixed looks picked in the Settings window.
+/// The drop target wears its own palette (see Settings.TileTheme); every other surface
+/// wears the applied one. A custom accent, while set, overrides every palette's accent.
 /// </summary>
 internal static class Theme
 {
@@ -16,9 +18,10 @@ internal static class Theme
     static readonly Palette DarkP = new(true, 0x202020, 0x2C2C2C, 0x383838, 0xF3F3F3, 0xA6A6A6, 0x454545, 0xFF7A7A, 0x6CCB5F, 0xF2C14E, null);
 
     /// <summary>
-    /// The graphite palette: dark neutral grays with near-white text. Not a picker
-    /// theme — the Tile design rests on it whatever theme is picked, and takes the
-    /// picked theme's colors only while a drop is ready (see TileFace).
+    /// The graphite palette: dark neutral grays with near-white text. The drop
+    /// target's default palette — the tile wears it until another tile theme is
+    /// picked in the Settings window. Not in Names, so the popup theme picker
+    /// never offers it; the tile theme picker adds it on its own.
     /// </summary>
     static readonly Palette GraphiteP = new(true, 0x2B2B2D, 0x353537, 0x3F3F42, 0xF2F2F2, 0xA8A8AD, 0x4A4A4E, 0xFF7A7A, 0x6CCB5F, 0xF2C14E, null);
 
@@ -42,7 +45,7 @@ internal static class Theme
     };
 
     static Palette _p = For("system");
-    static Color _accent = ReadAccent();
+    static Color? _accentOverride;
 
     /// <summary>The theme id currently applied.</summary>
     public static string Current { get; private set; } = "system";
@@ -52,7 +55,26 @@ internal static class Theme
     {
         Current = Names.Any(n => n.Id == id) ? id! : "system";
         _p = For(Current);
-        _accent = _p.Accent is { } a ? Rgb(a) : ReadAccent();
+    }
+
+    /// <summary>
+    /// Sets the user's custom accent (a "#RRGGBB" string), or clears it with null
+    /// or empty. While set, it is the accent on every surface: the windows and
+    /// menus through <see cref="Accent"/>, and the tile through <see cref="AccentFor"/>.
+    /// Independent of <see cref="Apply"/>: a theme change never clears it.
+    /// </summary>
+    public static void SetAccentOverride(string? hex) => _accentOverride = ParseHex(hex);
+
+    /// <summary>The accent a palette paints with: the custom accent while one is set,
+    /// else the palette's own accent — or the Windows accent where the palette has none.</summary>
+    public static Color AccentFor(Palette p) => _accentOverride ?? (p.Accent is { } a ? Rgb(a) : ReadAccent());
+
+    static Color? ParseHex(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex)) return null;
+        var v = hex.Trim();
+        if (v.Length != 7 || v[0] != '#') return null;
+        return int.TryParse(v.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out int rgb) ? Rgb(rgb) : null;
     }
 
     /// <summary>The graphite palette (see <see cref="GraphiteP"/>), for the Tile design's resting face.</summary>
@@ -62,7 +84,7 @@ internal static class Theme
     public static Color RgbOf(int v) => Rgb(v);
 
     public static bool Dark => _p.IsDark;
-    public static Color Accent => _accent;
+    public static Color Accent => AccentFor(_p);
     public static Color Bg => Rgb(_p.Bg);
     public static Color Surface => Rgb(_p.Surface);
     public static Color Hover => Rgb(_p.Hover);

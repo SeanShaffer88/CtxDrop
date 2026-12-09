@@ -33,6 +33,10 @@ internal sealed class DropTargetForm : Form
     // applies a value without picking it; RestoreAppearance goes back to these.
     string _savedTheme = "system";
     string _savedStyle = DropBoxStyle.Tile;
+    // The tile's own theme, apart from the popup theme in _savedTheme: the face
+    // paints from this palette, never from the applied (popup) one.
+    string _tileTheme = "graphite";
+    string _savedTileTheme = "graphite";
     // The Edge Tab's dock: the edge it hugs, and its saved spot along that edge
     // (physical pixels from the area's top or left; null = centered).
     string _edge = "right";
@@ -82,6 +86,8 @@ internal sealed class DropTargetForm : Form
         _style = settings.DropTarget.Style;
         _savedStyle = _style;
         _savedTheme = settings.Theme;
+        _tileTheme = settings.TileTheme;
+        _savedTileTheme = _tileTheme;
         _edge = settings.DropTarget.Edge;
         _edgeOffset = settings.DropTarget.EdgeOffset;
         _showLabel = settings.DropTarget.ShowLabel;
@@ -352,6 +358,15 @@ internal sealed class DropTargetForm : Form
     /// <summary>The saved opacity, as a percent (100, 85, 70, 50 or 35).</summary>
     internal int OpacityPct => (int)Math.Round(_baseOpacity * 100);
 
+    /// <summary>The tile theme id the face wears now (a preview may have changed it last).</summary>
+    internal string TileThemeId => _tileTheme;
+
+    /// <summary>The picked tile theme id — what a preview falls back to.</summary>
+    internal string SavedTileThemeId => _savedTileTheme;
+
+    /// <summary>The edge an Edge Tab docks to (the Settings window's preview reads it).</summary>
+    internal string EdgeId => _edge;
+
     /// <summary>Whether the box snaps to screen edges and taskbar gaps.</summary>
     internal bool SnapOn => _snap;
 
@@ -530,6 +545,36 @@ internal sealed class DropTargetForm : Form
     /// <summary>Shows a theme on the box without picking it, while its row is hovered.</summary>
     internal void PreviewTheme(string id) => PaintTheme(id);
 
+    internal void SetTileTheme(string id)
+    {
+        _tileTheme = NormalizeTileThemeId(id);
+        SettingsNotice.Remember(this, s => s.TileTheme = _tileTheme);
+        _savedTileTheme = _tileTheme;
+        Invalidate();
+    }
+
+    /// <summary>Shows a tile theme on the face without picking it, while its row is hovered.</summary>
+    internal void PreviewTileTheme(string id)
+    {
+        _tileTheme = NormalizeTileThemeId(id);
+        Invalidate();
+    }
+
+    /// <summary>The tile theme ids: graphite, plus the app themes. Anything else is graphite.</summary>
+    static string NormalizeTileThemeId(string? id) =>
+        id == "graphite" || Theme.Names.Any(n => n.Id == id) ? id! : "graphite";
+
+    /// <summary>
+    /// Sets the custom accent ("" = none, each theme keeps its own). The override
+    /// lives on Theme, so the windows and menus take it too; the face repaints.
+    /// </summary>
+    internal void SetAccent(string hex)
+    {
+        SettingsNotice.Remember(this, s => s.Accent = hex);
+        Theme.SetAccentOverride(hex);
+        Invalidate();
+    }
+
     void PaintTheme(string id)
     {
         Theme.Apply(id);
@@ -539,14 +584,15 @@ internal sealed class DropTargetForm : Form
     }
 
     /// <summary>
-    /// Ends a hover preview: the box goes back to the picked theme and style. A pick
-    /// lands before the Settings window closes, so this keeps a pick and undoes a
-    /// preview that was only hovered. A previewed Edge Tab also moved the box, so a
-    /// floating design goes back to its saved spot as well.
+    /// Ends a hover preview: the box goes back to the picked theme, tile theme, and
+    /// style. A pick lands before the Settings window closes, so this keeps a pick
+    /// and undoes a preview that was only hovered. A previewed Edge Tab also moved
+    /// the box, so a floating design goes back to its saved spot as well.
     /// </summary>
     internal void RestoreAppearance()
     {
         if (Theme.Current != _savedTheme) PaintTheme(_savedTheme);
+        if (_tileTheme != _savedTileTheme) { _tileTheme = _savedTileTheme; Invalidate(); }
         if (_style != _savedStyle)
         {
             _style = _savedStyle;
@@ -729,34 +775,37 @@ internal sealed class DropTargetForm : Form
             ? (_dragOver ? Loc.T("target.release", "Release") : Loc.T("target.dropHere", "Drop here"))
             : null;
         bool sideBySide = _style == DropBoxStyle.Edge && !DropBoxStyle.EdgeIsVertical(_edge) && label != null;
-        TileFace.Paint(g, bounds, _style, _edge, FaceColors(state), Theme.Accent, state,
+        var palette = Theme.For(_tileTheme);
+        var accent = Theme.AccentFor(palette);
+        TileFace.Paint(g, bounds, _style, _edge, FaceColorsFor(_style, palette, accent, state, _elevated), accent, state,
             label, _elevated ? Theme.GlyphWarning : Theme.GlyphDownload, sideBySide, _locked,
             DeviceDpi / 96.0, _glyphFont!, _labelFont!, _smallGlyphFont!);
     }
 
     /// <summary>
-    /// The face colors for a state. The Tile design rests on the graphite palette —
-    /// a solid graphite face with a near-white glyph — and takes the theme's colors
-    /// only while a drop is ready, so color means "ready". A hover lifts the resting
-    /// fill a step toward the accent. The other designs paint from the theme, with
-    /// the same ready rule.
+    /// The face colors for a design in a state, painted from one palette. The Tile
+    /// design rests on its palette as it stands — under the default that palette is
+    /// graphite, a solid graphite face with a near-white glyph — and takes the
+    /// accent blend only while a drop is ready, so color means "ready". A hover
+    /// lifts the resting fill a step toward the accent. The other designs follow
+    /// the same rules in every state. Static so the Settings window's preview
+    /// strip paints with the very same math.
     /// </summary>
-    TileFaceColors FaceColors(TileState state)
+    internal static TileFaceColors FaceColorsFor(string style, Theme.Palette palette, Color accent, TileState state, bool elevated)
     {
-        if (_style == DropBoxStyle.Tile && state != TileState.Ready)
+        var bg = Theme.RgbOf(palette.Bg);
+        if (style == DropBoxStyle.Tile && state != TileState.Ready)
         {
-            var graphite = Theme.Graphite;
-            var restFill = Theme.RgbOf(graphite.Bg);
-            if (state == TileState.Hover) restFill = Theme.Blend(restFill, Theme.Accent, 0.10);
-            return new TileFaceColors(restFill, Theme.RgbOf(graphite.Border),
-                _elevated ? Theme.Warning : Theme.RgbOf(graphite.Text), Theme.RgbOf(graphite.SubText));
+            var restFill = state == TileState.Hover ? Theme.Blend(bg, accent, 0.10) : bg;
+            return new TileFaceColors(restFill, Theme.RgbOf(palette.Border),
+                elevated ? Theme.RgbOf(palette.Warning) : Theme.RgbOf(palette.Text), Theme.RgbOf(palette.SubText));
         }
-        var fill = state == TileState.Ready ? Theme.Blend(Theme.Bg, Theme.Accent, 0.35)
-            : state == TileState.Hover ? Theme.Blend(Theme.Bg, Theme.Accent, 0.10)
-            : Theme.Bg;
-        var glyph = _elevated ? Theme.Warning : state == TileState.Idle ? Theme.Text : Theme.Accent;
-        return new TileFaceColors(fill, Theme.Border, glyph,
-            state == TileState.Ready ? Theme.Text : Theme.SubText);
+        var fill = state == TileState.Ready ? Theme.Blend(bg, accent, 0.35)
+            : state == TileState.Hover ? Theme.Blend(bg, accent, 0.10)
+            : bg;
+        var glyph = elevated ? Theme.RgbOf(palette.Warning) : state == TileState.Idle ? Theme.RgbOf(palette.Text) : accent;
+        return new TileFaceColors(fill, Theme.RgbOf(palette.Border), glyph,
+            state == TileState.Ready ? Theme.RgbOf(palette.Text) : Theme.RgbOf(palette.SubText));
     }
 
     protected override void Dispose(bool disposing)

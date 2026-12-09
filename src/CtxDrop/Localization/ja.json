@@ -464,7 +464,7 @@
   "target.tipMove": " · ドラッグで移動",
   "target.unlock": "位置の固定を解除 (&U)",
   "target.useTray": "代わりにシステム トレイを使用 (&U)",
-  "target.watch": "フォルダーを監視 (&H)",
+  "target.watch": "フォルダーを監視 (&V)",
   "target.whereDesktop": "デスクトップ",
   "target.whereSendTo": "「送る」",
   "target.window": "ウィンドウ (&W)",

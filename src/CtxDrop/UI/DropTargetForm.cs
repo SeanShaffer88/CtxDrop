@@ -263,7 +263,7 @@ internal sealed class DropTargetForm : Form
         _sendToItem.Text = Loc.T("target.sendTo", "Add to &Send To menu");
         _desktopItem.Text = Loc.T("target.desktop", "Create &desktop shortcut");
         _settingsItem.Text = Loc.T("target.settings", "&Open settings file");
-        _watchItem.Text = Loc.T("target.watch", "Watc&h folder…");
+        _watchItem.Text = Loc.T("target.watch", "Watch folde&r…");
         _languageItem.Text = Loc.T("target.language", "L&anguage");
         _exitItem.Text = Loc.T("target.exit", "&Exit");
         RefreshAiItems();

@@ -177,6 +177,13 @@ public static class ActionRegistry
                 new("maxh", "Max height (0 = any)", ParamKind.Int, "0", 0, 65535),
             ]));
         a.Add(Image("image.compress", "Compress (JPG)", "Quality 75 · max 2560 px", Handlers.CompressImage));
+        a.Add(Image("image.fit", "Shrink to a set size…", "Writes a copy under the size limit", Handlers.FitImage, null,
+            [
+                new("maxkb", "Max size (KB)", ParamKind.Int, "500", 5, 102400, Hint: "the copy must stay under this size"),
+                new("fitformat", "Output format", ParamKind.Choice, "keep",
+                    Choices: ["keep", "jpeg", "webp"],
+                    ChoiceLabels: ["Keep format", "JPEG", "WebP"]),
+            ]));
         a.Add(Image("image.strip", "Strip metadata", "Removes EXIF/GPS · lossless for JPG/PNG", Handlers.StripMetadata, i => i.GdiDecodable, ffmpeg: _ => false));
         a.Add(Image("image.rotcw", "Rotate 90° clockwise", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate90FlipNone, "_rotated")));
         a.Add(Image("image.rotccw", "Rotate 90° counter-clockwise", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate270FlipNone, "_rotated")));

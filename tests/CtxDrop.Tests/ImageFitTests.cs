@@ -121,7 +121,7 @@ public class ImageFitTests
         var r = await RunFit(Make.Item(png, d.Path),
             new Dictionary<string, string> { ["maxkb"] = "300", ["fitformat"] = "keep" });
 
-        Assert.Equal(JobStatus.Done, r.Status);
+        Assert.True(r.Status == JobStatus.Done, $"expected Done, got {r.Status}: {r.Message}");
         var output = Assert.Single(r.Outputs);
         Assert.EndsWith("_fitted.png", output);
         Assert.True(new FileInfo(output).Length <= 300 * 1024, "the copy must be under the limit");
@@ -137,7 +137,7 @@ public class ImageFitTests
         var r = await RunFit(Make.Item(png, d.Path),
             new Dictionary<string, string> { ["maxkb"] = "100", ["fitformat"] = "jpeg" });
 
-        Assert.Equal(JobStatus.Done, r.Status);
+        Assert.True(r.Status == JobStatus.Done, $"expected Done, got {r.Status}: {r.Message}");
         var output = Assert.Single(r.Outputs);
         Assert.EndsWith("_fitted.jpg", output);
         Assert.True(new FileInfo(output).Length <= 100 * 1024);
@@ -152,7 +152,7 @@ public class ImageFitTests
         var r = await RunFit(Make.Item(png, d.Path),
             new Dictionary<string, string> { ["maxkb"] = "5", ["fitformat"] = "keep" });
 
-        Assert.Equal(JobStatus.Skipped, r.Status);
+        Assert.True(r.Status == JobStatus.Skipped, $"expected Skipped, got {r.Status}: {r.Message}");
         Assert.Contains("over the limit", r.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(r.Outputs);
     }

@@ -181,6 +181,10 @@ internal static class Handlers
             async Task<long> Encode(string path, int w, int h, int quality)
             {
                 using var frame = (w, h) == (bmp.Width, bmp.Height) ? null : ImageOps.Resize(bmp, w, h);
+                // The search encodes to the same scratch path again and again, and
+                // ImageOps.Save creates its file new — it refuses a path that exists.
+                // Clear the target first, or every encode after the first one fails.
+                ImageOps.TryDelete(path);
                 await ImageOps.SaveAsync(c, frame ?? bmp, path, fmt, ct, quality: quality).ConfigureAwait(false);
                 return new FileInfo(path).Length;
             }

@@ -15,7 +15,7 @@ internal sealed class DropTargetForm : Form
     readonly ContextMenuStrip _menu = new();
     readonly ToolStripMenuItem _lockItem;
     readonly ToolStripMenuItem _ffmpegItem;
-    readonly ToolStripMenuItem _chooseItem, _sendToItem, _desktopItem, _settingsItem, _languageItem, _aiItem, _exitItem;
+    readonly ToolStripMenuItem _chooseItem, _sendToItem, _desktopItem, _settingsItem, _logItem, _languageItem, _aiItem, _exitItem;
     readonly ToolStripMenuItem _pasteItem, _themeItem, _styleItem, _hotkeyItem, _windowItem, _topItem, _snapItem, _opacityItem, _trayItem, _watchItem;
     bool _snap = true;
     readonly ToolTip _tip = new() { InitialDelay = 600 };
@@ -51,6 +51,7 @@ internal sealed class DropTargetForm : Form
         _sendToItem = new ToolStripMenuItem("", null, (_, _) => MakeShortcut(ShellOps.SendToShortcut, Loc.T("target.whereSendTo", "Send To")));
         _desktopItem = new ToolStripMenuItem("", null, (_, _) => MakeShortcut(ShellOps.DesktopShortcut, Loc.T("target.whereDesktop", "the desktop")));
         _settingsItem = new ToolStripMenuItem("", null, (_, _) => OpenSettings());
+        _logItem = new ToolStripMenuItem("", null, (_, _) => OpenLog());
         _watchItem = new ToolStripMenuItem("", null, (_, _) => _host.OpenWatchDialog(this));
         _languageItem = new ToolStripMenuItem("");
         _exitItem = new ToolStripMenuItem("", null, (_, _) => _host.ExitApp());
@@ -83,6 +84,7 @@ internal sealed class DropTargetForm : Form
             _sendToItem,
             _desktopItem,
             _settingsItem,
+            _logItem,
             _watchItem,
             _languageItem,
             _themeItem,
@@ -263,6 +265,8 @@ internal sealed class DropTargetForm : Form
         _sendToItem.Text = Loc.T("target.sendTo", "Add to &Send To menu");
         _desktopItem.Text = Loc.T("target.desktop", "Create &desktop shortcut");
         _settingsItem.Text = Loc.T("target.settings", "&Open settings file");
+        _logItem.Text = Loc.T("target.log", "Open lo&g file");
+        _logItem.Enabled = File.Exists(AppPaths.LogFile);
         _watchItem.Text = Loc.T("target.watch", "Watch folde&r…");
         _languageItem.Text = Loc.T("target.language", "L&anguage");
         _exitItem.Text = Loc.T("target.exit", "&Exit");
@@ -424,6 +428,8 @@ internal sealed class DropTargetForm : Form
         if (!File.Exists(AppPaths.ConfigFile)) SettingsStore.TrySave(new Settings());
         ShellOps.OpenInNotepad(AppPaths.ConfigFile);
     }
+
+    static void OpenLog() => ShellOps.OpenInNotepad(AppPaths.LogFile);
 
     void RefreshLanguages(string setting)
     {

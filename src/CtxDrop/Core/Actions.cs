@@ -90,15 +90,25 @@ public static class ActionRegistry
     static bool Usable(InputItem i) => i.Readable && i.Size > 0;
     static bool IsVideo(InputItem i) => Usable(i) && i.Kind == FileKind.Video;
     static bool IsAudio(InputItem i) => Usable(i) && i.Kind == FileKind.Audio;
+    // Formats whose tags FFmpeg writes back reliably. WAV is out: its tag
+    // chunk holds only some fields, and many players never read it.
+    static bool IsTaggableAudio(InputItem i) => IsAudio(i)
+        && i.Ext is ".mp3" or ".m4a" or ".m4b" or ".flac" or ".ogg" or ".opus";
     static bool IsStill(InputItem i) => Usable(i) && i.Kind == FileKind.Image && !i.Animated;
     static bool IsAnimatedGif(InputItem i) => Usable(i) && i.Kind == FileKind.Image && i.Animated;
     static readonly Func<InputItem, bool> Always = _ => true;
     static readonly Func<InputItem, bool> NotGdi = i => !i.GdiDecodable;
     static bool IsDoc(InputItem i, string family) => Usable(i) && i.Kind == FileKind.Document && i.Format == family;
+    static bool IsEbook(InputItem i) => Usable(i) && i.Ext is ".epub" or ".mobi" or ".azw3" or ".fb2";
+    /// <summary>The Office files Print takes, by extension (PDF goes through IsDoc).</summary>
+    static readonly HashSet<string> PrintableExts = new(StringComparer.OrdinalIgnoreCase)
+        { ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp", ".rtf" };
+    static bool IsPrintableDoc(InputItem i) => Usable(i) && i.Kind == FileKind.Document && PrintableExts.Contains(i.Ext);
     static bool IsText(InputItem i, params string[] exts) => Usable(i) && i.Kind == FileKind.Text && exts.Contains(i.Ext);
     static bool IsHtml(InputItem i) => IsText(i, ".html", ".htm");
     static bool IsCsv(InputItem i) => IsText(i, ".csv", ".tsv");
     static bool IsJson(InputItem i) => IsText(i, ".json", ".jsonc");
+    static bool IsSubtitle(InputItem i) => IsText(i, ".srt", ".vtt", ".ass");
 
     static IReadOnlyList<ParamDef> CompareParams =>
     [
@@ -149,6 +159,8 @@ public static class ActionRegistry
             [new("rotate", "Direction", ParamKind.Choice, "cw", Choices: ["cw", "ccw", "180"],
                 ChoiceLabels: ["90° clockwise", "90° counter-clockwise", "180°"])]));
         a.Add(Video("video.normalize", "Normalize loudness", "EBU R128 · −16 LUFS · to MP4", MediaHandlers.NormalizeVideo));
+        a.Add(Video("video.fit", "Shrink to a set size…", "Writes an MP4 copy under the size limit", Handlers.FitVideo,
+            [new("maxmb", "Max size (MB)", ParamKind.Number, "25", 1, 10240, Hint: "the copy must stay under this size")]));
         a.Add(new DropAction
         {
             Id = "video.join", Title = "Join video files", Detail = "One MP4, in drop order · mixed sizes are fitted to the first file", Section = Sections.Video,
@@ -171,6 +183,30 @@ public static class ActionRegistry
                     Choices: ["png", "jpg"],
                     ChoiceLabels: ["PNG", "JPG"]),
             ]));
+        a.Add(Video("sub.convert", "Convert subtitles…", "To SRT, WebVTT or ASS · via FFmpeg", Handlers.ConvertSubtitles,
+            [new("subformat", "Target format", ParamKind.Choice, "srt",
+                Choices: ["srt", "vtt", "ass"],
+                ChoiceLabels: ["SubRip (.srt)", "WebVTT (.vtt)", "ASS (.ass)"])],
+            accepts: IsSubtitle));
+        a.Add(new DropAction
+        {
+            Id = "sub.shift", Title = "Shift subtitle timing…", Detail = "Move every cue earlier or later · SRT and WebVTT",
+            Section = Sections.Video, Run = Handlers.ShiftSubtitles, Accepts = IsSubtitle,
+            Params = [new("offset", "Offset in seconds", ParamKind.Number, "1", -3600, 3600,
+                Hint: "negative moves cues earlier")],
+        });
+        a.Add(Video("video.subs.extract", "Extract subtitles", "One file per subtitle track · into a folder", Handlers.ExtractSubtitles));
+        a.Add(new DropAction
+        {
+            Id = "video.subs.embed", Title = "Add subtitle track…", Detail = "Writes an MP4 with a selectable subtitle track",
+            Section = Sections.Video, Mode = ActionMode.Batch, NeedsFfmpeg = Always, Run = Handlers.EmbedSubtitles,
+            Accepts = i => IsVideo(i) || IsSubtitle(i),
+            Selection = items => items.Count == 2
+                    && items.Count(i => i.Kind == FileKind.Video) == 1
+                    && items.Count(IsSubtitle) == 1
+                ? null : "needs exactly one video file and one subtitle file",
+            SelectionNote = "one video + one subtitle file",
+        });
 
         // ── Image ────────────────────────────────────────────────────────────────
         a.Add(Image("image.png", "Convert to PNG", null, (c, ct) => Handlers.ConvertImage(c, ct, "png"), i => i.Format != "png"));
@@ -215,6 +251,12 @@ public static class ActionRegistry
         });
         a.Add(new DropAction
         {
+            Id = "comic.build", Title = "Make comic (.cbz)", Detail = "One page per image, in drop order", Section = Sections.Image,
+            Mode = ActionMode.Batch, Accepts = IsStill, Run = Handlers.BuildComic,
+            TitleForCount = n => n == 1 ? "Make comic (.cbz)" : $"Combine {n} images into one comic (.cbz)",
+        });
+        a.Add(new DropAction
+        {
             Id = "image.combine", Title = "Combine images…", Detail = "Side by side, stacked or a contact sheet", Section = Sections.Image,
             Mode = ActionMode.Batch, Accepts = IsStill, NeedsFfmpeg = NotGdi, Run = MediaHandlers.Combine,
             Params = [new("layout", "Layout", ParamKind.Choice, "grid", Choices: ["grid", "row", "column"],
@@ -253,10 +295,49 @@ public static class ActionRegistry
             Selection = items => items.Count >= 2 ? null : $"needs at least 2 audio files ({items.Count} given)",
             SelectionNote = "2 or more files",
         });
+        a.Add(Audio("audiobook.chapters", "Split into chapters", "One file per chapter · into a folder", Handlers.SplitChapters));
+        a.Add(new DropAction
+        {
+            Id = "audiobook.merge", Title = "Merge into audiobook", Detail = "One M4B with a chapter per file, in drop order", Section = Sections.Audio,
+            Mode = ActionMode.Batch, NeedsFfmpeg = Always, Run = Handlers.MergeAudiobook,
+            Accepts = IsAudio,
+            Selection = items => items.Count >= 2 ? null : $"needs at least 2 audio files ({items.Count} given)",
+            SelectionNote = "2 or more files",
+        });
         a.Add(Audio("audio.mono", "Convert to mono", null, MediaHandlers.Mono));
         a.Add(Audio("audio.waveform", "Waveform image", "PNG", MediaHandlers.Waveform));
         a.Add(Audio("audio.trim", "Trim…", "Cut a segment by time", Handlers.TrimAudio,
             ps: [Start, new("end", "End time", ParamKind.Time, "", Optional: true, Hint: "blank = to the end")]));
+        a.Add(Audio("audio.tags", "Edit tags…", "Title, artist, album and more · no re-encode", Handlers.SetTags,
+            accepts: IsTaggableAudio,
+            ps: [new("title", "Title", ParamKind.Text, "", Optional: true),
+                 new("artist", "Artist", ParamKind.Text, "", Optional: true),
+                 new("album", "Album", ParamKind.Text, "", Optional: true),
+                 new("year", "Year", ParamKind.Text, "", Optional: true, Hint: "4 digits, e.g. 2026"),
+                 new("track", "Track", ParamKind.Text, "", Optional: true, Hint: "e.g. 3 or 3/12"),
+                 new("genre", "Genre", ParamKind.Text, "", Optional: true),
+                 new("clear", "Clear existing tags first", ParamKind.Bool, "false")]));
+        a.Add(Audio("audio.fade", "Fade in / out…", "Fades the start and the end", Handlers.FadeAudio,
+            ps: [new("fadein", "Fade in (seconds)", ParamKind.Number, "2", 0, 60),
+                 new("fadeout", "Fade out (seconds)", ParamKind.Number, "2", 0, 60)]));
+        a.Add(Audio("audio.silence", "Remove silence…", "Cuts the quiet parts", Handlers.RemoveSilence,
+            ps: [new("silencemode", "Silence to remove", ParamKind.Choice, "ends",
+                    Choices: ["ends", "all"],
+                    ChoiceLabels: ["Start and end only", "Throughout the file"]),
+                 new("threshold", "Silence threshold (dB)", ParamKind.Number, "-50", -80, -20)]));
+        a.Add(Audio("audio.denoise", "Reduce noise…", "Cleans background hiss", Handlers.DenoiseAudio,
+            ps: [new("strength", "Strength", ParamKind.Number, "12", 0, 97,
+                    Hint: "more removes more noise; too much can dull the sound")]));
+        a.Add(Audio("audio.split", "Split into parts…", "By length, or at silence", Handlers.SplitAudio,
+            ps:
+            [
+                new("splitmode", "Split mode", ParamKind.Choice, "length",
+                    Choices: ["length", "silence"],
+                    ChoiceLabels: ["By length", "At silence"]),
+                new("splitminutes", "Minutes per part", ParamKind.Number, "10", 1, 240),
+                new("splitdb", "Silence threshold (dB)", ParamKind.Number, "-50", -80, -20),
+            ]));
+        a.Add(Audio("audio.cue.split", "Split by cue sheet", "Tracks from the .cue file beside the audio", Handlers.SplitByCue));
 
         // ── Documents (LibreOffice) ──────────────────────────────────────────────
         bool AnyOffice(InputItem i) => IsDoc(i, "word") || IsDoc(i, "sheet") || IsDoc(i, "slides");
@@ -295,6 +376,49 @@ public static class ActionRegistry
             Params = [new("first", "First page", ParamKind.Int, "1", Min: 1, Max: 100000),
                       new("last", "Last page", ParamKind.Int, "0", Min: 0, Max: 100000, Hint: "0 = to the end")],
         });
+        a.Add(new DropAction
+        {
+            // Per-file on purpose: one dropped file offers Print on its own, and a bulk
+            // drop runs one job per file in drop order, each with its own result.
+            Id = "doc.print", Title = "Print…", Detail = "On the default printer", Section = Sections.Document,
+            Run = Handlers.Print,
+            Accepts = i => IsDoc(i, "pdf") || IsPrintableDoc(i) || IsStill(i) || IsText(i, ".txt", ".md", ".log", ".csv"),
+            Params = [new("copies", "Copies", ParamKind.Int, "1", 1, 10, Hint: "each file prints this many times")],
+        });
+
+        // ── Ebooks (Calibre for convert and metadata; the cover needs no tool) ──
+        a.Add(new DropAction
+        {
+            Id = "ebook.convert", Title = "Convert ebook…", Detail = "To EPUB, MOBI, AZW3, PDF or text · needs Calibre", Section = Sections.Document,
+            RequiredCapability = Capability.Calibre, Run = Handlers.ConvertEbook,
+            Accepts = IsEbook,
+            Params = [new("bookformat", "Format", ParamKind.Choice, "epub",
+                Choices: ["epub", "mobi", "azw3", "pdf", "txt"],
+                ChoiceLabels: ["EPUB", "MOBI", "AZW3 (Kindle)", "PDF", "Plain text"])],
+        });
+        a.Add(new DropAction
+        {
+            Id = "ebook.cover", Title = "Extract cover image", Detail = "The book's cover, beside the book", Section = Sections.Document,
+            Run = Handlers.ExtractEbookCover,
+            Accepts = i => Usable(i) && i.Ext == ".epub",
+        });
+        a.Add(new DropAction
+        {
+            Id = "ebook.meta", Title = "Set title and author…", Detail = "Writes a copy with the new values · needs Calibre", Section = Sections.Document,
+            RequiredCapability = Capability.Calibre, Run = Handlers.SetEbookMeta,
+            Accepts = IsEbook,
+            Params = [new("title", "Title", ParamKind.Text, "", Optional: true),
+                      new("author", "Author", ParamKind.Text, "", Optional: true)],
+        });
+        a.Add(new DropAction
+        {
+            Id = "doc.pdf.ocr", Title = "OCR PDF…", Detail = "One text file, pages in order · needs Poppler and Tesseract", Section = Sections.Document,
+            RequiredCapability = Capability.Poppler, Run = Handlers.OcrPdf,
+            Accepts = i => Usable(i) && IsDoc(i, "pdf"),
+            Params = [new("lang", "Language", ParamKind.Choice, "eng",
+                Choices: ["eng", "deu", "fra", "spa", "ita", "por", "rus", "jpn", "kor", "chi_sim"],
+                ChoiceLabels: ["English", "German", "French", "Spanish", "Italian", "Portuguese", "Russian", "Japanese", "Korean", "Chinese (Simplified)"])],
+        });
 
         // ── Text and data ────────────────────────────────────────────────────────
         a.Add(Text("text.vtt", "Convert to WebVTT (.vtt)", "Subtitles for the web", Handlers.SrtToVtt, i => IsText(i, ".srt")));
@@ -324,6 +448,18 @@ public static class ActionRegistry
         });
         a.Add(Text("text.striphtml", "Strip HTML tags", "Plain text", ToolHandlers.StripHtml, IsHtml));
         a.Add(Text("text.stats", "Count words and lines", "Copied to the clipboard", ToolHandlers.Stats, AnyText));
+        a.Add(new DropAction
+        {
+            Id = "playlist.build", Title = "Make playlist (.m3u8)", Section = Sections.Text,
+            Detail = "In drop order; names only in one folder, full paths across folders",
+            Mode = ActionMode.Batch, Accepts = i => IsAudio(i) || IsVideo(i), Run = Handlers.BuildPlaylist,
+        });
+        a.Add(new DropAction
+        {
+            Id = "playlist.copy", Title = "Copy playlist files", Section = Sections.Text,
+            Detail = "Copies the files a playlist names into one folder",
+            Accepts = i => Usable(i) && i.Ext is ".m3u" or ".m3u8", Run = Handlers.CopyPlaylist,
+        });
 
         // ── Archive / Text ───────────────────────────────────────────────────────
         a.Add(new DropAction
@@ -340,6 +476,11 @@ public static class ActionRegistry
         {
             Id = "archive.list", Title = "Copy list of contents", Section = Sections.Archive,
             Accepts = i => Usable(i) && i.Format == "zip", Run = ToolHandlers.ListZip,
+        });
+        a.Add(new DropAction
+        {
+            Id = "comic.extract", Title = "Extract comic pages", Detail = "Page images into a new folder", Section = Sections.Archive,
+            Accepts = i => Usable(i) && i.Ext == ".cbz", Run = Handlers.ExtractComic,
         });
         a.Add(new DropAction
         {
@@ -366,6 +507,17 @@ public static class ActionRegistry
         {
             Id = "file.manifest", Title = "Save checksum file (.sha256)", Detail = "To verify the files later", Section = Sections.File,
             Mode = ActionMode.Batch, Accepts = i => i.Readable, Run = ToolHandlers.Manifest,
+        });
+        a.Add(new DropAction
+        {
+            Id = "checksum.verify", Title = "Verify checksums", Detail = "Check files against a checksum file", Section = Sections.File,
+            Accepts = i => i.Readable && ChecksumFile.AlgorithmForExtension(i.Ext) is not null, Run = Handlers.VerifyChecksum,
+        });
+        a.Add(new DropAction
+        {
+            Id = "file.rename", Title = "Rename…", Detail = "Find and replace in the name; the extension stays", Section = Sections.File,
+            Accepts = Usable, MayTouchInputs = true, Run = Handlers.Rename,
+            Params = [new("find", "Find", ParamKind.Text, "", Optional: true), new("replace", "Replace with", ParamKind.Text, "", Optional: true)],
         });
         a.Add(new DropAction
         {

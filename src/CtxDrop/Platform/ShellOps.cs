@@ -10,6 +10,34 @@ internal static class ShellOps
         Process.Start(new ProcessStartInfo(Path.Combine(WinDir, "explorer.exe"), $"/select,\"{path}\"") { UseShellExecute = false });
     }
 
+    public static void OpenFolder(string folder)
+    {
+        var psi = new ProcessStartInfo(Path.Combine(WinDir, "explorer.exe")) { UseShellExecute = false };
+        psi.ArgumentList.Add(folder);
+        Process.Start(psi);
+    }
+
+    public static void StartProgram(string exe, IReadOnlyList<string> args)
+    {
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false };
+        foreach (var arg in args) psi.ArgumentList.Add(arg);
+        Process.Start(psi);
+    }
+
+    public static void OpenWith(string path)
+    {
+        var psi = new ProcessStartInfo(Path.Combine(WinDir, "System32", "OpenWith.exe")) { UseShellExecute = false };
+        psi.ArgumentList.Add(path);
+        Process.Start(psi);
+    }
+    /// <summary>
+    /// Sends a file to the default printer through the shell print verb: the program
+    /// registered for the file type prints it. The path goes as the FileName property,
+    /// never inside a command-line string. Throws when no program can print the type.
+    /// </summary>
+    public static void Print(string path) =>
+        Process.Start(new ProcessStartInfo(path) { Verb = "print", UseShellExecute = true });
+
     public static void OpenInNotepad(string path)
     {
         var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "notepad.exe")) { UseShellExecute = false };

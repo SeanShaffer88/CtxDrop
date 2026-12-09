@@ -73,6 +73,7 @@ public static class Detector
         Add(FileKind.Archive, "tar", ".tar");
         Add(FileKind.Archive, "bzip2", ".bz2");
         Add(FileKind.Archive, "xz", ".xz");
+        Add(FileKind.Archive, "iso", ".iso");
 
         foreach (var (e, fmt) in OfficeFormats) Add(FileKind.Document, fmt, e);
         Add(FileKind.Document, "pdf", ".pdf");

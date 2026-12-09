@@ -7,6 +7,34 @@ The release workflow copies the section matching the tag into the GitHub release
 
 - **Extract frames can take every frame**: the action gains an Every frame mode and a JPG choice. The mode writes each frame of the first real video track in order. It makes no rate conversion. Cover art is not a track. The set-rate mode stays as it was.
 - **Video join works again**: the join read the probe data from the wrong stream. The probe data never arrived. The join failed on every file. The fix reads the right stream.
+- **A new action shrinks a video to a set size**: pick the size limit in MB. The action plans the bitrate from the clip length. It runs a two-pass encode. It writes an MP4 copy under the limit. Sound keeps a set share of the size. A clip that cannot fit at a watchable quality is skipped with a plain reason.
+- **An audiobook splits into its chapters**: drop one audio file. The new Split into chapters action writes one file per chapter into a folder. Each file name has the chapter number and the chapter title. A file with no chapters is skipped with a plain reason.
+- **Audio files merge into one audiobook**: drop two or more audio files. The new Merge into audiobook action writes one M4B file. Each input file becomes one chapter. The chapter title is the file name. A file with no readable length stops the run before work starts.
+- **Convert an ebook**: a new action takes EPUB, MOBI, AZW3, and FB2 files. It writes EPUB, MOBI, AZW3, PDF, or plain text. You pick the format. The action needs Calibre.
+- **Take the cover out of a book**: a new action writes the cover image of an EPUB beside the book. The action needs no extra tool.
+- **Set a book title and author**: a new action writes a copy with the new title and author. The first file does not change. The action needs Calibre.
+- **The done notice has an Open outputs button**: a run that ends done and leaves files on disk gets an Open outputs button next to Undo and Close. One file opens its folder with the file selected. Many files, or a folder, open the folder. The notice stays open while the button is on offer. A run that leaves one file gets a split button. The arrow section opens a menu with an Open With item. The item opens the Windows Open With dialog for that file.
+- **The Open menu takes pinned programs**: pin a program in the Open button menu. A click on the pin opens the run files in that program. The menu can hold eight pins. A pin for a program that is gone drops off the list on its own.
+- **A new action edits audio tags**: set the title, artist, album, year, track, and genre of many files in one drop. The action can clear the old tags first. It copies the sound. It makes no new encode. The input files stay as they are.
+- **Audio can fade in and out**: set each fade length in seconds. The fade out ends at the end of the clip. A fade longer than the clip stops at the clip length. Two zero lengths skip the run.
+- **Audio can lose its silence**: cut the silence at the start and the end. Or cut silence through the whole file. Set the level that counts as silence.
+- **Audio can lose its noise**: the action cuts steady background noise. Set the strength. A high strength can dull the sound.
+- **A new action splits a long audio file into parts**: pick a part length in minutes. Or pick At silence. The action cuts in the quiet spots. The parts land in a folder, in order. MP3, OGG, FLAC, M4A, and M4B parts split with no re-encode.
+- **Print files**: a new Print action sends a document, image, or text file to the default printer. Set the copy count before the run if you need more than one copy. One file prints on its own. A bulk drop prints each file in drop order.
+- **A new action splits audio by its cue sheet**: drop an audio file with its .cue file beside it. The action cuts one file per track into a folder. It uses the track titles as file names. Common formats are cut with no re-encode.
+- **Make a playlist from dropped media**: drop audio or video files. The action writes one .m3u8 file. The file lists the files in drop order. Files in one folder get names only. Files across folders get full paths.
+- **Copy the files a playlist names**: drop an .m3u or .m3u8 file. The action copies each named file into one folder. A missing file is named in the result. A web link is skipped. The action never loads a web link.
+- **Disc images open as archives**: an ISO file now uses the 7-Zip extract action. The files land in a new folder. The extract keeps the same safety rules as other archives.
+- **A new action checks files against a checksum file**: drop a .sha256, .sha512, or .md5 file. The action hashes each file the checksum file names. The result names each file as OK, FAILED, or MISSING.
+- **Comic files give up their pages**: drop a .cbz file. Pick Extract comic pages. The app writes the page images to a new folder. Pages keep name order. Page 10 comes after page 9. Files that are not images stay in the archive. The result counts them.
+- **Images can form a comic file**: drop image files. Pick Make comic. The app writes one .cbz file. Each image is one page. Pages keep drop order.
+- **Subtitles convert between formats**: drop an SRT, WebVTT or ASS file. Pick the target format. The copy keeps the text and the timing.
+- **Subtitle timing can shift**: set an offset in seconds. Each cue moves by that offset. A cue that ends at or before zero drops out. SRT and WebVTT only.
+- **A video gives up its subtitle tracks**: each track becomes its own file in a folder. A bitmap track has no file form. The run names it and skips it.
+- **A video gains a subtitle track**: drop one video file and one subtitle file. The copy is an MP4. The subtitle track stays selectable. The picture and the sound do not re-encode.
+- **Rename files with find and replace**: type the text to find and the text to use instead. The action renames the file. It keeps the extension. A taken name gets a number. Undo restores the old name.
+- **Read the text in a PDF**: the new OCR PDF action turns a PDF into one text file. Pages stay in order. The action needs Poppler and Tesseract.
+- **Open the log from the drop box menu**: right-click the drop box. Click Open log file. The item stays grey until the log file exists.
 
 ## [0.18.0] - 2026-12-09
 

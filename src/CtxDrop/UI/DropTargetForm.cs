@@ -27,6 +27,10 @@ internal sealed class DropTargetForm : Form
     Font? _glyphFont, _labelFont, _smallGlyphFont;
     int _fontDpi, _fontBasis;
     string _style = DropBoxStyle.Classic;
+    // The last picked theme and style. A hover preview applies a value without
+    // picking it; when the menu closes, the box goes back to these.
+    string _savedTheme = "system";
+    string _savedStyle = DropBoxStyle.Classic;
     int _logicalW = DropBoxStyle.DefaultSize, _logicalH = DropBoxStyle.DefaultSize;
     double _baseOpacity = 1.0;
     bool _menuOpen;
@@ -62,6 +66,8 @@ internal sealed class DropTargetForm : Form
         _themeItem.DropDown.Renderer = new ThemedMenuRenderer();
         _styleItem = new ToolStripMenuItem("");
         _styleItem.DropDown.Renderer = new ThemedMenuRenderer();
+        _themeItem.DropDownClosed += (_, _) => RestoreAppearance();
+        _styleItem.DropDownClosed += (_, _) => RestoreAppearance();
         _hotkeyItem = new ToolStripMenuItem("");
         _hotkeyItem.DropDown.Renderer = new ThemedMenuRenderer();
         _topItem = new ToolStripMenuItem("", null, (_, _) => SetTopMost(!TopMost));
@@ -107,6 +113,8 @@ internal sealed class DropTargetForm : Form
         _snap = settings.DropTarget.SnapToEdges;
         TopMost = settings.DropTarget.AlwaysOnTop;
         _style = settings.DropTarget.Style;
+        _savedStyle = _style;
+        _savedTheme = settings.Theme;
         _logicalW = settings.DropTarget.Width;
         _logicalH = settings.DropTarget.Height;
         _baseOpacity = settings.DropTarget.Opacity / 100.0;
@@ -491,10 +499,12 @@ internal sealed class DropTargetForm : Form
         foreach (var (id, english) in Theme.Names)
         {
             var themeId = id;
-            _themeItem.DropDownItems.Add(new ToolStripMenuItem(Loc.T("theme." + id, english), null, (_, _) => SetTheme(themeId))
+            var item = new ToolStripMenuItem(Loc.T("theme." + id, english), null, (_, _) => SetTheme(themeId))
             {
                 Checked = Theme.Current == id,
-            });
+            };
+            item.MouseEnter += (_, _) => PreviewTheme(themeId);
+            _themeItem.DropDownItems.Add(item);
             if (id == "system") _themeItem.DropDownItems.Add(new ToolStripSeparator());
         }
     }
@@ -502,10 +512,30 @@ internal sealed class DropTargetForm : Form
     void SetTheme(string id)
     {
         SettingsNotice.Remember(this, s => s.Theme = id);
+        _savedTheme = id;
+        PaintTheme(id);
+    }
+
+    /// <summary>Shows a theme on the box without picking it, while its menu row is hovered.</summary>
+    void PreviewTheme(string id) => PaintTheme(id);
+
+    void PaintTheme(string id)
+    {
         Theme.Apply(id);
         BackColor = Theme.Bg;
         if (IsHandleCreated) Native.ApplyChrome(Handle, Theme.Dark, rounded: true, border: Theme.Border);
         Invalidate();
+    }
+
+    /// <summary>
+    /// Ends a hover preview: the box goes back to the picked theme and style. A pick
+    /// lands before the menu closes, so this keeps a pick and undoes a preview that
+    /// was only hovered.
+    /// </summary>
+    void RestoreAppearance()
+    {
+        if (Theme.Current != _savedTheme) PaintTheme(_savedTheme);
+        if (_style != _savedStyle) { _style = _savedStyle; PaintStyle(); }
     }
 
     void RefreshStyles()
@@ -515,10 +545,12 @@ internal sealed class DropTargetForm : Form
         foreach (var (id, english) in DropBoxStyle.Names)
         {
             var styleId = id;
-            _styleItem.DropDownItems.Add(new ToolStripMenuItem(Loc.T("style." + id, english), null, (_, _) => ApplyBoxStyle(styleId))
+            var item = new ToolStripMenuItem(Loc.T("style." + id, english), null, (_, _) => ApplyBoxStyle(styleId))
             {
                 Checked = _style == id,
-            });
+            };
+            item.MouseEnter += (_, _) => PreviewStyle(styleId);
+            _styleItem.DropDownItems.Add(item);
         }
     }
 
@@ -526,6 +558,19 @@ internal sealed class DropTargetForm : Form
     {
         _style = DropBoxStyle.Normalize(id);
         SettingsNotice.Remember(this, s => s.DropTarget.Style = _style);
+        _savedStyle = _style;
+        PaintStyle();
+    }
+
+    /// <summary>Shows a box style without picking it, while its menu row is hovered.</summary>
+    void PreviewStyle(string id)
+    {
+        _style = DropBoxStyle.Normalize(id);
+        PaintStyle();
+    }
+
+    void PaintStyle()
+    {
         ApplyShape();
         UpdateOpacity();
         Invalidate();

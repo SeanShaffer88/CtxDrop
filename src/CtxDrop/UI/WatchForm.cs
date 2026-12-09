@@ -31,6 +31,16 @@ internal sealed class WatchForm : Form
     readonly Label _status = new() { AutoSize = true, UseMnemonic = false };
     Entry? _current;
 
+    /// <summary>True when hosted as a page of the Manage window: a save still
+    /// saves, but the end of a save or a Cancel asks the host to hide the page
+    /// (<see cref="Finished"/>) instead of closing a dialog.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal bool Embedded { get; set; }
+
+    /// <summary>Raised when the page is done and wants to give the window back
+    /// (embedded mode only; a dialog just closes).</summary>
+    internal event Action? Finished;
+
     public WatchForm(AppHost host)
     {
         _host = host;
@@ -153,6 +163,7 @@ internal sealed class WatchForm : Form
             Text = Loc.T("watch.cancel", "Ca&ncel"), AutoSize = true,
             DialogResult = DialogResult.Cancel, TabIndex = 1,
         };
+        cancel.Click += (_, _) => { if (Embedded) Finished?.Invoke(); };
         CancelButton = cancel;
         var buttons = new FlowLayoutPanel
         {
@@ -357,6 +368,7 @@ internal sealed class WatchForm : Form
         var rules = _entries.Select(e => Copy(e.Rule)).ToList();
         SettingsStore.Update(s => s.WatchRules = rules);
         _host.ApplyWatchSettings();
+        if (Embedded) { Finished?.Invoke(); return; }
         DialogResult = DialogResult.OK;
         Close();
     }

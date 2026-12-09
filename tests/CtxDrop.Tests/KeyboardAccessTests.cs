@@ -5,9 +5,9 @@ using Xunit;
 namespace CtxDrop.Tests;
 
 /// <summary>
-/// Keyboard access: the drop target's menu, its Window and AI submenus, the Backups
+/// Keyboard access: the drop target's menu, the Settings window's sections, the Backups
 /// window buttons, the action row's right-click menu, and the Watch folder dialog
-/// carry one mnemonic each, unique within the menu or dialog that shows them, in
+/// carry one mnemonic each, unique within the menu, section or dialog that shows them, in
 /// every language. The theme buttons are in the Tab order, the drop target
 /// opens its menu from the keyboard, and the Backups list and report have spoken names.
 /// The checks read the locale files and the UI source, the same way LocalizationTests
@@ -42,22 +42,24 @@ public class KeyboardAccessTests
     // states) form one slot; a letter may repeat inside a slot but never across slots.
     static readonly string[][][] Groups =
     [
-        [ // the drop target's menu, top level
-            ["target.lock", "target.unlock"], ["target.onTop"], ["target.choose"], ["target.paste"], ["target.sendTo"],
-            ["target.desktop"], ["target.settings"], ["target.log"], ["target.watch"], ["target.language"], ["target.theme"], ["target.style"], ["target.hotkey"], ["target.window"],
-            ["target.ai"], ["target.ffmpegMissing", "target.ffmpegFound"], ["target.exit"],
+        [ // the drop target's menu, top level: work only, plus the two window doors
+            ["target.lock", "target.unlock"], ["target.choose"], ["target.paste"], ["button.manage"],
+            ["target.settingsOpen"], ["target.exit"],
         ],
-        [ // the Hotkey submenu (the chord names themselves are plain key names, not locale keys)
-            ["target.hotkeyOff"],
+        [ // the Settings window: the appearance labels and switches (the theme and
+          // style names themselves are a radio group each; the themes carry no &)
+            ["target.theme"], ["target.style"], ["target.opacity"], ["target.language"], ["target.onTop"], ["target.snap"],
         ],
-        [ // the Window submenu
-            ["target.snap"], ["target.opacity"], ["target.useTray"],
-        ],
-        [ // the Drop box style submenu
+        [ // the Settings window: the box style radio group
             ["style.classic"], ["style.rounded"], ["style.pill"], ["style.ghost"],
         ],
-        [ // the AI tools submenu
-            ["target.aiClaudeCode"], ["target.aiJson"], ["target.aiCodex"], ["target.aiGuide"],
+        [ // the Settings window: the integration buttons and the hotkey label
+          // (the chord names and Off are combo items; combo items show no mnemonic)
+            ["target.sendTo"], ["target.desktop"], ["target.hotkey"], ["target.ffmpegMissing", "target.ffmpegFound"],
+            ["target.ai"], ["target.aiClaudeCode"], ["target.aiJson"], ["target.aiCodex"], ["target.aiGuide"], ["target.useTray"],
+        ],
+        [ // the Settings window: the logs and files buttons
+            ["target.log"], ["target.settings"],
         ],
         [ // the Backups window buttons
             ["backups.restore"], ["backups.delete"], ["backups.close"],
@@ -127,13 +129,13 @@ public class KeyboardAccessTests
     public void Drop_box_options_are_wired()
     {
         var form = UiSource("DropTargetForm.cs");
-        // Always on top is a top-level, checkable menu item (it sat in the Window submenu before).
-        Assert.Contains("_topItem", form);
-        Assert.Contains("SetTopMost(!TopMost)", form);
+        var settings = UiSource("SettingsForm.cs");
+        // Always on top is a switch in the Settings window; the box's setter persists it.
+        Assert.Contains("SetTopMost(", settings);
         Assert.Contains("s.DropTarget.AlwaysOnTop", form);
-        // The style submenu reads the persisted style and applies a picked one at once.
-        Assert.Contains("Loc.T(\"target.style\"", form);
-        Assert.Contains("DropBoxStyle.Names", form);
+        // The style picker reads the persisted style and applies a picked one at once.
+        Assert.Contains("Loc.T(\"target.style\"", settings);
+        Assert.Contains("DropBoxStyle.Names", settings);
         Assert.Contains("s.DropTarget.Style", form);
         // Resize rides the hit test, is gated on the position lock, and persists the size.
         Assert.Contains("WmNcHitTest", form);
@@ -145,8 +147,8 @@ public class KeyboardAccessTests
     [Fact]
     public void Global_hotkey_is_wired()
     {
-        var form = UiSource("DropTargetForm.cs");
-        // The menu offers the fixed chords and Off, and hands picks to the host.
+        var form = UiSource("SettingsForm.cs");
+        // The Settings window offers the fixed chords and Off, and hands picks to the host.
         Assert.Contains("Loc.T(\"target.hotkey\"", form);
         Assert.Contains("HotkeyChord.Choices", form);
         Assert.Contains("_host.SetHotkey", form);

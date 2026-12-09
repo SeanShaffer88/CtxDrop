@@ -6,17 +6,17 @@ namespace CtxDrop.UI;
 /// <summary>
 /// The compact always-on-top drop target shown when the exe is started without files.
 /// Dropping files here feeds the exact same pipeline as dropping them on the exe.
-/// Left-drag moves it (unless locked); right-click opens Lock/Unlock and Exit.
+/// Left-drag moves it (unless locked); right-click opens the work menu: lock,
+/// choose files, paste, and the doors to the Manage and Settings windows.
 /// The box has four visual styles (see DropBoxStyle) and, while unlocked, resizes by its edges.
+/// Appearance lives in the Settings window; this form owns the setters it calls.
 /// </summary>
 internal sealed class DropTargetForm : Form
 {
     readonly AppHost _host;
     readonly ContextMenuStrip _menu = new();
     readonly ToolStripMenuItem _lockItem;
-    readonly ToolStripMenuItem _ffmpegItem;
-    readonly ToolStripMenuItem _chooseItem, _sendToItem, _desktopItem, _settingsItem, _logItem, _languageItem, _aiItem, _exitItem;
-    readonly ToolStripMenuItem _pasteItem, _themeItem, _styleItem, _hotkeyItem, _windowItem, _topItem, _snapItem, _opacityItem, _trayItem, _watchItem;
+    readonly ToolStripMenuItem _chooseItem, _pasteItem, _manageItem, _settingsItem, _exitItem;
     bool _snap = true;
     readonly ToolTip _tip = new() { InitialDelay = 600 };
     readonly bool _elevated = IsElevated();
@@ -27,8 +27,8 @@ internal sealed class DropTargetForm : Form
     Font? _glyphFont, _labelFont, _smallGlyphFont;
     int _fontDpi, _fontBasis;
     string _style = DropBoxStyle.Classic;
-    // The last picked theme and style. A hover preview applies a value without
-    // picking it; when the menu closes, the box goes back to these.
+    // The last picked theme and style. A hover preview (in the Settings window)
+    // applies a value without picking it; RestoreAppearance goes back to these.
     string _savedTheme = "system";
     string _savedStyle = DropBoxStyle.Classic;
     int _logicalW = DropBoxStyle.DefaultSize, _logicalH = DropBoxStyle.DefaultSize;
@@ -50,55 +50,18 @@ internal sealed class DropTargetForm : Form
         SetStyle(ControlStyles.ResizeRedraw | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
 
         _lockItem = new ToolStripMenuItem("", null, (_, _) => SetLocked(!_locked));
-        _ffmpegItem = new ToolStripMenuItem("FFmpeg", null, (_, _) => SetUpFfmpeg());
         _chooseItem = new ToolStripMenuItem("", null, (_, _) => ChooseFiles());
-        _sendToItem = new ToolStripMenuItem("", null, (_, _) => MakeShortcut(ShellOps.SendToShortcut, Loc.T("target.whereSendTo", "Send To")));
-        _desktopItem = new ToolStripMenuItem("", null, (_, _) => MakeShortcut(ShellOps.DesktopShortcut, Loc.T("target.whereDesktop", "the desktop")));
-        _settingsItem = new ToolStripMenuItem("", null, (_, _) => OpenSettings());
-        _logItem = new ToolStripMenuItem("", null, (_, _) => OpenLog());
-        _watchItem = new ToolStripMenuItem("", null, (_, _) => _host.OpenWatchDialog(this));
-        _languageItem = new ToolStripMenuItem("");
-        _exitItem = new ToolStripMenuItem("", null, (_, _) => _host.ExitApp());
-        _aiItem = new ToolStripMenuItem("");
-        _aiItem.DropDown.Renderer = new ThemedMenuRenderer();
         _pasteItem = new ToolStripMenuItem("", null, (_, _) => PasteFromClipboard()) { ShortcutKeyDisplayString = "Ctrl+V" };
-        _themeItem = new ToolStripMenuItem("");
-        _themeItem.DropDown.Renderer = new ThemedMenuRenderer();
-        _styleItem = new ToolStripMenuItem("");
-        _styleItem.DropDown.Renderer = new ThemedMenuRenderer();
-        _themeItem.DropDownClosed += (_, _) => RestoreAppearance();
-        _styleItem.DropDownClosed += (_, _) => RestoreAppearance();
-        _hotkeyItem = new ToolStripMenuItem("");
-        _hotkeyItem.DropDown.Renderer = new ThemedMenuRenderer();
-        _topItem = new ToolStripMenuItem("", null, (_, _) => SetTopMost(!TopMost));
-        _snapItem = new ToolStripMenuItem("", null, (_, _) => SetSnap(!_snap));
-        _opacityItem = new ToolStripMenuItem("");
-        _opacityItem.DropDown.Renderer = new ThemedMenuRenderer();
-        foreach (var pct in new[] { 100, 85, 70, 50, 35 })
-            _opacityItem.DropDownItems.Add(new ToolStripMenuItem($"{pct} %", null, (_, _) => SetOpacity(pct)) { Tag = pct });
-        _trayItem = new ToolStripMenuItem("", null, (_, _) => _host.UseSystemTray());
-        _windowItem = new ToolStripMenuItem("");
-        _windowItem.DropDown.Renderer = new ThemedMenuRenderer();
-        _windowItem.DropDownItems.AddRange([_snapItem, _opacityItem, _trayItem]);
+        _manageItem = new ToolStripMenuItem("", null, (_, _) => _host.OpenManage(this, ManagePage.Chains));
+        _settingsItem = new ToolStripMenuItem("", null, (_, _) => _host.OpenSettingsWindow(this));
+        _exitItem = new ToolStripMenuItem("", null, (_, _) => _host.ExitApp());
         _menu.Items.AddRange([
             _lockItem,
-            _topItem,
-            new ToolStripSeparator(),
             _chooseItem,
             _pasteItem,
             new ToolStripSeparator(),
-            _sendToItem,
-            _desktopItem,
+            _manageItem,
             _settingsItem,
-            _logItem,
-            _watchItem,
-            _languageItem,
-            _themeItem,
-            _styleItem,
-            _hotkeyItem,
-            _windowItem,
-            _aiItem,
-            _ffmpegItem,
             new ToolStripSeparator(),
             _exitItem,
         ]);
@@ -107,8 +70,6 @@ internal sealed class DropTargetForm : Form
         _menu.Closed += (_, _) => { _menuOpen = false; UpdateOpacity(); _hover = ClientRectangle.Contains(PointToClient(Cursor.Position)); Invalidate(); };
 
         var (settings, _) = SettingsStore.Load();
-        _languageItem.DropDown.Renderer = _menu.Renderer;
-        RefreshLanguages(settings.Language);
         _locked = settings.DropTarget.Locked;
         _snap = settings.DropTarget.SnapToEdges;
         TopMost = settings.DropTarget.AlwaysOnTop;
@@ -270,36 +231,29 @@ internal sealed class DropTargetForm : Form
         _lockItem.Checked = _locked;
         _lockItem.Text = _locked ? Loc.T("target.unlock", "&Unlock position") : Loc.T("target.lock", "&Lock position");
         _chooseItem.Text = Loc.T("target.choose", "&Choose files…");
-        _sendToItem.Text = Loc.T("target.sendTo", "Add to &Send To menu");
-        _desktopItem.Text = Loc.T("target.desktop", "Create &desktop shortcut");
-        _settingsItem.Text = Loc.T("target.settings", "&Open settings file");
-        _logItem.Text = Loc.T("target.log", "Open lo&g file");
-        _logItem.Enabled = File.Exists(AppPaths.LogFile);
-        _watchItem.Text = Loc.T("target.watch", "Watch folde&r…");
-        _languageItem.Text = Loc.T("target.language", "L&anguage");
-        _exitItem.Text = Loc.T("target.exit", "&Exit");
-        RefreshAiItems();
         _pasteItem.Text = Loc.T("target.paste", "&Paste from clipboard");
         _pasteItem.Enabled = ClipboardHasContent();
-        _windowItem.Text = Loc.T("target.window", "&Window");
-        _topItem.Text = Loc.T("target.onTop", "Alwa&ys on top");
-        _topItem.Checked = TopMost;
-        _snapItem.Text = Loc.T("target.snap", "&Snap to screen edges");
-        _snapItem.Checked = _snap;
-        _opacityItem.Text = Loc.T("target.opacity", "&Opacity");
-        _trayItem.Text = Loc.T("target.useTray", "&Use system tray instead");
-        _trayItem.Checked = false;
-        int current = (int)Math.Round(_baseOpacity * 100);
-        foreach (ToolStripMenuItem o in _opacityItem.DropDownItems) o.Checked = (int)o.Tag! == current;
-        RefreshThemes();
-        RefreshStyles();
-        RefreshHotkey();
-        var (settings, _) = SettingsStore.Load();
-        RefreshLanguages(settings.Language);
-        var ff = FfmpegLocator.Find(settings);
-        _ffmpegItem.Text = ff is null ? Loc.T("target.ffmpegMissing", "&FFmpeg not found — set up…") : Loc.T("target.ffmpegFound", "&FFmpeg found ✓  (locate another…)");
-        _ffmpegItem.ToolTipText = ff;
+        _manageItem.Text = Loc.T("button.manage", "&Manage…");
+        _settingsItem.Text = Loc.T("target.settingsOpen", "&Settings…");
+        _exitItem.Text = Loc.T("target.exit", "&Exit");
     }
+
+    // ── The Settings window's view of this box ─────────────────────────────────
+
+    /// <summary>The host that owns this box; the Settings window reaches it through here.</summary>
+    internal AppHost Host => _host;
+
+    /// <summary>The style id the box wears now (a preview may have changed it last).</summary>
+    internal string StyleId => _style;
+
+    /// <summary>The picked style id — what a preview falls back to.</summary>
+    internal string SavedStyleId => _savedStyle;
+
+    /// <summary>The saved opacity, as a percent (100, 85, 70, 50 or 35).</summary>
+    internal int OpacityPct => (int)Math.Round(_baseOpacity * 100);
+
+    /// <summary>Whether the box snaps to screen edges and taskbar gaps.</summary>
+    internal bool SnapOn => _snap;
 
     // ── Mouse: move by left-drag (when unlocked), click to choose files, right-click menu ──
 
@@ -417,74 +371,7 @@ internal sealed class DropTargetForm : Form
 
     void ChooseFiles() => _host.ChooseFiles(this, Bounds); // the one picker flow, shared with the tray
 
-    void MakeShortcut(string path, string where)
-    {
-        try
-        {
-            ShellOps.CreateShortcut(path);
-            MessageBox.Show(this, Loc.F("target.shortcutAdded", "Added to {0}: {1}", where, Path.GetFileName(path)), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Creating shortcut", ex);
-            MessageBox.Show(this, Loc.F("target.shortcutFailed", "Couldn't create the shortcut: {0}", ex.Message), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        }
-    }
-
-    static void OpenSettings()
-    {
-        if (!File.Exists(AppPaths.ConfigFile)) SettingsStore.TrySave(new Settings());
-        ShellOps.OpenInNotepad(AppPaths.ConfigFile);
-    }
-
-    static void OpenLog() => ShellOps.OpenInNotepad(AppPaths.LogFile);
-
-    void RefreshLanguages(string setting)
-    {
-        _languageItem.DropDownItems.Clear();
-        var auto = new ToolStripMenuItem(Loc.T("target.languageAuto", "Same as Windows"), null, (_, _) => SetLanguage("auto"))
-        {
-            Checked = setting == "auto",
-        };
-        _languageItem.DropDownItems.Add(auto);
-        _languageItem.DropDownItems.Add(new ToolStripSeparator());
-        foreach (var lang in Loc.Languages)
-        {
-            var code = lang.Code;
-            _languageItem.DropDownItems.Add(new ToolStripMenuItem(lang.NativeName, null, (_, _) => SetLanguage(code))
-            {
-                Checked = setting == code,
-                ToolTipText = lang.EnglishName,
-            });
-        }
-    }
-
-    void RefreshAiItems()
-    {
-        _aiItem.Text = Loc.T("target.ai", "A&I tools");
-        _aiItem.DropDownItems.Clear();
-        var exe = Environment.ProcessPath ?? Path.Combine(AppPaths.ExeDir, "CtxDrop.exe");
-        _aiItem.DropDownItems.Add(Loc.T("target.aiClaudeCode", "&Copy Claude Code command"), null, (_, _) => CopyNotify(AiSetup.ClaudeCode(exe)));
-        _aiItem.DropDownItems.Add(Loc.T("target.aiJson", "Copy &MCP config (Claude Desktop, Cursor…)"), null, (_, _) => CopyNotify(AiSetup.McpJson(exe)));
-        _aiItem.DropDownItems.Add(Loc.T("target.aiCodex", "Copy Code&x config"), null, (_, _) => CopyNotify(AiSetup.CodexToml(exe)));
-        _aiItem.DropDownItems.Add(new ToolStripSeparator());
-        _aiItem.DropDownItems.Add(Loc.T("target.aiGuide", "&Open AI guide"), null, (_, _) => ShellOps.OpenUrl(AiSetup.GuideUrl));
-    }
-
-    void CopyNotify(string text)
-    {
-        try
-        {
-            ShellOps.CopyText(text);
-            _tip.Show(Loc.T("target.copied", "Copied to the clipboard"), this, 0, -S(28), 1800);
-        }
-        catch (System.Runtime.InteropServices.ExternalException ex)
-        {
-            Log.Error("Copy", ex);
-        }
-    }
-
-    void SetLanguage(string code)
+    internal void SetLanguage(string code)
     {
         SettingsNotice.Remember(this, s => s.Language = code);
         Loc.Apply(code);
@@ -492,32 +379,15 @@ internal sealed class DropTargetForm : Form
         Invalidate();
     }
 
-    void RefreshThemes()
-    {
-        _themeItem.Text = Loc.T("target.theme", "&Theme");
-        _themeItem.DropDownItems.Clear();
-        foreach (var (id, english) in Theme.Names)
-        {
-            var themeId = id;
-            var item = new ToolStripMenuItem(Loc.T("theme." + id, english), null, (_, _) => SetTheme(themeId))
-            {
-                Checked = Theme.Current == id,
-            };
-            item.MouseEnter += (_, _) => PreviewTheme(themeId);
-            _themeItem.DropDownItems.Add(item);
-            if (id == "system") _themeItem.DropDownItems.Add(new ToolStripSeparator());
-        }
-    }
-
-    void SetTheme(string id)
+    internal void SetTheme(string id)
     {
         SettingsNotice.Remember(this, s => s.Theme = id);
         _savedTheme = id;
         PaintTheme(id);
     }
 
-    /// <summary>Shows a theme on the box without picking it, while its menu row is hovered.</summary>
-    void PreviewTheme(string id) => PaintTheme(id);
+    /// <summary>Shows a theme on the box without picking it, while its row is hovered.</summary>
+    internal void PreviewTheme(string id) => PaintTheme(id);
 
     void PaintTheme(string id)
     {
@@ -529,32 +399,16 @@ internal sealed class DropTargetForm : Form
 
     /// <summary>
     /// Ends a hover preview: the box goes back to the picked theme and style. A pick
-    /// lands before the menu closes, so this keeps a pick and undoes a preview that
-    /// was only hovered.
+    /// lands before the Settings window closes, so this keeps a pick and undoes a
+    /// preview that was only hovered.
     /// </summary>
-    void RestoreAppearance()
+    internal void RestoreAppearance()
     {
         if (Theme.Current != _savedTheme) PaintTheme(_savedTheme);
         if (_style != _savedStyle) { _style = _savedStyle; PaintStyle(); }
     }
 
-    void RefreshStyles()
-    {
-        _styleItem.Text = Loc.T("target.style", "Drop &box style");
-        _styleItem.DropDownItems.Clear();
-        foreach (var (id, english) in DropBoxStyle.Names)
-        {
-            var styleId = id;
-            var item = new ToolStripMenuItem(Loc.T("style." + id, english), null, (_, _) => ApplyBoxStyle(styleId))
-            {
-                Checked = _style == id,
-            };
-            item.MouseEnter += (_, _) => PreviewStyle(styleId);
-            _styleItem.DropDownItems.Add(item);
-        }
-    }
-
-    void ApplyBoxStyle(string id)
+    internal void ApplyBoxStyle(string id)
     {
         _style = DropBoxStyle.Normalize(id);
         SettingsNotice.Remember(this, s => s.DropTarget.Style = _style);
@@ -562,8 +416,8 @@ internal sealed class DropTargetForm : Form
         PaintStyle();
     }
 
-    /// <summary>Shows a box style without picking it, while its menu row is hovered.</summary>
-    void PreviewStyle(string id)
+    /// <summary>Shows a box style without picking it, while its row is hovered.</summary>
+    internal void PreviewStyle(string id)
     {
         _style = DropBoxStyle.Normalize(id);
         PaintStyle();
@@ -574,35 +428,6 @@ internal sealed class DropTargetForm : Form
         ApplyShape();
         UpdateOpacity();
         Invalidate();
-    }
-
-    /// <summary>
-    /// The hotkey submenu: the four fixed chords (key names read the same in every
-    /// language, like the opacity percentages), then Off. When another app owns the
-    /// current chord, a plain disabled note at the end says so.
-    /// </summary>
-    void RefreshHotkey()
-    {
-        _hotkeyItem.Text = Loc.T("target.hotkey", "&Hotkey");
-        _hotkeyItem.DropDownItems.Clear();
-        foreach (var choice in HotkeyChord.Choices)
-        {
-            var id = choice.Id;
-            _hotkeyItem.DropDownItems.Add(new ToolStripMenuItem(choice.Label, null, (_, _) => _host.SetHotkey(id))
-            {
-                Checked = _host.HotkeyChordId == id,
-            });
-        }
-        _hotkeyItem.DropDownItems.Add(new ToolStripSeparator());
-        _hotkeyItem.DropDownItems.Add(new ToolStripMenuItem(Loc.T("target.hotkeyOff", "O&ff"), null, (_, _) => _host.SetHotkey(HotkeyChord.Off))
-        {
-            Checked = _host.HotkeyChordId == HotkeyChord.Off,
-        });
-        if (_host.HotkeyInUse)
-        {
-            _hotkeyItem.DropDownItems.Add(new ToolStripSeparator());
-            _hotkeyItem.DropDownItems.Add(new ToolStripMenuItem(Loc.T("target.hotkeyInUse", "That shortcut is used by another app")) { Enabled = false });
-        }
     }
 
     /// <summary>
@@ -628,19 +453,19 @@ internal sealed class DropTargetForm : Form
         UpdateOpacity();
     }
 
-    void SetTopMost(bool on)
+    internal void SetTopMost(bool on)
     {
         TopMost = on;
         SettingsNotice.Remember(this, s => s.DropTarget.AlwaysOnTop = on);
     }
 
-    void SetSnap(bool on)
+    internal void SetSnap(bool on)
     {
         _snap = on;
         SettingsNotice.Remember(this, s => s.DropTarget.SnapToEdges = on);
     }
 
-    void SetOpacity(int pct)
+    internal void SetOpacity(int pct)
     {
         _baseOpacity = pct / 100.0;
         SettingsNotice.Remember(this, s => s.DropTarget.Opacity = pct);
@@ -695,13 +520,6 @@ internal sealed class DropTargetForm : Form
         var path = Path.Combine(dir, stem + ext);
         for (int i = 2; File.Exists(path); i++) path = Path.Combine(dir, $"{stem} ({i}){ext}");
         return path;
-    }
-
-    void SetUpFfmpeg()
-    {
-        var (settings, _) = SettingsStore.Load();
-        if (FfmpegLocator.Find(settings) is null) FfmpegSetup.Prompt(this, Loc.T("ffmpeg.setUp", "Set up FFmpeg"));
-        else FfmpegSetup.Locate(this);
     }
 
     static bool IsElevated()

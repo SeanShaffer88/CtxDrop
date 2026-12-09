@@ -602,9 +602,12 @@ internal static class Handlers
     static async Task<ProbeInfo> ProbeAsync(string ffprobe, InputItem item, CancellationToken ct)
     {
         var lines = new List<string>();
+        // ffprobe writes its JSON to stdout. The collector must sit on onStdout:
+        // on onStderr it stays empty and ParseProbe gets no data. Named arguments
+        // pin the wiring so a positional slip shows in review.
         var result = await ProcessRunner.RunAsync(ffprobe,
             ["-v", "quiet", "-print_format", "json", "-show_streams", "-show_format", item.Path],
-            null, line => { lock (lines) lines.Add(line); }, null, ct).ConfigureAwait(false);
+            onStdout: line => { lock (lines) lines.Add(line); }, onStderr: null, stallTimeout: null, ct).ConfigureAwait(false);
         if (result.ExitCode != 0)
             throw new ToolException($"Couldn't read '{item.Name}' as a video file.");
         return VideoJoin.ParseProbe(string.Join("\n", lines), item.Name);

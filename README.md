@@ -5,7 +5,7 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.13.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.14.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -17,7 +17,27 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 > services are OS-agnostic, so Linux and macOS are a matter of implementing one
 > interface - see [ROADMAP.md](ROADMAP.md).
 
-## What's new in 0.13.0
+## What's new in 0.14.0
+
+- **All screens use the chosen language**: the resume prompt and the
+  preset row in the options window showed English text in every
+  language. They now use the language you pick.
+- **The drop target works from the keyboard**: click the drop target.
+  Press Enter or the Menu key. The right-click menu opens.
+- **Buttons take the Tab key**: the buttons in the menu window and the
+  options window are in the Tab order. A focused button shows an
+  accent border.
+- **The Backups window names its controls**: Restore, Delete, and
+  Close have key letters. The list and the report have names for
+  screen readers.
+- **Screen readers name the option fields**: each field in the options
+  window carries its label as its spoken name.
+- **The progress bar cannot jump back**: progress reports now stay
+  in order.
+- **A clearer command-line error**: `--set` or `--out-dir` with no
+  value now names the option and what it needs.
+
+## What was new in 0.13.0
 
 - **Large batches**: the run shows progress for each file, with the name
   of the file in work. A stopped run is saved. At the next start, the app

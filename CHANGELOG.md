@@ -3,7 +3,7 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
-## [Unreleased]
+## [0.14.0] - 2026-12-08
 
 - **All screens now use the chosen language**: the resume prompt and the preset row in the options window showed English text in every language. They now use the language you pick.
 - **Screen readers name the option fields**: each field in the options window now carries its label as its accessible name.

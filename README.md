@@ -5,7 +5,7 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.17.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.18.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -17,7 +17,20 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 > services are OS-agnostic, so Linux and macOS are a matter of implementing one
 > interface - see [ROADMAP.md](ROADMAP.md).
 
-## What's new in 0.17.0
+## What's new in 0.18.0
+
+- **The watch takes many rules**: add one rule per folder. Each rule
+  has its own folder, action, and preset. One rule can pause. The
+  other rules keep watch.
+- **Action chains run several actions as one job**: save a chain in
+  the new Chains dialog. Drop files on a chain in the menu. Each step
+  takes the files the step before it made. One undo restores the
+  files you dropped.
+- **A new action shrinks a picture to a set size**: pick the size
+  limit in KB and the format. The action writes a copy under the
+  limit. It lowers the quality first. It shrinks the picture next.
+
+## What was new in 0.17.0
 
 - **A global hotkey shows or hides the drop box**: press Ctrl+Alt+D
   in any app. Pick another chord in the drop box menu, or turn the

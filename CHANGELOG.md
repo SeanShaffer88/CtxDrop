@@ -3,7 +3,7 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
-## [Unreleased]
+## [0.20.1] - 2026-12-09
 
 - **The Settings and Manage windows now wear the dark theme on every control**: one painter walks each window and colors the whole tree. Lists, menus, and text boxes no longer stay white. Section titles no longer vanish. The picked row in a list wears the accent color.
 - **The Settings sections are compact**: a bold title and spacing do the work of the old outlines. The window is only as tall as its content. No section stretches to fill empty space.

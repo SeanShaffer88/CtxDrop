@@ -3,7 +3,7 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
-## [Unreleased]
+## [0.20.2] - 2026-12-09
 
 - **The Settings window opens at once**: the FFmpeg check no longer runs while the window opens. The check runs after the window shows. Later opens use the result of the last check.
 - **The Chains page shows its Create a chain button**: with no chain picked, the button now stands in place of the blank editor. A pick brings the editor back.

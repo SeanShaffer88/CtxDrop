@@ -5,7 +5,7 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.20.1** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.20.2** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -17,7 +17,17 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 > services are OS-agnostic, so Linux and macOS are a matter of implementing one
 > interface - see [ROADMAP.md](ROADMAP.md).
 
-## What's new in 0.20.1
+## What's new in 0.20.2
+
+- **The Settings window opens at once**: the FFmpeg check no
+  longer runs while the window opens. It runs after the window
+  shows. Later opens reuse the result.
+- **The Chains page shows its Create a chain button**: with no
+  chain picked, the button stands in place of the blank editor.
+- **Themed lists and text boxes have no white border**: the
+  surface color marks the edge instead.
+
+## What was new in 0.20.1
 
 - **The Settings and Manage windows read right in the dark
   theme**: every control takes the theme colors now. No white

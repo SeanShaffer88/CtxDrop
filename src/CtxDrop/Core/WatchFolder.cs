@@ -62,6 +62,31 @@ public static class WatchFiles
 
     /// <summary>The watch runs only actions with a background handler, and only on files they accept.</summary>
     public static bool Accepts(DropAction action, InputItem item) => action.Run != null && action.Accepts(item);
+
+    /// <summary>The name of the subfolder a watch writes its outputs into.</summary>
+    public const string OutputFolderName = "CtxDrop output";
+
+    /// <summary>
+    /// Where a watch run for this folder writes its outputs: a subfolder of the watched
+    /// folder. The watcher sees top-level files only, so an output written there never
+    /// starts a new run — without this, an action that takes its own output type would
+    /// chain outputs for ever.
+    /// </summary>
+    public static string WatchOutputDir(string folder) => Path.Combine(folder, OutputFolderName);
+
+    /// <summary>
+    /// True when the path is the watch output subfolder of this folder or sits inside it.
+    /// The enqueue guard uses it as a second line of defence, so the loop stays closed
+    /// even if the watcher ever starts seeing subfolders.
+    /// </summary>
+    public static bool IsWatchOutput(string folder, string path)
+    {
+        var dir = Path.GetFullPath(WatchOutputDir(folder));
+        var full = Path.GetFullPath(path);
+        return full.Equals(dir, StringComparison.OrdinalIgnoreCase)
+            || full.StartsWith(dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            || full.StartsWith(dir + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
 }
 
 /// <summary>
@@ -216,6 +241,8 @@ public sealed class FolderWatchService : IDisposable
 
     void Enqueue(string path)
     {
+        // A watch never takes its own outputs, even if one reaches the queue.
+        if (_settings is not null && WatchFiles.IsWatchOutput(_settings.Folder, path)) return;
         lock (_gate)
         {
             if (!_queued.Add(path)) return;

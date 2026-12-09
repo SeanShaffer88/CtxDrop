@@ -524,7 +524,10 @@ internal sealed class MenuForm : Form
         {
             Id = resumeId ?? Guid.NewGuid().ToString("N"),
             ActionId = a.Id,
-            Paths = [.. _raw],
+            // The expanded target files, not the raw drop: a dropped folder must not be
+            // expanded again at resume time, or the resumed run takes whatever the
+            // folder holds then instead of the files this run started with.
+            Paths = [.. targets.Select(t => t.Path)],
             Parameters = new Dictionary<string, string>(values),
         };
         _pendingRunId = queued.Id;

@@ -265,11 +265,12 @@ internal sealed class AppHost : ApplicationContext
         var (settings, _) = SettingsStore.Load();
         var rule = RuleFor(settings, folder);
         if (rule is null || rule.ActionId.Length == 0) return;
-        Log.Info($"Watch run: {path} through {rule.ActionId}.");
+        var outputDir = WatchFiles.WatchOutputDir(folder);
+        Log.Info($"Watch run: {path} through {rule.ActionId}; outputs go to {outputDir}.");
         try
         {
             var result = await Automation.RunAsync(
-                new Automation.RunRequest(rule.ActionId, [path], WatchParams(settings, rule), null),
+                new Automation.RunRequest(rule.ActionId, [path], WatchParams(settings, rule), outputDir),
                 settings, null, ct).ConfigureAwait(false);
             Log.Info($"Watch run finished for {path}: ok={result["ok"]}.");
         }

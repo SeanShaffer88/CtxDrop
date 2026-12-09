@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **A watch never picks up its own outputs**: a watch run now writes its outputs to a CtxDrop output subfolder inside the watched folder. The watch sees top-level files only. An output in the subfolder never starts a new run. The watch also skips any path from that subfolder, as a second guard.
+- **A resumed run uses the exact files it started with**: a run saved for resume now keeps the expanded file list from the drop. A dropped folder is not opened again at resume time. New files in the folder do not join the resumed run. Files gone since the drop are still reported and skipped, as before.
 - **Themes and box styles preview as you hover**: hold the mouse over a theme or a drop box style in the menu. The box takes the look at once. Move away and close the menu, and the box goes back to the picked look. A click still picks the look for good.
 
 ## [0.19.0] - 2026-12-09

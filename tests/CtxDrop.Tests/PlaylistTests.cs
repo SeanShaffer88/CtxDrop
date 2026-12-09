@@ -96,7 +96,7 @@ public class PlaylistTests
     {
         using var d = new TestDir();
         var song = d.File("song.mp3", "x");
-        var other = d.File("sub/other.mp3", "x");
+        var other = d.File(Path.Combine("sub", "other.mp3"), "x");
         var plan = Playlist.Plan(d.Path, [
             "song.mp3", "sub\\other.mp3", song, "gone.mp3", "https://example.com/x.mp3", "song.mp3",
         ]);

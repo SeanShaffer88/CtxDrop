@@ -44,6 +44,7 @@
   "action.checksum.verify.detail": "체크섬 파일로 파일 확인",
   "action.comic.build": "만화 만들기 (.cbz)",
   "action.comic.build.detail": "이미지당 한 페이지, 놓은 순서대로",
+  "action.comic.build.many": "이미지 {0}개를 하나의 만화 (.cbz)로 합치기",
   "action.comic.extract": "만화 페이지 풀기",
   "action.comic.extract.detail": "페이지 이미지를 새 폴더에 풀기",
   "action.doc.compare": "문서 비교…",

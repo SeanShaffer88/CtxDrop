@@ -44,6 +44,7 @@
   "action.checksum.verify.detail": "用校验和文件核对文件",
   "action.comic.build": "制作漫画 (.cbz)",
   "action.comic.build.detail": "每张图片一页，按拖放顺序",
+  "action.comic.build.many": "将 {0} 张图片合并为一个漫画 (.cbz)",
   "action.comic.extract": "提取漫画页面",
   "action.comic.extract.detail": "将页面图片解压到新文件夹",
   "action.doc.compare": "比较文档…",

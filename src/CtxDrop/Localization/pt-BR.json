@@ -44,6 +44,7 @@
   "action.checksum.verify.detail": "Conferir arquivos com um arquivo de somas",
   "action.comic.build": "Criar quadrinhos (.cbz)",
   "action.comic.build.detail": "Uma página por imagem, na ordem de soltura",
+  "action.comic.build.many": "Combinar {0} imagens em um quadrinho (.cbz)",
   "action.comic.extract": "Extrair páginas dos quadrinhos",
   "action.comic.extract.detail": "Imagens das páginas em uma nova pasta",
   "action.doc.compare": "Comparar documentos…",

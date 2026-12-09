@@ -44,6 +44,7 @@
   "action.checksum.verify.detail": "Dateien mit einer Prüfsummendatei abgleichen",
   "action.comic.build": "Comic erstellen (.cbz)",
   "action.comic.build.detail": "Eine Seite pro Bild, in Ablagereihenfolge",
+  "action.comic.build.many": "{0} Bilder zu einem Comic (.cbz) zusammenfügen",
   "action.comic.extract": "Comic-Seiten entpacken",
   "action.comic.extract.detail": "Seitenbilder in einen neuen Ordner",
   "action.doc.compare": "Dokumente vergleichen…",

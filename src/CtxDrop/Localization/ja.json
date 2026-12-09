@@ -44,6 +44,7 @@
   "action.checksum.verify.detail": "チェックサムファイルでファイルを照合",
   "action.comic.build": "コミックを作成 (.cbz)",
   "action.comic.build.detail": "画像 1 枚につき 1 ページ、ドロップした順",
+  "action.comic.build.many": "{0} 個の画像を 1 つのコミック (.cbz) に結合",
   "action.comic.extract": "コミックのページを展開",
   "action.comic.extract.detail": "ページ画像を新しいフォルダーに展開",
   "action.doc.compare": "文書を比較…",

@@ -44,6 +44,7 @@
   "action.checksum.verify.detail": "Vérifier les fichiers avec un fichier de sommes",
   "action.comic.build": "Créer une BD (.cbz)",
   "action.comic.build.detail": "Une page par image, dans l'ordre de dépôt",
+  "action.comic.build.many": "Combiner {0} images en une bande dessinée (.cbz)",
   "action.comic.extract": "Extraire les pages de la BD",
   "action.comic.extract.detail": "Images des pages dans un nouveau dossier",
   "action.doc.compare": "Comparer des documents…",

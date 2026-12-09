@@ -44,6 +44,7 @@
   "action.checksum.verify.detail": "Controlla i file con un file di checksum",
   "action.comic.build": "Crea fumetto (.cbz)",
   "action.comic.build.detail": "Una pagina per immagine, nell'ordine di rilascio",
+  "action.comic.build.many": "Combina {0} immagini in un fumetto (.cbz)",
   "action.comic.extract": "Estrai pagine del fumetto",
   "action.comic.extract.detail": "Immagini delle pagine in una nuova cartella",
   "action.doc.compare": "Confronta documenti…",

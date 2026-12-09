@@ -44,6 +44,7 @@
   "action.checksum.verify.detail": "Сверить файлы с файлом контрольных сумм",
   "action.comic.build": "Создать комикс (.cbz)",
   "action.comic.build.detail": "Одна страница на изображение, в порядке перетаскивания",
+  "action.comic.build.many": "Объединить {0} изображений в один комикс (.cbz)",
   "action.comic.extract": "Извлечь страницы комикса",
   "action.comic.extract.detail": "Изображения страниц в новую папку",
   "action.doc.compare": "Сравнить документы…",

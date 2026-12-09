@@ -8,7 +8,9 @@ namespace CtxDrop.UI;
 /// Dropping files here feeds the exact same pipeline as dropping them on the exe.
 /// Left-drag moves it (unless locked); right-click opens the work menu: lock,
 /// choose files, paste, and the doors to the Manage and Settings windows.
-/// The box has four visual styles (see DropBoxStyle) and, while unlocked, resizes by its edges.
+/// The box has three designs (see DropBoxStyle): a floating Tile, an Edge Tab docked
+/// to a screen edge, and a Minimal square that opens up while files drag over it.
+/// The Tile design, while unlocked, resizes by its edges.
 /// Appearance lives in the Settings window; this form owns the setters it calls.
 /// </summary>
 internal sealed class DropTargetForm : Form
@@ -26,14 +28,18 @@ internal sealed class DropTargetForm : Form
     Point _pressScreen, _pressOffset;
     Font? _glyphFont, _labelFont, _smallGlyphFont;
     int _fontDpi, _fontBasis;
-    string _style = DropBoxStyle.Classic;
+    string _style = DropBoxStyle.Tile;
     // The last picked theme and style. A hover preview (in the Settings window)
     // applies a value without picking it; RestoreAppearance goes back to these.
     string _savedTheme = "system";
-    string _savedStyle = DropBoxStyle.Classic;
+    string _savedStyle = DropBoxStyle.Tile;
+    // The Edge Tab's dock: the edge it hugs, and its saved spot along that edge
+    // (physical pixels from the area's top or left; null = centered).
+    string _edge = "right";
+    int? _edgeOffset;
+    bool _showLabel = true;
     int _logicalW = DropBoxStyle.DefaultSize, _logicalH = DropBoxStyle.DefaultSize;
     double _baseOpacity = 1.0;
-    bool _menuOpen;
 
     public DropTargetForm(AppHost host)
     {
@@ -66,8 +72,8 @@ internal sealed class DropTargetForm : Form
             _exitItem,
         ]);
         _menu.Renderer = new ThemedMenuRenderer();
-        _menu.Opening += (_, _) => { _menuOpen = true; UpdateOpacity(); RefreshMenu(); };
-        _menu.Closed += (_, _) => { _menuOpen = false; UpdateOpacity(); _hover = ClientRectangle.Contains(PointToClient(Cursor.Position)); Invalidate(); };
+        _menu.Opening += (_, _) => { UpdateOpacity(); RefreshMenu(); };
+        _menu.Closed += (_, _) => { UpdateOpacity(); _hover = ClientRectangle.Contains(PointToClient(Cursor.Position)); Invalidate(); };
 
         var (settings, _) = SettingsStore.Load();
         _locked = settings.DropTarget.Locked;
@@ -76,6 +82,9 @@ internal sealed class DropTargetForm : Form
         _style = settings.DropTarget.Style;
         _savedStyle = _style;
         _savedTheme = settings.Theme;
+        _edge = settings.DropTarget.Edge;
+        _edgeOffset = settings.DropTarget.EdgeOffset;
+        _showLabel = settings.DropTarget.ShowLabel;
         _logicalW = settings.DropTarget.Width;
         _logicalH = settings.DropTarget.Height;
         _baseOpacity = settings.DropTarget.Opacity / 100.0;
@@ -109,36 +118,106 @@ internal sealed class DropTargetForm : Form
     /// <summary>With snapping on, moves a saved spot that sits in the taskbar gap (or past an edge) back to the resting spot.</summary>
     void KeepClearOfTaskbar()
     {
-        if (!_snap) return;
+        if (!_snap || _style == DropBoxStyle.Edge) return; // an Edge Tab is docked by design; snapping would fight the dock
         var screen = Screen.FromRectangle(Bounds);
         var to = Placement.Snap(Location, Size, screen.WorkingArea, 0, Placement.GapsFor(screen.Bounds, screen.WorkingArea, S(8), S(48)));
         if (to != Location) { Location = to; SavePosition(); }
     }
 
-    /// <summary>Applies the saved logical size (DPI-scaled, never larger than the working area), then the style shape.</summary>
+    /// <summary>
+    /// Applies the design's size (DPI-scaled, never larger than the working area), then
+    /// the design's shape. An Edge Tab docks to its edge instead of taking the saved
+    /// floating size; a Minimal tile rests at its small size and only wears the saved
+    /// size while files drag over it (see ApplyMinimalDragSize).
+    /// </summary>
     void ApplySize()
     {
+        if (_style == DropBoxStyle.Edge) { DockToEdge(); return; }
         var area = Screen.FromPoint(Location).WorkingArea;
-        int min = Math.Min(S(DropBoxStyle.MinSize), Math.Min(area.Width, area.Height));
-        var size = new Size(
-            Math.Clamp(S(_logicalW), min, Math.Max(min, area.Width)),
-            Math.Clamp(S(_logicalH), min, Math.Max(min, area.Height)));
-        MinimumSize = new Size(min, min);
+        // Minimal's resting edge is below the box's minimum size, so the floor follows the design.
+        int floor = Math.Min(S(_style == DropBoxStyle.Minimal ? DropBoxStyle.MinimalSize : DropBoxStyle.MinSize),
+            Math.Min(area.Width, area.Height));
+        MinimumSize = new Size(floor, floor);
+        Size size;
+        if (_style == DropBoxStyle.Minimal && !_dragOver)
+        {
+            int rest = Math.Min(S(DropBoxStyle.MinimalSize), Math.Min(area.Width, area.Height));
+            size = new Size(rest, rest);
+        }
+        else
+        {
+            int min = Math.Min(S(DropBoxStyle.MinSize), Math.Min(area.Width, area.Height));
+            size = new Size(
+                Math.Clamp(S(_logicalW), min, Math.Max(min, area.Width)),
+                Math.Clamp(S(_logicalH), min, Math.Max(min, area.Height)));
+        }
         if (Size != size) Size = size;
         ApplyShape();
     }
 
     /// <summary>
-    /// Shapes the window to the current style. Classic on Windows 11 keeps the DWM corner
-    /// preference, as before; every other case clips by a region built from the style radius.
+    /// Docks an Edge Tab to its saved edge of the given working area (or of the screen
+    /// it sits on): the saved size along the edge becomes its length, the cross size
+    /// becomes its thickness, held to the design's tab range.
+    /// </summary>
+    void DockToEdge(Rectangle? area = null)
+    {
+        if (!IsHandleCreated) return;
+        MinimumSize = Size.Empty; // the tab's thickness is below the floating box's minimum edge
+        var work = area ?? Screen.FromRectangle(Bounds).WorkingArea;
+        bool vertical = DropBoxStyle.EdgeIsVertical(_edge);
+        int length = S(vertical ? _logicalH : _logicalW);
+        int thickness = S(DropBoxStyle.EdgeThickness(vertical ? _logicalW : _logicalH));
+        Bounds = DropBoxStyle.EdgeBounds(work, _edge, length, thickness, _edgeOffset ?? -1);
+        ApplyShape();
+    }
+
+    /// <summary>
+    /// Minimal opens to the saved size while files drag over it and folds back to its
+    /// small square after, around the same center point.
+    /// </summary>
+    void ApplyMinimalDragSize()
+    {
+        if (!IsHandleCreated) return;
+        var area = Screen.FromRectangle(Bounds).WorkingArea;
+        Size size;
+        if (_dragOver)
+        {
+            int min = Math.Min(S(DropBoxStyle.MinSize), Math.Min(area.Width, area.Height));
+            size = new Size(
+                Math.Clamp(S(_logicalW), min, Math.Max(min, area.Width)),
+                Math.Clamp(S(_logicalH), min, Math.Max(min, area.Height)));
+        }
+        else
+        {
+            int rest = Math.Min(S(DropBoxStyle.MinimalSize), Math.Min(area.Width, area.Height));
+            size = new Size(rest, rest);
+        }
+        var center = new Point(Bounds.Left + Bounds.Width / 2, Bounds.Top + Bounds.Height / 2);
+        var loc = new Point(center.X - size.Width / 2, center.Y - size.Height / 2);
+        Bounds = new Rectangle(Placement.Clamp(loc, size, area, 0), size);
+        ApplyShape();
+    }
+
+    /// <summary>
+    /// Shapes the window to the current design. Tile on Windows 11 keeps the DWM corner
+    /// preference, as before; an Edge Tab rounds only its two free corners; every other
+    /// case clips by a region built from the design's radius.
     /// </summary>
     void ApplyShape()
     {
         if (!IsHandleCreated) return;
         var old = Region;
-        if (_style == DropBoxStyle.Classic && Native.IsWindows11)
+        if (_style == DropBoxStyle.Tile && Native.IsWindows11)
         {
             Region = null;
+        }
+        else if (_style == DropBoxStyle.Edge)
+        {
+            var (tl, tr, br, bl) = DropBoxStyle.EdgeFreeCorners(_edge);
+            using var path = TileFace.CornerPath(new Rectangle(Point.Empty, Size),
+                DropBoxStyle.CornerRadius(_style, Height, DeviceDpi / 96.0), tl, tr, br, bl);
+            Region = new Region(path);
         }
         else
         {
@@ -151,10 +230,12 @@ internal sealed class DropTargetForm : Form
     protected override void OnSizeChanged(EventArgs e)
     {
         base.OnSizeChanged(e);
-        ApplyShape(); // the region follows the size (Pill's radius is half the height)
+        ApplyShape(); // the region follows the size
     }
 
-    // ── Resize by the edges (unlocked only; the lock also locks the size) ────────
+    // ── Resize by the edges (Tile only, unlocked only; the lock also locks the size) ──
+    // An Edge Tab's thickness is fixed by the design, and a Minimal tile's saved size
+    // belongs to its opened state, so neither takes the resize hit test.
 
     const int WmNcHitTest = 0x0084;
     const int HtClient = 1, HtLeft = 10, HtRight = 11, HtTop = 12, HtTopLeft = 13, HtTopRight = 14,
@@ -163,7 +244,7 @@ internal sealed class DropTargetForm : Form
     protected override void WndProc(ref Message m)
     {
         base.WndProc(ref m);
-        if (m.Msg != WmNcHitTest || _locked || m.Result != (IntPtr)HtClient) return;
+        if (m.Msg != WmNcHitTest || _locked || _style != DropBoxStyle.Tile || m.Result != (IntPtr)HtClient) return;
         int raw = m.LParam.ToInt32();
         var p = PointToClient(new Point((short)(raw & 0xFFFF), (short)((raw >> 16) & 0xFFFF)));
         int edge = S(7);
@@ -184,6 +265,7 @@ internal sealed class DropTargetForm : Form
     protected override void OnResizeEnd(EventArgs e)
     {
         base.OnResizeEnd(e);
+        if (_style != DropBoxStyle.Tile) return; // only the Tile design resizes (see WndProc)
         int w = DropBoxStyle.ClampSize((int)Math.Round(Width * 96.0 / DeviceDpi));
         int h = DropBoxStyle.ClampSize((int)Math.Round(Height * 96.0 / DeviceDpi));
         if (w == _logicalW && h == _logicalH) return;
@@ -208,6 +290,24 @@ internal sealed class DropTargetForm : Form
     {
         var p = Location;
         SettingsNotice.Remember(this, s => { s.DropTarget.X = p.X; s.DropTarget.Y = p.Y; });
+    }
+
+    /// <summary>
+    /// Saves an Edge Tab's dock: its edge, its spot along the edge, and its location
+    /// as the anchor that picks the screen it comes back on.
+    /// </summary>
+    void SaveEdge()
+    {
+        var p = Location;
+        var edge = _edge;
+        var offset = _edgeOffset;
+        SettingsNotice.Remember(this, s =>
+        {
+            s.DropTarget.Edge = edge;
+            s.DropTarget.EdgeOffset = offset;
+            s.DropTarget.X = p.X;
+            s.DropTarget.Y = p.Y;
+        });
     }
 
     void SetLocked(bool locked)
@@ -276,6 +376,17 @@ internal sealed class DropTargetForm : Form
         var now = Cursor.Position;
         if (!_moving && Placement.ExceedsThreshold(_pressScreen, now, SystemInformation.DragSize)) _moving = true;
         if (!_moving) return;
+        if (_style == DropBoxStyle.Edge)
+        {
+            // An Edge Tab slides along the edge of the screen the pointer is on; it
+            // never floats free. The drop decides whether it re-docks to another edge.
+            var area = Screen.FromPoint(now).WorkingArea;
+            bool vertical = DropBoxStyle.EdgeIsVertical(_edge);
+            int along = vertical ? now.Y - Bounds.Height / 2 - area.Top : now.X - Bounds.Width / 2 - area.Left;
+            Bounds = DropBoxStyle.EdgeBounds(area, _edge,
+                vertical ? Bounds.Height : Bounds.Width, vertical ? Bounds.Width : Bounds.Height, along);
+            return;
+        }
         var to = new Point(now.X - _pressOffset.X, now.Y - _pressOffset.Y);
         if (_snap && !ModifierKeys.HasFlag(Keys.Shift)) // hold Shift to place freely
         {
@@ -299,9 +410,27 @@ internal sealed class DropTargetForm : Form
         if (_moving)
         {
             _moving = false;
-            var area = Screen.FromPoint(Cursor.Position).WorkingArea;
-            Location = Placement.Clamp(Location, Size, area, 0);
-            SavePosition();
+            if (_style == DropBoxStyle.Edge)
+            {
+                // The drop re-docks the tab to the pointer's nearest edge of the
+                // screen it was dropped on, centered on the pointer along that edge.
+                var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+                _edge = DropBoxStyle.NearestEdge(Cursor.Position, area);
+                bool vertical = DropBoxStyle.EdgeIsVertical(_edge);
+                int length = S(vertical ? _logicalH : _logicalW);
+                int thickness = S(DropBoxStyle.EdgeThickness(vertical ? _logicalW : _logicalH));
+                int along = vertical ? Cursor.Position.Y - length / 2 - area.Top
+                    : Cursor.Position.X - length / 2 - area.Left;
+                Bounds = DropBoxStyle.EdgeBounds(area, _edge, length, thickness, along);
+                _edgeOffset = DropBoxStyle.EdgeOffsetFor(_edge, Location, area);
+                SaveEdge();
+            }
+            else
+            {
+                var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+                Location = Placement.Clamp(Location, Size, area, 0);
+                SavePosition();
+            }
         }
         else if (!Placement.ExceedsThreshold(_pressScreen, Cursor.Position, SystemInformation.DragSize))
         {
@@ -312,7 +441,18 @@ internal sealed class DropTargetForm : Form
     protected override void OnMouseCaptureChanged(EventArgs e)
     {
         base.OnMouseCaptureChanged(e);
-        if (!Capture && _moving) { _moving = false; _pressed = false; SavePosition(); }
+        if (Capture || !_moving) return;
+        _moving = false;
+        _pressed = false;
+        if (_style == DropBoxStyle.Edge)
+        {
+            // The drag ended without a drop (capture lost): the tab keeps its edge;
+            // only its spot along the edge is new.
+            var area = Screen.FromRectangle(Bounds).WorkingArea;
+            _edgeOffset = DropBoxStyle.EdgeOffsetFor(_edge, Location, area);
+            SaveEdge();
+        }
+        else SavePosition();
     }
 
     protected override void OnMouseLeave(EventArgs e)
@@ -363,7 +503,8 @@ internal sealed class DropTargetForm : Form
     {
         if (_dragOver == value) return;
         _dragOver = value;
-        UpdateOpacity(); // Ghost turns solid while files hover over it
+        if (_style == DropBoxStyle.Minimal) ApplyMinimalDragSize(); // Minimal opens up while files drag over it
+        UpdateOpacity();
         Invalidate();
     }
 
@@ -400,12 +541,23 @@ internal sealed class DropTargetForm : Form
     /// <summary>
     /// Ends a hover preview: the box goes back to the picked theme and style. A pick
     /// lands before the Settings window closes, so this keeps a pick and undoes a
-    /// preview that was only hovered.
+    /// preview that was only hovered. A previewed Edge Tab also moved the box, so a
+    /// floating design goes back to its saved spot as well.
     /// </summary>
     internal void RestoreAppearance()
     {
         if (Theme.Current != _savedTheme) PaintTheme(_savedTheme);
-        if (_style != _savedStyle) { _style = _savedStyle; PaintStyle(); }
+        if (_style != _savedStyle)
+        {
+            _style = _savedStyle;
+            PaintStyle();
+            if (_savedStyle != DropBoxStyle.Edge)
+            {
+                var (settings, _) = SettingsStore.Load();
+                RestorePosition(settings.DropTarget);
+                ApplySize();
+            }
+        }
     }
 
     internal void ApplyBoxStyle(string id)
@@ -414,6 +566,7 @@ internal sealed class DropTargetForm : Form
         SettingsNotice.Remember(this, s => s.DropTarget.Style = _style);
         _savedStyle = _style;
         PaintStyle();
+        if (_style == DropBoxStyle.Edge) SaveEdge(); // the dock becomes the tab's saved home
     }
 
     /// <summary>Shows a box style without picking it, while its row is hovered.</summary>
@@ -425,19 +578,28 @@ internal sealed class DropTargetForm : Form
 
     void PaintStyle()
     {
-        ApplyShape();
+        ApplySize(); // a design change can re-dock (Edge), shrink (Minimal), or restore the saved size (Tile)
         UpdateOpacity();
         Invalidate();
     }
 
+    /// <summary>Whether the box paints its label (the Settings window's switch).</summary>
+    internal bool ShowLabelOn => _showLabel;
+
+    internal void SetShowLabel(bool on)
+    {
+        _showLabel = on;
+        SettingsNotice.Remember(this, s => s.DropTarget.ShowLabel = on);
+        Invalidate();
+    }
+
     /// <summary>
-    /// The opacity the window actually shows: the user's setting, rested at the style's
-    /// idle factor (Ghost) unless files hover, the menu is open, or the box has focus.
+    /// The opacity the window actually shows: the user's setting. No design rests at
+    /// a faded factor any more (the old Ghost fade did not carry over to Minimal).
     /// </summary>
     void UpdateOpacity()
     {
         double target = _baseOpacity;
-        if (!_dragOver && !_menuOpen && !Focused) target *= DropBoxStyle.IdleOpacityFactor(_style);
         if (Math.Abs(Opacity - target) > 0.001) Opacity = target;
     }
 
@@ -558,44 +720,43 @@ internal sealed class DropTargetForm : Form
         g.SmoothingMode = SmoothingMode.AntiAlias;
         var bounds = ClientRectangle;
 
-        var fill = _dragOver ? Theme.Blend(Theme.Bg, Theme.Accent, 0.35)
-            : _hover ? Theme.Blend(Theme.Bg, Theme.Accent, 0.10)
+        var state = _dragOver ? TileState.Ready : _hover ? TileState.Hover : TileState.Idle;
+        // A side (left/right) Edge Tab is too narrow for text: it shows the glyph only.
+        // The other designs follow the label setting; Minimal never shows the label.
+        bool labelOk = DropBoxStyle.ShowsLabel(_style, _showLabel)
+            && !(_style == DropBoxStyle.Edge && DropBoxStyle.EdgeIsVertical(_edge));
+        var label = labelOk
+            ? (_dragOver ? Loc.T("target.release", "Release") : Loc.T("target.dropHere", "Drop here"))
+            : null;
+        bool sideBySide = _style == DropBoxStyle.Edge && !DropBoxStyle.EdgeIsVertical(_edge) && label != null;
+        TileFace.Paint(g, bounds, _style, _edge, FaceColors(state), Theme.Accent, state,
+            label, _elevated ? Theme.GlyphWarning : Theme.GlyphDownload, sideBySide, _locked,
+            DeviceDpi / 96.0, _glyphFont!, _labelFont!, _smallGlyphFont!);
+    }
+
+    /// <summary>
+    /// The face colors for a state. The Tile design rests on the graphite palette —
+    /// a solid graphite face with a near-white glyph — and takes the theme's colors
+    /// only while a drop is ready, so color means "ready". A hover lifts the resting
+    /// fill a step toward the accent. The other designs paint from the theme, with
+    /// the same ready rule.
+    /// </summary>
+    TileFaceColors FaceColors(TileState state)
+    {
+        if (_style == DropBoxStyle.Tile && state != TileState.Ready)
+        {
+            var graphite = Theme.Graphite;
+            var restFill = Theme.RgbOf(graphite.Bg);
+            if (state == TileState.Hover) restFill = Theme.Blend(restFill, Theme.Accent, 0.10);
+            return new TileFaceColors(restFill, Theme.RgbOf(graphite.Border),
+                _elevated ? Theme.Warning : Theme.RgbOf(graphite.Text), Theme.RgbOf(graphite.SubText));
+        }
+        var fill = state == TileState.Ready ? Theme.Blend(Theme.Bg, Theme.Accent, 0.35)
+            : state == TileState.Hover ? Theme.Blend(Theme.Bg, Theme.Accent, 0.10)
             : Theme.Bg;
-        g.Clear(fill);
-
-        // Inner dashed drop zone; turns solid accent while files are over it.
-        // Ghost draws no border at all. Layout below uses fractions of the box, so any
-        // size keeps the classic proportions (at 92 units they match the old fixed offsets).
-        if (!DropBoxStyle.Borderless(_style))
-        {
-            float radius = _style == DropBoxStyle.Classic
-                ? S(10)
-                : Math.Max(0f, DropBoxStyle.CornerRadius(_style, bounds.Height, DeviceDpi / 96.0) - S(7));
-            var zone = Rectangle.Inflate(bounds, -S(7), -S(7));
-            using var path = Theme.Rounded(zone, radius);
-            using var pen = new Pen(_dragOver ? Theme.Accent : Theme.Blend(Theme.Border, Theme.Accent, _hover ? 0.5 : 0.2), _dragOver ? S(3) : S(1.5));
-            if (!_dragOver) pen.DashPattern = [3f, 2.5f];
-            g.DrawPath(pen, path);
-        }
-
-        int minSide = Math.Min(bounds.Width, bounds.Height);
-        var glyphColor = _dragOver || _hover ? Theme.Accent : Theme.Text;
-        var glyphRect = new Rectangle(0, (int)Math.Round(bounds.Height * 0.15), bounds.Width, (int)Math.Round(bounds.Height * 0.43));
-        TextRenderer.DrawText(g, _elevated ? Theme.GlyphWarning : Theme.GlyphDownload, _glyphFont, glyphRect,
-            _elevated ? Theme.Warning : glyphColor, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-
-        var label = _dragOver ? Loc.T("target.release", "Release") : Loc.T("target.dropHere", "Drop here");
-        var labelRect = new Rectangle(0, (int)Math.Round(bounds.Height * 0.61), bounds.Width, (int)Math.Round(bounds.Height * 0.22));
-        TextRenderer.DrawText(g, label, _labelFont, labelRect, _dragOver ? Theme.Text : Theme.SubText,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-
-        if (_locked && !_dragOver)
-        {
-            int lockSize = (int)Math.Round(minSide * 0.15);
-            var lockRect = new Rectangle(bounds.Right - (int)Math.Round(minSide * 0.26), (int)Math.Round(minSide * 0.11), lockSize, lockSize);
-            TextRenderer.DrawText(g, Theme.GlyphLock, _smallGlyphFont, lockRect, Theme.SubText,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-        }
+        var glyph = _elevated ? Theme.Warning : state == TileState.Idle ? Theme.Text : Theme.Accent;
+        return new TileFaceColors(fill, Theme.Border, glyph,
+            state == TileState.Ready ? Theme.Text : Theme.SubText);
     }
 
     protected override void Dispose(bool disposing)

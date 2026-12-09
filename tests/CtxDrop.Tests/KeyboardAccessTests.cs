@@ -49,9 +49,10 @@ public class KeyboardAccessTests
         [ // the Settings window: the appearance labels and switches (the theme and
           // style names themselves are a radio group each; the themes carry no &)
             ["target.theme"], ["target.style"], ["target.opacity"], ["target.language"], ["target.onTop"], ["target.snap"],
+            ["target.showLabel"],
         ],
-        [ // the Settings window: the box style radio group
-            ["style.classic"], ["style.rounded"], ["style.pill"], ["style.ghost"],
+        [ // the Settings window: the box design radio group
+            ["style.tile"], ["style.edge"], ["style.minimal"],
         ],
         [ // the Settings window: the integration buttons and the hotkey label
           // (the chord names and Off are combo items; combo items show no mnemonic)

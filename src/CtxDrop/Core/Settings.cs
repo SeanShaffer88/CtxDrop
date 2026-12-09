@@ -129,6 +129,8 @@ public sealed class Settings
         Theme = string.IsNullOrWhiteSpace(Theme) ? "system" : Theme.Trim().ToLowerInvariant();
         DropTarget.Opacity = Math.Clamp(DropTarget.Opacity, 25, 100);
         DropTarget.Style = DropBoxStyle.Normalize(DropTarget.Style);
+        DropTarget.Edge = DropBoxStyle.NormalizeEdge(DropTarget.Edge);
+        if (DropTarget.EdgeOffset is < 0) DropTarget.EdgeOffset = null; // a negative offset means "centered"
         DropTarget.Width = DropBoxStyle.ClampSize(DropTarget.Width);
         DropTarget.Height = DropBoxStyle.ClampSize(DropTarget.Height);
     }
@@ -157,12 +159,21 @@ public sealed class DropTargetSettings
     public int Opacity { get; set; } = 100;
     /// <summary>Snap to screen edges and corners when dragged near them.</summary>
     public bool SnapToEdges { get; set; } = true;
-    /// <summary>Visual style of the box: classic, rounded, pill or ghost (see DropBoxStyle).</summary>
-    public string Style { get; set; } = DropBoxStyle.Classic;
+    /// <summary>Visual design of the box: tile, edge or minimal (see DropBoxStyle).</summary>
+    public string Style { get; set; } = DropBoxStyle.Tile;
     /// <summary>Box width in logical (96-DPI) pixels; the position lock also locks the size.</summary>
     public int Width { get; set; } = DropBoxStyle.DefaultSize;
     /// <summary>Box height in logical (96-DPI) pixels.</summary>
     public int Height { get; set; } = DropBoxStyle.DefaultSize;
+    /// <summary>Whether the box paints its "Drop here" label; the Minimal design never does.</summary>
+    public bool ShowLabel { get; set; } = true;
+    /// <summary>The screen edge an Edge Tab docks to: left, right, top or bottom.</summary>
+    public string Edge { get; set; } = "right";
+    /// <summary>
+    /// An Edge Tab's spot along its edge, in physical pixels from the working area's
+    /// top (side edges) or left (top and bottom edges); null = centered on the edge.
+    /// </summary>
+    public int? EdgeOffset { get; set; }
 }
 
 /// <summary>One watch rule (see FolderWatchService): new files in <see cref="Folder"/> run through one action.</summary>

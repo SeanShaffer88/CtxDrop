@@ -56,6 +56,13 @@ public sealed class DropAction
     /// </summary>
     public bool MayTouchInputs { get; init; }
 
+    /// <summary>
+    /// True when a multi-file run of this action can run one file first and show the
+    /// result before the rest follow (the picker's sample step, see <see cref="SampleFlow"/>).
+    /// Set only on actions whose result is hard to judge from the settings alone.
+    /// </summary>
+    public bool SampleCapable { get; init; }
+
     public Func<int, string>? TitleForCount { get; init; }
     public string TitleFor(int n) => TitleForCount?.Invoke(n) ?? Title;
 }
@@ -149,7 +156,7 @@ public static class ActionRegistry
                 Start,
                 new("end", "End time", ParamKind.Time, "", Optional: true, Hint: "blank = to the end"),
                 new("precise", "Frame-accurate (re-encodes to MP4)", ParamKind.Bool, "true"),
-            ]));
+            ], sample: true));
         a.Add(Video("video.still", "Save a frame as PNG…", null, Handlers.Still,
             [new("at", "Time", ParamKind.Time, "0", Hint: "e.g. 1:23")]));
         a.Add(Video("video.scale", "Resize…", "4K, 1080p, 720p or 480p · MP4", MediaHandlers.ScaleVideo,
@@ -222,7 +229,7 @@ public static class ActionRegistry
                 new("percent", "Scale %", ParamKind.Number, "100", 1, 1000, Hint: "used when the box sizes are 0"),
                 new("maxw", "Max width (0 = any)", ParamKind.Int, "0", 0, 65535),
                 new("maxh", "Max height (0 = any)", ParamKind.Int, "0", 0, 65535),
-            ]));
+            ], sample: true));
         a.Add(Image("image.compress", "Compress (JPG)", "Quality 75 · max 2560 px", Handlers.CompressImage));
         a.Add(Image("image.fit", "Shrink to a set size…", "Writes a copy under the size limit", Handlers.FitImage, null,
             [
@@ -230,7 +237,7 @@ public static class ActionRegistry
                 new("fitformat", "Output format", ParamKind.Choice, "keep",
                     Choices: ["keep", "jpeg", "webp"],
                     ChoiceLabels: ["Keep format", "JPEG", "WebP"]),
-            ]));
+            ], sample: true));
         a.Add(Image("image.strip", "Strip metadata", "Removes EXIF/GPS · lossless for JPG/PNG", Handlers.StripMetadata, i => i.GdiDecodable, ffmpeg: _ => false));
         a.Add(Image("image.rotcw", "Rotate 90° clockwise", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate90FlipNone, "_rotated")));
         a.Add(Image("image.rotccw", "Rotate 90° counter-clockwise", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate270FlipNone, "_rotated")));
@@ -614,19 +621,19 @@ public static class ActionRegistry
     }
 
     static DropAction Video(string id, string title, string? detail, Func<JobContext, CancellationToken, Task> run,
-        IReadOnlyList<ParamDef>? ps = null, Func<InputItem, bool>? accepts = null) => new()
+        IReadOnlyList<ParamDef>? ps = null, Func<InputItem, bool>? accepts = null, bool sample = false) => new()
     {
         Id = id, Title = title, Detail = detail, Section = Sections.Video, Run = run,
-        Accepts = accepts ?? IsVideo, NeedsFfmpeg = Always, Params = ps ?? [],
+        Accepts = accepts ?? IsVideo, NeedsFfmpeg = Always, Params = ps ?? [], SampleCapable = sample,
     };
 
     static DropAction Image(string id, string title, string? detail, Func<JobContext, CancellationToken, Task> run,
         Func<InputItem, bool>? extra = null, IReadOnlyList<ParamDef>? ps = null, Func<InputItem, bool>? ffmpeg = null,
-        object[]? detailArgs = null) => new()
+        object[]? detailArgs = null, bool sample = false) => new()
     {
         Id = id, Title = title, Detail = detail, DetailArgs = detailArgs, Section = Sections.Image, Run = run,
         Accepts = i => IsStill(i) && (extra?.Invoke(i) ?? true),
-        NeedsFfmpeg = ffmpeg ?? NotGdi, Params = ps ?? [],
+        NeedsFfmpeg = ffmpeg ?? NotGdi, Params = ps ?? [], SampleCapable = sample,
     };
 
     static DropAction Doc(string id, string title, string? detail, OfficeTarget target, Func<InputItem, bool> accepts) => new()

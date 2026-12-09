@@ -63,6 +63,82 @@ public static class WatchFiles
     /// <summary>The watch runs only actions with a background handler, and only on files they accept.</summary>
     public static bool Accepts(DropAction action, InputItem item) => action.Run != null && action.Accepts(item);
 
+    /// <summary>
+    /// The rule's own file filter, before the action's accept rule: a comma-separated
+    /// list of entries, where an entry is an extension (".png") or a pattern for the
+    /// file name ("IMG_*", with * for any run and ? for one character). Matching is
+    /// case-insensitive. An empty list takes every file.
+    /// </summary>
+    public static bool Matches(string? match, string path)
+    {
+        if (string.IsNullOrWhiteSpace(match)) return true;
+        var name = Path.GetFileName(path);
+        var ext = Path.GetExtension(path);
+        foreach (var raw in match.Split(','))
+        {
+            var entry = raw.Trim();
+            if (entry.Length == 0) continue;
+            if (entry.StartsWith('.') && entry.IndexOfAny(['*', '?']) < 0)
+            {
+                if (ext.Equals(entry, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            else if (GlobMatch(entry, name)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Wildcard match of a whole file name: * takes any run of characters
+    /// (even none), ? takes exactly one. Case-insensitive.</summary>
+    static bool GlobMatch(string pattern, string name)
+    {
+        int p = 0, n = 0, starP = -1, starN = 0;
+        while (n < name.Length)
+        {
+            if (p < pattern.Length && (pattern[p] == '?'
+                || char.ToUpperInvariant(pattern[p]) == char.ToUpperInvariant(name[n])))
+            { p++; n++; }
+            else if (p < pattern.Length && pattern[p] == '*')
+            { starP = p++; starN = n; }
+            else if (starP >= 0)
+            { p = starP + 1; n = ++starN; }
+            else return false;
+        }
+        while (p < pattern.Length && pattern[p] == '*') p++;
+        return p == pattern.Length;
+    }
+
+    /// <summary>One row of the rule preview: a file in the folder, whether the rule
+    /// takes it, why not when it does not ("match" = the rule's filter turned it
+    /// away, "action" = the action does not take it), and where an accepted file's
+    /// output goes.</summary>
+    public sealed record PreviewRow(string Name, bool Accepted, string? SkipReason, string OutputDir);
+
+    /// <summary>
+    /// What a rule would do with the files now in its folder, checked the same way
+    /// the watch checks a real arrival — the rule's filter, then the same inspect
+    /// and accept test the host runs — so the preview cannot promise what the run
+    /// would not do.
+    /// </summary>
+    public static List<PreviewRow> Preview(string folder, string? match, DropAction? action, Settings settings)
+    {
+        var outputDir = WatchOutputDir(folder);
+        var rows = new List<PreviewRow>();
+        foreach (var path in TopLevelFiles(folder))
+        {
+            var name = Path.GetFileName(path);
+            if (!Matches(match, path))
+            { rows.Add(new PreviewRow(name, false, "match", outputDir)); continue; }
+            bool ok = false;
+            if (action is not null)
+            {
+                var (items, _, _) = Automation.Inspect([path], settings);
+                ok = items.Count == 1 && Accepts(action, items[0]);
+            }
+            rows.Add(new PreviewRow(name, ok, ok ? null : "action", outputDir));
+        }
+        return rows;
+    }
+
     /// <summary>The name of the subfolder a watch writes its outputs into.</summary>
     public const string OutputFolderName = "CtxDrop output";
 

@@ -103,13 +103,78 @@ public class WatchFolderTests
     }
 
     [Fact]
+    public void Match_takes_every_file_when_the_list_is_empty()
+    {
+        Assert.True(WatchFiles.Matches("", "a.png"));
+        Assert.True(WatchFiles.Matches(null, "a.png"));
+        Assert.True(WatchFiles.Matches("  ", Path.Combine("x", "b.txt")));
+    }
+
+    [Fact]
+    public void Match_takes_an_extension_in_any_case()
+    {
+        Assert.True(WatchFiles.Matches(".png", "a.png"));
+        Assert.True(WatchFiles.Matches(".PNG", "a.png"));
+        Assert.True(WatchFiles.Matches(".png", "a.PNG"));
+        Assert.False(WatchFiles.Matches(".png", "a.jpg"));
+        Assert.False(WatchFiles.Matches(".png", "a.png.bak"));
+    }
+
+    [Fact]
+    public void Match_takes_a_name_pattern()
+    {
+        Assert.True(WatchFiles.Matches("IMG_*", "IMG_0001.jpg"));
+        Assert.True(WatchFiles.Matches("img_*", "IMG_0001.jpg"));
+        Assert.False(WatchFiles.Matches("IMG_*", "VID_0001.jpg"));
+        Assert.True(WatchFiles.Matches("IMG_????.jpg", "IMG_0001.jpg"));
+        Assert.False(WatchFiles.Matches("IMG_????.jpg", "IMG_001.jpg"));
+        // A pattern that names an extension works too; it is matched on the name.
+        Assert.True(WatchFiles.Matches("*.png", "a.png"));
+        Assert.False(WatchFiles.Matches("*.png", "a.jpg"));
+    }
+
+    [Fact]
+    public void Match_takes_any_entry_of_a_mixed_list()
+    {
+        Assert.True(WatchFiles.Matches(".png, IMG_*", "a.png"));
+        Assert.True(WatchFiles.Matches(".png, IMG_*", "IMG_1.txt"));
+        Assert.False(WatchFiles.Matches(".png, IMG_*", "a.txt"));
+        Assert.True(WatchFiles.Matches(" , .jpg ,", "a.jpg"));
+    }
+
+    [Fact]
+    public void Preview_rows_follow_the_match_then_the_action()
+    {
+        using var dir = new TestDir();
+        dir.Png("a.png", 8, 8);
+        dir.File("b.txt", "hello");
+        dir.Png("c.png", 8, 8);
+        var settings = Make.Settings();
+        var half = ActionRegistry.Create(settings).First(a => a.Id == "image.half");
+
+        var rows = WatchFiles.Preview(dir.Path, ".png", half, settings);
+        Assert.Equal(3, rows.Count);
+        Assert.True(rows[0].Accepted);
+        Assert.Equal(WatchFiles.WatchOutputDir(dir.Path), rows[0].OutputDir);
+        // The text file never reaches the action: the match list turns it away.
+        Assert.False(rows[1].Accepted);
+        Assert.Equal("match", rows[1].SkipReason);
+        Assert.True(rows[2].Accepted);
+
+        // With no match list, the same text file is the action's call.
+        var open = WatchFiles.Preview(dir.Path, "", half, settings);
+        Assert.False(open[1].Accepted);
+        Assert.Equal("action", open[1].SkipReason);
+    }
+
+    [Fact]
     public void Watch_rules_round_trip_through_json()
     {
         var s = new Settings
         {
             WatchRules =
             [
-                new WatchSettings { Enabled = true, Folder = @"C:\watch", ActionId = "image.half", Preset = "p1" },
+                new WatchSettings { Enabled = true, Folder = @"C:\watch", ActionId = "image.half", Preset = "p1", Match = " .png, IMG_* " },
                 new WatchSettings { Enabled = false, Folder = @"D:\drop", ActionId = "text.upper" },
             ],
         };
@@ -121,6 +186,8 @@ public class WatchFolderTests
         Assert.Equal(@"C:\watch", back.WatchRules[0].Folder);
         Assert.Equal("image.half", back.WatchRules[0].ActionId);
         Assert.Equal("p1", back.WatchRules[0].Preset);
+        Assert.Equal(".png, IMG_*", back.WatchRules[0].Match);
+        Assert.Equal("", back.WatchRules[1].Match);
         Assert.False(back.WatchRules[1].Enabled);
         Assert.Equal(@"D:\drop", back.WatchRules[1].Folder);
         // The legacy single-rule shape is never written back.

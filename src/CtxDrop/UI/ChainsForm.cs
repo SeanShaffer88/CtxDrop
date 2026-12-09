@@ -276,6 +276,10 @@ internal sealed class ChainsForm : Form
         }
         var chains = _chains.Select(Copy).ToList();
         SettingsStore.Update(s => s.Chains = chains);
+        // The Send To chain links follow the saved chains; the sync logs its own
+        // failures and never blocks the save.
+        var (saved, _) = SettingsStore.Load();
+        ShellOps.SyncChainShortcuts(saved);
         DialogResult = DialogResult.OK;
         Close();
     }

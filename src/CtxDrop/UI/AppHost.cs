@@ -46,6 +46,9 @@ internal sealed class AppHost : ApplicationContext
         // The watches start at launch without the startup scan; that scan runs only
         // when the user turns a watch on in the dialog.
         foreach (var rule in EnabledRules(settings)) StartWatch(rule, scanExisting: false);
+        // The Send To chain links follow the saved chains; the sync logs its own
+        // failures and never blocks the launch.
+        ShellOps.SyncChainShortcuts(settings);
     }
 
     /// <summary>The enabled rules, one per folder: two rules on one folder would fight
@@ -245,12 +248,14 @@ internal sealed class AppHost : ApplicationContext
         settings.WatchRules.FirstOrDefault(r => r.Enabled
             && r.Folder.Equals(folder, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>The watch's accept filter: the rule's saved action must take this file.</summary>
+    /// <summary>The watch's accept filter: the rule's match list must take this file,
+    /// and the rule's saved action must take it too.</summary>
     bool AcceptsWatchedFile(string folder, string path)
     {
         var (settings, _) = SettingsStore.Load();
         var rule = RuleFor(settings, folder);
         if (rule is null) return false;
+        if (!WatchFiles.Matches(rule.Match, path)) return false;
         var action = Automation.RunnableActions(settings)
             .FirstOrDefault(a => a.Id.Equals(rule.ActionId, StringComparison.OrdinalIgnoreCase));
         if (action is null) return false;
@@ -267,10 +272,17 @@ internal sealed class AppHost : ApplicationContext
         if (rule is null || rule.ActionId.Length == 0) return;
         var outputDir = WatchFiles.WatchOutputDir(folder);
         Log.Info($"Watch run: {path} through {rule.ActionId}; outputs go to {outputDir}.");
+        // A chain runs with no parameters of its own — each step carries its saved
+        // preset — which is the same call the run-chain verb makes.
+        var action = Automation.RunnableActions(settings)
+            .FirstOrDefault(a => a.Id.Equals(rule.ActionId, StringComparison.OrdinalIgnoreCase));
+        var values = action?.Chain is not null
+            ? new Dictionary<string, string>()
+            : WatchParams(settings, rule);
         try
         {
             var result = await Automation.RunAsync(
-                new Automation.RunRequest(rule.ActionId, [path], WatchParams(settings, rule), outputDir),
+                new Automation.RunRequest(rule.ActionId, [path], values, outputDir),
                 settings, null, ct).ConfigureAwait(false);
             Log.Info($"Watch run finished for {path}: ok={result["ok"]}.");
         }

@@ -138,6 +138,7 @@ public sealed class Settings
         rule.Folder = rule.Folder?.Trim() ?? "";
         rule.ActionId = rule.ActionId?.Trim() ?? "";
         rule.Preset = string.IsNullOrWhiteSpace(rule.Preset) ? null : rule.Preset.Trim();
+        rule.Match = rule.Match?.Trim() ?? "";
         // A watch with no folder or no action can never run; fall back to off, never to a guess.
         if (rule.Folder.Length == 0 || rule.ActionId.Length == 0) rule.Enabled = false;
     }
@@ -172,6 +173,9 @@ public sealed class WatchSettings
     public string ActionId { get; set; } = "";
     /// <summary>Name of a saved parameter preset for the action; null = the action's last-used values.</summary>
     public string? Preset { get; set; }
+    /// <summary>Which files the rule takes, as a comma-separated list: an extension
+    /// (".png") or a name pattern ("IMG_*", with * and ?). Empty = every file.</summary>
+    public string Match { get; set; } = "";
 }
 
 /// <summary>A user-defined command. Arguments are passed as an argv array; no shell is ever involved.</summary>

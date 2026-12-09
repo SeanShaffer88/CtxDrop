@@ -59,7 +59,12 @@ internal static class ShellOps
     public static string DesktopShortcut =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "CtxDrop.lnk");
 
-    public static void CreateShortcut(string lnkPath)
+    public static void CreateShortcut(string lnkPath) => CreateShortcut(lnkPath, null);
+
+    /// <summary>Creates a shortcut to the running exe, with fixed arguments when
+    /// given. Explorer appends the selected files after the arguments, which is
+    /// how the chain links get their file list.</summary>
+    public static void CreateShortcut(string lnkPath, string? arguments)
     {
         var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Unknown exe path");
         var type = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException("WScript.Shell is unavailable");
@@ -68,11 +73,42 @@ internal static class ShellOps
         {
             dynamic lnk = shell.CreateShortcut(lnkPath);
             lnk.TargetPath = exe;
+            if (arguments is not null) lnk.Arguments = arguments;
             lnk.WorkingDirectory = Path.GetDirectoryName(exe);
             lnk.Description = "Drop files here for quick actions";
             lnk.IconLocation = exe + ",0";
             lnk.Save();
         }
         finally { System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell); }
+    }
+
+    /// <summary>
+    /// Brings the Send To folder's chain links in line with the saved chains: one
+    /// "CtxDrop - &lt;name&gt;.lnk" per live chain, stale chain links deleted. The
+    /// plain "CtxDrop.lnk" app link is never touched. A failure is logged and
+    /// swallowed: the links are a convenience, never a reason to break a save or
+    /// the startup.
+    /// </summary>
+    public static void SyncChainShortcuts(Settings settings)
+    {
+        try
+        {
+            var names = Automation.RunnableActions(settings)
+                .Where(a => a.Chain is not null).Select(a => a.Chain!.Name).ToList();
+            var dir = Environment.GetFolderPath(Environment.SpecialFolder.SendTo);
+            if (dir.Length == 0) return;
+            var existing = Directory.Exists(dir)
+                ? Directory.EnumerateFiles(dir).Select(Path.GetFileName).OfType<string>().ToList()
+                : [];
+            foreach (var stale in ChainLinks.StaleLinks(names, existing))
+            {
+                try { File.Delete(Path.Combine(dir, stale)); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                { Log.Error($"Deleting the stale chain link {stale} failed", ex); }
+            }
+            foreach (var (chainName, fileName) in ChainLinks.DesiredLinks(names))
+                CreateShortcut(Path.Combine(dir, fileName), ChainLinks.ArgumentsFor(chainName));
+        }
+        catch (Exception ex) { Log.Error("Syncing the chain Send To links failed", ex); }
     }
 }

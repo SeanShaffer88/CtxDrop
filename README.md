@@ -5,7 +5,7 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.15.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.16.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -17,7 +17,16 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 > services are OS-agnostic, so Linux and macOS are a matter of implementing one
 > interface - see [ROADMAP.md](ROADMAP.md).
 
-## What's new in 0.15.0
+## What's new in 0.16.0
+
+- **Favorites sit at the top of the menu**: right-click an action.
+  Click Add to favorites. The action gets a row in the Favorites
+  group at the top. Right-click again to remove it.
+- **Recent actions sit under Favorites**: the menu shows the last
+  five actions you ran. A run from the menu, the command line, or an
+  AI tool all count. The newest run sits first.
+
+## What was new in 0.15.0
 
 - **Always on top is in the main menu**: the item sits at the top level
   of the drop box menu. The choice is saved. The change takes effect

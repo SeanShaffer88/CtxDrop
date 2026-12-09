@@ -3,7 +3,7 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
-## [Unreleased]
+## [0.16.0] - 2026-12-08
 
 - **Favorites sit at the top of the menu**: right-click an action. Click Add to favorites. The action gets a row in the new Favorites group at the top. The group keeps your pin order. Right-click again to remove it. The old Pin name is gone. The saved pins stay.
 - **Recent actions sit under Favorites**: the menu shows the last five actions you ran. A run from the menu, the command line, or an AI tool all count. The newest run sits first. A repeat run moves the action to the front.

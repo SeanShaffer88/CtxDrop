@@ -26,8 +26,12 @@ public sealed class Settings
 
     public DropTargetSettings DropTarget { get; set; } = new();
 
-    /// <summary>The one watch rule: while the app runs, new files in a folder run through one action.</summary>
-    public WatchSettings Watch { get; set; } = new();
+    /// <summary>The watch rules: while the app runs, new files in each rule's folder run through its action.</summary>
+    public List<WatchSettings> WatchRules { get; set; } = [];
+
+    /// <summary>The single watch rule saved by v0.17.0 and earlier. Normalize() folds it into
+    /// <see cref="WatchRules"/> and clears it, so the old shape is read once and never written back.</summary>
+    public WatchSettings? Watch { get; set; }
 
     /// <summary>Action packs to load ("*" = all, the default). Packs organize actions; disabling one hides its actions.</summary>
     public List<string> EnabledPacks { get; set; } = ["*"];
@@ -74,12 +78,20 @@ public sealed class Settings
         JpegQuality = Math.Clamp(JpegQuality, 1, 100);
         MaxFolderFiles = Math.Clamp(MaxFolderFiles, 1, 100_000);
         DropTarget ??= new();
-        Watch ??= new();
-        Watch.Folder = Watch.Folder?.Trim() ?? "";
-        Watch.ActionId = Watch.ActionId?.Trim() ?? "";
-        Watch.Preset = string.IsNullOrWhiteSpace(Watch.Preset) ? null : Watch.Preset.Trim();
-        // A watch with no folder or no action can never run; fall back to off, never to a guess.
-        if (Watch.Folder.Length == 0 || Watch.ActionId.Length == 0) Watch.Enabled = false;
+        WatchRules = (WatchRules ?? []).Where(r => r is not null).ToList();
+        foreach (var rule in WatchRules) NormalizeWatchRule(rule);
+        // Migrate the single rule older versions saved: it joins the list once, and the
+        // legacy property is cleared so the old shape is never written back. A rule that
+        // was never filled in (no folder, no action) is not migrated — it would be junk.
+        if (Watch is { } legacy)
+        {
+            NormalizeWatchRule(legacy);
+            bool used = legacy.Folder.Length > 0 || legacy.ActionId.Length > 0;
+            bool present = WatchRules.Any(r => r.Folder == legacy.Folder && r.ActionId == legacy.ActionId
+                && r.Preset == legacy.Preset && r.Enabled == legacy.Enabled);
+            if (used && !present) WatchRules.Add(legacy);
+            Watch = null;
+        }
         EnabledPacks = (EnabledPacks ?? ["*"]).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim().ToLowerInvariant()).ToList();
         if (EnabledPacks.Count == 0) EnabledPacks = ["*"];
         DisabledPacks = (DisabledPacks ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim().ToLowerInvariant()).ToList();
@@ -116,6 +128,15 @@ public sealed class Settings
         DropTarget.Style = DropBoxStyle.Normalize(DropTarget.Style);
         DropTarget.Width = DropBoxStyle.ClampSize(DropTarget.Width);
         DropTarget.Height = DropBoxStyle.ClampSize(DropTarget.Height);
+    }
+
+    static void NormalizeWatchRule(WatchSettings rule)
+    {
+        rule.Folder = rule.Folder?.Trim() ?? "";
+        rule.ActionId = rule.ActionId?.Trim() ?? "";
+        rule.Preset = string.IsNullOrWhiteSpace(rule.Preset) ? null : rule.Preset.Trim();
+        // A watch with no folder or no action can never run; fall back to off, never to a guess.
+        if (rule.Folder.Length == 0 || rule.ActionId.Length == 0) rule.Enabled = false;
     }
 }
 

@@ -4,22 +4,18 @@ What's next for CtxDrop, roughly in priority order. Finished work moves to the [
 
 ## Next
 
-- **Safety foundation (v0.8.0)**: every action that changes, replaces, or removes a
-  file becomes recoverable, and every run proves its work before it is called done.
-  - *Pre-flight checks* before any action touches a file: the file really is the
-    type it claims, the required tool is present, and there is room for the output.
-    A failed check stops the run with a plain-English reason; nothing is half-done.
-  - *Verify-after-write*: every output is proven (opens, decodes, or parses, as the
-    type calls for) before success is declared. A bad result is quarantined, never
-    left looking finished, and the original stays untouched until the result passes.
-  - *Undo everywhere it is possible*, backed by a backup store the user manages:
-    the user can see the backup list, restore from it, and delete backups, with
-    sensible location and retention controls — not a hidden store only the app
-    touches. One "undo that batch" restores everything a run changed.
-- **Major-type depth (v0.8.0)**: full coverage of the major file types in audio,
-  video, documents, photos, PDF, and the other major categories — depth and safety
-  per type over exotic-type breadth, each tool as comprehensive, capable, robust,
-  reliable, idiot-proof, and fail-safe as it can be made.
+The safety foundation shipped in v0.8.0: pre-flight checks before any action
+touches a file, verify-after-write for every output, and undo backed by a backup
+store the user manages. Major-type depth shipped across v0.8.0–v0.12.0. The
+catalog now holds 122 actions.
+
+Work in flight:
+
+- **Multiple watch rules**: the folder watch takes a list of rules instead of
+  one — one folder, action, and preset per rule, each watched on its own.
+- **Action chains**: one drop runs several actions in order.
+- **Shrink image to a set size**: an image action that fits a picture to a
+  size limit the user sets.
 
 ## Platform and packs
 

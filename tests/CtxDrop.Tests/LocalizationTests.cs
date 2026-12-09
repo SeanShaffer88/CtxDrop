@@ -61,6 +61,7 @@ public partial class LocalizationTests
         foreach (var s in new[] { Sections.Video, Sections.Image, Sections.Audio, Sections.Archive, Sections.Text, Sections.Document, Sections.Custom, Sections.File })
             simple[$"section.{s.ToLowerInvariant()}"] = s;
         foreach (var (id, english) in CtxDrop.UI.Theme.Names) simple[$"theme.{id}"] = english; // looked up as "theme." + id
+        foreach (var (id, english) in DropBoxStyle.Names) simple[$"style.{id}"] = english; // looked up as "style." + id
         return (simple, plural);
     }
 

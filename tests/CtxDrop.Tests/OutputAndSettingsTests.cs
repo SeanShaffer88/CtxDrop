@@ -92,6 +92,50 @@ public class SettingsTests
     }
 
     [Fact]
+    public void DropBoxStyleAndSize_RoundTrip()
+    {
+        using var d = new TestDir();
+        var file = Path.Combine(d.Path, "config.json");
+        SettingsStore.Load(file); // creates defaults
+        SettingsStore.Update(x => { x.DropTarget.Style = "pill"; x.DropTarget.Width = 200; x.DropTarget.Height = 150; }, file);
+
+        var (again, _) = SettingsStore.Load(file);
+        Assert.Equal("pill", again.DropTarget.Style);
+        Assert.Equal(200, again.DropTarget.Width);
+        Assert.Equal(150, again.DropTarget.Height);
+    }
+
+    [Fact]
+    public void DropBoxStyleAndSize_FallBackAndClampOnLoad()
+    {
+        using var d = new TestDir();
+        var file = d.File("config.json", "{ \"dropTarget\": { \"style\": \"weird\", \"width\": 10, \"height\": 99999 } }");
+        var (s, warning) = SettingsStore.Load(file);
+        Assert.Null(warning);
+        Assert.Equal(DropBoxStyle.Classic, s.DropTarget.Style);
+        Assert.Equal(DropBoxStyle.MinSize, s.DropTarget.Width);
+        Assert.Equal(DropBoxStyle.MaxSize, s.DropTarget.Height);
+    }
+
+    [Fact]
+    public void DropBoxStyle_Mapping()
+    {
+        Assert.Equal("classic", DropBoxStyle.Normalize(null));
+        Assert.Equal("classic", DropBoxStyle.Normalize("nope"));
+        Assert.Equal("pill", DropBoxStyle.Normalize(" PILL "));
+        Assert.Equal(DropBoxStyle.MinSize, DropBoxStyle.ClampSize(1));
+        Assert.Equal(DropBoxStyle.MaxSize, DropBoxStyle.ClampSize(100_000));
+        Assert.Equal(50f, DropBoxStyle.CornerRadius(DropBoxStyle.Pill, 100, 1.0));
+        Assert.Equal(0f, DropBoxStyle.CornerRadius(DropBoxStyle.Ghost, 100, 1.0));
+        Assert.Equal(21f, DropBoxStyle.CornerRadius(DropBoxStyle.Classic, 100, 1.5));
+        Assert.Equal(24f, DropBoxStyle.CornerRadius(DropBoxStyle.Rounded, 100, 1.0));
+        Assert.True(DropBoxStyle.Borderless(DropBoxStyle.Ghost));
+        Assert.False(DropBoxStyle.Borderless(DropBoxStyle.Classic));
+        Assert.Equal(0.7, DropBoxStyle.IdleOpacityFactor(DropBoxStyle.Ghost));
+        Assert.Equal(1.0, DropBoxStyle.IdleOpacityFactor(DropBoxStyle.Rounded));
+    }
+
+    [Fact]
     public void BrokenConfig_IsNeverOverwritten()
     {
         using var d = new TestDir();

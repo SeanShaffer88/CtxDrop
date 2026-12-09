@@ -82,6 +82,9 @@ public sealed class Settings
         Language = Loc.Normalize(Language) ?? "auto";
         Theme = string.IsNullOrWhiteSpace(Theme) ? "system" : Theme.Trim().ToLowerInvariant();
         DropTarget.Opacity = Math.Clamp(DropTarget.Opacity, 25, 100);
+        DropTarget.Style = DropBoxStyle.Normalize(DropTarget.Style);
+        DropTarget.Width = DropBoxStyle.ClampSize(DropTarget.Width);
+        DropTarget.Height = DropBoxStyle.ClampSize(DropTarget.Height);
     }
 }
 
@@ -98,6 +101,12 @@ public sealed class DropTargetSettings
     public int Opacity { get; set; } = 100;
     /// <summary>Snap to screen edges and corners when dragged near them.</summary>
     public bool SnapToEdges { get; set; } = true;
+    /// <summary>Visual style of the box: classic, rounded, pill or ghost (see DropBoxStyle).</summary>
+    public string Style { get; set; } = DropBoxStyle.Classic;
+    /// <summary>Box width in logical (96-DPI) pixels; the position lock also locks the size.</summary>
+    public int Width { get; set; } = DropBoxStyle.DefaultSize;
+    /// <summary>Box height in logical (96-DPI) pixels.</summary>
+    public int Height { get; set; } = DropBoxStyle.DefaultSize;
 }
 
 /// <summary>A user-defined command. Arguments are passed as an argv array; no shell is ever involved.</summary>

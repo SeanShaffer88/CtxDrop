@@ -5,6 +5,9 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **Resize, shrink, and trim can run one sample file first**: drop two or more files and pick one of these actions. The first file runs alone. The menu shows the result: the picture itself for an image, the facts for a video. Each side shows the size before and after.
+- **You choose after the sample**: Run the rest runs the other files with the same settings. Stop here keeps the sample output and ends the run. The done note says the rest did not run. A run of one file never shows the sample step.
+
 - **The tile and the popup take separate themes**: pick one theme for the drop tile. Pick another theme for the windows and menus. One pick does not change the other.
 - **The tile starts on graphite**: a tile with no theme pick of its own wears graphite. Pick any other theme for the tile in the Settings window. The popup keeps the theme it had.
 - **The accent can match Windows or use a custom color**: Match Windows leaves each theme its own accent. A custom color is the accent on every surface, tile and windows alike.

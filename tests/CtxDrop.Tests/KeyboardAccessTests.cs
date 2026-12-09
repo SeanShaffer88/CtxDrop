@@ -76,6 +76,9 @@ public class KeyboardAccessTests
             ["watch.add"], ["watch.remove"], ["watch.enable"], ["watch.folder"], ["watch.browse"],
             ["watch.action"], ["watch.preset"], ["watch.save"], ["watch.cancel"],
         ],
+        [ // the menu window's sample step: run the rest, or stop after the sample
+            ["sample.runRest"], ["sample.stop"],
+        ],
     ];
 
     static char? Mnemonic(string text)

@@ -6,7 +6,7 @@ namespace CtxDrop.UI;
 /// </summary>
 internal sealed class MenuForm : Form
 {
-    enum Phase { Loading, Menu, Running, Done }
+    enum Phase { Loading, Menu, Running, Sample, Done }
 
     sealed class Row
     {
@@ -101,7 +101,8 @@ internal sealed class MenuForm : Form
     readonly List<JobRow> _jobs = [];
     Phase _phase = Phase.Loading;
 
-    /// <summary>The only way the phase changes: Loading → Menu | Done, Menu → Running, Running → Done.
+    /// <summary>The only way the phase changes: Loading → Menu | Done, Menu → Running,
+    /// Running → Sample | Done, Sample → Running | Done.
     /// Anything else (a late callback, a double click) is refused and logged, never applied.</summary>
     bool TryEnter(Phase next)
     {
@@ -109,7 +110,8 @@ internal sealed class MenuForm : Form
         {
             (Phase.Loading, Phase.Menu or Phase.Done) => true,
             (Phase.Menu, Phase.Running) => true,
-            (Phase.Running, Phase.Done) => true,
+            (Phase.Running, Phase.Sample or Phase.Done) => true,
+            (Phase.Sample, Phase.Running or Phase.Done) => true,
             _ => false,
         };
         if (ok) _phase = next;
@@ -135,6 +137,19 @@ internal sealed class MenuForm : Form
         Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, DrawMode = DrawMode.OwnerDrawVariable,
         IntegralHeight = false, TabStop = false,
     };
+    /// <summary>The sample step's panel: it takes the list's place (the list hides)
+    /// while the user looks at the one file that already ran. The picture shows the
+    /// sample image itself when it can be decoded; the facts line under it (or
+    /// filling the panel, for video) carries the before/after facts.</summary>
+    readonly Panel _samplePanel = new() { Dock = DockStyle.Fill, Visible = false };
+    readonly PictureBox _samplePic = new() { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom };
+    readonly Label _sampleFacts = new() { Dock = DockStyle.Bottom, UseMnemonic = false };
+    // The sample step's pending decision: what "Run the rest" would run.
+    DropAction? _sampleAction;
+    IReadOnlyDictionary<string, string>? _sampleValues;
+    List<InputItem>? _sampleRest;
+    /// <summary>An extra line for the done notice, set by the sample step's stop.</summary>
+    string? _doneNote;
     readonly Panel _footer = new() { Dock = DockStyle.Bottom };
     readonly Label _hint = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
     readonly FlowLayoutPanel _buttons = new()
@@ -184,7 +199,16 @@ internal sealed class MenuForm : Form
         _footer.Controls.Add(_hint);
         _footer.Controls.Add(_buttons);
 
-        // Dock order: the last added docks first.
+        _samplePanel.BackColor = Theme.Bg;
+        _samplePic.BackColor = Theme.Bg;
+        _sampleFacts.ForeColor = Theme.Text;
+        _samplePanel.Controls.Add(_samplePic);
+        _samplePanel.Controls.Add(_sampleFacts);
+
+        // Dock order: the last added docks first. The sample panel is added before
+        // the list so it docks after the header, the bar and the footer, into the
+        // same fill the list uses; only one of the two is ever visible.
+        Controls.Add(_samplePanel);
         Controls.Add(_list);
         Controls.Add(_bar);
         Controls.Add(_footer);
@@ -618,7 +642,111 @@ internal sealed class MenuForm : Form
             Close();
             return;
         }
+        // A sample-capable action with a rest to decide on runs its first file
+        // alone first; the sample step then offers the rest or ends the run.
+        if (SampleFlow.ShouldOffer(a, targets.Count))
+        {
+            await RunSampleAsync(a, targets, values);
+            return;
+        }
         await RunJobsAsync(a, targets, values);
+    }
+
+    /// <summary>The sample step's first half: the first target runs alone through
+    /// the normal pipeline (same output planning, same verification). Only a clean
+    /// run with an output to show earns the sample step; anything else lands on
+    /// the done notice exactly as a one-file run would, and the rest are not offered.</summary>
+    async Task RunSampleAsync(DropAction a, List<InputItem> targets, IReadOnlyDictionary<string, string> values)
+    {
+        _sampleAction = a;
+        _sampleValues = values;
+        _sampleRest = targets.Skip(1).ToList();
+        await RunJobsAsync(a, [targets[0]], values, finish: false);
+        if (IsDisposed) return;
+        var job = _jobs[0];
+        if (job.Status != JobStatus.Done || job.Result?.Outputs is not { Count: > 0 } outputs)
+        {
+            ClearSample();
+            EnterDone();
+            return;
+        }
+        await EnterSampleAsync(a, targets[0], outputs[0], targets.Count);
+    }
+
+    /// <summary>The sample step itself: the produced image when it can be shown,
+    /// and the before/after facts either way. The facts come from the same probes
+    /// the handlers use — the image header reader and the FFmpeg probe.</summary>
+    async Task EnterSampleAsync(DropAction a, InputItem input, string output, int totalCount)
+    {
+        string facts;
+        Image? pic = null;
+        if (input.Kind == FileKind.Image)
+        {
+            facts = SampleFlow.ImageFacts(input.Name, Path.GetFileName(output),
+                ImageOps.TryProbeSize(input.Path), input.Size,
+                ImageOps.TryProbeSize(output), FileSize(output));
+            try { pic = ImageOps.LoadGdi(output); }
+            catch (Exception ex) { Log.Error("The sample image could not be shown", ex); }
+        }
+        else
+        {
+            var exe = _tools.Ffmpeg;
+            var inDur = exe != null ? await Ffmpeg.ProbeDurationAsync(exe, input.Path, default) : null;
+            var outDur = exe != null ? await Ffmpeg.ProbeDurationAsync(exe, output, default) : null;
+            var inSize = exe != null ? await Ffmpeg.ProbeSizeAsync(exe, input.Path, default) : null;
+            var outSize = exe != null ? await Ffmpeg.ProbeSizeAsync(exe, output, default) : null;
+            facts = SampleFlow.VideoFacts(input.Name, Path.GetFileName(output),
+                inDur, inSize, input.Size, outDur, outSize, FileSize(output));
+        }
+        if (IsDisposed || !TryEnter(Phase.Sample)) { pic?.Dispose(); return; }
+        _bar.Visible = false;
+        _title.Text = Loc.T("sample.heading", "Sample result");
+        _sub.Text = Loc.ActionTitle(a, totalCount);
+        _samplePic.Image = pic;
+        _samplePic.Visible = pic != null;
+        _sampleFacts.Dock = pic != null ? DockStyle.Bottom : DockStyle.Fill;
+        _sampleFacts.Text = facts;
+        SetFooter("", (Loc.T("sample.runRest", "&Run the rest"), () => _ = RunRestAsync()),
+                      (Loc.T("sample.stop", "Stop &here"), StopSample));
+        Relayout();
+        if (_buttons.Controls.Count > 0) _buttons.Controls[0].Focus();
+    }
+
+    /// <summary>"Run the rest": the remaining targets follow through the same
+    /// pipeline, appended to the sample's job row, so the done notice covers
+    /// the whole run.</summary>
+    async Task RunRestAsync()
+    {
+        if (_phase != Phase.Sample || _sampleAction is not { } a
+            || _sampleRest is not { } rest || _sampleValues is not { } values) return;
+        ClearSample();
+        await RunJobsAsync(a, rest, values, append: true);
+    }
+
+    /// <summary>"Stop here": the run ends with the sample as its only work. The
+    /// done notice says so in plain words; the sample output stays.</summary>
+    void StopSample()
+    {
+        if (_phase != Phase.Sample) return;
+        _doneNote = Loc.N("sample.stopped", _sampleRest?.Count ?? 0,
+            "The sample ran. The other file did not run.", "The sample ran. The other {0} files did not run.");
+        ClearSample();
+        EnterDone();
+    }
+
+    void ClearSample()
+    {
+        _samplePic.Image?.Dispose();
+        _samplePic.Image = null;
+        _sampleAction = null;
+        _sampleValues = null;
+        _sampleRest = null;
+    }
+
+    static long FileSize(string path)
+    {
+        try { return new FileInfo(path).Length; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return 0; }
     }
 
     /// <summary>The review step for an action that changes its original files: what it
@@ -642,7 +770,11 @@ internal sealed class MenuForm : Form
         return ShowTask(page, out var clicked) && clicked == run;
     }
 
-    async Task RunJobsAsync(DropAction a, List<InputItem> targets, IReadOnlyDictionary<string, string> values, string? resumeId = null)
+    /// <summary>Runs targets through the job pipeline. With <paramref name="finish"/>
+    /// false the caller takes over when the jobs end (the sample step does); with
+    /// <paramref name="append"/> the new job rows join the ones already listed
+    /// (the sample's row stays for "Run the rest").</summary>
+    async Task RunJobsAsync(DropAction a, List<InputItem> targets, IReadOnlyDictionary<string, string> values, string? resumeId = null, bool finish = true, bool append = false)
     {
         if (!TryEnter(Phase.Running)) return;
         var queued = new PendingRun
@@ -662,12 +794,13 @@ internal sealed class MenuForm : Form
             ? [targets]
             : targets.Select(t => new List<InputItem> { t }).ToList();
 
-        _jobs.Clear();
+        if (!append) _jobs.Clear();
+        int offset = _jobs.Count;
         for (int i = 0; i < groups.Count; i++)
             _jobs.Add(new JobRow
             {
                 Name = groups[i].Count == 1 ? groups[i][0].Name : Loc.N("count.files", groups[i].Count, "{0} file", "{0} files"),
-                Index = i, InputCount = groups[i].Count, BatchTotal = groups[i].Count,
+                Index = offset + i, InputCount = groups[i].Count, BatchTotal = groups[i].Count,
             });
 
         _title.Text = Loc.ActionTitle(a, targets.Count);
@@ -680,10 +813,10 @@ internal sealed class MenuForm : Form
 
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
-        await Task.WhenAll(groups.Select((g, i) => RunOneAsync(a, g, values, _jobs[i], ct)));
+        await Task.WhenAll(groups.Select((g, i) => RunOneAsync(a, g, values, _jobs[offset + i], ct)));
         if (_pendingRunId is { } pendingId) PendingRuns.Remove(pendingId);
         _pendingRunId = null;
-        EnterDone();
+        if (finish) EnterDone();
     }
 
     async Task RunOneAsync(DropAction a, IReadOnlyList<InputItem> group, IReadOnlyDictionary<string, string> values, JobRow job, CancellationToken ct)
@@ -751,6 +884,7 @@ internal sealed class MenuForm : Form
         if (skipped > 0) parts.Add(Loc.N("count.skipped", skipped, "{0} skipped", "{0} skipped"));
         if (failed > 0) parts.Add(Loc.N("done.failed", failed, "{0} failed", "{0} failed"));
         if (canceled > 0) parts.Add(Loc.N("done.canceled", canceled, "{0} canceled", "{0} canceled"));
+        if (_doneNote is { } note) { parts.Add(note); _doneNote = null; }
         if (clip.Length > 0)
         {
             try { ShellOps.CopyText(clip); parts.Add(Loc.T("done.copied", "copied to clipboard")); }
@@ -1126,6 +1260,11 @@ internal sealed class MenuForm : Form
             case Phase.Running:
                 if (keyData == Keys.Escape) { RequestCancel(); return true; }
                 break;
+            case Phase.Sample:
+                // Esc stops after the sample, like the Stop here button; Enter is
+                // left to the focused footer button.
+                if (keyData == Keys.Escape) { StopSample(); return true; }
+                break;
             case Phase.Done:
             case Phase.Loading:
                 switch (keyData)
@@ -1167,6 +1306,7 @@ internal sealed class MenuForm : Form
         if (disposing)
         {
             _cts?.Dispose();
+            _samplePic.Image?.Dispose();
             _tip.Dispose();
             _fTitle?.Dispose(); _fBody?.Dispose(); _fSmall?.Dispose(); _fSmallBold?.Dispose();
         }
@@ -1213,6 +1353,7 @@ internal sealed class MenuForm : Form
         _filter.Font = _fBody;
         _hint.Font = _fSmall;
         _list.Font = _fBody;
+        _sampleFacts.Font = _fBody;
         StyleFooterButtons();
         SetListItems(_list.Items.Cast<object>().ToList()); // re-measure row heights
     }
@@ -1235,10 +1376,16 @@ internal sealed class MenuForm : Form
 
         int listH = S(6);
         foreach (var item in _list.Items) listH += RowHeight(item);
+        // The sample step swaps the list for its panel at a fixed content height.
+        _list.Visible = _phase != Phase.Sample;
+        _samplePanel.Visible = _phase == Phase.Sample;
+        _sampleFacts.Height = S(42);
+        _sampleFacts.Padding = new Padding(S(14), S(6), S(14), S(4));
+        int contentH = _phase == Phase.Sample ? S(300) : listH;
         var area = Screen.FromPoint(_anchor?.Location ?? _launchCursor).WorkingArea;
         int chrome = headerH + (_bar.Visible ? _bar.Height : 0) + _footer.Height + Padding.Vertical;
         int maxH = Math.Min(S(640), (int)(area.Height * 0.85));
-        ClientSize = new Size(w + Padding.Horizontal, Math.Clamp(chrome + listH, chrome + S(44), Math.Max(maxH, chrome + S(44))));
+        ClientSize = new Size(w + Padding.Horizontal, Math.Clamp(chrome + contentH, chrome + S(44), Math.Max(maxH, chrome + S(44))));
         PlaceWindow();
         Invalidate();
     }

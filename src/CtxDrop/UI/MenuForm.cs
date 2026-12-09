@@ -327,7 +327,7 @@ internal sealed class MenuForm : Form
         _sub.Text = Summary();
         var details = _ingest!.Problems.Concat(_items.Where(i => i.Note != null).Select(i => $"{i.Name}: {i.Note}")).Take(25).ToList();
         _tip.SetToolTip(_sub, details.Count > 0 ? string.Join(Environment.NewLine, details) : null);
-        SetFooter(Loc.T("footer.menu", "↑↓ Enter  ·  1–9  ·  type to filter  ·  Esc"), (Loc.T("button.settings", "Settings"), OpenSettings), (Loc.T("button.backups", "Backups"), OpenBackups), (Loc.T("button.chains", "Chains…"), OpenChains));
+        SetFooter(Loc.T("footer.menu", "↑↓ Enter  ·  1–9  ·  type to filter  ·  Esc"), (Loc.T("button.settings", "Settings"), OpenSettings), (Loc.T("button.manage", "&Manage…"), OpenManage));
         RebuildRows();
         Relayout();
         _filter.Focus();
@@ -1002,35 +1002,29 @@ internal sealed class MenuForm : Form
         else if (clicked == copy) ShellOps.CopyText("winget install " + OfficeLocator.WingetId);
     }
 
+    /// <summary>The settings window. The menu stays open behind it, like it does
+    /// for the Manage window.</summary>
     void OpenSettings()
     {
-        if (!File.Exists(AppPaths.ConfigFile)) SettingsStore.TrySave(new Settings());
-        ShellOps.OpenInNotepad(AppPaths.ConfigFile);
-        Close();
-    }
-
-    void OpenBackups()
-    {
-        using var dlg = new BackupsForm(_settings);
         _modal = true;
-        try { dlg.ShowDialog(this); }
+        try { _host.OpenSettingsWindow(this); }
         finally { _modal = false; }
         if (!IsDisposed) Activate();
     }
 
-    /// <summary>The chain editor. It writes nothing until the user saves; a save can
-    /// add, rename or remove the very rows this menu shows, so the settings, the
-    /// registry and the rows are all reloaded before the menu continues.</summary>
-    void OpenChains()
+    /// <summary>The Manage window: chains, watches and history in one place. A
+    /// chain save can add, rename or remove the very rows this menu shows, so
+    /// when the chains page saved, the settings, the registry and the rows are
+    /// all reloaded before the menu continues.</summary>
+    void OpenManage()
     {
-        using var dlg = new ChainsForm();
+        using var dlg = new ManageForm(_host, ManagePage.Chains);
         _modal = true;
-        DialogResult res;
-        try { res = dlg.ShowDialog(this); }
+        try { dlg.ShowDialog(this); }
         finally { _modal = false; }
         if (IsDisposed) return;
         Activate();
-        if (res != DialogResult.OK) { _filter.Focus(); return; }
+        if (!dlg.ChainsChanged) { _filter.Focus(); return; }
         var (s, _) = SettingsStore.Load();
         _settings = s;
         _actions = ActionRegistry.Create(_settings);

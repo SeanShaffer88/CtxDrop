@@ -19,6 +19,16 @@ internal sealed class BackupsForm : Form
     readonly Button _delete = new() { AutoSize = true };
     List<BackupBatch> _batches = [];
 
+    /// <summary>True when hosted as a page of the Manage window: Close asks the
+    /// host to hide the page (<see cref="Finished"/>) instead of closing a dialog.
+    /// Restores and deletes act at once either way; there is no save here.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal bool Embedded { get; set; }
+
+    /// <summary>Raised when the page is done and wants to give the window back
+    /// (embedded mode only; a dialog just closes).</summary>
+    internal event Action? Finished;
+
     public BackupsForm(Settings settings)
     {
         _settings = settings;
@@ -59,6 +69,7 @@ internal sealed class BackupsForm : Form
         _delete.TabIndex = 1;
         _delete.Click += (_, _) => DeleteSelected();
         var close = new Button { Text = Loc.T("backups.close", "&Close"), AutoSize = true, DialogResult = DialogResult.Cancel, TabIndex = 2 };
+        close.Click += (_, _) => { if (Embedded) Finished?.Invoke(); };
         CancelButton = close;
 
         var buttons = new FlowLayoutPanel

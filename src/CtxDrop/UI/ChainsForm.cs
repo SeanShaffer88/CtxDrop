@@ -21,6 +21,20 @@ internal sealed class ChainsForm : Form
     readonly ComboBox _preset = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
     readonly Label _status = new() { AutoSize = true, UseMnemonic = false };
 
+    /// <summary>True when hosted as a page of the Manage window: a save still
+    /// saves (and says so through <see cref="Saved"/>), but the end of a save or
+    /// a Cancel asks the host to hide the page (<see cref="Finished"/>) instead
+    /// of closing a dialog.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal bool Embedded { get; set; }
+
+    /// <summary>Raised after a save lands, in dialog and embedded mode alike.</summary>
+    internal event Action? Saved;
+
+    /// <summary>Raised when the page is done and wants to give the window back
+    /// (embedded mode only; a dialog just closes).</summary>
+    internal event Action? Finished;
+
     public ChainsForm()
     {
         (_settings, _) = SettingsStore.Load();
@@ -121,6 +135,7 @@ internal sealed class ChainsForm : Form
             Text = Loc.T("chains.cancel", "Ca&ncel"), AutoSize = true,
             DialogResult = DialogResult.Cancel, TabIndex = 1,
         };
+        cancel.Click += (_, _) => { if (Embedded) Finished?.Invoke(); };
         CancelButton = cancel;
         var buttons = new FlowLayoutPanel
         {
@@ -280,6 +295,8 @@ internal sealed class ChainsForm : Form
         // failures and never blocks the save.
         var (saved, _) = SettingsStore.Load();
         ShellOps.SyncChainShortcuts(saved);
+        Saved?.Invoke();
+        if (Embedded) { Finished?.Invoke(); return; }
         DialogResult = DialogResult.OK;
         Close();
     }

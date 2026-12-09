@@ -136,6 +136,9 @@ internal sealed class AppHost : ApplicationContext
         RemoveTray();
         if (_target is { IsDisposed: false })
         {
+            // A target made for the Settings window was never tracked; track it
+            // now that it is a real window, so its close counts like any other.
+            if (!_forms.Contains(_target)) Track(_target);
             _target.Show();
             _target.BringToFront();
             _target.Activate(); // keyboard focus, so Enter/Menu key reach its menu
@@ -164,7 +167,7 @@ internal sealed class AppHost : ApplicationContext
         _trayMenu.Items.Add(new ToolStripSeparator());
         _trayWatchStatus = new ToolStripMenuItem { Enabled = false };
         _trayMenu.Items.Add(_trayWatchStatus);
-        _trayMenu.Items.Add(Loc.T("tray.watch", "Watch folder…"), null, (_, _) => OpenWatchDialog(null));
+        _trayMenu.Items.Add(Loc.T("tray.watch", "Watch folder…"), null, (_, _) => OpenManage(null, ManagePage.Watches));
         _trayMenu.Opening += (_, _) => RefreshTrayWatch();
         _trayMenu.Items.Add(Loc.T("target.settings", "&Open settings file"), null, (_, _) =>
         {
@@ -195,11 +198,28 @@ internal sealed class AppHost : ApplicationContext
             : Loc.T("watch.statusOff", "Watch: off");
     }
 
-    /// <summary>The watch dialog, shared by the tray menu and the drop box menu. It writes
-    /// nothing until the user saves; on save it calls <see cref="ApplyWatchSettings"/>.</summary>
-    public void OpenWatchDialog(IWin32Window? owner)
+    /// <summary>
+    /// The drop target the Settings window acts on: the live one when there is
+    /// one. In tray mode there may be none yet — then one is made for the
+    /// purpose and stays unshown; it becomes the tile the next time the target
+    /// is shown, so the settings it writes are the settings the tile reads.
+    /// </summary>
+    public DropTargetForm SettingsTarget =>
+        _target is { IsDisposed: false } ? _target : _target = new DropTargetForm(this);
+
+    /// <summary>The settings window, over whichever window asked for it. Its
+    /// appearance controls act on <see cref="SettingsTarget"/>.</summary>
+    public void OpenSettingsWindow(IWin32Window? owner)
     {
-        using var dlg = new WatchForm(this);
+        using var dlg = new SettingsForm(SettingsTarget);
+        dlg.ShowDialog(owner);
+    }
+
+    /// <summary>The Manage window (chains, watches, history in one place),
+    /// opened on the page the caller names.</summary>
+    public void OpenManage(IWin32Window? owner, ManagePage page)
+    {
+        using var dlg = new ManageForm(this, page);
         dlg.ShowDialog(owner);
     }
 

@@ -5,6 +5,10 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **Setup lives in a Settings window**: theme, style, opacity, language, the shortcut links, the hotkey, FFmpeg, and the AI tools are set in one window. The tile menu no longer holds setup. Hover a theme or a style in the window. The box shows the look at once, as the menu did. Close the window with no pick and the box goes back to the picked look.
+- **Chains, watches, and history share one Manage window**: pick a page on the left. The editor opens on the right. A page that is done steps back to the window. It does not close to the desktop. The tray watch entry opens the window at the watches page. The picker footer opens it too.
+- **The tile menu keeps work only**: Lock position, Choose files, and Paste stay on the tile. Manage and Settings open their windows from the same menu. Exit stays.
+
 - **The drop popup opens as a compact action picker**: the first screen shows a short list. Your pinned favorites come first. Suggested actions for the dropped files come next. The rest sit under All actions, one click away. The full list still searches as before.
 - **The search box has a label**: the box says Search actions…. The label stays in view while you type. The box no longer reads as blank.
 - **A bottom line says what the marked action will do**: mark an action and the line speaks first. It can say the result goes to the clipboard. It can say a copy is made beside the original. It can say how many files a rename will touch.

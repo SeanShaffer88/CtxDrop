@@ -8,6 +8,9 @@ The release workflow copies the section matching the tag into the GitHub release
 - **A global hotkey shows or hides the drop box**: press Ctrl+Alt+D in any app. The box hides. Press the key again. The box comes to the front.
 - **You can change the hotkey**: open the menu on the drop box. Open the Hotkey menu. Pick a chord from the list, or pick Off. The change works at once. No restart is needed.
 - **A taken hotkey does no harm**: another app may own the chord. The app still starts. The hotkey stays off for that run. The Hotkey menu shows a note.
+- **The app can watch a folder**: pick one folder and one action in the new Watch folder dialog. The dialog sits in the tray menu and in the drop box menu. New files in the folder run through the action on their own. Each run uses the normal run path. Each run keeps its backup and its undo.
+- **The watch waits for each file**: a file runs when its size stops changing. A file that keeps changing for 30 seconds is skipped. Files the action does not take are skipped. One bad file never stops the watch.
+- **The watch shows its state**: the dialog and the tray show on, off, folder missing, or stopped. A missing folder pauses the watch. The watch starts again when the folder returns. Files already in the folder are checked only when you turn the watch on.
 
 ## [0.16.0] - 2026-12-08
 

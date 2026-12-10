@@ -11,10 +11,16 @@ namespace CtxDrop.Core;
 /// <summary>Where a chunk came from inside its file. Only the fields that apply are set.</summary>
 public sealed record ChunkLocation(int? LineStart = null, int? LineEnd = null, int? Paragraph = null,
     int? Table = null, int? Row = null, int? RowStart = null, int? RowEnd = null, string? EntryPath = null,
-    int? Page = null, int? Slide = null, string? Sheet = null, string? Range = null);
+    int? Page = null, int? Slide = null, string? Sheet = null, string? Range = null, PixelBox? Box = null);
 
-/// <summary>One part of a file: its type, its text and its location. <see cref="Level"/> is set for headings only.</summary>
-public sealed record ContextChunk(string Type, string Text, ChunkLocation Loc, int? Level = null);
+/// <summary>A rectangle in image pixels: left, top, width, height.</summary>
+public sealed record PixelBox(int X, int Y, int W, int H);
+
+/// <summary>
+/// One part of a file: its type, its text and its location. <see cref="Level"/> is set for headings only.
+/// <see cref="Tier"/> is "ocr" when the text was read from pixels; null means the file's own text.
+/// </summary>
+public sealed record ContextChunk(string Type, string Text, ChunkLocation Loc, int? Level = null, string? Tier = null);
 
 /// <summary>
 /// A dropped file as a structured context object (schema <c>ctxdrop.context/1</c>): the file's identity and a list of
@@ -49,7 +55,8 @@ public static partial class ContextObjects
     public static bool Supports(InputItem i) =>
         i.Kind == FileKind.Text
         || (i.Kind == FileKind.Document && (WordExts.Contains(i.Ext) || IsOdf(i.Ext) || SlideExts.Contains(i.Ext) || SheetExts.Contains(i.Ext) || i.Format == "pdf"))
-        || (i.Kind == FileKind.Archive && i.Format == "zip");
+        || (i.Kind == FileKind.Archive && i.Format == "zip")
+        || (i.Kind == FileKind.Image && OcrImageExts.Contains(i.Ext));
 
     public static async Task<ContextObject> ExtractAsync(InputItem item, Settings settings, CancellationToken ct)
     {
@@ -63,6 +70,7 @@ public static partial class ContextObjects
         else if (item.Kind == FileKind.Document && SlideExts.Contains(item.Ext)) { extractor = "pptx"; Pptx(item.Path, chunks, ct); }
         else if (item.Kind == FileKind.Document && SheetExts.Contains(item.Ext)) { extractor = "xlsx"; Xlsx(item.Path, chunks, notes, ct); }
         else if (item.Kind == FileKind.Document && item.Format == "pdf") { extractor = "pdf"; await PdfAsync(item.Path, settings, chunks, notes, ct).ConfigureAwait(false); }
+        else if (item.Kind == FileKind.Image && OcrImageExts.Contains(item.Ext)) { extractor = "image"; await ImageAsync(item.Path, settings, chunks, notes, ct).ConfigureAwait(false); }
         else if (item.Kind == FileKind.Text)
         {
             var text = TextOps.Decode(await TextOps.ReadFileAsync(item.Path, ct).ConfigureAwait(false)).Text;
@@ -386,7 +394,7 @@ public static partial class ContextObjects
             ["id"] = "sha256:" + o.Sha256, ["name"] = o.Name, ["format"] = o.Format, ["kind"] = o.Kind, ["size"] = o.Size,
         },
         ["extractor"] = o.Extractor,
-        ["tier"] = "text",
+        ["tier"] = o.Chunks.Any(c => c.Tier == "ocr") ? (o.Chunks.Any(c => c.Tier is null && c.Type != "details") ? "text+ocr" : "ocr") : "text",
         ["truncated"] = o.Truncated,
         ["notes"] = new JsonArray([.. o.Notes.Select(n => (JsonNode?)JsonValue.Create(n))]),
         ["chunks"] = new JsonArray([.. o.Chunks.Select((c, n) => (JsonNode?)ChunkJson(c, n + 1))]),
@@ -396,6 +404,7 @@ public static partial class ContextObjects
     {
         var j = new JsonObject { ["id"] = "c" + n.ToString(CultureInfo.InvariantCulture), ["type"] = c.Type };
         if (c.Level is { } level) j["level"] = level;
+        if (c.Tier is { } tier) j["tier"] = tier;
         j["text"] = c.Text;
         var loc = new JsonObject();
         var l = c.Loc;
@@ -409,6 +418,7 @@ public static partial class ContextObjects
         if (l.Slide is { } sl) loc["slide"] = sl;
         if (l.Sheet is { } sh) loc["sheet"] = sh;
         if (l.Range is { } rg) loc["range"] = rg;
+        if (l.Box is { } bx) loc["box"] = new JsonObject { ["x"] = bx.X, ["y"] = bx.Y, ["w"] = bx.W, ["h"] = bx.H };
         j["loc"] = loc;
         return j;
     }
@@ -427,7 +437,8 @@ public static partial class ContextObjects
         { RowStart: { } a, RowEnd: { } b } when a != b => $"rows {a}–{b}",
         { RowStart: { } a } => $"row {a}",
         { EntryPath: { } e } => e,
-        _ => "",
+        { Box: { } b } => $"at {b.X},{b.Y} ({b.W}×{b.H} px)",
+        _ => "whole file",
     };
 
     /// <summary>The same object as Markdown: headings stay headings, and every other chunk ends with its citation.</summary>

@@ -28,7 +28,8 @@ public static partial class ContextObjects
                 throw new ToolException($"Poppler cannot read this PDF (exit {result.ExitCode}): {tail}");
             }
             var text = TextOps.Decode(await TextOps.ReadFileAsync(txt, ct).ConfigureAwait(false)).Text;
-            PdfPages(text, chunks, notes);
+            var empty = PdfPages(text, chunks, notes);
+            if (empty.Count > 0) await OcrPdfPagesAsync(path, empty, settings, chunks, notes, ct).ConfigureAwait(false);
         }
         finally
         {
@@ -37,7 +38,7 @@ public static partial class ContextObjects
     }
 
     /// <summary>Splits pdftotext output (pages end with a form feed) into cited paragraphs.</summary>
-    internal static void PdfPages(string text, List<ContextChunk> chunks, List<string> notes)
+    internal static List<int> PdfPages(string text, List<ContextChunk> chunks, List<string> notes)
     {
         var pages = text.Replace("\r\n", "\n").Split('\f').ToList();
         if (pages.Count > 1 && pages[^1].Trim().Length == 0) pages.RemoveAt(pages.Count - 1);
@@ -57,8 +58,8 @@ public static partial class ContextObjects
             foreach (var i in Edges(page).OrderDescending())
                 if (repeated.Contains(Key(page[i]))) { page[i] = ""; removed++; }
         if (removed > 0) notes.Add($"Removed {removed} repeated header or footer lines.");
-
         var empty = new List<int>();
+
         for (int p = 0; p < lines.Count; p++)
         {
             int before = chunks.Count;
@@ -82,12 +83,15 @@ public static partial class ContextObjects
             }
             Close();
             if (chunks.Count == before) empty.Add(p + 1);
-            if (chunks.Count > MaxChunks) return;
+            if (chunks.Count > MaxChunks) return empty;
         }
-        if (empty.Count > 0)
-            notes.Add((empty.Count == 1 ? $"Page {empty[0]} has" : $"Pages {Ranges(empty)} have")
-                      + " no text layer. To read scanned pages, use \"OCR PDF\".");
+        if (empty.Count > 0) notes.Add(NoTextLayerNote(empty));
+        return empty;
     }
+
+    internal static string NoTextLayerNote(List<int> pages) =>
+        (pages.Count == 1 ? $"Page {pages[0]} has" : $"Pages {Ranges(pages)} have")
+        + " no text layer.";
 
     /// <summary>The index of the first and the last non-empty line of a page.</summary>
     static IEnumerable<int> Edges(List<string> page)

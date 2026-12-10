@@ -304,8 +304,8 @@ public static class McpServer
                 }, ["action", "paths"], readOnly: false),
             Tool("ctxdrop_extract_context", "Extract context objects",
                 "Reads each file into a context object (schema ctxdrop.context/1): the file's SHA-256 id, format and kind, and a list of chunks. " +
-                "Each chunk has a type (heading, paragraph, list, table, code, notes, comment, change, entry), its text and a location (line range, paragraph, table row, CSV row range, PDF page, slide, sheet and cell range, or archive path), so an answer can cite it. " +
-                "Supported: text and code files, Markdown, CSV/TSV, Word .docx (with comments and tracked changes), PowerPoint .pptx, Excel .xlsx, OpenDocument .odt/.ods/.odp, PDF (needs Poppler) and ZIP archives. Local parsers only; the same file always gives the same object. Folders are expanded.",
+                "Each chunk has a type (heading, paragraph, list, table, code, notes, comment, change, details, entry), its text and a location (line range, paragraph, table row, CSV row range, PDF page, slide, sheet and cell range, pixel box in an image, or archive path), so an answer can cite it. " +
+                "Supported: text and code files, Markdown, CSV/TSV, Word .docx (with comments and tracked changes), PowerPoint .pptx, Excel .xlsx, OpenDocument .odt/.ods/.odp, PDF (needs Poppler; pages with no text layer are read with Tesseract OCR when it is installed), images (size, photo details and OCR text with Tesseract) and ZIP archives. Local parsers only; the same file always gives the same object. Folders are expanded.",
                 new JsonObject { ["paths"] = PathsSchema("Absolute file or folder paths.") }, ["paths"], readOnly: true),
             Tool("ctxdrop_ffmpeg_status", "FFmpeg status",
                 "Reports whether FFmpeg is available (needed for video, audio, WebP and HEIC work) and which build ctxdrop_install_ffmpeg would download.",

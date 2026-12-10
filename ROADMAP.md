@@ -161,7 +161,7 @@ the development machine doesn't have:
 
 - Dropping a real OneDrive online-only file (tests set the Offline attribute instead). Needs OneDrive set up.
 - A LibreOffice conversion that runs into its time limit (at least 5 minutes). Needs a document that slow.
-- The "This change isn't saved" notice on the drop target, shown on screen (the CLI side was checked).
+- The "CtxDrop did not save this change" notice on the drop target, shown on screen (the CLI side was checked).
   Put a typo in a portable copy's `config.json`, then change the theme from the drop target's menu.
 - Photo details carried over from real camera and phone photos, checked in Windows' file properties
   (tests use a generated photo). Needs a real photo with camera details.

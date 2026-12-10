@@ -664,6 +664,7 @@
   "target.ffmpegChecking": "Buscando FFmpeg…",
   "target.ffmpegFound": "&FFmpeg encontrado ✓  (buscar otro…)",
   "target.ffmpegMissing": "&FFmpeg no encontrado — configurar…",
+  "target.ffprobeMissing": "&FFmpeg sin ffprobe — reparar…",
   "target.hotkey": "Ataj&o de teclado",
   "target.hotkeyInUse": "Ese atajo lo usa otra aplicación",
   "target.hotkeyOff": "&Desactivado",

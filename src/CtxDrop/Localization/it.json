@@ -664,6 +664,7 @@
   "target.ffmpegChecking": "Ricerca di FFmpeg…",
   "target.ffmpegFound": "FFmpeg tro&vato ✓  (scegline un altro…)",
   "target.ffmpegMissing": "FFmpeg n&on trovato — configura…",
+  "target.ffprobeMissing": "FFmpeg senza ffprobe — c&onfigura di nuovo…",
   "target.hotkey": "Scorciatoia da tastiera (&H)",
   "target.hotkeyInUse": "Questa scorciatoia è usata da un'altra app",
   "target.hotkeyOff": "&Disattivato",

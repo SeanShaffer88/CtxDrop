@@ -640,6 +640,7 @@
   "target.ffmpegChecking": "FFmpeg 찾는 중…",
   "target.ffmpegFound": "FFmpeg 찾음 ✓  (다른 파일 지정…) (&F)",
   "target.ffmpegMissing": "FFmpeg 없음 — 설정… (&F)",
+  "target.ffprobeMissing": "FFmpeg에 ffprobe 없음 — 복구… (&F)",
   "target.hotkey": "단축키 (&H)",
   "target.hotkeyInUse": "이 단축키는 다른 앱에서 사용 중입니다",
   "target.hotkeyOff": "끄기 (&F)",

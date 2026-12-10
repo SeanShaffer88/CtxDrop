@@ -664,6 +664,7 @@
   "target.ffmpegChecking": "Recherche de FFmpeg…",
   "target.ffmpegFound": "FFmpeg trouvé ✓  (en choisir un &autre…)",
   "target.ffmpegMissing": "FFmpeg &introuvable — installer…",
+  "target.ffprobeMissing": "FFmpeg sans ffprobe — &installer à nouveau…",
   "target.hotkey": "Raccourci clavier (&H)",
   "target.hotkeyInUse": "Ce raccourci est utilisé par une autre application",
   "target.hotkeyOff": "&Désactivé",

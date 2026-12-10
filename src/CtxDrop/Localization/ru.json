@@ -688,6 +688,7 @@
   "target.ffmpegChecking": "Поиск FFmpeg…",
   "target.ffmpegFound": "FFmpeg найден ✓  (&указать другой…)",
   "target.ffmpegMissing": "FFmpeg не на&йден — установить…",
+  "target.ffprobeMissing": "ffprobe не на&йден — установить заново…",
   "target.hotkey": "&Горячая клавиша",
   "target.hotkeyInUse": "Это сочетание клавиш использует другое приложение",
   "target.hotkeyOff": "&Отключено",

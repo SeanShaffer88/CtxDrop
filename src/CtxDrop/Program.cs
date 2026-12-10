@@ -65,7 +65,7 @@ internal static class Program
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         var (settings, _) = SettingsStore.Load();
-        if (FfmpegLocator.Find(settings) != null) return 0;
+        if (FfmpegLocator.Find(settings) is { } ff && FfmpegLocator.FindProbe(settings, ff) != null) return 0;
         using var owner = new Form { ShowInTaskbar = true, Text = "CtxDrop", Icon = Theme.AppIcon, StartPosition = FormStartPosition.CenterScreen, Size = new Size(1, 1), Opacity = 0 };
         owner.Show();
         var path = FfmpegSetup.Download(owner);

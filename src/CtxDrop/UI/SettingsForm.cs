@@ -65,6 +65,7 @@ internal sealed class SettingsForm : Form
     // made fresh for every open): where FFmpeg was found, or null for not
     // found, from the last probe this run of the app made.
     static string? _ffmpegKnown;
+    static bool _ffprobeMissing;
     static bool _ffmpegProbed;
     readonly Label _aiStatus = new() { AutoSize = true, UseMnemonic = false };
     readonly Button _log = new() { AutoSize = true };
@@ -799,7 +800,7 @@ internal sealed class SettingsForm : Form
     void SetUpFfmpeg()
     {
         var (settings, _) = SettingsStore.Load();
-        if (FfmpegLocator.Find(settings) is null) FfmpegSetup.Prompt(this, Loc.T("ffmpeg.setUp", "Install FFmpeg"));
+        if (FfmpegLocator.Find(settings) is not { } ff || FfmpegLocator.FindProbe(settings, ff) is null) FfmpegSetup.Prompt(this, Loc.T("ffmpeg.setUp", "Install FFmpeg"));
         else FfmpegSetup.Locate(this);
     }
 
@@ -820,6 +821,7 @@ internal sealed class SettingsForm : Form
         {
             var (settings, _) = SettingsStore.Load();
             _ffmpegKnown = FfmpegLocator.Find(settings);
+            _ffprobeMissing = _ffmpegKnown is not null && FfmpegLocator.FindProbe(settings, _ffmpegKnown) is null;
             _ffmpegProbed = true;
         }
         ShowFfmpegState();
@@ -829,6 +831,8 @@ internal sealed class SettingsForm : Form
     {
         _ffmpeg.Text = _ffmpegKnown is null
             ? Loc.T("target.ffmpegMissing", "&FFmpeg not found — install…")
-            : Loc.T("target.ffmpegFound", "&FFmpeg found ✓  (locate another…)");
+            : _ffprobeMissing
+                ? Loc.T("target.ffprobeMissing", "&FFmpeg found, but ffprobe is missing — repair…")
+                : Loc.T("target.ffmpegFound", "&FFmpeg found ✓  (locate another…)");
     }
 }

@@ -70,6 +70,8 @@ public static class Cli
                                 ["found"] = caps.IsAvailable(cap), ["path"] = caps.PathFor(cap),
                                 ["winget"] = dep.WingetId,
                             });
+                            if (cap == Capability.Ffmpeg && caps.PathFor(cap) is { } ff)
+                                tools[^1]!["ffprobe"] = FfmpegLocator.FindProbe(settings, ff);
                         }
                         var external = new JsonArray();
                         var load = PackLoader.Load(settings);
@@ -98,6 +100,11 @@ public static class Cli
                             var cap = Enum.GetValues<Capability>().First(c => ToolCatalog.For(c)?.Id == dep.Id);
                             var path = caps.PathFor(cap);
                             stdout.WriteLine($"  {dep.Id,-14} {(path is not null ? "OK      " : "MISSING ")}{(path is not null ? path : dep.WingetId is not null ? "install: winget install " + dep.WingetId : "not installed")}");
+                            if (cap == Capability.Ffmpeg && path is not null)
+                            {
+                                var probe = FfmpegLocator.FindProbe(settings, path);
+                                stdout.WriteLine($"  {"ffprobe",-14} {(probe is not null ? "OK      " + probe : "MISSING install: CtxDrop.exe ffmpeg install")}");
+                            }
                         }
                         var load = PackLoader.Load(settings);
                         if (load.Packs.Count > 0 || load.Diagnostics.Count > 0)
@@ -184,18 +191,25 @@ public static class Cli
 
                 case "ffmpeg":
                 {
+                    const string FfprobeMissingText = "ffprobe is not installed. Some actions need it: chapters, audiobooks, and context from audio and video. To install it, run: CtxDrop.exe ffmpeg install";
                     var sub = opts.Rest.Count > 0 ? opts.Rest[0].ToLowerInvariant() : "status";
                     if (sub == "status")
                     {
                         var r = Automation.FfmpegStatus(settings);
                         if (json) Write(stdout, r);
-                        else stdout.WriteLine(r["found"]!.GetValue<bool>() ? $"FFmpeg: {r["path"]}" : "FFmpeg is not installed. To install it, run: CtxDrop.exe ffmpeg install");
+                        else if (!r["found"]!.GetValue<bool>()) stdout.WriteLine("FFmpeg is not installed. To install it, run: CtxDrop.exe ffmpeg install");
+                        else
+                        {
+                            stdout.WriteLine($"FFmpeg: {r["path"]}");
+                            stdout.WriteLine(r["ffprobe"] is { } probe ? $"ffprobe: {probe}" : FfprobeMissingText);
+                        }
                         return r["found"]!.GetValue<bool>() ? Automation.ExitOk : Automation.ExitNeedsFfmpeg;
                     }
                     if (sub == "install")
                     {
                         var existing = FfmpegLocator.Find(settings);
-                        if (existing != null && !opts.Force)
+                        // An install with no ffprobe is incomplete: download again to add it.
+                        if (existing != null && FfmpegLocator.FindProbe(settings, existing) != null && !opts.Force)
                         {
                             if (json) Write(stdout, new JsonObject { ["ok"] = true, ["path"] = existing, ["downloaded"] = false });
                             else stdout.WriteLine($"FFmpeg is already installed: {existing}");

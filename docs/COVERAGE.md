@@ -12,11 +12,11 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (147 actions with the default settings)
+## Packs (149 actions with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
-| Core (any file) | `core` | 16 | - |
+| Core (any file) | `core` | 18 | - |
 | Media (video & audio) | `media` | 50 | FFmpeg (some actions) |
 | Image | `image` | 25 | FFmpeg (some actions) |
 | Documents | `docs` | 19 | LibreOffice (some actions) |
@@ -39,6 +39,8 @@ computer, run `CtxDrop.exe deps`.
 | `comic.extract` | Extract comic pages | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
 | `checksum.verify` | Verify checksums | core | - | * |
 | `file.checksum` | Checksum… | core | - | * |
+| `file.context.json` | Extract context (JSON) | core | - | * |
+| `file.context.md` | Extract context (Markdown) | core | - | * |
 | `file.copyname` | Copy name | core | - | * |
 | `file.copypath` | Copy path | core | - | * |
 | `file.copyquoted` | Copy as quoted path | core | - | * |

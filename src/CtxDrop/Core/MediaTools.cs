@@ -226,7 +226,7 @@ internal static class MediaHandlers
         var sizes = new List<(int W, int H)>();
         foreach (var item in c.Items)
             sizes.Add(await ImageOps.ProbeSizeAsync(c, item, ct).ConfigureAwait(false)
-                ?? throw new ToolException($"Couldn't read {item.Name}'s size."));
+                ?? throw new ToolException($"CtxDrop cannot read {item.Name}'s size."));
         var plan = PixelOps.PlanCombine(sizes, layout, gap);
         using var sheet = ImageOps.NewBitmap(plan.Width, plan.Height);
         using (var g = Graphics.FromImage(sheet))
@@ -254,7 +254,7 @@ internal static class MediaHandlers
         // Never upscales: a video already this size or smaller would only be re-encoded under a misleading name.
         if (await Ffmpeg.VideoHeightAsync(c.FfmpegExe, c.Item.Path, ct).ConfigureAwait(false) is int src && src <= h)
         {
-            c.Skip(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Already {0}p; it isn't enlarged", src));
+            c.Skip(string.Format(System.Globalization.CultureInfo.InvariantCulture, "The video is already {0}p. CtxDrop does not make it larger", src));
             return;
         }
         var o = c.NewSuffixed($"_{h}p", ".mp4");

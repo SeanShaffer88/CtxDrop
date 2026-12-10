@@ -47,7 +47,7 @@ internal static partial class Handlers
     public static async Task VerifyChecksum(JobContext c, CancellationToken ct)
     {
         var algo = ChecksumFile.AlgorithmForExtension(c.Item.Ext)
-            ?? throw new ToolException($"'{c.Item.Name}' isn't a checksum file CtxDrop can read.");
+            ?? throw new ToolException($"'{c.Item.Name}' is not a checksum file CtxDrop can read.");
         var entries = ChecksumFile.Parse(
             await File.ReadAllTextAsync(c.Item.Path, ct).ConfigureAwait(false), algo);
         if (entries.Count == 0)
@@ -193,7 +193,7 @@ internal static partial class Handlers
     {
         string Names() => string.Join(", ", skipped.Take(3)) + (skipped.Count > 3 ? $" and {skipped.Count - 3} more" : "");
         if (added == 0)
-            throw new ToolException($"None of the files could be read (in use by another program or access denied): {Names()}");
+            throw new ToolException($"CtxDrop cannot read any of the files (another program uses them, or access is denied): {Names()}");
         var msg = $"{Fmt.Plural(added, "file")} → {Fmt.Bytes(size)}";
         return skipped.Count == 0 ? msg : $"{msg} · {skipped.Count} left out (in use or access denied): {Names()}";
     }
@@ -230,7 +230,7 @@ internal static partial class Handlers
             ct.ThrowIfCancellationRequested();
             var full = Path.GetFullPath(Path.Combine(dest, entry.FullName));
             if (!full.StartsWith(dest, StringComparison.OrdinalIgnoreCase))
-                throw new ToolException($"Blocked unsafe path in archive: {entry.FullName}");
+                throw new ToolException($"CtxDrop did not extract an unsafe path in the archive: {entry.FullName}");
             if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\'))
                 Directory.CreateDirectory(full);
             else

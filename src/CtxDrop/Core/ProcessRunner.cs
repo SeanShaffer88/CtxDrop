@@ -31,7 +31,7 @@ public static class ProcessRunner
         ct.ThrowIfCancellationRequested();
         using var p = new Process { StartInfo = psi };
         try { p.Start(); }
-        catch (System.ComponentModel.Win32Exception ex) { throw new ToolException($"Couldn't start {Path.GetFileName(exe)}: {ex.Message}"); }
+        catch (System.ComponentModel.Win32Exception ex) { throw new ToolException($"CtxDrop cannot start {Path.GetFileName(exe)}: {ex.Message}"); }
 
         ChildProcessGuard.Track(p);
         try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }

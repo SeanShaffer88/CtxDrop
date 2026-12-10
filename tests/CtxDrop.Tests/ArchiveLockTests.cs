@@ -75,7 +75,7 @@ public class ArchiveLockTests
         using var lb = new FileStream(b, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         var res = await Run(action, items);
         Assert.Equal(JobStatus.Failed, res.Status);
-        Assert.Equal("None of the files could be read (in use by another program or access denied): a.txt, b.txt", res.Message);
+        Assert.Equal("CtxDrop cannot read any of the files (another program uses them, or access is denied): a.txt, b.txt", res.Message);
         Assert.Equal(["a.txt", "b.txt"], Directory.GetFiles(d.Path).Select(Path.GetFileName).Order());
     }
 

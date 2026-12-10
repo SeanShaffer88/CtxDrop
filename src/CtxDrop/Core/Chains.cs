@@ -106,23 +106,23 @@ public static class ActionChains
 
                 var accepted = current.Where(action.Accepts).ToList();
                 if (accepted.Count == 0)
-                    throw new ToolException($"{label} doesn't take the files the step before it made.");
+                    throw new ToolException($"{label} cannot use the files that the previous step made.");
                 if (action.Selection?.Invoke(accepted) is { } why)
                     throw new ToolException($"{label}: {why}.");
 
                 // The tool gates pre-flight applies to a single run, applied per step:
                 // each step's inputs differ from the chain's, so each is checked here.
                 if (ctx.Tools.Ffmpeg is null && accepted.Any(action.NeedsFfmpeg))
-                    throw new ToolException($"{label} needs FFmpeg, which isn't installed.");
+                    throw new ToolException($"{label} needs FFmpeg, which is not installed.");
                 if (ctx.Tools.Office is null && action.NeedsOffice)
-                    throw new ToolException($"{label} needs LibreOffice, which isn't installed.");
+                    throw new ToolException($"{label} needs LibreOffice, which is not installed.");
                 if (action.RequiredCapability is var cap && cap != Capability.None
                     && (action.Descriptor?.ExeName is { } sibling
                         ? ToolResolver.ResolveSibling(cap, ctx.Settings, sibling)
                         : ToolResolver.Resolve(cap, ctx.Settings)) is null)
                 {
                     var dep = ToolCatalog.For(cap);
-                    throw new ToolException($"{label} needs {dep?.DisplayName ?? cap.ToString()}, which wasn't found on this machine.");
+                    throw new ToolException($"{label} needs {dep?.DisplayName ?? cap.ToString()}, which is not on this computer.");
                 }
 
                 var values = ResolveValues(ctx.Settings, action, stepDef, label);
@@ -165,7 +165,7 @@ public static class ActionChains
                             {
                                 OutputPlanner.Discard(t);
                                 OutputPlanner.Release(t);
-                                throw new ToolException($"{label}: the result didn't check out: {problem}");
+                                throw new ToolException($"{label}: the result is not correct: {problem}");
                             }
                             OutputPlanner.Commit(t);
                             stepTargets.Add(t);

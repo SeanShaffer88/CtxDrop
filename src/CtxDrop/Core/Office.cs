@@ -93,7 +93,7 @@ public static class Office
     }
 
     public static string TimedOut(TimeSpan limit) => string.Format(CultureInfo.InvariantCulture,
-        "LibreOffice didn't finish within {0} minutes, so it was stopped. The file may be damaged, or too large to convert here.",
+        "LibreOffice did not complete in {0} minutes, so CtxDrop stopped it. The file can be damaged, or too large to convert here.",
         (int)limit.TotalMinutes);
 
     /// <summary>Converts <paramref name="input"/> and moves the result to <paramref name="output"/>.</summary>
@@ -119,7 +119,7 @@ public static class Office
             {
                 var why = r.Stalled ? TimedOut(limit)
                     : r.StderrTail.Count > 0 ? string.Join(" · ", r.StderrTail.TakeLast(2))
-                    : $"LibreOffice couldn't convert this file (exit code {r.ExitCode}).";
+                    : $"LibreOffice cannot convert this file (exit code {r.ExitCode}).";
                 throw new ToolException(why);
             }
             File.Move(produced, output, overwrite: true);

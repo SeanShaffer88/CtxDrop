@@ -261,7 +261,7 @@ internal static class ToolHandlers
         var op = c.Str("codec") is { Length: > 0 } s ? s : "base64";
         byte[] result;
         try { result = TextTools.Codec(await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false), op); }
-        catch (FormatException) { throw new ToolException(op.StartsWith("hex", StringComparison.Ordinal) ? "This isn't valid hex text." : "This isn't valid Base64 text."); }
+        catch (FormatException) { throw new ToolException(op.StartsWith("hex", StringComparison.Ordinal) ? "This is not valid hex text." : "This is not valid Base64 text."); }
         bool decode = op.EndsWith("-decode", StringComparison.Ordinal);
         string ext = !decode ? ".txt" : TextTools.LooksLikeText(result) ? ".txt" : ".bin";
         string suffix = "_" + op.Replace("-decode", "-decoded", StringComparison.Ordinal);
@@ -474,7 +474,7 @@ internal static class ToolHandlers
         {
             var full = Path.GetFullPath(Path.Combine(dest, e.Name));
             if (!full.StartsWith(dest, StringComparison.OrdinalIgnoreCase))
-                throw new ToolException($"Blocked unsafe path in archive: {e.Name}");
+                throw new ToolException($"CtxDrop did not extract an unsafe path in the archive: {e.Name}");
             switch (e.EntryType)
             {
                 case TarEntryType.Directory:

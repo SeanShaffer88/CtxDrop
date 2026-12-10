@@ -67,7 +67,7 @@ public sealed record CueSheet(IReadOnlyList<CueTrack> Tracks)
         Flush();
 
         if (tracks.Count == 0)
-            throw new ToolException("The cue sheet lists no track start times (INDEX 01), so there is nothing to split by.");
+            throw new ToolException("The cue sheet has no track start times (INDEX 01), so CtxDrop cannot split the file.");
         return new CueSheet(tracks);
     }
 

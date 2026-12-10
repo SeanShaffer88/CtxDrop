@@ -19,7 +19,7 @@ public static class Preflight
         foreach (var item in items)
         {
             if (!File.Exists(item.Path)) return $"The file no longer exists: {Path.GetFileName(item.Path)}";
-            if (!item.Readable) return $"Can't read {Path.GetFileName(item.Path)} (locked or access denied).";
+            if (!item.Readable) return $"CtxDrop cannot read {Path.GetFileName(item.Path)} (locked or access denied).";
         }
 
         // The selection rule ("exactly two files") is a whole-set rule every caller must
@@ -32,9 +32,9 @@ public static class Preflight
         foreach (var item in accepted)
         {
             if (action.NeedsFfmpeg(item) && tools.Ffmpeg is null)
-                return "FFmpeg isn't installed. Run 'CtxDrop.exe deps' for the guided install.";
+                return "FFmpeg is not installed. Run 'CtxDrop.exe deps' for the guided install.";
             if (action.NeedsOffice && tools.Office is null)
-                return "LibreOffice isn't installed. Run 'CtxDrop.exe deps' for details.";
+                return "LibreOffice is not installed. Run 'CtxDrop.exe deps' for details.";
         }
         if (action.RequiredCapability is var cap && cap != Capability.None
             && (action.Descriptor?.ExeName is { } sibling
@@ -42,7 +42,7 @@ public static class Preflight
                 : ToolResolver.Resolve(cap, settings)) is null)
         {
             var dep = ToolCatalog.For(cap);
-            return $"'{action.Title}' needs {dep?.DisplayName ?? cap.ToString()}, which wasn't found on this machine. " +
+            return $"'{action.Title}' needs {dep?.DisplayName ?? cap.ToString()}, which is not on this computer. " +
                    (dep?.WingetId is { } w ? $"Install it with: winget install {w} — or run 'CtxDrop.exe deps' for all tools." : "Run 'CtxDrop.exe deps' for details.");
         }
 
@@ -63,7 +63,7 @@ public static class Preflight
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            return $"Can't check the output folder: {ex.Message}";
+            return $"CtxDrop cannot check the output folder: {ex.Message}";
         }
         return null;
     }
@@ -105,7 +105,7 @@ public static class OutputVerifier
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
-            return $"The output doesn't check out: {ex.Message}";
+            return $"The output is not correct: {ex.Message}";
         }
         return null;
     }
@@ -114,7 +114,7 @@ public static class OutputVerifier
     {
         Span<byte> head = stackalloc byte[5];
         using (var fs = File.OpenRead(path)) { if (fs.Read(head) < 5) return "The PDF is truncated."; }
-        if (!head.SequenceEqual("%PDF-"u8)) return "The output isn't a readable PDF (missing its header).";
+        if (!head.SequenceEqual("%PDF-"u8)) return "The output is not a readable PDF (missing its header).";
         var tailLen = (int)Math.Min(2048, length);
         var tail = new byte[tailLen];
         using (var fs = File.OpenRead(path)) { fs.Seek(-tailLen, SeekOrigin.End); fs.ReadExactly(tail); }
@@ -152,7 +152,7 @@ public static class OutputVerifier
                 TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
         }
         catch (ToolException) { return null; } // the tool itself won't start: no check is possible, existence stands
-        if (!sawStream) return "The output isn't a readable media file (no stream found).";
+        if (!sawStream) return "The output is not a readable media file (no stream found).";
         if (length > FullDecodeCapBytes) return null;
 
         var errors = new List<string>();

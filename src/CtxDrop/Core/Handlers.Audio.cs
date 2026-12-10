@@ -40,7 +40,7 @@ internal static partial class Handlers
     public static async Task SplitChapters(JobContext c, CancellationToken ct)
     {
         var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, c.Settings, "ffprobe.exe")
-            ?? throw new ToolException("'Split into chapters' needs ffprobe, which ships with FFmpeg. Run 'CtxDrop.exe deps' for the guided install.");
+            ?? throw new ToolException("'Split into chapters' needs ffprobe, which is part of FFmpeg. Run 'CtxDrop.exe deps' for the guided install.");
         var chapters = AudiobookChapters.ParseChapters(await ProbeBookAsync(ffprobe, c.Item, ct).ConfigureAwait(false), c.Item.Name);
         if (chapters.Count == 0) { c.Skip($"'{c.Item.Name}' has no chapters to split by."); return; }
         var copy = FfArgs.AudioExts.Contains(c.Item.Ext) || c.Item.Ext == ".m4b";
@@ -80,7 +80,7 @@ internal static partial class Handlers
         var duration = await ProbeDurationAsync(c, ct).ConfigureAwait(false);
         var span = FadePlan.Plan(duration, fadeIn, fadeOut);
         if (span is null)
-            throw new ToolException($"Couldn't read '{c.Item.Name}' to place the fade.");
+            throw new ToolException($"CtxDrop cannot read '{c.Item.Name}' to place the fade.");
         var o = c.NewSuffixed("_faded", SameAudioExt(c.Item));
         await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.Fade(c.Item.Path, o.TempPath, span), c.Progress, ct, duration).ConfigureAwait(false);
     }
@@ -123,7 +123,7 @@ internal static partial class Handlers
         var duration = await ProbeDurationAsync(c, ct).ConfigureAwait(false);
         var parts = CueSheet.BuildParts(sheet.Tracks, duration);
         if (parts.Count == 0)
-            throw new ToolException("The cue sheet's tracks leave no part to cut.");
+            throw new ToolException("The tracks of the cue sheet leave no part to cut.");
 
         var copy = CueCopyExts.Contains(c.Item.Ext);
         var ext = copy ? c.Item.Ext : SameAudioExt(c.Item);
@@ -181,7 +181,7 @@ internal static partial class Handlers
             foreach (var line in lines)
                 if (Ffmpeg.TryParseDuration(line, out var d)) { duration = d; break; }
             if (duration <= 0)
-                throw new ToolException($"Couldn't read the length of '{c.Item.Name}'.");
+                throw new ToolException($"CtxDrop cannot read the length of '{c.Item.Name}'.");
             var silences = AudioSplit.ParseSilences(lines);
             if (silences.Count == 0) { c.Skip("No silence found to split at."); return; }
             spans = AudioSplit.SilencePlan(duration, silences);
@@ -189,7 +189,7 @@ internal static partial class Handlers
         else
         {
             var duration = await Ffmpeg.ProbeDurationAsync(c.FfmpegExe, c.Item.Path, ct).ConfigureAwait(false)
-                ?? throw new ToolException($"Couldn't read the length of '{c.Item.Name}'.");
+                ?? throw new ToolException($"CtxDrop cannot read the length of '{c.Item.Name}'.");
             spans = AudioSplit.LengthPlan(duration, c.Num("splitminutes", 10) * 60);
         }
 
@@ -224,7 +224,7 @@ internal static partial class Handlers
             ["-v", "quiet", "-print_format", "json", "-show_chapters", "-show_format", item.Path],
             line => { lock (lines) lines.Add(line); }, null, null, ct).ConfigureAwait(false);
         if (result.ExitCode != 0)
-            throw new ToolException($"Couldn't read '{item.Name}' as an audio file.");
+            throw new ToolException($"CtxDrop cannot read '{item.Name}' as an audio file.");
         return string.Join("\n", lines);
     }
 
@@ -248,13 +248,13 @@ internal static partial class Handlers
     public static async Task MergeAudiobook(JobContext c, CancellationToken ct)
     {
         var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, c.Settings, "ffprobe.exe")
-            ?? throw new ToolException("'Merge into audiobook' needs ffprobe, which ships with FFmpeg. Run 'CtxDrop.exe deps' for the guided install.");
+            ?? throw new ToolException("'Merge into audiobook' needs ffprobe, which is part of FFmpeg. Run 'CtxDrop.exe deps' for the guided install.");
         var parts = new List<(string Title, double Duration)>();
         foreach (var item in c.Items)
         {
             var duration = AudiobookChapters.ParseDuration(await ProbeBookAsync(ffprobe, item, ct).ConfigureAwait(false));
             if (duration <= 0)
-                throw new ToolException($"'{item.Name}' has no readable length, so its chapter can't be placed.");
+                throw new ToolException($"CtxDrop cannot read the length of '{item.Name}', so it cannot find the position of its chapter.");
             parts.Add((item.Stem, duration));
         }
         var dir = Path.Combine(Path.GetTempPath(), "CtxDrop", "merge-" + Guid.NewGuid().ToString("N"));

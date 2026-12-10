@@ -75,7 +75,7 @@ internal static class Program
     static void Report(Exception ex)
     {
         Log.Error("UI exception", ex);
-        MessageBox.Show(Loc.F("error.crash", "Something went wrong:\n\n{0}\n\nDetails were written to {1}", SecretRedactor.Redact(ex.Message), AppPaths.LogFile),
+        MessageBox.Show(Loc.F("error.crash", "CtxDrop has a problem:\n\n{0}\n\nCtxDrop wrote the details to {1}", SecretRedactor.Redact(ex.Message), AppPaths.LogFile),
             "CtxDrop", MessageBoxButtons.OK, MessageBoxIcon.Error);
         OpenCrashLogOnce();
     }

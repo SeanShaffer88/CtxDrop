@@ -328,11 +328,11 @@ public static class SettingsStore
         catch (JsonException ex)
         {
             return (new Settings { LoadFailed = true },
-                $"config.json has an error (line {ex.LineNumber + 1}): using defaults, and changes aren't saved until it's fixed.");
+                $"config.json has an error (line {ex.LineNumber + 1}). CtxDrop uses the default settings and does not save changes until you correct the error.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return (new Settings { LoadFailed = true }, $"Couldn't read config.json ({ex.Message}): using defaults, and changes aren't saved.");
+            return (new Settings { LoadFailed = true }, $"CtxDrop cannot read config.json ({ex.Message}). CtxDrop uses the default settings and does not save changes.");
         }
     }
 
@@ -342,7 +342,7 @@ public static class SettingsStore
     /// <summary>Like <see cref="TrySave"/>, but says why the settings weren't written (null when they were).</summary>
     static string? Save(Settings s, string? path)
     {
-        if (s.LoadFailed) return "config.json has an error, so CtxDrop won't write over it.";
+        if (s.LoadFailed) return "config.json has an error, so CtxDrop does not write to it.";
         path ??= AppPaths.ConfigFile;
         lock (Gate)
         {
@@ -357,7 +357,7 @@ public static class SettingsStore
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 Log.Error("Saving settings failed", ex);
-                return $"Couldn't write config.json: {ex.Message}";
+                return $"CtxDrop cannot write config.json: {ex.Message}";
             }
         }
     }

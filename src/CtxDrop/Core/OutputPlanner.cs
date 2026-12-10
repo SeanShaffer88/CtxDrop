@@ -56,7 +56,7 @@ public sealed class OutputPlanner(Settings settings)
             var candidate = Path.Combine(dir, (i == 1 ? stem : $"{stem}_{i}") + ext);
             if (!isTaken(candidate)) return candidate;
         }
-        throw new ToolException("Couldn't find a free output name.");
+        throw new ToolException("CtxDrop cannot find a free output name.");
     }
 
     /// <summary>True while a running (or not yet released) job holds this output path.</summary>
@@ -83,7 +83,7 @@ public sealed class OutputPlanner(Settings settings)
         if (t.IsFolder)
         {
             if (!Directory.Exists(t.TempPath) || !Directory.EnumerateFileSystemEntries(t.TempPath).Any())
-                throw new ToolException("Nothing was written to the output folder.");
+                throw new ToolException("The tool wrote nothing to the output folder.");
             Directory.Move(t.TempPath, t.FinalPath);
         }
         else

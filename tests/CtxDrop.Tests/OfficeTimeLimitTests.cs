@@ -17,6 +17,6 @@ public class OfficeTimeLimitTests
 
     [Fact]
     public void Timeout_message_says_what_happened() =>
-        Assert.Equal("LibreOffice didn't finish within 15 minutes, so it was stopped. The file may be damaged, or too large to convert here.",
+        Assert.Equal("LibreOffice did not complete in 15 minutes, so CtxDrop stopped it. The file can be damaged, or too large to convert here.",
             Office.TimedOut(TimeSpan.FromMinutes(15)));
 }

@@ -74,7 +74,7 @@ public class SafetyPipelineTests
         var r = await Run(action, settings, item);
 
         Assert.Equal(JobStatus.Failed, r.Status);
-        Assert.Contains("didn't check out", r.Message);
+        Assert.Contains("is not correct", r.Message);
         Assert.False(File.Exists(Path.Combine(d.Path, "report.pdf")));
         Assert.Equal("the original words", File.ReadAllText(source));
         var batch = Assert.Single(BackupStore.List(settings));

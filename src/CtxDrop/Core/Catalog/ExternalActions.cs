@@ -50,7 +50,7 @@ public static class ExternalActions
         var exe = (d.ExeName is { } sibling ? ToolResolver.ResolveSibling(d.Requires, c.Settings, sibling)
                                              : ToolResolver.Resolve(d.Requires, c.Settings))
             ?? throw new ToolException(
-                $"'{d.DisplayName}' needs {dep?.DisplayName ?? d.Requires.ToString()}, which wasn't found on this machine. " +
+                $"'{d.DisplayName}' needs {dep?.DisplayName ?? d.Requires.ToString()}, which is not on this computer. " +
                 (dep?.WingetId is { } w ? $"Install it with: winget install {w} — or run 'CtxDrop.exe deps' for all tools." : "Run 'CtxDrop.exe deps' for details."));
 
         var output = d.OutputIsFolder

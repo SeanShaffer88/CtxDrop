@@ -521,9 +521,9 @@ internal static class CompareHandlers
         }
         var formats = c.Items.Where(i => i.Kind == FileKind.Document).Select(i => i.Format).ToHashSet();
         var notes = new List<string>();
-        if (formats.Contains("word")) notes.Add("Documents: text only; formatting, images and layout aren't compared.");
-        if (formats.Contains("sheet")) notes.Add("Spreadsheets: every sheet's cell values as shown, one line per row; formulas, formatting and charts aren't compared.");
-        if (formats.Contains("slides")) notes.Add("Slides: the text on each slide; speaker notes, images and layout aren't compared.");
+        if (formats.Contains("word")) notes.Add("Documents: text only. CtxDrop does not compare formatting, images or layout.");
+        if (formats.Contains("sheet")) notes.Add("Spreadsheets: the cell values of each sheet as shown, one line for each row. CtxDrop does not compare formulas, formatting or charts.");
+        if (formats.Contains("slides")) notes.Add("Slides: the text on each slide. CtxDrop does not compare speaker notes, images or layout.");
         if (formats.Contains("pdf")) notes.Add("PDFs: the text on each page in reading order; scanned pages (pictures of text) have none.");
         await Report(c, texts[0], texts[1], string.Join(" ", notes), ct).ConfigureAwait(false);
     }
@@ -554,7 +554,7 @@ internal static class CompareHandlers
                     : OfficeText.Drawing(reader, target == OfficeTarget.Fodp ? "Slide" : "Page", MaxTextBytes / 2);
             }
             catch (OfficeText.TooLargeException) { throw TooLarge(item.Name, "text over " + TextLimit, TextLimit); }
-            catch (System.Xml.XmlException ex) { throw new ToolException($"Couldn't read the text LibreOffice extracted from {item.Name}: {ex.Message}"); }
+            catch (System.Xml.XmlException ex) { throw new ToolException($"CtxDrop cannot read the text LibreOffice extracted from {item.Name}: {ex.Message}"); }
         }
         finally { ImageOps.TryDelete(tmp); }
     }

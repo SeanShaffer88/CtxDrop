@@ -29,8 +29,8 @@ public sealed class JobContext
     public string? ClipboardText { get; set; }
     public bool Skipped { get; private set; }
 
-    public string FfmpegExe => Tools.Ffmpeg ?? throw new ToolException("FFmpeg isn't installed.");
-    public string OfficeExe => Tools.Office ?? throw new ToolException("LibreOffice isn't installed.");
+    public string FfmpegExe => Tools.Ffmpeg ?? throw new ToolException("FFmpeg is not installed.");
+    public string OfficeExe => Tools.Office ?? throw new ToolException("LibreOffice is not installed.");
 
     public void Skip(string why) { Skipped = true; Message = why; }
 
@@ -209,7 +209,7 @@ public sealed class JobRunner(int maxParallel)
                     BackupStore.Save(batch);
                     Log.Error($"{action.Id} output rejected for {items[0].Path}: {problem} (kept at {kept})");
                     return Finish(new JobResult(JobStatus.Failed, [],
-                        $"The result didn't check out: {problem} It was set aside in the backup folder; your original is untouched.", null));
+                        $"The result is not correct: {problem} CtxDrop put the result in the backup folder. Your original file did not change.", null));
                 }
             }
 
@@ -217,7 +217,7 @@ public sealed class JobRunner(int maxParallel)
             var outputs = ctx.Targets.Select(t => t.FinalPath).ToList();
             var msg = ctx.Message;
             if (ctx.Targets.Any(t => t.Fallback))
-                msg = Join(msg, $"Source folder isn't writable, saved to {Path.GetDirectoryName(outputs[0])}");
+                msg = Join(msg, $"CtxDrop cannot write to the source folder. It saved the result to {Path.GetDirectoryName(outputs[0])}");
             tracker.Complete();
             var status = ctx.Skipped && outputs.Count == 0 ? JobStatus.Skipped : JobStatus.Done;
 

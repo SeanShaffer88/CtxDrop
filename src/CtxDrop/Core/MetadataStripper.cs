@@ -32,7 +32,7 @@ public static class MetadataStripper
                 continue;
             }
 
-            if (src[i] != 0xFF) throw new ToolException("Malformed JPEG (unexpected data between segments).");
+            if (src[i] != 0xFF) throw new ToolException("The JPEG file is damaged (unexpected data between segments).");
             int m = i;
             while (m < src.Length && src[m] == 0xFF) m++; // fill bytes
             if (m >= src.Length) break;
@@ -40,11 +40,11 @@ public static class MetadataStripper
 
             if (marker == 0xD9) { o.Write([0xFF, 0xD9]); return o.ToArray(); } // EOI: drop anything after it (MPF thumbnails carry EXIF too)
             if (marker is >= 0xD0 and <= 0xD7 or 0x01) { o.Write([0xFF, marker]); i = m + 1; continue; }
-            if (m + 2 >= src.Length) throw new ToolException("Truncated JPEG.");
+            if (m + 2 >= src.Length) throw new ToolException("The JPEG file is not complete.");
 
             int len = (src[m + 1] << 8) | src[m + 2];
             int end = m + 1 + len;
-            if (len < 2 || end > src.Length) throw new ToolException("Malformed JPEG segment.");
+            if (len < 2 || end > src.Length) throw new ToolException("A JPEG segment is damaged.");
 
             var payload = src[(m + 3)..end];
             if (!DropSegment(marker, payload))
@@ -80,7 +80,7 @@ public static class MetadataStripper
         {
             uint len = (uint)(src[i] << 24 | src[i + 1] << 16 | src[i + 2] << 8 | src[i + 3]);
             long total = 12L + len;
-            if (i + total > src.Length) throw new ToolException("Malformed PNG chunk.");
+            if (i + total > src.Length) throw new ToolException("A PNG chunk is damaged.");
             var type = Encoding.ASCII.GetString(src.Slice(i + 4, 4));
             if (type is not ("tEXt" or "zTXt" or "iTXt" or "eXIf" or "tIME"))
                 o.Write(src.Slice(i, (int)total));

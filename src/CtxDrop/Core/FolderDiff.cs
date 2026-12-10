@@ -44,7 +44,7 @@ public static class FolderDiff
             try { entries = dir.GetFileSystemInfos(); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                problems.Add($"Can't read folder: {dir.FullName}");
+                problems.Add($"CtxDrop cannot read folder: {dir.FullName}");
                 continue;
             }
             foreach (var e in entries)
@@ -91,7 +91,7 @@ public static class FolderDiff
                 try { same = await SameContentAsync(fa.FullName, fb.FullName, ct).ConfigureAwait(false); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    problems.Add($"Can't read {p}: {ex.Message}");
+                    problems.Add($"CtxDrop cannot read {p}: {ex.Message}");
                     same = false;
                 }
                 read += fa.Length;

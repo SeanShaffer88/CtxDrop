@@ -328,15 +328,15 @@ public static class Automation
             throw new AutomationException("not_applicable",
                 items.Count == 0
                     ? "None of the paths are readable files. " + string.Join("; ", problems)
-                    : $"'{action.Id}' doesn't apply to: {kinds}. List what does with: CtxDrop.exe actions --json <files>");
+                    : $"'{action.Id}' does not apply to: {kinds}. List what does with: CtxDrop.exe actions --json <files>");
         }
 
         var tools = new Tools(FfmpegLocator.Find(s), action.NeedsOffice ? OfficeLocator.Find(s) : null);
         if (tools.Ffmpeg is null && accepted.Any(action.NeedsFfmpeg))
             throw new AutomationException("ffmpeg_missing",
-                $"'{action.Id}' needs FFmpeg, which isn't installed. Install it with: CtxDrop.exe ffmpeg install", ExitNeedsFfmpeg);
+                $"'{action.Id}' needs FFmpeg, which is not installed. Install it with: CtxDrop.exe ffmpeg install", ExitNeedsFfmpeg);
         if (action.NeedsOffice && tools.Office is null)
-            throw new AutomationException("libreoffice_missing", string.Format(CultureInfo.InvariantCulture, "'{0}' needs LibreOffice, which isn't installed. Install it (free) with: winget install TheDocumentFoundation.LibreOffice, or from https://www.libreoffice.org, then try again.", action.Id), ExitNeedsOffice);
+            throw new AutomationException("libreoffice_missing", string.Format(CultureInfo.InvariantCulture, "'{0}' needs LibreOffice, which is not installed. Install it (free) with: winget install TheDocumentFoundation.LibreOffice, or from https://www.libreoffice.org, then try again.", action.Id), ExitNeedsOffice);
 
         var groups = action.Mode == ActionMode.Batch ? [accepted] : accepted.Select(i => new List<InputItem> { i }).ToList();
         var runner = new JobRunner(s.MaxParallelJobs);
@@ -444,7 +444,7 @@ public static class Automation
             ?? throw new AutomationException("unknown_language",
                 $"Unknown language '{value}'. Use auto or one of: {string.Join(", ", Loc.Languages.Select(l => l.Code))}.", ExitUsage);
         if (SettingsStore.Update(s => s.Language = code) is { } notSaved)
-            throw new AutomationException("settings_not_saved", $"The language wasn't changed. {notSaved}", ExitFailed);
+            throw new AutomationException("settings_not_saved", $"CtxDrop did not change the language. {notSaved}", ExitFailed);
         var (s, _) = SettingsStore.Load();
         return LanguageInfo(s);
     }

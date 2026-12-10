@@ -48,7 +48,7 @@ public class AudiobookTests
     public void Chapters_refuse_garbage_plainly()
     {
         var ex = Assert.Throws<ToolException>(() => AudiobookChapters.ParseChapters("not json", "book.m4b"));
-        Assert.Contains("Couldn't read", ex.Message);
+        Assert.Contains("CtxDrop cannot read", ex.Message);
     }
 
     [Fact]

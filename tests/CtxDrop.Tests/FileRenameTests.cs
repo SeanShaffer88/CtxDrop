@@ -47,7 +47,7 @@ public class FileRenameTests
     {
         var r = FileRename.Transform("report", "draft", "final");
         Assert.False(r.Ok);
-        Assert.Equal("The name doesn't contain 'draft'.", r.SkipReason);
+        Assert.Equal("The name does not contain 'draft'.", r.SkipReason);
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class FileRenameTests
     {
         var r = FileRename.Transform("report", "port", "port");
         Assert.False(r.Ok);
-        Assert.Equal("The name wouldn't change.", r.SkipReason);
+        Assert.Equal("The name would not change.", r.SkipReason);
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public class FileRenameTests
     {
         var r = FileRename.Transform("report", "port", "po/rt");
         Assert.False(r.Ok);
-        Assert.Equal("The new name has a character Windows doesn't allow: '/'.", r.SkipReason);
+        Assert.Equal("The new name has a character Windows does not allow: '/'.", r.SkipReason);
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public class FileRenameTests
     {
         var r = FileRename.Transform("report", "t", "t.");
         Assert.False(r.Ok);
-        Assert.Equal("The new name can't end with a dot or a space.", r.SkipReason);
+        Assert.Equal("The new name cannot end with a dot or a space.", r.SkipReason);
     }
 
     // ── The plan ─────────────────────────────────────────────────────────────

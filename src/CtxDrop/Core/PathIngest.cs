@@ -76,7 +76,7 @@ public static class PathIngest
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    problems.Add($"Can't read folder: {dir}");
+                    problems.Add($"CtxDrop cannot read folder: {dir}");
                     continue;
                 }
 

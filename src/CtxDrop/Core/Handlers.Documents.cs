@@ -34,7 +34,7 @@ internal static partial class Handlers
             }
             catch (Exception ex)
             {
-                throw new ToolException($"'{c.Item.Name}' couldn't be printed: {ex.Message}");
+                throw new ToolException($"CtxDrop cannot print '{c.Item.Name}': {ex.Message}");
             }
             c.Progress.Report((double)(n + 1) / plan.Count);
         }
@@ -50,7 +50,7 @@ internal static partial class Handlers
     public static async Task PdfPages(JobContext c, CancellationToken ct)
     {
         var exe = ToolResolver.Resolve(Capability.Ghostscript, c.Settings)
-            ?? throw new ToolException("'Extract pages' needs Ghostscript, which wasn't found on this machine. Run 'CtxDrop.exe deps' for details.");
+            ?? throw new ToolException("'Extract pages' needs Ghostscript, which is not on this computer. Run 'CtxDrop.exe deps' for details.");
         var first = Math.Max(1, c.Int("first", 1));
         var last = Math.Max(0, c.Int("last", 0));
         if (last > 0 && last < first)
@@ -68,7 +68,7 @@ internal static partial class Handlers
         if (result.ExitCode != 0 || !File.Exists(o.TempPath) || new FileInfo(o.TempPath).Length == 0)
         {
             var tail = result.StderrTail.Count > 0 ? string.Join(" ", result.StderrTail.TakeLast(3)) : "no details";
-            throw new ToolException($"Ghostscript couldn't extract those pages (exit {result.ExitCode}): {tail}");
+            throw new ToolException($"Ghostscript cannot extract those pages (exit {result.ExitCode}): {tail}");
         }
     }
 
@@ -79,7 +79,7 @@ internal static partial class Handlers
     public static async Task MergePdfs(JobContext c, CancellationToken ct)
     {
         var exe = ToolResolver.ResolveSibling(Capability.Poppler, c.Settings, "pdfunite.exe")
-            ?? throw new ToolException("'Merge PDFs' needs Poppler (pdfunite), which wasn't found on this machine. Run 'CtxDrop.exe deps' for details.");
+            ?? throw new ToolException("'Merge PDFs' needs Poppler (pdfunite), which is not on this computer. Run 'CtxDrop.exe deps' for details.");
         var o = c.NewOutput(".pdf", "_merged");
         var argv = new List<string>();
         foreach (var item in c.Items) argv.Add(item.Path);
@@ -88,7 +88,7 @@ internal static partial class Handlers
         if (result.ExitCode != 0 || !File.Exists(o.TempPath) || new FileInfo(o.TempPath).Length == 0)
         {
             var tail = result.StderrTail.Count > 0 ? string.Join(" ", result.StderrTail.TakeLast(3)) : "no details";
-            throw new ToolException($"Poppler couldn't merge these PDFs (exit {result.ExitCode}): {tail}");
+            throw new ToolException($"Poppler cannot merge these PDFs (exit {result.ExitCode}): {tail}");
         }
     }
 
@@ -98,7 +98,7 @@ internal static partial class Handlers
     static string CalibreMissing(string title)
     {
         var dep = ToolCatalog.For(Capability.Calibre);
-        return $"'{title}' needs {dep?.DisplayName ?? "Calibre"}, which wasn't found on this machine. " +
+        return $"'{title}' needs {dep?.DisplayName ?? "Calibre"}, which is not on this computer. " +
                (dep?.WingetId is { } w ? $"Install it with: winget install {w} — or run 'CtxDrop.exe deps' for all tools." : "Run 'CtxDrop.exe deps' for details.");
     }
 
@@ -130,7 +130,7 @@ internal static partial class Handlers
         if (result.ExitCode != 0 || !File.Exists(o.TempPath) || new FileInfo(o.TempPath).Length == 0)
         {
             var tail = result.StderrTail.Count > 0 ? string.Join(" ", result.StderrTail.TakeLast(3)) : "no details";
-            throw new ToolException($"Calibre couldn't convert this book (exit {result.ExitCode}): {tail}");
+            throw new ToolException($"Calibre cannot convert this book (exit {result.ExitCode}): {tail}");
         }
     }
 
@@ -155,7 +155,7 @@ internal static partial class Handlers
         }
         catch (Exception ex) when (ex is InvalidDataException or System.Xml.XmlException)
         {
-            throw new ToolException($"Couldn't read '{c.Item.Name}' as an EPUB book.");
+            throw new ToolException($"CtxDrop cannot read '{c.Item.Name}' as an EPUB book.");
         }
     }
 
@@ -177,7 +177,7 @@ internal static partial class Handlers
         if (result.ExitCode != 0 || !File.Exists(o.TempPath) || new FileInfo(o.TempPath).Length == 0)
         {
             var tail = result.StderrTail.Count > 0 ? string.Join(" ", result.StderrTail.TakeLast(3)) : "no details";
-            throw new ToolException($"Calibre couldn't set the title and author (exit {result.ExitCode}): {tail}");
+            throw new ToolException($"Calibre cannot set the title and author (exit {result.ExitCode}): {tail}");
         }
     }
 
@@ -192,9 +192,9 @@ internal static partial class Handlers
     public static async Task OcrPdf(JobContext c, CancellationToken ct)
     {
         var pdftoppm = ToolResolver.ResolveSibling(Capability.Poppler, c.Settings, "pdftoppm.exe")
-            ?? throw new ToolException("'OCR PDF' needs Poppler (pdftoppm), which wasn't found on this machine. Run 'CtxDrop.exe deps' for details.");
+            ?? throw new ToolException("'OCR PDF' needs Poppler (pdftoppm), which is not on this computer. Run 'CtxDrop.exe deps' for details.");
         var tesseract = ToolResolver.Resolve(Capability.Tesseract, c.Settings)
-            ?? throw new ToolException("'OCR PDF' needs Tesseract, which wasn't found on this machine. Run 'CtxDrop.exe deps' for details.");
+            ?? throw new ToolException("'OCR PDF' needs Tesseract, which is not on this computer. Run 'CtxDrop.exe deps' for details.");
         var lang = c.Str("lang");
         if (lang.Length == 0) lang = "eng";
 
@@ -207,7 +207,7 @@ internal static partial class Handlers
             if (render.ExitCode != 0 || pages.Count == 0)
             {
                 var tail = render.StderrTail.Count > 0 ? string.Join(" ", render.StderrTail.TakeLast(3)) : "no details";
-                throw new ToolException($"Poppler couldn't render this PDF (exit {render.ExitCode}): {tail}");
+                throw new ToolException($"Poppler cannot render this PDF (exit {render.ExitCode}): {tail}");
             }
             var texts = new List<string>();
             for (int i = 0; i < pages.Count; i++)
@@ -219,7 +219,7 @@ internal static partial class Handlers
                 if (ocr.ExitCode != 0 || !File.Exists(txt))
                 {
                     var tail = ocr.StderrTail.Count > 0 ? string.Join(" ", ocr.StderrTail.TakeLast(3)) : "no details";
-                    throw new ToolException($"Tesseract couldn't read page {i + 1} (exit {ocr.ExitCode}): {tail}");
+                    throw new ToolException($"Tesseract cannot read page {i + 1} (exit {ocr.ExitCode}): {tail}");
                 }
                 texts.Add(await File.ReadAllTextAsync(txt, ct).ConfigureAwait(false));
                 c.Progress.Report(0.9 * (i + 1) / pages.Count);

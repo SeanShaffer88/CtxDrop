@@ -330,7 +330,7 @@ public static class DataOps
             JsonArray a => a.ToList(),
             JsonObject o when o.Count == 1 && o.First().Value is JsonArray inner => inner.ToList(),
             JsonObject o => [o],
-            _ => throw new ToolException("Needs a JSON array of objects."),
+            _ => throw new ToolException("The file must contain a JSON array of objects."),
         };
         var cols = new List<string>();
         foreach (var r in rows)

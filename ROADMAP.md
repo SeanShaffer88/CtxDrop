@@ -38,7 +38,7 @@ and names the pages that have no text layer), PowerPoint `.pptx` (slide titles, 
 (rows that are not empty, in groups of 50, cited as `Sheet!B1:D50`), OpenDocument `.odt`, `.ods` and `.odp` (also flat XML
 and templates), and comments and tracked changes in Word and OpenDocument text files. Images (size, safe photo details, and OCR text with pixel boxes) and OCR
 for PDF pages that have no text layer are also in CtxDrop. Both use Tesseract when it is installed, and OCR chunks have
-`tier: "ocr"`. Work that remains in B: PDF tables and form fields (they need a PDF reading library, PdfPig; see the decisions), audio and video.
+`tier: "ocr"`. Work that remains in B: PDF tables and form fields (they need a PDF reading library, PdfPig; see the decisions), audio transcripts (they need whisper.cpp; see the decisions), segments at silence, and key frames of video with OCR. Audio and video files, and `.srt` and `.vtt` files, already give their details, chapters and subtitle cues, cited by time.
 
 ### B. Extractors for each file type (local, with the same output each time)
 

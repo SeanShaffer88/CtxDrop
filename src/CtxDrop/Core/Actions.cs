@@ -2,6 +2,28 @@ namespace CtxDrop.Core;
 
 public enum ActionMode { PerFile, Batch }
 
+/// <summary>
+/// The name of one output, as the (stem, extension) pair a handler asks
+/// <see cref="JobContext"/> for. The factories are the stem rules of the job layer
+/// itself — JobContext forms its stems through them, and an action states its
+/// planned name through them too, so the two can never drift apart.
+/// </summary>
+public readonly record struct PlannedName(string Stem, string Ext, bool Folder = false)
+{
+    /// <summary>The stem rule of JobContext.NewOutput: the suffix joins the stem only
+    /// when the extension stays the same, so a conversion renames the extension instead.</summary>
+    public static PlannedName FromOutput(InputItem item, string ext, string suffixIfSameExt) =>
+        new(item.Stem + (string.Equals(ext, item.Ext, StringComparison.OrdinalIgnoreCase) ? suffixIfSameExt : ""), ext);
+
+    /// <summary>The stem rule of JobContext.NewSuffixed: the suffix always joins the stem.</summary>
+    public static PlannedName FromSuffix(InputItem item, string suffix, string ext) =>
+        new(item.Stem + suffix, ext);
+
+    /// <summary>The stem rule of JobContext.NewFolder: a folder named stem + suffix.</summary>
+    public static PlannedName FolderOf(InputItem item, string suffix) =>
+        new(item.Stem + suffix, "", Folder: true);
+}
+
 public sealed class DropAction
 {
     public required string Id { get; init; }
@@ -35,6 +57,20 @@ public sealed class DropAction
 
     /// <summary>Background work that produces files (or clipboard text).</summary>
     public Func<JobContext, CancellationToken, Task>? Run { get; init; }
+
+    /// <summary>
+    /// The name this action gives one input's output, when that name is fixed by the
+    /// input and the parameters alone — the <see cref="PlannedName"/> the handler asks
+    /// JobContext for. Null when the name depends on the file's content, on a tool's
+    /// probe, or on the other files of a batch: a surface that plans ahead (the watch
+    /// preview) then shows the output folder rather than a guessed name. The values
+    /// handed over are the run's resolved parameters (Automation.ResolveParams on the
+    /// caller's values), so a delegate reads them the way the handler's JobContext
+    /// would. A delegate also returns null for an input the handler would skip on
+    /// parameter grounds alone (no tags to set, no watermark text, a resize that
+    /// changes nothing), because that run produces no output to name.
+    /// </summary>
+    public Func<InputItem, IReadOnlyDictionary<string, string>, PlannedName?>? PlannedOutput { get; init; }
 
     /// <summary>Immediate UI-thread work (copy path, reveal). The menu closes afterwards.</summary>
     public Action<IReadOnlyList<InputItem>>? Instant { get; init; }
@@ -131,8 +167,10 @@ public static class ActionRegistry
         var a = new List<DropAction>();
 
         // ── Video ────────────────────────────────────────────────────────────────
-        a.Add(Video("video.gif", "Make GIF", "15 fps · 480 px wide", (c, ct) => Handlers.Gif(c, ct, 15, 480, null, null), sample: true));
-        a.Add(Video("video.gif.small", "Make small GIF", "10 fps · 320 px wide", (c, ct) => Handlers.Gif(c, ct, 10, 320, null, null), sample: true));
+        a.Add(Video("video.gif", "Make GIF", "15 fps · 480 px wide", (c, ct) => Handlers.Gif(c, ct, 15, 480, null, null), sample: true,
+            planned: (i, _) => PlannedName.FromOutput(i, ".gif", "_anim")));
+        a.Add(Video("video.gif.small", "Make small GIF", "10 fps · 320 px wide", (c, ct) => Handlers.Gif(c, ct, 10, 320, null, null), sample: true,
+            planned: (i, _) => PlannedName.FromOutput(i, ".gif", "_anim")));
         a.Add(Video("video.gif.custom", "Make GIF…", "Choose fps, width and clip",
             (c, ct) => Handlers.Gif(c, ct, c.Int("fps", 15), c.Int("width", 480), c.Time("start"), c.Time("length")),
             [
@@ -140,34 +178,50 @@ public static class ActionRegistry
                 new("width", "Width in px (0 = original)", ParamKind.Int, "480", 0, 7680),
                 Start,
                 new("length", "Length in seconds", ParamKind.Time, "", Optional: true, Hint: "blank = to the end"),
-            ], sample: true));
-        a.Add(Video("video.mp4", "Convert to MP4", "H.264 · plays everywhere", (c, ct) => Handlers.H264(c, ct, 23, 0, null)));
-        a.Add(Video("video.compress", "Compress for sharing", "≤ 1280 px · smaller file", (c, ct) => Handlers.H264(c, ct, 28, 1280, "_small")));
-        a.Add(Video("video.webm", "Convert to WebM", "VP9 + Opus", Handlers.WebM));
-        a.Add(Video("video.mkv", "Remux to MKV", "No re-encode · fast", Handlers.Remux, accepts: i => IsVideo(i) && i.Format != "mkv"));
-        a.Add(Video("video.mp3", "Extract audio (MP3)", null, (c, ct) => Handlers.ExtractAudio(c, ct, ".mp3")));
-        a.Add(Video("video.wav", "Extract audio (WAV)", null, (c, ct) => Handlers.ExtractAudio(c, ct, ".wav")));
+            ], sample: true,
+            planned: (i, _) => PlannedName.FromOutput(i, ".gif", "_anim")));
+        a.Add(Video("video.mp4", "Convert to MP4", "H.264 · plays everywhere", (c, ct) => Handlers.H264(c, ct, 23, 0, null),
+            planned: (i, _) => PlannedName.FromOutput(i, ".mp4", "_h264")));
+        a.Add(Video("video.compress", "Compress for sharing", "≤ 1280 px · smaller file", (c, ct) => Handlers.H264(c, ct, 28, 1280, "_small"),
+            planned: (i, _) => PlannedName.FromSuffix(i, "_small", ".mp4")));
+        a.Add(Video("video.webm", "Convert to WebM", "VP9 + Opus", Handlers.WebM,
+            planned: (i, _) => PlannedName.FromOutput(i, ".webm", "_vp9")));
+        a.Add(Video("video.mkv", "Remux to MKV", "No re-encode · fast", Handlers.Remux, accepts: i => IsVideo(i) && i.Format != "mkv",
+            planned: (i, _) => PlannedName.FromOutput(i, ".mkv", "_remux")));
+        a.Add(Video("video.mp3", "Extract audio (MP3)", null, (c, ct) => Handlers.ExtractAudio(c, ct, ".mp3"),
+            planned: (i, _) => PlannedName.FromOutput(i, ".mp3", "_audio")));
+        a.Add(Video("video.wav", "Extract audio (WAV)", null, (c, ct) => Handlers.ExtractAudio(c, ct, ".wav"),
+            planned: (i, _) => PlannedName.FromOutput(i, ".wav", "_audio")));
         a.Add(ExternalActions.Create(ExternalActions.ExtraRows[1], FileKind.Video));
         foreach (var row in ExternalActions.MoreRows.Where(r => r.Category == Sections.Video))
             a.Add(ExternalActions.Create(row, FileKind.Video));
-        a.Add(Video("video.mute", "Remove audio", "No re-encode", Handlers.Mute));
+        a.Add(Video("video.mute", "Remove audio", "No re-encode", Handlers.Mute,
+            planned: (i, _) => PlannedName.FromSuffix(i, "_muted", i.Ext)));
         a.Add(Video("video.trim", "Trim…", "Cut a clip by time", Handlers.TrimVideo,
             [
                 Start,
                 new("end", "End time", ParamKind.Time, "", Optional: true, Hint: "blank = to the end"),
                 new("precise", "Frame-accurate (re-encodes to MP4)", ParamKind.Bool, "true"),
-            ], sample: true));
+            ], sample: true,
+            planned: (i, p) => PBool(p, "precise")
+                ? PlannedName.FromSuffix(i, "_trim", ".mp4")
+                : PlannedName.FromSuffix(i, "_trim", i.Ext)));
         a.Add(Video("video.still", "Save a frame as PNG…", null, Handlers.Still,
-            [new("at", "Time", ParamKind.Time, "0", Hint: "e.g. 1:23")]));
+            [new("at", "Time", ParamKind.Time, "0", Hint: "e.g. 1:23")],
+            planned: (i, _) => PlannedName.FromSuffix(i, "_frame", ".png")));
         a.Add(Video("video.scale", "Resize…", "4K, 1080p, 720p or 480p · MP4", MediaHandlers.ScaleVideo,
             [new("height", "Size", ParamKind.Choice, "720", Choices: ["2160", "1440", "1080", "720", "480", "360"],
-                ChoiceLabels: ["2160p (4K)", "1440p", "1080p (Full HD)", "720p (HD)", "480p", "360p"])]));
+                ChoiceLabels: ["2160p (4K)", "1440p", "1080p (Full HD)", "720p (HD)", "480p", "360p"])],
+            planned: (i, p) => PlannedName.FromSuffix(i, $"_{PInt(p, "height", 720)}p", ".mp4")));
         a.Add(Video("video.rotate", "Rotate…", "Re-encodes to MP4", MediaHandlers.RotateVideo,
             [new("rotate", "Direction", ParamKind.Choice, "cw", Choices: ["cw", "ccw", "180"],
-                ChoiceLabels: ["90° clockwise", "90° counter-clockwise", "180°"])]));
-        a.Add(Video("video.normalize", "Normalize loudness", "EBU R128 · −16 LUFS · to MP4", MediaHandlers.NormalizeVideo));
+                ChoiceLabels: ["90° clockwise", "90° counter-clockwise", "180°"])],
+            planned: (i, _) => PlannedName.FromSuffix(i, "_rotated", ".mp4")));
+        a.Add(Video("video.normalize", "Normalize loudness", "EBU R128 · −16 LUFS · to MP4", MediaHandlers.NormalizeVideo,
+            planned: (i, _) => PlannedName.FromSuffix(i, "_normalized", ".mp4")));
         a.Add(Video("video.fit", "Shrink to a set size…", "Writes an MP4 copy under the size limit", Handlers.FitVideo,
-            [new("maxmb", "Max size (MB)", ParamKind.Number, "25", 1, 10240, Hint: "the copy must stay under this size")]));
+            [new("maxmb", "Max size (MB)", ParamKind.Number, "25", 1, 10240, Hint: "the copy must stay under this size")],
+            planned: (i, _) => PlannedName.FromSuffix(i, "_fitted", ".mp4")));
         a.Add(new DropAction
         {
             Id = "video.join", Title = "Join video files", Detail = "One MP4, in drop order · mixed sizes are fitted to the first file", Section = Sections.Video,
@@ -179,7 +233,8 @@ public static class ActionRegistry
         a.Add(Video("video.speed", "Change speed…", "Re-encodes to MP4", MediaHandlers.SpeedVideo,
             [new("tempo", "Speed", ParamKind.Choice, "1.5",
                 Choices: ["0.5", "0.75", "1.25", "1.5", "2.0"],
-                ChoiceLabels: ["0.5× (half speed)", "0.75×", "1.25×", "1.5×", "2× (double speed)"])]));
+                ChoiceLabels: ["0.5× (half speed)", "0.75×", "1.25×", "1.5×", "2× (double speed)"])],
+            planned: (i, _) => PlannedName.FromSuffix(i, "_speed", ".mp4")));
         a.Add(Video("video.frames", "Extract frames…", "PNG or JPG sequence into a folder", Handlers.Frames,
             [
                 new("fps", "Frames per second", ParamKind.Number, "1", 0.01, 120),
@@ -189,20 +244,33 @@ public static class ActionRegistry
                 new("framesformat", "Frame format", ParamKind.Choice, "png",
                     Choices: ["png", "jpg"],
                     ChoiceLabels: ["PNG", "JPG"]),
-            ]));
+            ],
+            planned: (i, _) => PlannedName.FolderOf(i, "_frames")));
         a.Add(Video("sub.convert", "Convert subtitles…", "To SRT, WebVTT or ASS · via FFmpeg", Handlers.ConvertSubtitles,
             [new("subformat", "Target format", ParamKind.Choice, "srt",
                 Choices: ["srt", "vtt", "ass"],
                 ChoiceLabels: ["SubRip (.srt)", "WebVTT (.vtt)", "ASS (.ass)"])],
-            accepts: IsSubtitle));
+            accepts: IsSubtitle,
+            planned: (i, p) =>
+            {
+                var target = "." + PStr(p, "subformat");
+                return string.Equals(target, i.Ext, StringComparison.OrdinalIgnoreCase)
+                    ? null
+                    : PlannedName.FromOutput(i, target, "_converted");
+            }));
         a.Add(new DropAction
         {
             Id = "sub.shift", Title = "Shift subtitle timing…", Detail = "Move every cue earlier or later · SRT and WebVTT",
             Section = Sections.Video, Run = Handlers.ShiftSubtitles, Accepts = IsSubtitle,
             Params = [new("offset", "Offset in seconds", ParamKind.Number, "1", -3600, 3600,
                 Hint: "negative moves cues earlier")],
+            // ASS always fails in the handler, and a zero offset always skips: no output either way.
+            PlannedOutput = (i, p) => i.Ext == ".ass" || Math.Abs(PNum(p, "offset", 1)) < 0.0005
+                ? null
+                : PlannedName.FromSuffix(i, "_shifted", i.Ext),
         });
-        a.Add(Video("video.subs.extract", "Extract subtitles", "One file per subtitle track · into a folder", Handlers.ExtractSubtitles));
+        a.Add(Video("video.subs.extract", "Extract subtitles", "One file per subtitle track · into a folder", Handlers.ExtractSubtitles,
+            planned: (i, _) => PlannedName.FolderOf(i, "_subs")));
         a.Add(new DropAction
         {
             Id = "video.subs.embed", Title = "Add subtitle track…", Detail = "Writes an MP4 with a selectable subtitle track",
@@ -216,51 +284,90 @@ public static class ActionRegistry
         });
 
         // ── Image ────────────────────────────────────────────────────────────────
-        a.Add(Image("image.png", "Convert to PNG", null, (c, ct) => Handlers.ConvertImage(c, ct, "png"), i => i.Format != "png"));
-        a.Add(Image("image.jpg", "Convert to JPG", "Quality {0}", (c, ct) => Handlers.ConvertImage(c, ct, "jpeg"), i => i.Format != "jpeg", detailArgs: [s.JpegQuality]));
-        a.Add(Image("image.webp", "Convert to WebP", "Quality 85", (c, ct) => Handlers.ConvertImage(c, ct, "webp"), i => i.Format != "webp", ffmpeg: Always));
+        a.Add(Image("image.png", "Convert to PNG", null, (c, ct) => Handlers.ConvertImage(c, ct, "png"), i => i.Format != "png",
+            planned: (i, _) => PlannedName.FromOutput(i, ImageOps.ExtFor("png"), "_converted")));
+        a.Add(Image("image.jpg", "Convert to JPG", "Quality {0}", (c, ct) => Handlers.ConvertImage(c, ct, "jpeg"), i => i.Format != "jpeg", detailArgs: [s.JpegQuality],
+            planned: (i, _) => PlannedName.FromOutput(i, ImageOps.ExtFor("jpeg"), "_converted")));
+        a.Add(Image("image.webp", "Convert to WebP", "Quality 85", (c, ct) => Handlers.ConvertImage(c, ct, "webp"), i => i.Format != "webp", ffmpeg: Always,
+            planned: (i, _) => PlannedName.FromOutput(i, ImageOps.ExtFor("webp"), "_converted")));
         foreach (var row in ExternalActions.DepthRows.Where(r => r.Category == Sections.Image))
             a.Add(ExternalActions.Create(row, FileKind.Image));
-        a.Add(Image("image.half", "Resize to 50%", null, (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.ScalePercent(w, h, 50))));
-        a.Add(Image("image.fit1920", "Fit within 1920 px", "Never upscales", (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.FitWithin(w, h, 1920, 1920))));
-        a.Add(Image("image.fit1280", "Fit within 1280 px", "Never upscales", (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.FitWithin(w, h, 1280, 1280))));
+        a.Add(Image("image.half", "Resize to 50%", null, (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.ScalePercent(w, h, 50)),
+            planned: ResizePlan((w, h) => ImageOps.ScalePercent(w, h, 50))));
+        a.Add(Image("image.fit1920", "Fit within 1920 px", "Never upscales", (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.FitWithin(w, h, 1920, 1920)),
+            planned: ResizePlan((w, h) => ImageOps.FitWithin(w, h, 1920, 1920))));
+        a.Add(Image("image.fit1280", "Fit within 1280 px", "Never upscales", (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.FitWithin(w, h, 1280, 1280)),
+            planned: ResizePlan((w, h) => ImageOps.FitWithin(w, h, 1280, 1280))));
         a.Add(Image("image.resize", "Resize…", "By percent or max size", Handlers.ResizeCustom, null,
             [
                 new("percent", "Scale %", ParamKind.Number, "100", 1, 1000, Hint: "used when the box sizes are 0"),
                 new("maxw", "Max width (0 = any)", ParamKind.Int, "0", 0, 65535),
                 new("maxh", "Max height (0 = any)", ParamKind.Int, "0", 0, 65535),
-            ], sample: true));
-        a.Add(Image("image.compress", "Compress (JPG)", "Quality 75 · max 2560 px", Handlers.CompressImage));
+            ], sample: true,
+            planned: (i, p) => ResizePlan((w, h) => PInt(p, "maxw", 0) > 0 || PInt(p, "maxh", 0) > 0
+                ? ImageOps.FitWithin(w, h, PInt(p, "maxw", 0), PInt(p, "maxh", 0))
+                : ImageOps.ScalePercent(w, h, PNum(p, "percent", 100)))(i, p)));
+        a.Add(Image("image.compress", "Compress (JPG)", "Quality 75 · max 2560 px", Handlers.CompressImage,
+            planned: (i, _) => PlannedName.FromSuffix(i, "_small", ".jpg")));
         a.Add(Image("image.fit", "Shrink to a set size…", "Writes a copy under the size limit", Handlers.FitImage, null,
             [
                 new("maxkb", "Max size (KB)", ParamKind.Int, "500", 5, 102400, Hint: "the copy must stay under this size"),
                 new("fitformat", "Output format", ParamKind.Choice, "keep",
                     Choices: ["keep", "jpeg", "webp"],
                     ChoiceLabels: ["Keep format", "JPEG", "WebP"]),
-            ], sample: true));
-        a.Add(Image("image.strip", "Strip metadata", "Removes EXIF/GPS · lossless for JPG/PNG", Handlers.StripMetadata, i => i.GdiDecodable, ffmpeg: _ => false));
-        a.Add(Image("image.rotcw", "Rotate 90° clockwise", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate90FlipNone, "_rotated")));
-        a.Add(Image("image.rotccw", "Rotate 90° counter-clockwise", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate270FlipNone, "_rotated")));
-        a.Add(Image("image.flip", "Flip horizontally", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.RotateNoneFlipX, "_flipped")));
+            ], sample: true,
+            planned: (i, p) =>
+            {
+                var fmt = PStr(p, "fitformat") switch
+                {
+                    "jpeg" => "jpeg",
+                    "webp" => "webp",
+                    _ => i.Format is "jpeg" or "png" ? i.Format : "jpeg",
+                };
+                return PlannedName.FromSuffix(i, "_fitted", fmt == i.Format ? i.Ext : ImageOps.ExtFor(fmt));
+            }));
+        a.Add(Image("image.strip", "Strip metadata", "Removes EXIF/GPS · lossless for JPG/PNG", Handlers.StripMetadata, i => i.GdiDecodable, ffmpeg: _ => false,
+            planned: (i, _) => i.Format == "png" || (i.Format == "jpeg" && ImageOps.ReadOrientation(i.Path) <= 1)
+                ? PlannedName.FromSuffix(i, "_clean", i.Ext)
+                : PlannedName.FromSuffix(i, "_clean", ImageOps.KeepExt(i))));
+        a.Add(Image("image.rotcw", "Rotate 90° clockwise", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate90FlipNone, "_rotated"),
+            planned: (i, _) => PlannedName.FromSuffix(i, "_rotated", ImageOps.KeepExt(i))));
+        a.Add(Image("image.rotccw", "Rotate 90° counter-clockwise", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate270FlipNone, "_rotated"),
+            planned: (i, _) => PlannedName.FromSuffix(i, "_rotated", ImageOps.KeepExt(i))));
+        a.Add(Image("image.flip", "Flip horizontally", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.RotateNoneFlipX, "_flipped"),
+            planned: (i, _) => PlannedName.FromSuffix(i, "_flipped", ImageOps.KeepExt(i))));
         a.Add(Image("image.watermark", "Add watermark…", "Text at the bottom-right corner", Handlers.Watermark, null,
-            [new("text", "Watermark text", ParamKind.Text, "", Optional: true, Hint: "e.g. © 2026 Alex")]));
-        a.Add(Image("image.gray", "Black and white", null, MediaHandlers.Grayscale));
-        a.Add(Image("image.invert", "Invert colors", null, MediaHandlers.Invert));
-        a.Add(Image("image.trim", "Trim borders", "Crops plain edges", MediaHandlers.TrimBorders));
-        a.Add(Image("image.square", "Pad to square", "Transparent or white edges", MediaHandlers.Square));
-        a.Add(Image("image.thumb", "Thumbnail (256 px)", null, Handlers.Thumbnail));
-        a.Add(Image("image.ico", "Make .ico icon", "16–256 px sizes", (c, ct) => Handlers.ConvertImage(c, ct, "ico"), i => i.Format != "ico"));
+            [new("text", "Watermark text", ParamKind.Text, "", Optional: true, Hint: "e.g. © 2026 Alex")],
+            planned: (i, p) => PStr(p, "text").Trim().Length == 0
+                ? null
+                : PlannedName.FromSuffix(i, "_watermarked", ImageOps.KeepExt(i))));
+        a.Add(Image("image.gray", "Black and white", null, MediaHandlers.Grayscale,
+            planned: (i, _) => PlannedName.FromSuffix(i, "_bw", ImageOps.KeepExt(i))));
+        a.Add(Image("image.invert", "Invert colors", null, MediaHandlers.Invert,
+            planned: (i, _) => PlannedName.FromSuffix(i, "_inverted", ImageOps.KeepExt(i))));
+        a.Add(Image("image.trim", "Trim borders", "Crops plain edges", MediaHandlers.TrimBorders,
+            planned: (i, _) => PlannedName.FromSuffix(i, "_trimmed", ImageOps.KeepExt(i))));
+        a.Add(Image("image.square", "Pad to square", "Transparent or white edges", MediaHandlers.Square,
+            planned: (i, _) => PlannedName.FromSuffix(i, "_square", ImageOps.KeepExt(i))));
+        a.Add(Image("image.thumb", "Thumbnail (256 px)", null, Handlers.Thumbnail,
+            planned: (i, _) => PlannedName.FromSuffix(i, "_thumb",
+                i.Format is "png" or "gif" or "ico" or "webp" or "tiff" ? ".png" : ".jpg")));
+        a.Add(Image("image.ico", "Make .ico icon", "16–256 px sizes", (c, ct) => Handlers.ConvertImage(c, ct, "ico"), i => i.Format != "ico",
+            planned: (i, _) => PlannedName.FromOutput(i, ImageOps.ExtFor("ico"), "_converted")));
         a.Add(new DropAction
         {
             Id = "image.pdf", Title = "Convert to PDF", Detail = "One page per image", Section = Sections.Image,
             Mode = ActionMode.Batch, Accepts = IsStill, NeedsFfmpeg = NotGdi, Run = Handlers.ImagesToPdf,
             TitleForCount = n => n == 1 ? "Convert to PDF" : $"Combine {n} images into one PDF",
+            // A one-file run takes the handler's single-image branch (BatchStem is the file's stem).
+            PlannedOutput = (i, _) => PlannedName.FromOutput(i, ".pdf", "_images"),
         });
         a.Add(new DropAction
         {
             Id = "comic.build", Title = "Make comic (.cbz)", Detail = "One page per image, in drop order", Section = Sections.Image,
             Mode = ActionMode.Batch, Accepts = IsStill, Run = Handlers.BuildComic,
             TitleForCount = n => n == 1 ? "Make comic (.cbz)" : $"Combine {n} images into one comic (.cbz)",
+            PlannedOutput = (i, _) => new PlannedName(i.Stem, ".cbz"),
         });
         a.Add(new DropAction
         {
@@ -269,6 +376,8 @@ public static class ActionRegistry
             Params = [new("layout", "Layout", ParamKind.Choice, "grid", Choices: ["grid", "row", "column"],
                 ChoiceLabels: ["Contact sheet (grid)", "Side by side", "Stacked"])],
             TitleForCount = n => n == 1 ? "Combine images…" : $"Combine {n} images…",
+            PlannedOutput = (i, p) => new PlannedName(
+                i.Stem + ((PStr(p, "layout") is { Length: > 0 } s ? s : "grid") == "grid" ? " contact sheet" : " combined"), ".png"),
         });
         a.Add(new DropAction
         {
@@ -281,6 +390,7 @@ public static class ActionRegistry
         {
             Id = "image.gif2mp4", Title = "Animated GIF to MP4", Detail = "Much smaller, same look", Section = Sections.Image,
             Accepts = IsAnimatedGif, NeedsFfmpeg = Always, Run = Handlers.GifToMp4,
+            PlannedOutput = (i, _) => PlannedName.FromOutput(i, ".mp4", "_video"),
         });
 
         // ── Audio ────────────────────────────────────────────────────────────────
@@ -288,12 +398,14 @@ public static class ActionRegistry
         {
             var e = ext;
             a.Add(Audio($"audio{e}", $"Convert to {label}", null, (c, ct) => Handlers.ConvertAudio(c, ct, e),
-                accepts: i => IsAudio(i) && !string.Equals(i.Ext, e, StringComparison.OrdinalIgnoreCase)));
+                accepts: i => IsAudio(i) && !string.Equals(i.Ext, e, StringComparison.OrdinalIgnoreCase),
+                planned: (i, _) => PlannedName.FromOutput(i, e, "_converted")));
         }
         a.Add(ExternalActions.Create(ExternalActions.ExtraRows[0], FileKind.Audio));
         foreach (var row in ExternalActions.MoreRows.Concat(ExternalActions.DepthRows).Where(r => r.Category == Sections.Audio))
             a.Add(ExternalActions.Create(row, FileKind.Audio));
-        a.Add(Audio("audio.normalize", "Normalize loudness", "EBU R128 · −16 LUFS", Handlers.Normalize));
+        a.Add(Audio("audio.normalize", "Normalize loudness", "EBU R128 · −16 LUFS", Handlers.Normalize,
+            planned: (i, _) => PlannedName.FromSuffix(i, "_normalized", Handlers.SameAudioExt(i))));
         a.Add(new DropAction
         {
             Id = "audio.join", Title = "Join audio files", Detail = "One MP3, in drop order", Section = Sections.Audio,
@@ -302,7 +414,8 @@ public static class ActionRegistry
             Selection = items => items.Count >= 2 ? null : $"needs at least 2 audio files ({items.Count} given)",
             SelectionNote = "2 or more files",
         });
-        a.Add(Audio("audiobook.chapters", "Split into chapters", "One file per chapter · into a folder", Handlers.SplitChapters));
+        a.Add(Audio("audiobook.chapters", "Split into chapters", "One file per chapter · into a folder", Handlers.SplitChapters,
+            planned: (i, _) => PlannedName.FolderOf(i, "_chapters")));
         a.Add(new DropAction
         {
             Id = "audiobook.merge", Title = "Merge into audiobook", Detail = "One M4B with a chapter per file, in drop order", Section = Sections.Audio,
@@ -311,10 +424,13 @@ public static class ActionRegistry
             Selection = items => items.Count >= 2 ? null : $"needs at least 2 audio files ({items.Count} given)",
             SelectionNote = "2 or more files",
         });
-        a.Add(Audio("audio.mono", "Convert to mono", null, MediaHandlers.Mono));
-        a.Add(Audio("audio.waveform", "Waveform image", "PNG", MediaHandlers.Waveform));
+        a.Add(Audio("audio.mono", "Convert to mono", null, MediaHandlers.Mono,
+            planned: (i, _) => PlannedName.FromSuffix(i, "_mono", Handlers.SameAudioExt(i))));
+        a.Add(Audio("audio.waveform", "Waveform image", "PNG", MediaHandlers.Waveform,
+            planned: (i, _) => PlannedName.FromSuffix(i, "_waveform", ".png")));
         a.Add(Audio("audio.trim", "Trim…", "Cut a segment by time", Handlers.TrimAudio,
-            ps: [Start, new("end", "End time", ParamKind.Time, "", Optional: true, Hint: "blank = to the end")]));
+            ps: [Start, new("end", "End time", ParamKind.Time, "", Optional: true, Hint: "blank = to the end")],
+            planned: (i, _) => PlannedName.FromSuffix(i, "_trim", Handlers.SameAudioExt(i))));
         a.Add(Audio("audio.tags", "Edit tags…", "Title, artist, album and more · no re-encode", Handlers.SetTags,
             accepts: IsTaggableAudio,
             ps: [new("title", "Title", ParamKind.Text, "", Optional: true),
@@ -323,18 +439,29 @@ public static class ActionRegistry
                  new("year", "Year", ParamKind.Text, "", Optional: true, Hint: "4 digits, e.g. 2026"),
                  new("track", "Track", ParamKind.Text, "", Optional: true, Hint: "e.g. 3 or 3/12"),
                  new("genre", "Genre", ParamKind.Text, "", Optional: true),
-                 new("clear", "Clear existing tags first", ParamKind.Bool, "false")]));
+                 new("clear", "Clear existing tags first", ParamKind.Bool, "false")],
+            // No tag value and no clear: the handler skips, so there is no output to name.
+            planned: (i, p) => PBool(p, "clear")
+                || new[] { "title", "artist", "album", "year", "track", "genre" }.Any(k => PStr(p, k).Trim().Length > 0)
+                ? PlannedName.FromSuffix(i, "_tagged", i.Ext)
+                : null));
         a.Add(Audio("audio.fade", "Fade in / out…", "Fades the start and the end", Handlers.FadeAudio,
             ps: [new("fadein", "Fade in (seconds)", ParamKind.Number, "2", 0, 60),
-                 new("fadeout", "Fade out (seconds)", ParamKind.Number, "2", 0, 60)]));
+                 new("fadeout", "Fade out (seconds)", ParamKind.Number, "2", 0, 60)],
+            // Both fades at zero: the handler skips, so there is no output to name.
+            planned: (i, p) => PNum(p, "fadein", 2) <= 0 && PNum(p, "fadeout", 2) <= 0
+                ? null
+                : PlannedName.FromSuffix(i, "_faded", Handlers.SameAudioExt(i))));
         a.Add(Audio("audio.silence", "Remove silence…", "Cuts the quiet parts", Handlers.RemoveSilence,
             ps: [new("silencemode", "Silence to remove", ParamKind.Choice, "ends",
                     Choices: ["ends", "all"],
                     ChoiceLabels: ["Start and end only", "Throughout the file"]),
-                 new("threshold", "Silence threshold (dB)", ParamKind.Number, "-50", -80, -20)]));
+                 new("threshold", "Silence threshold (dB)", ParamKind.Number, "-50", -80, -20)],
+            planned: (i, _) => PlannedName.FromSuffix(i, "_nosilence", Handlers.SameAudioExt(i))));
         a.Add(Audio("audio.denoise", "Reduce noise…", "Cleans background hiss", Handlers.DenoiseAudio,
             ps: [new("strength", "Strength", ParamKind.Number, "12", 0, 97,
-                    Hint: "more removes more noise; too much can dull the sound")]));
+                    Hint: "more removes more noise; too much can dull the sound")],
+            planned: (i, _) => PlannedName.FromSuffix(i, "_denoised", Handlers.SameAudioExt(i))));
         a.Add(Audio("audio.split", "Split into parts…", "By length, or at silence", Handlers.SplitAudio,
             ps:
             [
@@ -343,8 +470,13 @@ public static class ActionRegistry
                     ChoiceLabels: ["By length", "At silence"]),
                 new("splitminutes", "Minutes per part", ParamKind.Number, "10", 1, 240),
                 new("splitdb", "Silence threshold (dB)", ParamKind.Number, "-50", -80, -20),
-            ]));
-        a.Add(Audio("audio.cue.split", "Split by cue sheet", "Tracks from the .cue file beside the audio", Handlers.SplitByCue));
+            ],
+            planned: (i, _) => PlannedName.FolderOf(i, "_parts")));
+        a.Add(Audio("audio.cue.split", "Split by cue sheet", "Tracks from the .cue file beside the audio", Handlers.SplitByCue,
+            // No cue sheet beside the file: the handler skips, so there is no output to name.
+            planned: (i, _) => File.Exists(Path.Combine(i.Dir, i.Stem + ".cue"))
+                ? PlannedName.FolderOf(i, "_tracks")
+                : null));
 
         // ── Documents (LibreOffice) ──────────────────────────────────────────────
         bool AnyOffice(InputItem i) => IsDoc(i, "word") || IsDoc(i, "sheet") || IsDoc(i, "slides");
@@ -382,6 +514,7 @@ public static class ActionRegistry
             Accepts = i => Usable(i) && IsDoc(i, "pdf"),
             Params = [new("first", "First page", ParamKind.Int, "1", Min: 1, Max: 100000),
                       new("last", "Last page", ParamKind.Int, "0", Min: 0, Max: 100000, Hint: "0 = to the end")],
+            PlannedOutput = (i, _) => PlannedName.FromSuffix(i, "_pages", ".pdf"),
         });
         a.Add(new DropAction
         {
@@ -402,6 +535,11 @@ public static class ActionRegistry
             Params = [new("bookformat", "Format", ParamKind.Choice, "epub",
                 Choices: ["epub", "mobi", "azw3", "pdf", "txt"],
                 ChoiceLabels: ["EPUB", "MOBI", "AZW3 (Kindle)", "PDF", "Plain text"])],
+            PlannedOutput = (i, p) =>
+            {
+                var format = PStr(p, "bookformat");
+                return PlannedName.FromOutput(i, "." + (format is "epub" or "mobi" or "azw3" or "pdf" or "txt" ? format : "epub"), "_converted");
+            },
         });
         a.Add(new DropAction
         {
@@ -416,6 +554,10 @@ public static class ActionRegistry
             Accepts = IsEbook,
             Params = [new("title", "Title", ParamKind.Text, "", Optional: true),
                       new("author", "Author", ParamKind.Text, "", Optional: true)],
+            // Neither field set: the handler skips, so there is no output to name.
+            PlannedOutput = (i, p) => PStr(p, "title").Trim().Length == 0 && PStr(p, "author").Trim().Length == 0
+                ? null
+                : PlannedName.FromSuffix(i, "_meta", i.Ext),
         });
         a.Add(new DropAction
         {
@@ -425,47 +567,63 @@ public static class ActionRegistry
             Params = [new("lang", "Language", ParamKind.Choice, "eng",
                 Choices: ["eng", "deu", "fra", "spa", "ita", "por", "rus", "jpn", "kor", "chi_sim"],
                 ChoiceLabels: ["English", "German", "French", "Spanish", "Italian", "Portuguese", "Russian", "Japanese", "Korean", "Chinese (Simplified)"])],
+            PlannedOutput = (i, _) => PlannedName.FromOutput(i, ".txt", "_ocr"),
         });
 
         // ── Text and data ────────────────────────────────────────────────────────
-        a.Add(Text("text.vtt", "Convert to WebVTT (.vtt)", "Subtitles for the web", Handlers.SrtToVtt, i => IsText(i, ".srt")));
-        a.Add(Text("text.srt", "Convert to SubRip (.srt)", "Subtitles for players and editors", Handlers.VttToSrt, i => IsText(i, ".vtt")));
-        a.Add(Text("text.json.pretty", "Format JSON", "Indented, readable", (c, ct) => Handlers.Json(c, ct, minify: false), IsJson));
-        a.Add(Text("text.json.min", "Minify JSON", "One line, smallest", (c, ct) => Handlers.Json(c, ct, minify: true), IsJson));
-        a.Add(Text("text.csv2json", "Convert CSV to JSON", "First row is the header", Handlers.CsvToJson, IsCsv));
-        a.Add(Text("text.json2csv", "Convert JSON to CSV", "Array of objects to rows", Handlers.JsonToCsv, IsJson));
-        a.Add(Text("text.utf8", "Convert to UTF-8", "Without BOM", Handlers.ToUtf8, i => i.Readable && i.Kind == FileKind.Text && i.Size > 0));
-        a.Add(Text("text.lf", "Line endings: LF (Unix)", null, (c, ct) => Handlers.LineEndings(c, ct, "\n", "_lf"), i => i.Readable && i.Kind == FileKind.Text && i.Size > 0));
-        a.Add(Text("text.crlf", "Line endings: CRLF (Windows)", null, (c, ct) => Handlers.LineEndings(c, ct, "\r\n", "_crlf"), i => i.Readable && i.Kind == FileKind.Text && i.Size > 0));
+        a.Add(Text("text.vtt", "Convert to WebVTT (.vtt)", "Subtitles for the web", Handlers.SrtToVtt, i => IsText(i, ".srt"),
+            planned: (i, _) => PlannedName.FromOutput(i, ".vtt", "_converted")));
+        a.Add(Text("text.srt", "Convert to SubRip (.srt)", "Subtitles for players and editors", Handlers.VttToSrt, i => IsText(i, ".vtt"),
+            planned: (i, _) => PlannedName.FromOutput(i, ".srt", "_converted")));
+        a.Add(Text("text.json.pretty", "Format JSON", "Indented, readable", (c, ct) => Handlers.Json(c, ct, minify: false), IsJson,
+            planned: (i, _) => PlannedName.FromSuffix(i, "_pretty", i.Ext)));
+        a.Add(Text("text.json.min", "Minify JSON", "One line, smallest", (c, ct) => Handlers.Json(c, ct, minify: true), IsJson,
+            planned: (i, _) => PlannedName.FromSuffix(i, ".min", i.Ext)));
+        a.Add(Text("text.csv2json", "Convert CSV to JSON", "First row is the header", Handlers.CsvToJson, IsCsv,
+            planned: (i, _) => PlannedName.FromOutput(i, ".json", "_converted")));
+        a.Add(Text("text.json2csv", "Convert JSON to CSV", "Array of objects to rows", Handlers.JsonToCsv, IsJson,
+            planned: (i, _) => PlannedName.FromOutput(i, ".csv", "_converted")));
+        a.Add(Text("text.utf8", "Convert to UTF-8", "Without BOM", Handlers.ToUtf8, i => i.Readable && i.Kind == FileKind.Text && i.Size > 0,
+            planned: (i, _) => PlannedName.FromSuffix(i, "_utf8", i.Ext)));
+        a.Add(Text("text.lf", "Line endings: LF (Unix)", null, (c, ct) => Handlers.LineEndings(c, ct, "\n", "_lf"), i => i.Readable && i.Kind == FileKind.Text && i.Size > 0,
+            planned: (i, _) => PlannedName.FromSuffix(i, "_lf", i.Ext)));
+        a.Add(Text("text.crlf", "Line endings: CRLF (Windows)", null, (c, ct) => Handlers.LineEndings(c, ct, "\r\n", "_crlf"), i => i.Readable && i.Kind == FileKind.Text && i.Size > 0,
+            planned: (i, _) => PlannedName.FromSuffix(i, "_crlf", i.Ext)));
         bool AnyText(InputItem i) => Usable(i) && i.Kind == FileKind.Text;
         a.Add(Text("text.lines", "Sort and clean lines…", "Sort, remove duplicates, trim, number…", ToolHandlers.Lines, AnyText,
             [new("lines", "Operation", ParamKind.Choice, "sort", Choices: TextTools.LineOps, ChoiceLabels:
-                ["Sort A → Z", "Sort Z → A", "Remove duplicate lines", "Reverse order", "Shuffle", "Trim spaces", "Remove empty lines", "Number lines"])]));
+                ["Sort A → Z", "Sort Z → A", "Remove duplicate lines", "Reverse order", "Shuffle", "Trim spaces", "Remove empty lines", "Number lines"])],
+            planned: (i, p) => PlannedName.FromSuffix(i, "_" + (PStr(p, "lines") is { Length: > 0 } s ? s : "sort"), i.Ext)));
         a.Add(Text("text.case", "Change case…", "UPPER, lower, Title, camelCase, snake_case…", ToolHandlers.Case, AnyText,
             [new("case", "Case", ParamKind.Choice, "lower", Choices: TextTools.CaseOps, ChoiceLabels:
-                ["UPPER CASE", "lower case", "Title Case", "Sentence case", "camelCase", "PascalCase", "snake_case", "kebab-case"])]));
+                ["UPPER CASE", "lower case", "Title Case", "Sentence case", "camelCase", "PascalCase", "snake_case", "kebab-case"])],
+            planned: (i, p) => PlannedName.FromSuffix(i, "_" + (PStr(p, "case") is { Length: > 0 } s ? s : "lower"), i.Ext)));
         a.Add(Text("text.extract", "Extract…", "Emails, links, IP addresses or numbers to a list", ToolHandlers.Extract, AnyText,
             [new("extract", "Find", ParamKind.Choice, "emails", Choices: TextTools.ExtractOps, ChoiceLabels:
-                ["Email addresses", "Links (URLs)", "IP addresses", "Numbers"])]));
+                ["Email addresses", "Links (URLs)", "IP addresses", "Numbers"])],
+            planned: (i, p) => PlannedName.FromSuffix(i, "_" + (PStr(p, "extract") is { Length: > 0 } s ? s : "emails"), ".txt")));
         a.Add(new DropAction
         {
             Id = "text.compare", Title = "Compare files…", Detail = "Added and removed lines", Section = Sections.Text,
             Mode = ActionMode.Batch, Accepts = AnyText, Run = CompareHandlers.Texts,
             Selection = CompareHandlers.ExactlyTwo, SelectionNote = "exactly 2 files", Params = CompareParams,
         });
-        a.Add(Text("text.striphtml", "Strip HTML tags", "Plain text", ToolHandlers.StripHtml, IsHtml));
+        a.Add(Text("text.striphtml", "Strip HTML tags", "Plain text", ToolHandlers.StripHtml, IsHtml,
+            planned: (i, _) => PlannedName.FromOutput(i, ".txt", "_text")));
         a.Add(Text("text.stats", "Count words and lines", "Copied to the clipboard", ToolHandlers.Stats, AnyText));
         a.Add(new DropAction
         {
             Id = "playlist.build", Title = "Make playlist (.m3u8)", Section = Sections.Text,
             Detail = "In drop order; names only in one folder, full paths across folders",
             Mode = ActionMode.Batch, Accepts = i => IsAudio(i) || IsVideo(i), Run = Handlers.BuildPlaylist,
+            PlannedOutput = (i, _) => new PlannedName(i.Stem + "_playlist", ".m3u8"),
         });
         a.Add(new DropAction
         {
             Id = "playlist.copy", Title = "Copy playlist files", Section = Sections.Text,
             Detail = "Copies the files a playlist names into one folder",
             Accepts = i => Usable(i) && i.Ext is ".m3u" or ".m3u8", Run = Handlers.CopyPlaylist,
+            PlannedOutput = (i, _) => PlannedName.FolderOf(i, "_playlist-files"),
         });
 
         // ── Archive / Text ───────────────────────────────────────────────────────
@@ -473,11 +631,17 @@ public static class ActionRegistry
         {
             Id = "archive.extract", Title = "Extract here", Detail = "Into a new folder", Section = Sections.Archive,
             Accepts = i => Usable(i) && i.Format == "zip", Run = Handlers.ExtractZip,
+            PlannedOutput = (i, _) => PlannedName.FolderOf(i, ""),
         });
         a.Add(new DropAction
         {
             Id = "archive.extracttar", Title = "Extract here", Detail = "Into a new folder", Section = Sections.Archive,
             Accepts = i => Usable(i) && i.Format is "tar" or "gzip", Run = ToolHandlers.ExtractTar,
+            // The same branches ToolHandlers.ExtractTar takes: a plain .gz that is not a
+            // tar gives one file named by the inner name; a tar gives a folder.
+            PlannedOutput = (i, _) => i.Format == "gzip" && i.Ext != ".tgz" && !i.Stem.EndsWith(".tar", StringComparison.OrdinalIgnoreCase)
+                ? new PlannedName(Path.GetFileNameWithoutExtension(i.Stem), Path.GetExtension(i.Stem))
+                : new PlannedName(i.Stem.EndsWith(".tar", StringComparison.OrdinalIgnoreCase) ? i.Stem[..^4] : i.Stem, "", Folder: true),
         });
         a.Add(new DropAction
         {
@@ -488,6 +652,7 @@ public static class ActionRegistry
         {
             Id = "comic.extract", Title = "Extract comic pages", Detail = "Page images into a new folder", Section = Sections.Archive,
             Accepts = i => Usable(i) && i.Ext == ".cbz", Run = Handlers.ExtractComic,
+            PlannedOutput = (i, _) => PlannedName.FolderOf(i, "_pages"),
         });
         a.Add(new DropAction
         {
@@ -514,6 +679,7 @@ public static class ActionRegistry
         {
             Id = "file.manifest", Title = "Save checksum file (.sha256)", Detail = "To verify the files later", Section = Sections.File,
             Mode = ActionMode.Batch, Accepts = i => i.Readable, Run = ToolHandlers.Manifest,
+            PlannedOutput = (i, _) => new PlannedName(i.Stem, ".sha256"),
         });
         a.Add(new DropAction
         {
@@ -525,22 +691,29 @@ public static class ActionRegistry
             Id = "file.rename", Title = "Rename…", Detail = "Find and replace in the name; the extension stays", Section = Sections.File,
             Accepts = Usable, MayTouchInputs = true, Run = Handlers.Rename,
             Params = [new("find", "Find", ParamKind.Text, "", Optional: true), new("replace", "Replace with", ParamKind.Text, "", Optional: true)],
+            // The handler's own transform decides; a failed or unchanged rename plans nothing.
+            PlannedOutput = (i, p) => FileRename.Transform(i.Stem, PStr(p, "find"), PStr(p, "replace")) is { Ok: true } r
+                ? new PlannedName(r.NewStem!, i.Ext)
+                : null,
         });
         a.Add(new DropAction
         {
             Id = "file.zip", Title = "Compress to .zip", Section = Sections.File,
             Mode = ActionMode.Batch, Accepts = i => i.Readable, Run = Handlers.Zip,
             TitleForCount = n => n == 1 ? "Compress to .zip" : $"Compress {n} files to one .zip",
+            PlannedOutput = (i, _) => new PlannedName(i.Stem, ".zip"),
         });
         a.Add(new DropAction
         {
             Id = "file.targz", Title = "Compress to .tar.gz", Section = Sections.File,
             Mode = ActionMode.Batch, Accepts = i => i.Readable, Run = ToolHandlers.TarGz,
+            PlannedOutput = (i, _) => new PlannedName(i.Stem, ".tar.gz"),
         });
         a.Add(new DropAction
         {
             Id = "file.report", Title = "Size report", Detail = "By type, largest files, folders", Section = Sections.File,
             Mode = ActionMode.Batch, Accepts = i => i.Readable, Run = ToolHandlers.Report,
+            PlannedOutput = (i, _) => new PlannedName(i.Stem + " size report", ".txt"),
         });
         a.Add(new DropAction
         {
@@ -554,6 +727,7 @@ public static class ActionRegistry
         {
             Id = "file.dupes", Title = "Find duplicate files", Detail = "Lists identical files; deletes nothing", Section = Sections.File,
             Mode = ActionMode.Batch, Accepts = i => i.Readable, Run = ToolHandlers.Duplicates,
+            PlannedOutput = (i, _) => new PlannedName(i.Stem + " duplicates", ".txt"),
         });
         a.Add(new DropAction
         {
@@ -561,6 +735,11 @@ public static class ActionRegistry
             Accepts = Usable, Run = ToolHandlers.Codec,
             Params = [new("codec", "Conversion", ParamKind.Choice, "base64", Choices: TextTools.CodecOps,
                 ChoiceLabels: ["Encode Base64", "Decode Base64", "Encode hex", "Decode hex", "Encode URL (%20)", "Decode URL"])],
+            // A decode's extension depends on the decoded bytes, so only encodes plan a name.
+            PlannedOutput = (i, p) => (PStr(p, "codec") is { Length: > 0 } s ? s : "base64") is var op
+                && !op.EndsWith("-decode", StringComparison.Ordinal)
+                ? PlannedName.FromSuffix(i, "_" + op, ".txt")
+                : null,
         });
         a.Add(new DropAction
         {
@@ -620,39 +799,75 @@ public static class ActionRegistry
             : PackCatalog.IsEnabledForSection(x.Section, s)).ToList();
     }
 
+    // The parameter reads the PlannedOutput delegates use. They mirror JobContext's
+    // own reads (Str/Int/Num/Bool) over the resolved values, so a planned name is
+    // computed from the parameters exactly as the handler will see them.
+    static string PStr(IReadOnlyDictionary<string, string> p, string key) =>
+        p.TryGetValue(key, out var v) ? v : "";
+    static int PInt(IReadOnlyDictionary<string, string> p, string key, int fallback) =>
+        int.TryParse(PStr(p, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : fallback;
+    static double PNum(IReadOnlyDictionary<string, string> p, string key, double fallback) =>
+        double.TryParse(PStr(p, key), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : fallback;
+    static bool PBool(IReadOnlyDictionary<string, string> p, string key) => PStr(p, key) == "true";
+
+    /// <summary>
+    /// The planned name of a resize-family action. The header probe gives the size
+    /// the handler's decode gives (EXIF orientation applied, as LoadGdi applies it),
+    /// the family's own size rule gives the result size, and the name follows. A
+    /// resize that changes nothing plans no output — the handler skips it — and a
+    /// file the probe cannot read plans nothing either.
+    /// </summary>
+    static Func<InputItem, IReadOnlyDictionary<string, string>, PlannedName?> ResizePlan(
+        Func<int, int, (int W, int H)> size) => (i, _) =>
+    {
+        if (!i.GdiDecodable || ImageOps.TryProbeSize(i.Path) is not { } s) return null;
+        var (w0, h0) = ImageOps.ReadOrientation(i.Path) is >= 5 and <= 8 ? (s.H, s.W) : (s.W, s.H);
+        var (w, h) = size(w0, h0);
+        return (w, h) == (w0, h0) ? null : PlannedName.FromSuffix(i, $"_{w}x{h}", ImageOps.KeepExt(i));
+    };
+
     static DropAction Video(string id, string title, string? detail, Func<JobContext, CancellationToken, Task> run,
-        IReadOnlyList<ParamDef>? ps = null, Func<InputItem, bool>? accepts = null, bool sample = false) => new()
+        IReadOnlyList<ParamDef>? ps = null, Func<InputItem, bool>? accepts = null, bool sample = false,
+        Func<InputItem, IReadOnlyDictionary<string, string>, PlannedName?>? planned = null) => new()
     {
         Id = id, Title = title, Detail = detail, Section = Sections.Video, Run = run,
         Accepts = accepts ?? IsVideo, NeedsFfmpeg = Always, Params = ps ?? [], SampleCapable = sample,
+        PlannedOutput = planned,
     };
 
     static DropAction Image(string id, string title, string? detail, Func<JobContext, CancellationToken, Task> run,
         Func<InputItem, bool>? extra = null, IReadOnlyList<ParamDef>? ps = null, Func<InputItem, bool>? ffmpeg = null,
-        object[]? detailArgs = null, bool sample = false) => new()
+        object[]? detailArgs = null, bool sample = false,
+        Func<InputItem, IReadOnlyDictionary<string, string>, PlannedName?>? planned = null) => new()
     {
         Id = id, Title = title, Detail = detail, DetailArgs = detailArgs, Section = Sections.Image, Run = run,
         Accepts = i => IsStill(i) && (extra?.Invoke(i) ?? true),
         NeedsFfmpeg = ffmpeg ?? NotGdi, Params = ps ?? [], SampleCapable = sample,
+        PlannedOutput = planned,
     };
 
     static DropAction Doc(string id, string title, string? detail, OfficeTarget target, Func<InputItem, bool> accepts) => new()
     {
         Id = id, Title = title, Detail = detail, Section = Sections.Document,
         Accepts = accepts, NeedsOffice = true, Run = (c, ct) => Handlers.OfficeConvert(c, ct, target),
+        PlannedOutput = (i, _) => PlannedName.FromOutput(i, target.Ext, "_converted"),
     };
 
     static DropAction Text(string id, string title, string? detail, Func<JobContext, CancellationToken, Task> run,
-        Func<InputItem, bool> accepts, IReadOnlyList<ParamDef>? ps = null) => new()
+        Func<InputItem, bool> accepts, IReadOnlyList<ParamDef>? ps = null,
+        Func<InputItem, IReadOnlyDictionary<string, string>, PlannedName?>? planned = null) => new()
     {
         Id = id, Title = title, Detail = detail, Section = Sections.Text, Run = run, Accepts = accepts, Params = ps ?? [],
+        PlannedOutput = planned,
     };
 
     static DropAction Audio(string id, string title, string? detail, Func<JobContext, CancellationToken, Task> run,
-        Func<InputItem, bool>? accepts = null, IReadOnlyList<ParamDef>? ps = null) => new()
+        Func<InputItem, bool>? accepts = null, IReadOnlyList<ParamDef>? ps = null,
+        Func<InputItem, IReadOnlyDictionary<string, string>, PlannedName?>? planned = null) => new()
     {
         Id = id, Title = title, Detail = detail, Section = Sections.Audio, Run = run,
         Accepts = accepts ?? IsAudio, NeedsFfmpeg = Always, Params = ps ?? [],
+        PlannedOutput = planned,
     };
 }
 
@@ -675,6 +890,12 @@ public static class CustomActions
                 // in place — the runner backs the input up first so the run can be undone.
                 MayTouchInputs = true,
                 Run = (c, ct) => Handlers.Custom(c, ct, def),
+                // The same naming rule Handlers.Custom applies: an in-place run (no output
+                // extension in the definition) has no output name to plan.
+                PlannedOutput = def.OutputExt == ""
+                    ? null
+                    : (i, _) => PlannedName.FromSuffix(i, def.OutputSuffix,
+                        string.IsNullOrWhiteSpace(def.OutputExt) ? i.Ext : "." + def.OutputExt.Trim().TrimStart('.')),
             };
         }
     }

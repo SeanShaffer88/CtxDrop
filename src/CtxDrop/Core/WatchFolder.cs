@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace CtxDrop.Core;
 
 /// <summary>What the folder watch is doing right now, in words the tray and the dialog can show.</summary>
@@ -108,35 +110,97 @@ public static class WatchFiles
     }
 
     /// <summary>One row of the rule preview: a file in the folder, whether the rule
-    /// takes it, why not when it does not ("match" = the rule's filter turned it
-    /// away, "action" = the action does not take it), and where an accepted file's
-    /// output goes.</summary>
-    public sealed record PreviewRow(string Name, bool Accepted, string? SkipReason, string OutputDir);
+    /// takes it, why not when it does not ("output" = the file sits in the watch
+    /// output folder, "match" = the rule's filter turned it away, "action" = the
+    /// action does not take it), where an accepted file's output goes, and the name
+    /// the run will give that output when the action's name is fixed ahead of time.
+    /// Collision says the planned name had to move: the plain name was already
+    /// taken, on disk or by an earlier row of this same preview.</summary>
+    public sealed record PreviewRow(string Name, bool Accepted, string? SkipReason, string OutputDir,
+        string? OutputName = null, bool Collision = false);
 
     /// <summary>
-    /// What a rule would do with the files now in its folder, checked the same way
-    /// the watch checks a real arrival — the rule's filter, then the same inspect
-    /// and accept test the host runs — so the preview cannot promise what the run
-    /// would not do.
+    /// The parameter values a watch run of this rule uses: the rule's saved preset
+    /// when it names one, else the action's last-used values, else none. The host's
+    /// run and the preview both read them here, so they cannot disagree.
     /// </summary>
-    public static List<PreviewRow> Preview(string folder, string? match, DropAction? action, Settings settings)
+    public static IReadOnlyDictionary<string, string> RunValues(Settings settings, WatchSettings rule)
+    {
+        if (rule.Preset is { } name
+            && settings.ParameterPresets.TryGetValue(rule.ActionId, out var presets)
+            && presets.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.Ordinal)) is { } preset)
+            return preset.Values;
+        return settings.LastParams.TryGetValue(rule.ActionId, out var last)
+            ? last
+            : new Dictionary<string, string>();
+    }
+
+    /// <summary>
+    /// What a rule would do with the files now in its folder, checked in the order
+    /// the watch checks a real arrival — the output-folder guard, the rule's filter,
+    /// then the same inspect and accept test the host runs — so the preview cannot
+    /// promise what the run would not do. Accepted rows also carry the output name
+    /// the run will produce, planned with the run's own naming code (see
+    /// OutputNamePlan) against the folder's contents and the earlier rows.
+    /// </summary>
+    public static List<PreviewRow> Preview(string folder, string? match, DropAction? action, Settings settings) =>
+        Preview(folder, match, action, settings, null);
+
+    public static List<PreviewRow> Preview(string folder, string? match, DropAction? action, Settings settings,
+        IReadOnlyDictionary<string, string>? values)
     {
         var outputDir = WatchOutputDir(folder);
         var rows = new List<PreviewRow>();
+        // The planner exists only when the action can name its outputs ahead of the
+        // run; it resolves names in the same output folder, under the same output
+        // settings, the real run uses (Automation.RunAsync pins both).
+        OutputNamePlan? plan = null;
+        IReadOnlyDictionary<string, string>? resolved = null;
+        if (action?.PlannedOutput is not null)
+        {
+            plan = new OutputNamePlan(new OutputPlanner(WatchRunSettings(settings, outputDir)));
+            resolved = Automation.ResolveParams(action, values ?? new Dictionary<string, string>());
+        }
         foreach (var path in TopLevelFiles(folder))
         {
             var name = Path.GetFileName(path);
+            if (IsWatchOutput(folder, path))
+            { rows.Add(new PreviewRow(name, false, "output", outputDir)); continue; }
             if (!Matches(match, path))
             { rows.Add(new PreviewRow(name, false, "match", outputDir)); continue; }
-            bool ok = false;
+            InputItem? item = null;
             if (action is not null)
             {
                 var (items, _, _) = Automation.Inspect([path], settings);
-                ok = items.Count == 1 && Accepts(action, items[0]);
+                if (items.Count == 1 && Accepts(action, items[0])) item = items[0];
             }
-            rows.Add(new PreviewRow(name, ok, ok ? null : "action", outputDir));
+            if (item is null)
+            { rows.Add(new PreviewRow(name, false, "action", outputDir)); continue; }
+            string? outputName = null;
+            bool collision = false;
+            if (plan is not null && action!.PlannedOutput!(item, resolved!) is { } planned)
+            {
+                outputName = plan.Plan(item.Dir, planned);
+                collision = !string.Equals(outputName,
+                    OutputPlanner.SafeStem(planned.Stem) + planned.Ext, StringComparison.OrdinalIgnoreCase);
+            }
+            rows.Add(new PreviewRow(name, true, null, outputDir, outputName, collision));
         }
         return rows;
+    }
+
+    /// <summary>
+    /// The settings a watch run plans and runs under: a deep copy of the user's
+    /// settings with the output pinned to the watch output folder, exactly as
+    /// Automation.RunAsync pins its own copy. The caller's settings never change.
+    /// </summary>
+    static Settings WatchRunSettings(Settings settings, string outputDir)
+    {
+        var copy = JsonSerializer.Deserialize<Settings>(
+            JsonSerializer.Serialize(settings, SettingsStore.Options), SettingsStore.Options) ?? new Settings();
+        copy.OutputLocation = "folder";
+        copy.OutputFolder = outputDir;
+        return copy;
     }
 
     /// <summary>The name of the subfolder a watch writes its outputs into.</summary>

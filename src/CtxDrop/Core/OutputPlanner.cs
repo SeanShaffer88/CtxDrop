@@ -41,23 +41,41 @@ public sealed class OutputPlanner(Settings settings)
         throw new ToolException($"No writable output folder (tried {dir} and {FallbackDir}).");
     }
 
+    /// <summary>
+    /// The one no-overwrite walk: the first name for (stem, ext) in <paramref name="dir"/>
+    /// that <paramref name="isTaken"/> does not claim — stem.ext itself, then stem_2.ext,
+    /// stem_3.ext, and so on. The run picks its names through it (see
+    /// <see cref="Reserve"/>) and a plan of a run picks through it too (see
+    /// <see cref="OutputNamePlan"/>), so a planned name is the name a run would pick.
+    /// </summary>
+    public static string PickFreeName(string dir, string stem, string ext, Func<string, bool> isTaken)
+    {
+        stem = SafeStem(stem);
+        for (int i = 1; i < 100_000; i++)
+        {
+            var candidate = Path.Combine(dir, (i == 1 ? stem : $"{stem}_{i}") + ext);
+            if (!isTaken(candidate)) return candidate;
+        }
+        throw new ToolException("Couldn't find a free output name.");
+    }
+
+    /// <summary>True while a running (or not yet released) job holds this output path.</summary>
+    public static bool IsReserved(string path) => Reserved.ContainsKey(path);
+
     public OutputTarget Reserve(string sourceDir, string stem, string ext, bool folder = false)
     {
         var (dir, fallback) = ResolveDir(sourceDir);
         EnsureSpace(dir);
         stem = SafeStem(stem);
-        for (int i = 1; i < 100_000; i++)
-        {
-            var final = Path.Combine(dir, (i == 1 ? stem : $"{stem}_{i}") + ext);
-            if (File.Exists(final) || Directory.Exists(final)) continue;
-            if (!Reserved.TryAdd(final, 0)) continue;
+        // Taken: on disk already, or held by another job — whose reservation this call
+        // then takes for itself, so two jobs running side by side never share a name.
+        var final = PickFreeName(dir, stem, ext,
+            p => File.Exists(p) || Directory.Exists(p) || !Reserved.TryAdd(p, 0));
 
-            var tag = Guid.NewGuid().ToString("N")[..6];
-            var temp = Path.Combine(dir, $"{stem}.ctxdrop-{tag}.partial{ext}");
-            if (folder) Directory.CreateDirectory(temp);
-            return new OutputTarget { FinalPath = final, TempPath = temp, IsFolder = folder, Fallback = fallback };
-        }
-        throw new ToolException("Couldn't find a free output name.");
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var temp = Path.Combine(dir, $"{stem}.ctxdrop-{tag}.partial{ext}");
+        if (folder) Directory.CreateDirectory(temp);
+        return new OutputTarget { FinalPath = final, TempPath = temp, IsFolder = folder, Fallback = fallback };
     }
 
     public static void Commit(OutputTarget t)
@@ -151,5 +169,34 @@ public sealed class OutputPlanner(Settings settings)
                 throw new ToolException($"Not enough free space on {root.TrimEnd('\\')} (less than 64 MB left).");
         }
         catch (ArgumentException) { }
+    }
+}
+
+/// <summary>
+/// A planning pass over the same output folders and the same no-overwrite rule a run
+/// uses, that reserves and writes nothing: each name it picks is the name a run would
+/// pick for the same request, judged against what is on disk now, what running jobs
+/// hold, and what this pass has already picked — so two files in one batch that ask
+/// for the same name plan the plain name and then the _2 name, in request order,
+/// exactly as two runs in that order would land them.
+/// </summary>
+public sealed class OutputNamePlan(OutputPlanner planner)
+{
+    readonly HashSet<string> _picked = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The full path a run would give this output, planned against the
+    /// planner's folder for <paramref name="sourceDir"/>.</summary>
+    public string Plan(string sourceDir, PlannedName name) => Plan(sourceDir, name.Stem, name.Ext, name.Folder);
+
+    /// <summary>The full path a run would give the output (stem, ext) beside
+    /// <paramref name="sourceDir"/>, under the planner's folder rules.</summary>
+    public string Plan(string sourceDir, string stem, string ext, bool folder = false)
+    {
+        var (dir, _) = planner.ResolveDir(sourceDir);
+        var final = OutputPlanner.PickFreeName(dir, stem, ext,
+            p => File.Exists(p) || Directory.Exists(p)
+                || OutputPlanner.IsReserved(p) || _picked.Contains(p));
+        _picked.Add(final);
+        return final;
     }
 }

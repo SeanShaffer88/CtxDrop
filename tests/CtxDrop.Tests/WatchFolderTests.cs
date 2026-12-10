@@ -167,6 +167,122 @@ public class WatchFolderTests
         Assert.Equal("action", open[1].SkipReason);
     }
 
+    static string NoisyImage(TestDir dir, string name, bool bmp)
+    {
+        // Random blocks: a photo-like file whose JPG stays far smaller than the
+        // source, so Compress keeps its output instead of skipping it as no gain.
+        using var bitmap = new Bitmap(512, 512);
+        var rnd = new Random(7);
+        for (int y = 0; y < bitmap.Height; y += 2)
+            for (int x = 0; x < bitmap.Width; x += 2)
+                bitmap.SetPixel(x, y, Color.FromArgb(rnd.Next(256), rnd.Next(256), rnd.Next(256)));
+        var path = Path.Combine(dir.Path, name);
+        bitmap.Save(path, bmp ? System.Drawing.Imaging.ImageFormat.Bmp : System.Drawing.Imaging.ImageFormat.Png);
+        return path;
+    }
+
+    [Fact]
+    public void Planned_names_agree_with_the_job_naming_path()
+    {
+        using var dir = new TestDir();
+        var aPng = NoisyImage(dir, "a.png", bmp: false);
+        var aBmp = NoisyImage(dir, "a.bmp", bmp: true);
+        var outDir = WatchFiles.WatchOutputDir(dir.Path);
+        Directory.CreateDirectory(outDir);
+        File.WriteAllText(Path.Combine(outDir, "a_small.jpg"), "taken");
+        var settings = Make.Settings();
+        settings.OutputLocation = "folder";
+        settings.OutputFolder = outDir;
+
+        // Plan first, the way the preview does: nothing is reserved or written.
+        var plan = new OutputNamePlan(new OutputPlanner(settings));
+        var planned = new List<string>();
+        foreach (var path in new[] { aPng, aBmp })
+        {
+            var item = Make.Item(path, dir.Path);
+            planned.Add(plan.Plan(item.Dir, PlannedName.FromSuffix(item, "_small", ".jpg")));
+        }
+
+        // Then the run's own naming path, one context per file as the runner makes them.
+        var named = new List<string>();
+        foreach (var path in new[] { aPng, aBmp })
+        {
+            var item = Make.Item(path, dir.Path);
+            var ctx = new JobContext
+            {
+                Items = [item], Params = Make.NoParams, Settings = settings, Tools = new Tools(null),
+                Progress = new Recorder(), Planner = new OutputPlanner(settings),
+            };
+            named.Add(Path.GetFileName(ctx.NewSuffixed("_small", ".jpg").FinalPath));
+        }
+
+        // The name on disk moves both to _2; the second file of the pair moves to _3.
+        Assert.Equal(["a_small_2.jpg", "a_small_3.jpg"], planned);
+        Assert.Equal(planned, named);
+    }
+
+    [Fact]
+    public void Preview_names_outputs_and_marks_collisions()
+    {
+        using var dir = new TestDir();
+        NoisyImage(dir, "a.png", bmp: false);
+        NoisyImage(dir, "a.bmp", bmp: true);
+        NoisyImage(dir, "b.png", bmp: false);
+        dir.File("c.txt", "hello");
+        var outDir = WatchFiles.WatchOutputDir(dir.Path);
+        Directory.CreateDirectory(outDir);
+        File.WriteAllText(Path.Combine(outDir, "b_small.jpg"), "taken");
+        var settings = Make.Settings();
+        var compress = ActionRegistry.Create(settings).First(a => a.Id == "image.compress");
+
+        var rows = WatchFiles.Preview(dir.Path, "", compress, settings);
+        Assert.Equal(4, rows.Count);
+        var byName = rows.ToDictionary(r => r.Name);
+        // Two files plan the same output name: the later one shows its suffixed name.
+        Assert.Equal("a_small.jpg", byName["a.bmp"].OutputName);
+        Assert.False(byName["a.bmp"].Collision);
+        Assert.Equal("a_small_2.jpg", byName["a.png"].OutputName);
+        Assert.True(byName["a.png"].Collision);
+        // A name already in the output folder: the preview shows the moved name.
+        Assert.Equal("b_small_2.jpg", byName["b.png"].OutputName);
+        Assert.True(byName["b.png"].Collision);
+        // The text file is the action's call, as before.
+        Assert.False(byName["c.txt"].Accepted);
+        Assert.Equal("action", byName["c.txt"].SkipReason);
+
+        // The match list still turns files away before the action sees them.
+        var matched = WatchFiles.Preview(dir.Path, ".png", compress, settings);
+        Assert.Equal("match", matched.ToDictionary(r => r.Name)["a.bmp"].SkipReason);
+    }
+
+    [Fact]
+    public async Task Preview_names_match_what_the_run_produces()
+    {
+        using var dir = new TestDir();
+        var aPng = NoisyImage(dir, "a.png", bmp: false);
+        var aBmp = NoisyImage(dir, "a.bmp", bmp: true);
+        var settings = Make.Settings();
+        var compress = ActionRegistry.Create(settings).First(a => a.Id == "image.compress");
+
+        var rows = WatchFiles.Preview(dir.Path, "", compress, settings);
+        var planned = rows.Where(r => r.Accepted).ToDictionary(r => r.Name, r => r.OutputName!);
+        Assert.Equal(2, planned.Count);
+
+        // The real run, one file at a time as the watch runs arrivals, into the
+        // same output folder the preview planned against.
+        var outDir = WatchFiles.WatchOutputDir(dir.Path);
+        var produced = new Dictionary<string, string>();
+        foreach (var path in new[] { aBmp, aPng })
+        {
+            var r = await Automation.RunAsync(
+                new Automation.RunRequest("image.compress", [path], new Dictionary<string, string>(), outDir),
+                Make.Settings(), null, CancellationToken.None);
+            Assert.True(r["ok"]!.GetValue<bool>());
+            produced[Path.GetFileName(path)] = Path.GetFileName(r["outputs"]![0]!.GetValue<string>());
+        }
+        Assert.Equal(planned, produced);
+    }
+
     [Fact]
     public void Watch_rules_round_trip_through_json()
     {

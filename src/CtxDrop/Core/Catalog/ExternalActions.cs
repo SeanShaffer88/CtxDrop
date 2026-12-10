@@ -28,6 +28,10 @@ public static class ExternalActions
             NeedsFfmpeg = _ => d.Requires == Capability.Ffmpeg,
             NeedsOffice = d.Requires == Capability.LibreOffice,
             Run = (c, ct) => RunAsync(d, c, ct),
+            // The same naming RunAsync applies, on both its branches.
+            PlannedOutput = (i, _) => d.OutputIsFolder
+                ? PlannedName.FolderOf(i, "_extracted")
+                : PlannedName.FromOutput(i, "." + d.OutputExtension, "_converted"),
         };
     }
 

@@ -254,9 +254,12 @@ internal sealed class WatchForm : Form
     }
 
     /// <summary>Shows what the rule being edited would do with the files now in its
-    /// folder: one row per file, taken or skipped (and why), with the output folder
-    /// for the taken ones. The check is the watch's own, so the list cannot promise
-    /// what a real run would not do. Long folders stop at a cap, with a count line.</summary>
+    /// folder: one row per file, taken or skipped (and why). A taken row shows the
+    /// output file name the run will produce — planned with the run's own naming
+    /// code and the rule's own parameter values — or the output folder when the
+    /// name is only known at run time; a name that had to move past a taken one
+    /// says so. The check is the watch's own, so the list cannot promise what a
+    /// real run would not do. Long folders stop at a cap, with a count line.</summary>
     void ShowPreview()
     {
         CommitEditor();
@@ -265,15 +268,23 @@ internal sealed class WatchForm : Form
         var rule = _current.Rule;
         var action = _action.SelectedIndex >= 0 && _action.SelectedIndex < _actions.Count
             ? _actions[_action.SelectedIndex] : null;
-        var rows = WatchFiles.Preview(rule.Folder, rule.Match, action, _settings);
+        var rows = WatchFiles.Preview(rule.Folder, rule.Match, action, _settings,
+            WatchFiles.RunValues(_settings, rule));
         const int cap = 50;
         foreach (var row in rows.Take(cap))
             _previewList.Items.Add(row.Accepted
-                ? Loc.F("watch.previewTake", "{0} → {1}", row.Name, row.OutputDir)
+                ? row.OutputName is { } planned
+                    ? row.Collision
+                        ? Loc.F("watch.previewTakeCollision", "{0} → {1} · the first name is taken", row.Name, planned)
+                        : Loc.F("watch.previewTake", "{0} → {1}", row.Name, planned)
+                    : Loc.F("watch.previewTake", "{0} → {1}", row.Name, row.OutputDir)
                 : Loc.F("watch.previewSkip", "{0} — skipped: {1}", row.Name,
-                    row.SkipReason == "match"
-                        ? Loc.T("watch.previewNoMatch", "the match rule does not take it")
-                        : Loc.T("watch.previewNoAction", "the action does not take it")));
+                    row.SkipReason switch
+                    {
+                        "match" => Loc.T("watch.previewNoMatch", "the match rule does not take it"),
+                        "output" => Loc.T("watch.previewOutput", "it sits in the output folder"),
+                        _ => Loc.T("watch.previewNoAction", "the action does not take it"),
+                    }));
         if (rows.Count > cap)
             _previewList.Items.Add(Loc.F("watch.previewMore", "… and {0} more files", rows.Count - cap));
     }

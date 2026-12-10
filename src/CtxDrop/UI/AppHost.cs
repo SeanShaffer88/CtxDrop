@@ -298,7 +298,7 @@ internal sealed class AppHost : ApplicationContext
             .FirstOrDefault(a => a.Id.Equals(rule.ActionId, StringComparison.OrdinalIgnoreCase));
         var values = action?.Chain is not null
             ? new Dictionary<string, string>()
-            : WatchParams(settings, rule);
+            : WatchFiles.RunValues(settings, rule);
         try
         {
             var result = await Automation.RunAsync(
@@ -318,17 +318,6 @@ internal sealed class AppHost : ApplicationContext
 
     /// <summary>The parameter source for watch runs: the rule's saved preset when one is named
     /// and still exists, else the action's last-used values, else its defaults.</summary>
-    static IReadOnlyDictionary<string, string> WatchParams(Settings settings, WatchSettings rule)
-    {
-        if (rule.Preset is { } name
-            && settings.ParameterPresets.TryGetValue(rule.ActionId, out var presets)
-            && presets.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.Ordinal)) is { } preset)
-            return preset.Values;
-        return settings.LastParams.TryGetValue(rule.ActionId, out var last)
-            ? last
-            : new Dictionary<string, string>();
-    }
-
     void ShowDropTargetFromTray()
     {
         SettingsStore.Update(s => s.DropTarget.UseSystemTray = false);

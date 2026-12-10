@@ -8,16 +8,10 @@ Everything planned before has shipped. The safety foundation (pre-flight checks,
 backed by a backup store) came in v0.8.0. Multiple watch rules, action chains and shrink-to-a-set-size came in
 v0.18.0. The run journal with safe resume came after v0.20.2.
 
-A short README front page, a CI run in another time zone and language, and a stable contract for AI agents
-are done (see the changelog).
+A short README front page, a CI run in another time zone and language, a stable contract for AI agents, an
+accessibility pass on the newer windows, and splitting the two largest files are done (see the changelog).
 
-1. **Accessibility pass on the newer windows**: the fixes found by reading the code are in (high contrast,
-   progress, Manage tabs, spoken names and announcements in the menu; see the changelog). Still open: a walk
-   through with Narrator, keyboard only and a Windows high-contrast theme on a real desktop (listed under
-   "Still to check by hand").
-2. **Split the two largest files**: `MenuForm.cs` (1,838 lines) and `Handlers.cs` (1,430) split by area with no
-   change in behaviour, so new features stop landing in them.
-3. **A manual "Check for updates"**, off by default: only when clicked, compare the running version with the
+1. **A manual "Check for updates"**, off by default: only when clicked, compare the running version with the
    latest GitHub release and offer the download page. No background checks, no automatic updates.
 
 ## Context objects (a larger track)
@@ -171,13 +165,20 @@ the development machine doesn't have:
   Put a typo in a portable copy's `config.json`, then change the theme from the drop target's menu.
 - Photo details carried over from real camera and phone photos, checked in Windows' file properties
   (tests use a generated photo). Needs a real photo with camera details.
-- The accessibility fixes with Narrator running (Ctrl+Win+Enter): in the action menu, type in the search
-  box and press Down; each action should be read out. Open Manage and press Left/Right; each tab should
-  be read as "tab" and the open one as "selected". Run an action; the progress line should read as a
-  percentage. Then turn on a Windows contrast theme (Settings > Accessibility > Contrast themes), keep
-  CtxDrop's theme on "Same as Windows", and open Settings and Manage: they should use the contrast colors.
+- Hearing the spoken announcements with Narrator (Ctrl+Win+Enter): in the action menu, type in the search
+  box and press Down; each action should be read out, and the sample step should read its sizes. The
+  announcement calls are in place and the rest was checked through UI Automation (below), but the spoken
+  output itself needs a person listening.
 
 Checked on 2026-12-09:
+
+- **Accessibility, in the running app** (read through Windows UI Automation and MSAA, the interfaces Narrator
+  uses): the search box reads "Search actions" and the list "Actions"; Down moves the selection while the
+  focus stays in the search box. The Manage tabs read as page tabs, only the open one is selected, and
+  Left/Right switch tabs (wrapping at the ends). With a Windows contrast theme on, Manage and the menu take
+  the theme's colors.
+- **The file split**: the compiled `MenuForm` and `Handlers` before and after have the same members,
+  signatures and IL size (77,690 bytes); the menu and the CLI still run.
 
 - A full release build (`package.ps1 -NoStamp`): installer, portable app and `.mcpb`, no `server.json`.
 - **Find duplicates** on a real folder: 7,810 files (1.46 GB, the .NET install) in 3-4 seconds, 717 sets.

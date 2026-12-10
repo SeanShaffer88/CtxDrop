@@ -116,7 +116,7 @@ public class KeyboardAccessTests
         }
     }
 
-    static string UiSource(string file) => File.ReadAllText(Path.Combine(SourceDir, "UI", file));
+    static string UiSource(string file) => SourceText.Read(Path.Combine(SourceDir, "UI", file));
 
     [Fact]
     public void Theme_buttons_are_in_the_tab_order_with_a_focus_cue()

@@ -1,0 +1,439 @@
+namespace CtxDrop.UI;
+
+internal sealed partial class MenuForm
+{
+    // ── Running actions ──────────────────────────────────────────────────────────
+
+    async void Execute(Row row)
+    {
+        if (_phase != Phase.Menu) return;
+        if (row.AllActions) { _startView = false; RebuildRows(); return; }
+        if (row.Action is not { } action) return;
+        try { await RunActionAsync(action); }
+        catch (Exception ex)
+        {
+            Log.Error($"Running {action.Id}", ex);
+            ShowError(Loc.T("error.actionFailed", "That action failed"), ex.Message);
+        }
+    }
+
+    async Task RunActionAsync(DropAction a)
+    {
+        var targets = a.Targets(_items);
+        if (targets.Count == 0) return;
+        if (_tools.Office is null && a.NeedsOffice) { ExplainOffice(); return; }
+        if (_tools.Ffmpeg is null && targets.Any(a.NeedsFfmpeg) && !PromptForFfmpeg()) return;
+
+        // Runs record themselves as recent in JobRunner (every surface passes through
+        // it); instant actions run here instead, so they record at their own run point.
+        var values = a.Params.ToDictionary(p => p.Key, p => p.Default);
+        if (_settings.LastParams.TryGetValue(a.Id, out var last))
+            foreach (var (k, v) in last) if (values.ContainsKey(k)) values[k] = v;
+
+        if (a.Params.Count > 0)
+        {
+            using var dlg = new ParamDialog(a, values, targets.Count, _settings, Remember);
+            DialogResult res;
+            _modal = true;
+            try { res = dlg.ShowDialog(this); } finally { _modal = false; }
+            Activate();
+            if (res != DialogResult.OK) { _filter.Focus(); return; }
+            values = dlg.Values;
+            var id = a.Id;
+            var saved = new Dictionary<string, string>(values);
+            _settings.LastParams[id] = saved;
+            Remember(s => s.LastParams[id] = saved);
+        }
+
+        // An action that changes the original files themselves gets one review step
+        // first: the effect line and the file names, then Run or Cancel. Everything
+        // else stays one click.
+        if (EffectLine.ChangesOriginals(a, RegistryById()) && !ConfirmOriginals(a, targets))
+        {
+            _filter.Focus();
+            return;
+        }
+
+        if (a.Instant != null)
+        {
+            ActionLists.RecordRun(_settings, a.Id);
+            a.Instant(targets);
+            Close();
+            return;
+        }
+        // A sample-capable action with a rest to decide on runs its first file
+        // alone first; the sample step then offers the rest or ends the run.
+        if (SampleFlow.ShouldOffer(a, targets.Count))
+        {
+            await RunSampleAsync(a, targets, values);
+            return;
+        }
+        await RunJobsAsync(a, targets, values);
+    }
+
+    /// <summary>The review step for an action that changes its original files: what it
+    /// does (the same line the footer strip shows) and the files it will touch.</summary>
+    bool ConfirmOriginals(DropAction a, List<InputItem> targets)
+    {
+        var run = new TaskDialogButton(Loc.T("review.run", "Run"));
+        var names = targets.Take(12).Select(t => t.Name).ToList();
+        var text = EffectLine.For(a, targets.Count, _settings.OutputLocation, RegistryById())
+            + "\n\n" + string.Join("\n", names);
+        if (targets.Count > names.Count)
+            text += "\n" + Loc.F("watch.previewMore", "… and {0} more files", targets.Count - names.Count);
+        var page = new TaskDialogPage
+        {
+            Caption = "CtxDrop",
+            Heading = Loc.T("review.heading", "Change the original files?"),
+            Text = text,
+            Icon = TaskDialogIcon.Warning,
+            Buttons = { run, TaskDialogButton.Cancel },
+        };
+        return ShowTask(page, out var clicked) && clicked == run;
+    }
+
+    /// <summary>Runs targets through the job pipeline. With <paramref name="finish"/>
+    /// false the caller takes over when the jobs end (the sample step does); with
+    /// <paramref name="append"/> the new job rows join the ones already listed
+    /// (the sample's row stays for "Run the rest").</summary>
+    async Task RunJobsAsync(DropAction a, List<InputItem> targets, IReadOnlyDictionary<string, string> values, string? resumeId = null, bool finish = true, bool append = false)
+    {
+        // A partial resume hands over the files it held back; take them now,
+        // before anything can start a second run with a stale handover.
+        var remainder = _pendingRemainder;
+        _pendingRemainder = null;
+        if (!TryEnter(Phase.Running)) return;
+        var queued = new PendingRun
+        {
+            Id = resumeId ?? Guid.NewGuid().ToString("N"),
+            ActionId = a.Id,
+            // The expanded target files, not the raw drop: a dropped folder must not be
+            // expanded again at resume time, or the resumed run takes whatever the
+            // folder holds then instead of the files this run started with. A resume's
+            // held files ride along, so the saved run loses nothing if the app
+            // closes mid-run; the cleanup below leaves it holding only them.
+            Paths = remainder is null
+                ? [.. targets.Select(t => t.Path)]
+                : [.. targets.Select(t => t.Path).Union(remainder, StringComparer.OrdinalIgnoreCase)],
+            Parameters = new Dictionary<string, string>(values),
+        };
+        _pendingRunId = queued.Id;
+        if (!PendingRuns.Save(queued)) Log.Error("The running action could not be added to the persistent queue.");
+        TopMost = false;
+        var groups = a.Mode == ActionMode.Batch
+            ? [targets]
+            : targets.Select(t => new List<InputItem> { t }).ToList();
+
+        if (!append) _jobs.Clear();
+        int offset = _jobs.Count;
+        for (int i = 0; i < groups.Count; i++)
+            _jobs.Add(new JobRow
+            {
+                Name = groups[i].Count == 1 ? groups[i][0].Name : Loc.N("count.files", groups[i].Count, "{0} file", "{0} files"),
+                Index = offset + i, InputCount = groups[i].Count, BatchTotal = groups[i].Count,
+            });
+
+        _title.Text = Loc.ActionTitle(a, targets.Count);
+        _bar.Value = 0;
+        _bar.Visible = true;
+        SetFooter(Loc.T("footer.escCancel", "Esc to cancel"), (Loc.T("button.cancel", "Cancel"), () => RequestCancel()));
+        SetListItems(_jobs);
+        UpdateRunningSubtitle();
+        Relayout();
+
+        _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
+        await Task.WhenAll(groups.Select((g, i) => RunOneAsync(a, g, values, _jobs[offset + i], ct)));
+        if (_pendingRunId is { } pendingId)
+        {
+            // A partial resume leaves the saved run holding exactly the files
+            // it held back (KeepOnly removes the entry when none are left);
+            // any other run's saved entry is spent.
+            if (remainder is not null) PendingRuns.KeepOnly(pendingId, remainder);
+            else PendingRuns.Remove(pendingId);
+        }
+        _pendingRunId = null;
+        if (finish) EnterDone();
+    }
+
+    async Task RunOneAsync(DropAction a, IReadOnlyList<InputItem> group, IReadOnlyDictionary<string, string> values, JobRow job, CancellationToken ct)
+    {
+        var progress = new Progress<double>(v =>
+        {
+            if (job.Finished || IsDisposed) return;
+            if (!job.TryTransition(JobStatus.Running)) return;
+            job.Value = v;
+            InvalidateJob(job);
+            UpdateOverall();
+        });
+        var batchProgress = new Progress<(int Completed, int Total, string? Current)>(v =>
+        {
+            if (job.Finished || IsDisposed) return;
+            if (!job.TryTransition(JobStatus.Running)) return;
+            job.BatchCompleted = v.Completed;
+            job.BatchTotal = v.Total;
+            job.CurrentItem = v.Current;
+            InvalidateJob(job);
+            UpdateRunningSubtitle();
+        });
+        var result = await _host.Runner.RunAsync(a, group, values, _settings, _tools, progress, ct, batchProgress, runId: _pendingRunId);
+        if (IsDisposed) return;
+        job.Result = result;
+        if (job.Status == JobStatus.Queued && result.Status != JobStatus.Canceled)
+            job.TryTransition(JobStatus.Running);
+        job.TryTransition(result.Status);
+        job.Value = 1;
+        InvalidateJob(job);
+        UpdateOverall();
+        UpdateRunningSubtitle();
+    }
+
+    void UpdateOverall()
+    {
+        int total = _jobs.Sum(j => Math.Max(1, j.InputCount));
+        _bar.Value = total == 0 ? 0 : _jobs.Sum(j => Math.Max(1, j.InputCount) * (j.Finished ? 1 : j.Value)) / total;
+    }
+
+    void UpdateRunningSubtitle()
+    {
+        if (_phase != Phase.Running) return;
+        int done = _jobs.Count(j => j.Finished);
+        int totalFiles = _jobs.Sum(j => Math.Max(1, j.InputCount));
+        int doneFiles = _jobs.Sum(j => j.Finished ? Math.Max(1, j.InputCount) : j.BatchTotal > 1 ? j.BatchCompleted : 0);
+        _sub.Text = Loc.F("run.progress", "{0} of {1} files · {2} of {3} jobs finished",
+            doneFiles, totalFiles, done, _jobs.Count);
+    }
+
+    void EnterDone()
+    {
+        if (!TryEnter(Phase.Done)) return;
+        _bar.Visible = false;
+        int ok = _jobs.Count(j => j.Status == JobStatus.Done);
+        int skipped = _jobs.Count(j => j.Status == JobStatus.Skipped);
+        int failed = _jobs.Count(j => j.Status == JobStatus.Failed);
+        int canceled = _jobs.Count(j => j.Status == JobStatus.Canceled);
+        var outputs = Outputs();
+        var clip = string.Join(Environment.NewLine, _jobs.Select(j => j.Result?.ClipboardText).OfType<string>());
+
+        var parts = new List<string>();
+        if (outputs.Count > 0) parts.Add(Loc.N("done.created", outputs.Count, "{0} file created", "{0} files created"));
+        else if (ok > 0) parts.Add(Loc.N("done.ok", ok, "{0} done", "{0} done"));
+        if (skipped > 0) parts.Add(Loc.N("count.skipped", skipped, "{0} skipped", "{0} skipped"));
+        if (failed > 0) parts.Add(Loc.N("done.failed", failed, "{0} failed", "{0} failed"));
+        if (canceled > 0) parts.Add(Loc.N("done.canceled", canceled, "{0} canceled", "{0} canceled"));
+        if (_doneNote is { } note) { parts.Add(note); _doneNote = null; }
+        if (clip.Length > 0)
+        {
+            try { ShellOps.CopyText(clip); parts.Add(Loc.T("done.copied", "copied to clipboard")); }
+            catch (System.Runtime.InteropServices.ExternalException) { parts.Add(Loc.T("done.clipboardBusy", "clipboard busy, not copied")); }
+        }
+
+        _title.Text = failed > 0 ? Loc.T("done.errors", "Finished with errors") : canceled > 0 ? Loc.T("status.canceled", "Canceled") : Loc.T("status.done", "Done");
+        _sub.Text = string.Join("  ·  ", parts);
+        // Undo covers this run only, and only the batches it recorded as completed.
+        var undoBatches = UndoNotice.BatchesForRun(_settings, _jobs.Select(j => j.Result).OfType<JobResult>());
+        // Open outputs covers this run only, and only outputs a Done job left on disk.
+        var openOutputs = OpenOutputsNotice.OutputsForRun(_jobs.Select(j => j.Result).OfType<JobResult>());
+        var buttons = new List<(string, Action)> { (Loc.T("button.close", "Close"), Close) };
+        if (undoBatches.Count > 0)
+            buttons.Add((Loc.T("button.undo", "&Undo"), () => UndoLastRun(undoBatches)));
+        if (outputs.Count > 0)
+            buttons.Add((outputs.Count == 1 ? Loc.T("button.copyPath", "Copy path") : Loc.T("button.copyPaths", "Copy paths"), CopyOutputs));
+        SetFooter(outputs.Count > 0 ? Loc.T("footer.done", "O folder  ·  C copy  ·  Esc close") : failed > 0 ? Loc.T("footer.failed", "Click a failed row for details") : Loc.T("footer.escClose", "Esc to close"), [.. buttons]);
+        if (openOutputs.Count > 0) AddOpenOutputsButton(openOutputs);
+        _list.Invalidate();
+        Relayout();
+
+        if (_closeWhenStopped) { Close(); return; }
+        // No auto-close while Undo or Open outputs is on offer: the window would be gone before the click.
+        if (_settings.CloseWhenDone && failed == 0 && canceled == 0 && undoBatches.Count == 0 && openOutputs.Count == 0)
+        {
+            var timer = new System.Windows.Forms.Timer { Interval = 1500 };
+            timer.Tick += (_, _) => { timer.Dispose(); if (!IsDisposed && _phase == Phase.Done) Close(); };
+            timer.Start();
+        }
+    }
+
+    /// <summary>Undoes the run this notice reports, after the same kind of confirm the
+    /// Backups window asks for a delete. The restore is BackupStore's own — the path the
+    /// Backups window and the CLI share — and its report lines replace the done text.
+    /// The Undo button goes away with them: a batch restores once from here.</summary>
+    void UndoLastRun(List<BackupBatch> batches)
+    {
+        var live = batches.Where(UndoNotice.CanUndo).ToList();
+        if (live.Count == 0) return;
+        var undo = new TaskDialogButton(Loc.T("button.undo", "&Undo"));
+        var page = new TaskDialogPage
+        {
+            Caption = "CtxDrop",
+            Heading = Loc.T("done.undoHeading", "Undo this run?"),
+            Text = Loc.F("done.undoText", "{0} · {1} in, {2} out\n\nThe original files go back as they were. The files this run made are removed.",
+                live[0].ActionTitle, live.Sum(b => b.Inputs.Count), live.Sum(b => b.Outputs.Count)),
+            Icon = TaskDialogIcon.Warning,
+            Buttons = { undo, TaskDialogButton.Cancel },
+        };
+        if (!ShowTask(page, out var clicked) || clicked != undo) return;
+
+        var lines = new List<string>();
+        try
+        {
+            foreach (var batch in live) lines.AddRange(BackupStore.Restore(batch));
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Undo from the done notice failed", ex);
+            _sub.Text = ex.Message; // the button stays, so the user can retry or use the Backups window
+            return;
+        }
+        _title.Text = Loc.T("done.undone", "Undone");
+        _sub.Text = string.Join("  ·  ", lines);
+        SetFooter(Loc.T("footer.escClose", "Esc to close"), (Loc.T("button.close", "Close"), Close));
+        _list.Invalidate();
+        Relayout();
+    }
+
+    List<string> Outputs() => _jobs.SelectMany(j => j.Result?.Outputs ?? []).ToList();
+
+    /// <summary>Adds the Open outputs button to the done footer, after SetFooter has
+    /// placed the plain buttons. The button is a split button: a narrow arrow section
+    /// at its right edge opens a menu with the pinned programs, an Open With item for
+    /// a one-file run, and the items that pin or unpin a program.</summary>
+    void AddOpenOutputsButton(List<string> openOutputs)
+    {
+        // The footer flows right to left, so the arrow goes in first and lands at
+        // the main button's right edge. Its tab stop still follows the main button.
+        Button arrow = null!;
+        arrow = Theme.MakeButton("▾", _fSmall ?? Font, (_, _) => ShowOpenMenu(arrow, openOutputs));
+        arrow.TabIndex = _buttons.Controls.Count + 1;
+        arrow.AccessibleName = Loc.T("menu.openWith", "Open &with…").Replace("&", "");
+        _buttons.Controls.Add(arrow);
+        var main = Theme.MakeButton(Loc.T("button.openOutputs", "&Open outputs"), _fSmall ?? Font, (_, _) => OpenOutputs());
+        main.TabIndex = _buttons.Controls.Count - 1;
+        _buttons.Controls.Add(main);
+        if (_fSmall != null) StyleFooterButtons();
+        // Join the two sections: no gap on the sides that face each other, and the
+        // arrow keeps only the room its glyph needs.
+        main.Margin = new Padding(main.Margin.Left, main.Margin.Top, 0, main.Margin.Bottom);
+        arrow.Margin = new Padding(0, arrow.Margin.Top, arrow.Margin.Right, arrow.Margin.Bottom);
+        arrow.Padding = new Padding(S(2), 0, S(2), 0);
+    }
+
+    void ShowOpenMenu(Control anchor, List<string> outputs)
+    {
+        var menu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer() };
+        var pins = ProgramPins.Clean(_settings.PinnedPrograms);
+        foreach (var pin in pins)
+        {
+            var p = pin;
+            // A pin name is user data: a doubled & shows as text, not a mnemonic.
+            menu.Items.Add(p.Name.Replace("&", "&&"), null, (_, _) => OpenInProgram(p, outputs));
+        }
+        // Open With keeps its single-file rule: it is offered only for a one-file run.
+        var openWith = OpenOutputsNotice.OpenWithTarget(outputs);
+        if (openWith != null)
+        {
+            if (menu.Items.Count > 0) menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(Loc.T("menu.openWith", "Open &with…"), null, (_, _) => ShellOps.OpenWith(openWith));
+        }
+        if (menu.Items.Count > 0) menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(Loc.T("menu.pinProgram", "Pin a &program…"), null, (_, _) => PinProgram());
+        if (pins.Count > 0)
+        {
+            var remove = new ToolStripMenuItem(Loc.T("menu.removePin", "&Remove a pin"));
+            foreach (var pin in pins)
+            {
+                var p = pin;
+                remove.DropDownItems.Add(p.Name.Replace("&", "&&"), null, (_, _) => RemovePin(p));
+            }
+            menu.Items.Add(remove);
+        }
+        _modal = true;
+        menu.Closed += (_, _) => { _modal = false; BeginInvoke(menu.Dispose); };
+        menu.Show(anchor, new Point(0, anchor.Height));
+    }
+
+    void OpenInProgram(PinnedProgram pin, List<string> outputs)
+    {
+        var args = ProgramPins.ArgsFor(outputs);
+        if (args.Count == 0) return;
+        try { ShellOps.StartProgram(pin.Exe, args); }
+        catch (Exception ex)
+        {
+            Log.Error("Opening a pinned program failed", ex);
+            _sub.Text = ex.Message;
+        }
+    }
+
+    void PinProgram()
+    {
+        using var dlg = new OpenFileDialog
+        {
+            Title = Loc.T("menu.pinProgram", "Pin a &program…").Replace("&", "").TrimEnd('…'),
+            Filter = "Programs (*.exe)|*.exe",
+            CheckFileExists = true,
+        };
+        DialogResult result;
+        _modal = true;
+        try { result = dlg.ShowDialog(this); }
+        finally { _modal = false; }
+        if (result != DialogResult.OK) return;
+
+        var pins = ProgramPins.Clean(_settings.PinnedPrograms);
+        switch (ProgramPins.TryAdd(pins, dlg.FileName))
+        {
+            case ProgramPins.AddResult.Added: SavePins(pins); break;
+            case ProgramPins.AddResult.NotExe: _sub.Text = Loc.T("done.pinNotExe", "That file is not a program. Pick an .exe file."); break;
+            case ProgramPins.AddResult.Duplicate: _sub.Text = Loc.T("done.pinDuplicate", "That program is already pinned."); break;
+            case ProgramPins.AddResult.Full: _sub.Text = Loc.F("done.pinFull", "The pin list is full ({0}). Remove a pin first.", ProgramPins.MaxPins); break;
+        }
+    }
+
+    void RemovePin(PinnedProgram pin)
+    {
+        var pins = ProgramPins.Clean(_settings.PinnedPrograms);
+        pins.RemoveAll(p => string.Equals(p.Exe, pin.Exe, StringComparison.OrdinalIgnoreCase));
+        SavePins(pins);
+    }
+
+    void SavePins(List<PinnedProgram> pins)
+    {
+        _settings.PinnedPrograms = pins;
+        if (SettingsStore.Update(s => s.PinnedPrograms = pins) is { } why) _sub.Text = why;
+    }
+
+    void OpenOutputs()
+    {
+        var target = OpenOutputsNotice.TargetFor(
+            OpenOutputsNotice.OutputsForRun(_jobs.Select(j => j.Result).OfType<JobResult>()));
+        if (target is null) return;
+        if (target.Kind == OpenOutputsNotice.TargetKind.RevealFile) ShellOps.Reveal(target.Path);
+        else ShellOps.OpenFolder(target.Path);
+    }
+
+    void CopyOutputs()
+    {
+        var outputs = Outputs();
+        if (outputs.Count == 0) return;
+        ShellOps.CopyText(string.Join(Environment.NewLine, outputs));
+        _sub.Text = Loc.N("done.copiedPaths", outputs.Count, "Copied {0} path", "Copied {0} paths");
+    }
+
+    bool RequestCancel()
+    {
+        if (_phase != Phase.Running || _cts is null) return true;
+        int active = _jobs.Count(j => !j.Finished);
+        var page = new TaskDialogPage
+        {
+            Caption = "CtxDrop",
+            Heading = Loc.N("stop.heading", active, "Stop {0} job?", "Stop {0} jobs?"),
+            Text = Loc.T("stop.text", "Unfinished output files are deleted. Files already finished are kept."),
+            Buttons = { new TaskDialogButton(Loc.T("button.stop", "Stop")) { Tag = true }, TaskDialogButton.Cancel },
+            Icon = TaskDialogIcon.Warning,
+            AllowCancel = true,
+        };
+        if (!ShowTask(page, out var clicked) || clicked.Tag is not true) return false;
+        _cts.Cancel();
+        _sub.Text = Loc.T("run.stopping", "Stopping…");
+        return true;
+    }
+}

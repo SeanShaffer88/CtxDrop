@@ -159,7 +159,7 @@ public class OpenOutputsNoticeTests
     [Fact]
     public void The_done_notice_wires_the_button_to_the_rule_and_the_shell()
     {
-        var menu = File.ReadAllText(Path.Combine(SourceDir, "UI", "MenuForm.cs"));
+        var menu = SourceText.Read(Path.Combine(SourceDir, "UI", "MenuForm.cs"));
         Assert.Contains("OpenOutputsNotice.OutputsForRun", menu);
         Assert.Contains("OpenOutputsNotice.TargetFor", menu);
         Assert.Contains("Loc.T(\"button.openOutputs\"", menu);
@@ -172,7 +172,7 @@ public class OpenOutputsNoticeTests
     [Fact]
     public void The_split_section_opens_a_menu_whose_item_calls_open_with()
     {
-        var menu = File.ReadAllText(Path.Combine(SourceDir, "UI", "MenuForm.cs"));
+        var menu = SourceText.Read(Path.Combine(SourceDir, "UI", "MenuForm.cs"));
         // The split section is gated on the rule's single-file target.
         Assert.Contains("OpenOutputsNotice.OpenWithTarget", menu);
         Assert.Contains("Loc.T(\"menu.openWith\"", menu);
@@ -220,7 +220,7 @@ public class OpenOutputsNoticeTests
     [Fact]
     public void The_dropdown_lists_the_pins_and_the_pin_actions()
     {
-        var menu = File.ReadAllText(Path.Combine(SourceDir, "UI", "MenuForm.cs"));
+        var menu = SourceText.Read(Path.Combine(SourceDir, "UI", "MenuForm.cs"));
         // The pins come from the saved list, cleaned by the rule, and a pin click
         // starts the program through the shell with the rule's argv.
         Assert.Contains("ProgramPins.Clean", menu);

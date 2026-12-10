@@ -5,7 +5,7 @@
 
 Drop files on it, get a menu of quick actions for what you dropped: video to GIF, convert or compress images, extract audio, hash, zip, and so on.
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.20.2** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works with AI tools (MCP + CLI) · current version **0.21.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -17,12 +17,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 > services are OS-agnostic, so a Linux or macOS port is one new platform
 > implementation plus a UI - see [ROADMAP.md](ROADMAP.md).
 
-## Latest: 0.20.2
+## Latest: 0.21.0
 
-Recent releases added action chains, several watch folders, shrinking a picture
-or video to a set size, undo backups, and the Settings and Manage windows.
-Every change, release by release, is in the
-[changelog](CHANGELOG.md); what's planned is in the [roadmap](ROADMAP.md).
+The optional tray icon stays visible while the Drop-Box hides. Reset its position after a monitor change, pause watches, open Recent runs, and find actions by intent. Previews explain skipped files and output names; Settings and Manage fit small screens.
+Every change, release by release, is in the [changelog](CHANGELOG.md); what's planned is in the [roadmap](ROADMAP.md).
 
 ## Install
 
@@ -54,8 +52,8 @@ Only one CtxDrop process runs per user session. Later launches pass their files 
 ### Floating drop target
 
 - Drag it anywhere. Its position is saved to `config.json` and restored next time. A saved spot that's no longer on any monitor falls back to the bottom-right corner.
-- Right-click it for **Lock position / Unlock position**, Choose files…, **Paste from clipboard**, Add to Send To, Create desktop shortcut, Open settings file, Language, **Theme**, **Window** (always on top, snap to screen edges, opacity, or **Use system tray instead**), AI tools, FFmpeg location, and **Exit**.
-- Tray mode replaces the floating target. Right-click the tray icon for Choose files, Show drop target or Exit; double-click it to restore the target.
+- Right-click it for **Always on top**, **Lock position / Unlock position**, Choose files…, **Paste from clipboard**, Add to Send To, Create desktop shortcut, Open settings file, Language, **Theme**, **Window** (snap to screen edges, opacity, or **Use system tray instead**), AI tools, FFmpeg location, and **Exit**.
+- The optional tray icon stays available while the Drop-Box is shown or hidden. Right-click it for Choose files, Paste, Manage, Settings, Always on top, Recent runs, Reset position, Pause/Resume watches, Show/Hide Drop-Box, and Quit; double-click it to restore the target.
 - **Paste from clipboard** (or Ctrl+V on the drop target) opens the menu for copied files; a copied image or text is first saved to Downloads as `Clipboard <date>.png`/`.txt`.
 - **Themes**: Same as Windows, Light, Dark, AMOLED black, Neon, Industrial, High contrast.
 - It snaps to screen edges and corners when dragged near them (hold Shift to place it freely).

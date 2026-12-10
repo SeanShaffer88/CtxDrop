@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-10
+
 - **The tray can stay visible while the Drop-Box hides**: show, hide, or reset the box; open Recent runs; pause watches; and control Always on top. Action previews explain skipped files and output names, and search accepts intent phrases.
 
 - **Sample previews now play**: a Trim sample plays the real trimmed file in the window before the rest run. Play and Pause buttons sit under the picture. The facts line shows the result's duration, dimensions, and file size.

@@ -21,3 +21,32 @@ jobs:
           global-json-file: global.json
       - name: Run tests
         run: dotnet test tests/CtxDrop.Tests/CtxDrop.Tests.csproj --configuration Release --verbosity minimal
+
+  # The other runs use the runner's UTC clock and English formats, which hid a HEIC date bug once. This one moves
+  # the clock to UTC+9 and runs the suite under cultures that break careless code: decimal commas and day-first
+  # dates (de-DE), the dotted/dotless i (tr-TR), and a non-Gregorian calendar (ar-SA). Messages stay English.
+  world-tests:
+    name: Tests in another time zone and language
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Move the clock to Tokyo (UTC+9)
+        run: tzutil /s "Tokyo Standard Time"
+      - name: Build
+        run: dotnet build CtxDrop.slnx --configuration Release
+      - name: Run tests under each culture
+        shell: pwsh
+        run: |
+          [TimeZoneInfo]::Local.Id
+          foreach ($culture in 'de-DE', 'tr-TR', 'ar-SA') {
+            $env:CTXDROP_TEST_CULTURE = $culture
+            Write-Host "::group::$culture"
+            dotnet test CtxDrop.slnx --configuration Release --no-build --verbosity minimal
+            $code = $LASTEXITCODE
+            Write-Host "::endgroup::"
+            if ($code -ne 0) { throw "Tests failed under $culture (exit $code)" }
+          }

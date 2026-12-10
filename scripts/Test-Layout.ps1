@@ -63,6 +63,9 @@ public static class LayoutNative {
 
 $UI = [System.Windows.Automation.AutomationElement]
 $failures = [System.Collections.Generic.List[string]]::new()
+# The step the current language run has reached; a throw reports it, so a
+# failed run names where it stopped instead of dying on a bare COM error.
+$script:step = 'start'
 
 function Check([bool]$ok, [string]$what) {
     if ($ok) { Write-Host "  PASS  $what" }
@@ -94,11 +97,12 @@ function FindByName($scope, [string]$name) {
     return $scope.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
 }
 
+# Clicks go through the mouse, never InvokePattern: an Invoke on a menu
+# item whose handler opens a modal dialog does not return until the dialog
+# closes, so the call times out while the click itself works fine. The
+# same holds for the Close button that dismisses the dialog, so every
+# click in this script takes the message-queue route.
 function ClickElement($el) {
-    $pattern = $null
-    if ($el.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
-        $pattern.Invoke(); return
-    }
     $r = $el.Current.BoundingRectangle
     [LayoutNative]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
     [LayoutNative]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero) # left down
@@ -122,6 +126,7 @@ function OpenSettings([int]$procId, [hashtable]$text) {
         return $null
     } 10
     if (-not $item) { throw 'the Settings menu item never appeared' }
+    $script:step = 'click the Settings menu item'
     ClickElement $item
     $win = WaitFor { FindTopWindow $procId $text.SettingsTitle } 15
     if (-not $win) { throw 'the Settings window never appeared' }
@@ -136,10 +141,12 @@ function TestLanguage([string]$code, [hashtable]$text) {
 
     $proc = Start-Process -FilePath $ExePath -PassThru
     try {
+        $script:step = 'open Settings from the drop box menu'
         $win = OpenSettings $proc.Id $text
         $hwnd = [IntPtr]$win.Current.NativeWindowHandle
         [LayoutNative]::SetForegroundWindow($hwnd) | Out-Null
 
+        $script:step = 'shrink the window and check the Close button'
         # Shrink the window to the small-screen case and let it settle.
         [LayoutNative]::SetWindowPos($hwnd, [IntPtr]::Zero, 40, 40, 682, 400, 0x0004) | Out-Null
         Start-Sleep -Milliseconds 700
@@ -157,12 +164,14 @@ function TestLanguage([string]$code, [hashtable]$text) {
                    $r.Y + $r.Height -le $winRect.Y + $winRect.Height) 'Close sits fully inside the window at 682x400'
         }
 
+        $script:step = 'check the size field spoken names'
         $widths = FindByName $win $text.Width
         $heights = FindByName $win $text.Height
         Check ($widths.Count -ge 1) "a field carries the spoken name '$($text.Width)'"
         Check ($heights.Count -ge 1) "a field carries the spoken name '$($text.Height)'"
         Check ($text.Width -ne $text.Height) 'the width and height spoken names differ'
 
+        $script:step = 'check the scrolling sections'
         # The last section starts below the fold; scrolling the sections
         # panel must bring it into view while Close stays where it was.
         $logs = FindByName $win $text.LogsSection
@@ -188,6 +197,7 @@ function TestLanguage([string]$code, [hashtable]$text) {
             }
         }
 
+        $script:step = 'tab to the Close button'
         # Keyboard only: Tab from the first field must reach Close.
         [LayoutNative]::SetForegroundWindow($hwnd) | Out-Null
         $reached = $false
@@ -200,6 +210,7 @@ function TestLanguage([string]$code, [hashtable]$text) {
         }
         Check $reached 'Tab alone reaches the Close button'
 
+        $script:step = 'close the Settings window'
         if ($close.Count -eq 1) { ClickElement $close[0] }
         $gone = WaitFor { if (FindTopWindow $proc.Id $text.SettingsTitle) { $null } else { $true } } 10
         Check ($null -ne $gone) 'Close closes the Settings window'
@@ -211,13 +222,25 @@ function TestLanguage([string]$code, [hashtable]$text) {
 }
 
 $ExePath = (Resolve-Path $ExePath).Path
-TestLanguage 'en' @{
-    SettingsItem = 'Settings…'; SettingsTitle = 'Settings'; Close = 'Close'
-    Width = 'Width'; Height = 'Height'; LogsSection = 'Logs and files'
-}
-TestLanguage 'de' @{
-    SettingsItem = 'Einstellungen…'; SettingsTitle = 'Einstellungen'; Close = 'Schließen'
-    Width = 'Breite'; Height = 'Höhe'; LogsSection = 'Protokolle und Dateien'
+$languages = @(
+    @{ Code = 'en'; Text = @{
+        SettingsItem = 'Settings…'; SettingsTitle = 'Settings'; Close = 'Close'
+        Width = 'Width'; Height = 'Height'; LogsSection = 'Logs and files'
+    } }
+    @{ Code = 'de'; Text = @{
+        SettingsItem = 'Einstellungen…'; SettingsTitle = 'Einstellungen'; Close = 'Schließen'
+        Width = 'Breite'; Height = 'Höhe'; LogsSection = 'Protokolle und Dateien'
+    } }
+)
+foreach ($lang in $languages) {
+    $script:step = 'start'
+    try {
+        TestLanguage $lang.Code $lang.Text
+    }
+    catch {
+        Write-Host "Layout proof FAILED: language '$($lang.Code)' stopped at step '$script:step': $($_.Exception.Message)"
+        exit 1
+    }
 }
 
 if ($failures.Count -gt 0) {

@@ -26,6 +26,67 @@ v0.18.0. The run journal with safe resume came after v0.20.2.
 6. **A manual "Check for updates"**, off by default: only when clicked, compare the running version with the
    latest GitHub release and offer the download page. No background checks, no automatic updates.
 
+## Context objects (a larger track)
+
+Treat every dropped file as a **structured context object**, not a blob of text: its parts, each with a
+citation back to where it came from. This makes every file type useful to AI tools: extract, search,
+transform and verify.
+
+**How it fits CtxDrop's rules.** CtxDrop works offline, with no cloud APIs and no telemetry
+([out of scope](docs/KNOWN_ISSUES.md)). So the split is:
+
+- **CtxDrop extracts.** Local parsers and the optional tools it already locates (Tesseract, Poppler,
+  Pandoc, ExifTool, FFmpeg) produce the context object. The same input always gives the same output.
+- **Your AI tool reasons.** Summaries, Q&A, action items from prose, sentiment and critique come from the
+  user's own AI tool (Claude, Codex and others), which reads the object through MCP or the CLI.
+- An in-app model would only ever be local, opt-in and off by default. It isn't planned.
+
+About 20 existing actions already pull out the raw pieces: PDF text, OCR, subtitles, frames, Markdown
+conversion, archive listing and photo details. This track gives them one shape, with citations.
+
+### A. The context object (foundation)
+
+- **One schema, `ctxdrop.context/1`.** Each file gets an id (SHA-256), format, kind and metadata, then a
+  list of chunks. Each chunk has a type (heading, paragraph, list, table, code, caption, OCR, transcript),
+  its text, and a location: page, slide, sheet and cell range, timestamp, line range, or a path inside an
+  archive.
+- **Actions** "Extract context (JSON)" and "(Markdown)", and an MCP tool `ctxdrop_extract_context`.
+- **Covered by the contract test** (Next, item 3), so AI tools can depend on the schema.
+
+### B. Extractors by file type (local and deterministic)
+
+| Type | What it extracts |
+|------|------------------|
+| Documents (DOCX, ODT, RTF, HTML, MD, TXT) | Heading tree, lists, tables, comments and tracked changes, clean Markdown normalization |
+| PDFs | Page-cited text in reading order, tables, form fields (AcroForm), repeated headers and footers removed; OCR only for pages with no text layer |
+| Images | OCR text with positions (Tesseract), screenshot text, photo details, dimensions |
+| Audio | Timestamped transcript through **whisper.cpp as an optional tool** (the pinned FFmpeg build has no speech-to-text); chapters and silence-based segments |
+| Video | Scene-change key frames with timestamps (FFmpeg), subtitle tracks, transcript of the audio, OCR of on-screen text in key frames |
+| Spreadsheets and data (CSV, XLSX, ODS, JSON) | Per sheet: columns, types, empty counts, ranges, outliers; Parquet needs a reader library (to decide) |
+| Presentations (PPTX, ODP) | Slide by slide: title, text and speaker notes. Keynote files aren't readable without a Mac; export to PPTX first |
+| Code and config (PY, TS, YAML, SQL, SH, …) | Language, outline (functions, classes), imports and dependencies, routes and endpoints, config keys |
+| Archives (ZIP, TAR, 7Z) | Tree with sizes and hashes; inner files go through their own extractors, within the existing extraction limits |
+
+### C. Across files
+
+1. **Citations everywhere**: every chunk carries file id, format and location, so an answer built on it can
+   point to page 4 or 12:31 in a recording.
+2. **Bundles**: one context file for a whole drop, a folder or an archive, with a local full-text search
+   across its chunks. CtxDrop's compare actions already align two documents; the AI tool reconciles a
+   recording against a document, or a screenshot plus a log plus code.
+3. **Tiers by cost**: text layers first, OCR only on pages that have none, transcripts and key-frame OCR only
+   when asked. The object records which tier produced each chunk.
+4. **Output schemas**: named JSON Schemas shipped with CtxDrop (Contacts, Action items, Line items, Risks).
+   Parts CtxDrop can fill deterministically, it fills: emails, links, form fields, table rows. The rest goes
+   to the AI tool together with the schema.
+
+**Not in CtxDrop itself**: summaries, sentiment, narrative critique, telling speakers apart, and reading
+values off charts. These need a language or vision model, so the user's AI tool does them from the context
+object.
+
+**Decisions needed before starting**: whisper.cpp as an optional tool; a Parquet reader library; a code
+outliner (simple patterns, or tree-sitter, which adds a native dependency).
+
 ## Platform and packs
 
 - **Action packs as separate assemblies**: done for third-party packs - assemblies in

@@ -1,26 +1,14 @@
 # CtxDrop
 
-[![CI](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml/badge.svg)](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/SeanShaffer88/CtxDrop/graph/badge.svg)](https://codecov.io/gh/SeanShaffer88/CtxDrop)
+Drop a file to see what you can do with it: convert images, make GIFs, extract audio, or pack files on Windows.
 
-Drop files on CtxDrop. It shows a menu of quick actions for those files: make a GIF from a video, convert or compress images, extract audio, make a hash, make a zip file, and more.
+**On this page:** [Start here](#start-here) · [Screenshots](#screenshots) · [Guide](#help-and-reference) · [Changelog](CHANGELOG.md)
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · AI tools can use it (MCP + CLI) · current version **0.21.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+## Start here
 
-<a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
+Select the Windows x64 installer or the portable version. Drop a file, select an action, and make sure that you know where CtxDrop will save the result. Some actions need other tools.
 
-**Do you have a problem?** Read [Troubleshooting](docs/TROUBLESHOOTING.md) and
-[Known Issues](docs/KNOWN_ISSUES.md) before you open an issue. To help with the
-project, read [CONTRIBUTING.md](CONTRIBUTING.md).
-
-> **Platform support:** CtxDrop operates on Windows 10/11 x64. The action catalog and the
-> platform services do not depend on one operating system. A Linux or macOS version needs
-> one new platform layer and a new UI. Refer to [ROADMAP.md](ROADMAP.md).
-
-## Latest: 0.21.0
-
-The optional tray icon stays visible when the Drop-Box is hidden. From the tray icon, you can reset the position of the Drop-Box after a monitor change, pause the watches, open Recent runs, and find actions by what you want to do. Previews tell why CtxDrop skips a file and show the output names. Settings and Manage fit on small screens.
-The [changelog](CHANGELOG.md) lists all changes in each release. The [roadmap](ROADMAP.md) shows the plans.
+[Downloads](https://github.com/SeanShaffer88/CtxDrop/releases)
 
 ## Install
 
@@ -42,6 +30,48 @@ Silent install: `CtxDrop-v<version>-x64-Setup.exe --install --silent --lang de -
 5. Video, audio, WebP and HEIC actions need FFmpeg. The first time that you choose one of these actions, CtxDrop offers a one-click download. Refer to [FFmpeg](#ffmpeg).
 
 The first time that you run the download, Windows SmartScreen can show a warning. Select **More info → Run anyway**.
+
+## Screenshots
+
+![CtxDrop actions for a dropped document](docs/images/menu-documents.png)
+
+<details>
+<summary>More screenshots</summary>
+
+![CtxDrop: compare images](docs/images/compare-images.png)
+
+![CtxDrop: compare text dark](docs/images/compare-text-dark.png)
+
+![CtxDrop: compare text light](docs/images/compare-text-light.png)
+
+</details>
+
+## Help and reference
+
+<details>
+<summary>How to use CtxDrop, and how to solve problems</summary>
+
+[![CI](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml/badge.svg)](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/SeanShaffer88/CtxDrop/graph/badge.svg)](https://codecov.io/gh/SeanShaffer88/CtxDrop)
+
+Drop files on CtxDrop. It shows a menu of quick actions for those files: make a GIF from a video, convert or compress images, extract audio, make a hash, make a zip file, and more.
+
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · AI tools can use it (MCP + CLI) · current version **0.21.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+
+<a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
+
+**Do you have a problem?** Read [Troubleshooting](docs/TROUBLESHOOTING.md) and
+[Known Issues](docs/KNOWN_ISSUES.md) before you open an issue. To help with the
+project, read [CONTRIBUTING.md](CONTRIBUTING.md).
+
+> **Platform support:** CtxDrop operates on Windows 10/11 x64. The action catalog and the
+> platform services do not depend on one operating system. A Linux or macOS version needs
+> one new platform layer and a new UI. Refer to [ROADMAP.md](ROADMAP.md).
+
+## Latest: 0.21.0
+
+The optional tray icon stays visible when the Drop-Box is hidden. From the tray icon, you can reset the position of the Drop-Box after a monitor change, pause the watches, open Recent runs, and find actions by what you want to do. Previews tell why CtxDrop skips a file and show the output names. Settings and Manage fit on small screens.
+The [changelog](CHANGELOG.md) lists all changes in each release. The [roadmap](ROADMAP.md) shows the plans.
 
 ## How to start CtxDrop
 
@@ -227,21 +257,6 @@ A custom command gets an argv array (`{input} {output} {inputDir} {name} {stem} 
 - Images: a maximum of 100 megapixels (for example 12,000 × 8,000), for the dropped image and for the new image. For a larger image, CtxDrop shows a message and does not start.
 - Comparisons: text up to 64 MB and 2 million lines. When two texts have more than 4,000 different lines, CtxDrop shows all lines between the common start and the common end as replaced. Thus the +/− counts are larger than the smallest possible counts.
 
-## Build
-
-```powershell
-dotnet test CtxDrop.slnx
-./tools/publish.ps1      # dist/CtxDrop.exe (self-contained, ~50 MB) and dist/CtxDrop-lite.exe (~0.4 MB, needs .NET 10 Desktop Runtime)
-./tools/package.ps1      # the release: installer (needs CrimsonInstall, below), PortableApps .paf.exe and the .mcpb MCP bundle
-./tools/make-icon.ps1    # regenerates the app icon
-```
-
-You need the .NET 10 SDK (the version is set in `global.json`). The version number and metadata are in `Directory.Build.props`.
-
-[CrimsonInstall](https://github.com/SeanShaffer88/CrimsonInstall) (v0.10.0 or later) makes the installer from `installer/installer.toml`. `package.ps1` uses `-CrimsonInstall <exe>`, `%CRIMSONINSTALL_EXE%`, or a CrimsonInstall build in the `..\CrimsonInstall` folder. If it finds none, it shows a warning and does not make the installer. A local CrimsonInstall build made without `windres` has no resource section. For that build, add `-NoStamp`. The installer then keeps the icon and version information of the stub.
-
-The translations are in `src/CtxDrop/Localization/<code>.json`. The English text is in the code, as the fallback text. The tests fail if a language does not have a key or a `{0}` placeholder.
-
 ## Releasing
 
 1. Move the `[Unreleased]` notes in `CHANGELOG.md` under a new `## [x.y.z] - date` heading. Increase `<Version>` in `Directory.Build.props`.
@@ -268,3 +283,25 @@ The next plans are in [ROADMAP.md](ROADMAP.md).
 ## License
 
 [MIT](LICENSE) © 2026 Sean Shaffer. FFmpeg is not included. It is a separate program with its own license (GPL for the build that CtxDrop can download). CtxDrop downloads it only when you tell it to.
+
+</details>
+
+<details>
+<summary>Build, tests and automation</summary>
+
+## Build
+
+```powershell
+dotnet test CtxDrop.slnx
+./tools/publish.ps1      # dist/CtxDrop.exe (self-contained, ~50 MB) and dist/CtxDrop-lite.exe (~0.4 MB, needs .NET 10 Desktop Runtime)
+./tools/package.ps1      # the release: installer (needs CrimsonInstall, below), PortableApps .paf.exe and the .mcpb MCP bundle
+./tools/make-icon.ps1    # regenerates the app icon
+```
+
+You need the .NET 10 SDK (the version is set in `global.json`). The version number and metadata are in `Directory.Build.props`.
+
+[CrimsonInstall](https://github.com/SeanShaffer88/CrimsonInstall) (v0.10.0 or later) makes the installer from `installer/installer.toml`. `package.ps1` uses `-CrimsonInstall <exe>`, `%CRIMSONINSTALL_EXE%`, or a CrimsonInstall build in the `..\CrimsonInstall` folder. If it finds none, it shows a warning and does not make the installer. A local CrimsonInstall build made without `windres` has no resource section. For that build, add `-NoStamp`. The installer then keeps the icon and version information of the stub.
+
+The translations are in `src/CtxDrop/Localization/<code>.json`. The English text is in the code, as the fallback text. The tests fail if a language does not have a key or a `{0}` placeholder.
+
+</details>

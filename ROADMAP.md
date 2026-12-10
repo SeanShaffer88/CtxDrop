@@ -85,6 +85,59 @@ object.
 **Decisions needed before starting**: whisper.cpp as an optional tool; a Parquet reader library; a code
 outliner (simple patterns, or tree-sitter, which adds a native dependency).
 
+## A wider utility library (a larger track)
+
+Grow the action list toward a full everyday-utility library, organized in three tiers by what runs them.
+CtxDrop already has about 140 actions, so this lists **only what's missing**. CtxDrop is a .NET desktop
+app, so the engines are the ones it already uses: plain .NET code, Windows image decoding, FFmpeg, and the
+optional tools it locates (Ghostscript, Poppler, Pandoc, Tesseract, ExifTool). Node and Python libraries
+(Sharp, Pillow, pypdf) don't fit; the same jobs map onto those engines.
+
+**Already in place**, so no new framework is needed:
+- **A uniform action interface**: each action declares an id, section, which files it accepts, typed
+  parameters, and a run step; the menu shows only what fits the dropped files. Third-party packs use the
+  same contract (`ICtxDropPack`).
+- **Chains**: saved recipes that feed one action's output into the next.
+- **Background jobs** with progress, cancel, undo backups and a run history. Quick actions finish at once;
+  long ones (FFmpeg, OCR) run with progress already.
+
+### Tier 1: instant, deterministic (plain .NET; ship in batches)
+
+| Area | Already there | To add |
+|------|---------------|--------|
+| Lines | sort A–Z/Z–A, reverse, shuffle, dedupe, trim, remove blanks, number | sort by length; keep or drop lines containing text or matching a regex |
+| Formatting | 8 cases (upper … kebab), strip HTML, LF/CRLF, UTF-8 | normalize whitespace, wrap or unwrap at N characters, prefix/suffix every line, strip Markdown |
+| Analysis | word/line count, compare two texts, extract emails/URLs/IPs/numbers | reading time and top words in the count, regex find-and-replace |
+| Encoders and data | Base64, hex, URL encode/decode; JSON pretty/minify; CSV ↔ JSON | YAML and XML pretty/minify; CSV/JSON → Markdown table |
+| Images | resize, fit, square, trim borders, rotate 90°, flip horizontally, gray, invert, watermark text, JPG/PNG/WEBP/AVIF/ICO, compress, compress to a size, strip metadata | crop to 16:9, 9:16, 4:3; rotate 180°; flip vertically; sepia, blur, sharpen; brightness/contrast/saturation; logo watermark; dominant colors as hex codes; photo details (camera, lens, date) |
+| PDFs | merge, extract pages, split, render to images, to text, OCR, compress, images → PDF | delete, reorder and rotate pages; extract embedded images; flatten forms; add/remove a password; edit title/author; watermark |
+| Documents | DOCX ↔ Markdown, Markdown ↔ HTML, conversions through LibreOffice, ebooks | Markdown → EPUB; headings as a table of contents; list all links |
+| Privacy | strip metadata | redact emails, phone numbers and card-like numbers in text (rules, not a model) |
+| Codes | — | QR code and barcode reader and generator (ZXing.Net, a managed library) |
+
+### Tier 2: FFmpeg presets (one binary, many actions)
+
+| Area | Already there | To add |
+|------|---------------|--------|
+| Audio | convert, trim, join, split, speed, normalize (−16 LUFS), silence, fade, volume, mono, denoise, tags | loudness target choice (−14 LUFS for YouTube and Spotify, −16, −23); 16 kHz mono speech prep |
+| Video | extract audio, GIF with palette, frame at a time, frames, mute, trim, join, scale, rotate, speed, compress, compress to a size, subtitles in and out | crop to 9:16 or 1:1; flip; burn in subtitles; logo watermark; contact sheet of key frames; scene-change list (FFmpeg's scene filter, no PySceneDetect) |
+
+### Tier 3: heavier tools, optional and offline
+
+Each is an optional tool CtxDrop locates or offers to download, like FFmpeg: never bundled, never a cloud
+service.
+
+- **Speech to text and subtitles**: whisper.cpp (also in Context objects, B), producing `.srt`/`.vtt`.
+- **Background removal**: a U2-Net or similar ONNX model through ONNX Runtime; the model is a separate
+  download.
+- **Upscaling**: Real-ESRGAN's standalone build.
+- **Grammar and spelling**: LanguageTool running locally (needs Java). Tone rewrites are for the user's AI
+  tool.
+- **Stem separation** (vocals/instruments): Demucs needs Python and is large; lowest priority.
+
+**Decisions needed**: a PDF editing library for page and password work (PDFsharp, MIT, or qpdf as an
+optional tool); ZXing.Net as a new dependency; which Tier 3 tools are worth an optional download.
+
 ## Platform and packs
 
 - **Action packs as separate assemblies**: done for third-party packs - assemblies in

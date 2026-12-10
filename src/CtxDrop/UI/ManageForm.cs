@@ -99,7 +99,9 @@ internal sealed class ManageForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
         ClientSize = new Size(840, 680);
-        MinimumSize = new Size(720, 660);
+        // Small enough for a small or scaled screen (1024x600 at 150% shows
+        // about 682x400 logical pixels): the pages shrink their lists to fit.
+        MinimumSize = new Size(620, 380);
         Font = SystemFonts.MessageBoxFont;
         Padding = new Padding(14);
 
@@ -133,6 +135,20 @@ internal sealed class ManageForm : Form
 
         KeyPreview = true;
         ShowPage(page);
+    }
+
+    /// <summary>Pulls the window inside the working area once it has a real
+    /// size and DPI: the default size spills off a small or scaled screen.
+    /// The pages are docked, so they take the smaller size and their lists
+    /// scroll; nothing on a page has a fixed place to lose.</summary>
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        var area = Screen.FromRectangle(Bounds).WorkingArea;
+        if (Width > area.Width || Height > area.Height)
+            Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+        if (Right > area.Right) Left = Math.Max(area.Left, area.Right - Width);
+        if (Bottom > area.Bottom) Top = Math.Max(area.Top, area.Bottom - Height);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

@@ -9,7 +9,9 @@ namespace CtxDrop.UI;
 /// Integrations (shortcuts, the hotkey, FFmpeg, the AI tools, the tray switch),
 /// and Logs and files. The sections are compact: a bold title and spacing do
 /// the work a group box outline used to do, and the window is only as tall as
-/// its content. In Appearance the controls sit on the left and a live preview
+/// its content — capped at the screen's working area, where the sections
+/// scroll and the Close row stays pinned below them. In Appearance the
+/// controls sit on the left and a live preview
 /// of the tile — at rest and ready for a drop — sits on the right and follows
 /// every control, the size included. Every control applies at once through
 /// the drop box's own setters, so what the window shows is what the box does.
@@ -67,6 +69,12 @@ internal sealed class SettingsForm : Form
     readonly Button _log = new() { AutoSize = true };
     readonly Label _noLog = new() { AutoSize = true, UseMnemonic = false };
 
+    // The sections stack and the panel that scrolls it. Fields, not
+    // constructor locals: the scroll range is restated as the content
+    // settles (RefreshScrollRange), long after the constructor returns.
+    readonly TableLayoutPanel _sections = new() { AutoSize = true, ColumnCount = 1, RowCount = 3 };
+    readonly Panel _scroll = new() { Dock = DockStyle.Fill, AutoScroll = true };
+
     static readonly int[] Opacities = [100, 85, 70, 50, 35];
 
     public SettingsForm(DropTargetForm target)
@@ -88,8 +96,6 @@ internal sealed class SettingsForm : Form
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
-        AutoSize = true;
-        AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Font = SystemFonts.MessageBoxFont;
         Padding = new Padding(14);
         _sectionFont = new Font(Font, FontStyle.Bold);
@@ -180,15 +186,18 @@ internal sealed class SettingsForm : Form
         accentRow.Controls.Add(_accentSwatch);
 
         // The tile's size, in logical pixels: the same value the drag resize
-        // saves, edited here through the box's own setter.
+        // saves, edited here through the box's own setter. The two boxes
+        // share one visible label, so each carries its own spoken name —
+        // a screen reader told only "Size" twice could not tell them apart.
         foreach (var box in new[] { _sizeW, _sizeH })
         {
             box.Minimum = DropBoxStyle.MinSize;
             box.Maximum = DropBoxStyle.MaxSize;
             box.Width = 64;
-            box.AccessibleName = PlainLabel("settings.size", "Si&ze");
             box.ValueChanged += (_, _) => SizeEdited();
         }
+        _sizeW.AccessibleName = Loc.T("settings.sizeWidth", "Width");
+        _sizeH.AccessibleName = Loc.T("settings.sizeHeight", "Height");
         _sizeW.Value = _target.LogicalSize.Width;
         _sizeH.Value = _target.LogicalSize.Height;
         var timesLabel = new Label
@@ -398,15 +407,33 @@ internal sealed class SettingsForm : Form
         };
         buttons.Controls.Add(close);
 
-        var root = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, RowCount = 4 };
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        for (int r = 0; r < 4; r++) root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.Controls.Add(appearanceBox, 0, 0);
-        root.Controls.Add(integrationsBox, 0, 1);
-        root.Controls.Add(logsBox, 0, 2);
-        root.Controls.Add(buttons, 0, 3);
+        _sections.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        for (int r = 0; r < 3; r++) _sections.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        _sections.Controls.Add(appearanceBox, 0, 0);
+        _sections.Controls.Add(integrationsBox, 0, 1);
+        _sections.Controls.Add(logsBox, 0, 2);
+
+        // The sections scroll; the button row does not. On a small or scaled
+        // screen — or under a language with long words — the content can be
+        // taller than the window, and Close must stay on screen while the
+        // sections move under it.
+        _scroll.Controls.Add(_sections);
+
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.Controls.Add(_scroll, 0, 0);
+        root.Controls.Add(buttons, 0, 1);
 
         Controls.Add(root);
+        FitToWorkingArea(_sections, buttons);
+
+        // The scroll range is stated, not inferred (RefreshScrollRange):
+        // restated whenever the sections change size, and once the window
+        // is up, when the layout has settled at the window's real DPI.
+        _sections.SizeChanged += (_, _) => RefreshScrollRange();
+        Shown += (_, _) => RefreshScrollRange();
 
         PaintSelf(Theme.For(Theme.Current));
 
@@ -417,6 +444,45 @@ internal sealed class SettingsForm : Form
         FormClosed += (_, _) => _target.RestoreAppearance();
         RefreshPreview();
         _loading = false;
+    }
+
+    /// <summary>
+    /// Sizes the window to its content, capped at the working area of the
+    /// screen the drop box sits on: the window never opens larger than the
+    /// screen, and any height the screen cannot give goes to the scroll area
+    /// instead of off the edge. The working area is in screen pixels; this
+    /// window's sizes are logical pixels, scaled by the box's display when
+    /// the window opens, so the area is converted by the box's DPI first.
+    /// </summary>
+    void FitToWorkingArea(Control content, Control buttons)
+    {
+        var contentSize = content.GetPreferredSize(Size.Empty);
+        var buttonSize = buttons.GetPreferredSize(new Size(contentSize.Width, int.MaxValue));
+        double scale = _target.DeviceDpi / 96.0;
+        var area = Screen.FromRectangle(_target.Bounds).WorkingArea;
+        int width = Math.Min(contentSize.Width + Padding.Horizontal, (int)(area.Width / scale));
+        int height = Math.Min(contentSize.Height + buttonSize.Height + Padding.Vertical,
+            (int)(area.Height / scale));
+        ClientSize = new Size(width, height);
+    }
+
+    /// <summary>
+    /// States the sections' preferred size as the scroll panel's minimum
+    /// scroll size. Left unstated, AutoScroll infers the range from the
+    /// child control's current bounds — and the sections are an AutoSize
+    /// TableLayoutPanel, whose bounds are whatever the last layout pass
+    /// left: the layout proof's small screen got an inferred range no
+    /// taller than the panel itself, and the panel reported nothing to
+    /// scroll while most of the content sat below the fold. The preferred
+    /// size is the content's true size — the same measure FitToWorkingArea
+    /// sizes the window by — so the range is right by construction. A
+    /// no-op when the range already matches, so the size-changed wiring
+    /// cannot feed back into itself.
+    /// </summary>
+    void RefreshScrollRange()
+    {
+        var size = _sections.GetPreferredSize(Size.Empty);
+        if (_scroll.AutoScrollMinSize != size) _scroll.AutoScrollMinSize = size;
     }
 
     static TableLayoutPanel RadioGrid()

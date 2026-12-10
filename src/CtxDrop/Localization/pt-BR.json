@@ -631,6 +631,8 @@
   "settings.previewIdle": "Em repouso",
   "settings.previewReady": "Pronto",
   "settings.size": "Ta&manho",
+  "settings.sizeHeight": "Altura",
+  "settings.sizeWidth": "Largura",
   "settings.tileTheme": "&Tema do bloco",
   "status.canceled": "Cancelado",
   "status.done": "Concluído",

@@ -608,6 +608,8 @@
   "settings.previewIdle": "대기 중",
   "settings.previewReady": "준비됨",
   "settings.size": "크기 (&Z)",
+  "settings.sizeHeight": "높이",
+  "settings.sizeWidth": "너비",
   "settings.tileTheme": "타일 테마 (&T)",
   "status.canceled": "취소됨",
   "status.done": "완료",

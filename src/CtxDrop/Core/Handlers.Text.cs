@@ -83,7 +83,7 @@ internal static partial class Handlers
     /// <summary>The file as a context object (ctxdrop.context/1), written as JSON or as Markdown with citations.</summary>
     public static async Task ExtractContext(JobContext c, CancellationToken ct, bool markdown)
     {
-        var o = await ContextObjects.ExtractAsync(c.Item, ct).ConfigureAwait(false);
+        var o = await ContextObjects.ExtractAsync(c.Item, c.Settings, ct).ConfigureAwait(false);
         var text = markdown ? ContextObjects.ToMarkdown(o) : ContextObjects.ToJson(o).ToJsonString(Automation.Json) + "\n";
         await WriteText(c.NewSuffixed("_context", markdown ? ".md" : ".json"), text, ct).ConfigureAwait(false);
         c.Message = Fmt.Plural(o.Chunks.Count, "part") + (o.Truncated ? " (cut short)" : "");

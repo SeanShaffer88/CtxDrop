@@ -19,7 +19,7 @@ public class ContextObjectTests
     {
         var path = Path.Combine(dir.Path, name);
         File.WriteAllText(path, text, new UTF8Encoding(false));
-        return await ContextObjects.ExtractAsync(Item(path), CancellationToken.None);
+        return await ContextObjects.ExtractAsync(Item(path), new Settings(), CancellationToken.None);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public class ContextObjectTests
         using var dir = new TestDir();
         var item = Item(MakeDocx(dir.Path));
         Assert.True(ContextObjects.Supports(item));
-        var o = await ContextObjects.ExtractAsync(item, CancellationToken.None);
+        var o = await ContextObjects.ExtractAsync(item, new Settings(), CancellationToken.None);
 
         Assert.Equal("docx", o.Extractor);
         Assert.Equal(["heading", "heading", "paragraph", "list", "table", "table", "heading"], o.Chunks.Select(c => c.Type));
@@ -140,7 +140,7 @@ public class ContextObjectTests
                 if (!n.EndsWith('/')) { using var w = new StreamWriter(e.Open()); w.Write("hi"); }
             }
         }
-        var o = await ContextObjects.ExtractAsync(Item(path), CancellationToken.None);
+        var o = await ContextObjects.ExtractAsync(Item(path), new Settings(), CancellationToken.None);
         Assert.Equal("zip", o.Extractor);
         Assert.Equal(["a/b.txt", "z.txt"], o.Chunks.Select(c => c.Loc.EntryPath));
         Assert.StartsWith("a/b.txt (2 bytes, CRC-32 ", o.Chunks[0].Text);

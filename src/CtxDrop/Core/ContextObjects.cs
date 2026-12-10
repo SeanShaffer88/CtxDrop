@@ -10,7 +10,8 @@ namespace CtxDrop.Core;
 
 /// <summary>Where a chunk came from inside its file. Only the fields that apply are set.</summary>
 public sealed record ChunkLocation(int? LineStart = null, int? LineEnd = null, int? Paragraph = null,
-    int? Table = null, int? Row = null, int? RowStart = null, int? RowEnd = null, string? EntryPath = null);
+    int? Table = null, int? Row = null, int? RowStart = null, int? RowEnd = null, string? EntryPath = null,
+    int? Page = null, int? Slide = null, string? Sheet = null, string? Range = null);
 
 /// <summary>One part of a file: its type, its text and its location. <see cref="Level"/> is set for headings only.</summary>
 public sealed record ContextChunk(string Type, string Text, ChunkLocation Loc, int? Level = null);
@@ -27,7 +28,7 @@ public sealed record ContextObject(string Sha256, string Name, string Format, st
 /// Word (.docx) and ZIP archives. Nothing goes to a network or to a model. The chunk types are
 /// heading, paragraph, list, table, code and entry; the extractor name says which parser made them.
 /// </summary>
-public static class ContextObjects
+public static partial class ContextObjects
 {
     public const string Schema = "ctxdrop.context/1";
     public const int MaxChunks = 20_000;
@@ -44,13 +45,13 @@ public static class ContextObjects
     };
     static readonly HashSet<string> WordExts = new(StringComparer.OrdinalIgnoreCase) { ".docx", ".docm", ".dotx", ".dotm" };
 
-    /// <summary>Whether CtxDrop has an extractor for this file.</summary>
+    /// <summary>Whether CtxDrop has an extractor for this file. A PDF also needs Poppler when it is read.</summary>
     public static bool Supports(InputItem i) =>
         i.Kind == FileKind.Text
-        || (i.Kind == FileKind.Document && WordExts.Contains(i.Ext))
+        || (i.Kind == FileKind.Document && (WordExts.Contains(i.Ext) || SlideExts.Contains(i.Ext) || SheetExts.Contains(i.Ext) || i.Format == "pdf"))
         || (i.Kind == FileKind.Archive && i.Format == "zip");
 
-    public static async Task<ContextObject> ExtractAsync(InputItem item, CancellationToken ct)
+    public static async Task<ContextObject> ExtractAsync(InputItem item, Settings settings, CancellationToken ct)
     {
         var sha = await HashAsync(item.Path, ct).ConfigureAwait(false);
         var chunks = new List<ContextChunk>();
@@ -58,6 +59,9 @@ public static class ContextObjects
         string extractor;
         if (item.Kind == FileKind.Archive && item.Format == "zip") { extractor = "zip"; Zip(item.Path, chunks, notes, ct); }
         else if (item.Kind == FileKind.Document && WordExts.Contains(item.Ext)) { extractor = "docx"; Docx(item.Path, chunks, notes, ct); }
+        else if (item.Kind == FileKind.Document && SlideExts.Contains(item.Ext)) { extractor = "pptx"; Pptx(item.Path, chunks, ct); }
+        else if (item.Kind == FileKind.Document && SheetExts.Contains(item.Ext)) { extractor = "xlsx"; Xlsx(item.Path, chunks, notes, ct); }
+        else if (item.Kind == FileKind.Document && item.Format == "pdf") { extractor = "pdf"; await PdfAsync(item.Path, settings, chunks, notes, ct).ConfigureAwait(false); }
         else if (item.Kind == FileKind.Text)
         {
             var text = TextOps.Decode(await TextOps.ReadFileAsync(item.Path, ct).ConfigureAwait(false)).Text;
@@ -209,10 +213,13 @@ public static class ContextObjects
         var cells = new List<string>();
         var cell = new StringBuilder();
 
-        while (xml.Read())
+        xml.MoveToContent();
+        while (!xml.EOF)
         {
             ct.ThrowIfCancellationRequested();
-            if (xml.NamespaceURI != W) continue;
+            if (xml.NamespaceURI != W) { xml.Read(); continue; }
+            // ReadElementContentAsString moves past the element, so the loop must not read again after it.
+            if (xml.NodeType == XmlNodeType.Element && xml.LocalName == "t") { text.Append(xml.ReadElementContentAsString()); continue; }
             if (xml.NodeType == XmlNodeType.Element)
             {
                 switch (xml.LocalName)
@@ -233,7 +240,6 @@ public static class ContextObjects
                     case "pStyle": style = xml.GetAttribute("val", W); break;
                     case "outlineLvl": outline = int.TryParse(xml.GetAttribute("val", W), NumberStyles.None, CultureInfo.InvariantCulture, out var o) ? o : null; break;
                     case "numPr": numbered = true; break;
-                    case "t": text.Append(xml.ReadElementContentAsString()); break;
                     case "tab": text.Append('\t'); break;
                     case "br" or "cr": text.Append('\n'); break;
                 }
@@ -253,6 +259,7 @@ public static class ContextObjects
                 }
             }
             if (chunks.Count > MaxChunks) return;
+            xml.Read();
         }
 
         void EndParagraph()
@@ -331,6 +338,10 @@ public static class ContextObjects
         if (l.Row is { } r) loc["row"] = r;
         if (l.RowStart is { } rs) { loc["row_start"] = rs; loc["row_end"] = l.RowEnd ?? rs; }
         if (l.EntryPath is { } e) loc["path"] = e;
+        if (l.Page is { } pg) loc["page"] = pg;
+        if (l.Slide is { } sl) loc["slide"] = sl;
+        if (l.Sheet is { } sh) loc["sheet"] = sh;
+        if (l.Range is { } rg) loc["range"] = rg;
         j["loc"] = loc;
         return j;
     }
@@ -340,6 +351,10 @@ public static class ContextObjects
     {
         { LineStart: { } a, LineEnd: { } b } when a != b => $"lines {a}–{b}",
         { LineStart: { } a } => $"line {a}",
+        { Slide: { } s, Row: { } r } => $"slide {s}, table row {r}",
+        { Slide: { } s } => $"slide {s}",
+        { Page: { } p } => $"page {p}",
+        { Sheet: { } sh, Range: { } rg } => $"{sh}!{rg}",
         { Table: { } t, Row: { } r } => $"table {t}, row {r}",
         { Paragraph: { } p } => $"paragraph {p}",
         { RowStart: { } a, RowEnd: { } b } when a != b => $"rows {a}–{b}",

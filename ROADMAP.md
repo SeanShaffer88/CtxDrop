@@ -35,8 +35,12 @@ conversion, archive listing and photo details. This track gives them one shape, 
 The schema `ctxdrop.context/1`, the actions "Extract context (JSON)" and "(Markdown)" and the MCP tool
 `ctxdrop_extract_context` are in (see the changelog and [docs/AI.md](docs/AI.md)). The first extractors are
 text and code (blocks with line ranges), Markdown, CSV/TSV, Word `.docx` and ZIP listings. The agent
-contract test covers the tool. The next step is section B: PDFs, slides, sheets and the media types below,
-each adding its own location fields (page, slide, sheet and cell range, timestamp).
+contract test covers the tool.
+
+Section B has started: PDFs (page text through Poppler, repeated headers and footers removed, pages with no
+text layer named), PowerPoint `.pptx` (slide titles, text, table rows and speaker notes) and Excel `.xlsx`
+(non-empty rows in groups of 50, cited as `Sheet!B1:D50`) are in. Still to do in B: PDF tables and form
+fields, OCR, ODT/ODP/ODS, Word comments and tracked changes, images, audio and video.
 
 ### B. Extractors by file type (local and deterministic)
 

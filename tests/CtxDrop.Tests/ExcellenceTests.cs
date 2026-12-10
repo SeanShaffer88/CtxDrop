@@ -39,7 +39,17 @@ public class ExcellenceTests
         using var d = new TestDir();
         var item = Make.Item(d.File("a.txt", "hello"), d.Path);
         var recorder = new Recorder();
-        var slow = SlowAction(async (_, ct) => await Task.Delay(1300, ct));
+        // The handler reports nothing and runs until the creep timer has moved the bar (or 15 s pass).
+        // A fixed delay was flaky: on a busy CI runner the 250 ms timer sometimes never fired in time.
+        var slow = SlowAction(async (_, ct) =>
+        {
+            var until = DateTime.UtcNow.AddSeconds(15);
+            while (DateTime.UtcNow < until)
+            {
+                lock (recorder.Values) if (recorder.Values.Any(v => v is > 0 and < 1)) return;
+                await Task.Delay(50, ct);
+            }
+        });
 
         var r = await Run(slow, recorder, CancellationToken.None, item);
 

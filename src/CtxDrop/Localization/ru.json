@@ -1,4 +1,8 @@
 {
+  "a11y.actions": "Действия",
+  "a11y.preview": "Предпросмотр",
+  "a11y.progress": "Ход выполнения",
+  "a11y.sample": "Результат пробы",
   "action.archive.7z": "Сжать в 7Z (7-Zip)",
   "action.archive.extract": "Распаковать сюда",
   "action.archive.extract.detail": "В новую папку",

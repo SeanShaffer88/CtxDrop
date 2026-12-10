@@ -1,4 +1,8 @@
 {
+  "a11y.actions": "Azioni",
+  "a11y.preview": "Anteprima",
+  "a11y.progress": "Avanzamento",
+  "a11y.sample": "Risultato di prova",
   "action.archive.7z": "Comprimi in 7Z (7-Zip)",
   "action.archive.extract": "Estrai qui",
   "action.archive.extract.detail": "In una nuova cartella",

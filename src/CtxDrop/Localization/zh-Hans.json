@@ -1,4 +1,8 @@
 {
+  "a11y.actions": "操作",
+  "a11y.preview": "预览",
+  "a11y.progress": "进度",
+  "a11y.sample": "示例结果",
   "action.archive.7z": "压缩为 7Z (7-Zip)",
   "action.archive.extract": "解压到此处",
   "action.archive.extract.detail": "解压到新文件夹",

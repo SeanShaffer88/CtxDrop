@@ -537,8 +537,14 @@ internal sealed class SettingsForm : Form
         public string? LabelText;
         public Font? GlyphFont, LabelFont, LockFont;
 
-        public TileSwatch() =>
+        public TileSwatch()
+        {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            // A picture of the tile, not a control: screen readers hear "Preview, graphic" and the Tab key skips it.
+            TabStop = false;
+            AccessibleRole = AccessibleRole.Graphic;
+            AccessibleName = Loc.T("a11y.preview", "Preview");
+        }
 
         protected override void OnPaint(PaintEventArgs e)
         {

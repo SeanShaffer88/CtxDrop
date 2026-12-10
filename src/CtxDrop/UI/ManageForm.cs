@@ -17,10 +17,58 @@ internal enum ManagePage { Chains, Watches, History, Recent }
 internal sealed class ManageForm : Form
 {
     readonly AppHost _host;
-    readonly Button _tabChains = new() { AutoSize = true, TabIndex = 0 };
-    readonly Button _tabWatches = new() { AutoSize = true, TabIndex = 1 };
-    readonly Button _tabHistory = new() { AutoSize = true, TabIndex = 2 };
-    readonly Button _tabRecent = new() { AutoSize = true, TabIndex = 3 };
+    readonly PageTab _tabChains = new() { AutoSize = true, TabIndex = 0 };
+    readonly PageTab _tabWatches = new() { AutoSize = true, TabIndex = 1 };
+    readonly PageTab _tabHistory = new() { AutoSize = true, TabIndex = 2 };
+    readonly PageTab _tabRecent = new() { AutoSize = true, TabIndex = 3 };
+
+    /// <summary>
+    /// A tab of the strip. Screen readers hear "tab" and whether it is the selected one; the accent color
+    /// alone would only tell sighted users. Left and Right move between the tabs, as in a real tab strip.
+    /// </summary>
+    internal sealed class PageTab : Button
+    {
+        bool _selected;
+
+        public PageTab() => AccessibleRole = AccessibleRole.PageTab;
+
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public bool Selected
+        {
+            get => _selected;
+            set
+            {
+                if (_selected == value) return;
+                _selected = value;
+                if (IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.StateChange, -1);
+            }
+        }
+
+        protected override AccessibleObject CreateAccessibilityInstance() => new TabAccessible(this);
+
+        protected override bool IsInputKey(Keys keyData) =>
+            keyData is Keys.Left or Keys.Right || base.IsInputKey(keyData);
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (e.KeyCode is not (Keys.Left or Keys.Right) || Parent is null) return;
+            var tabs = Parent.Controls.OfType<PageTab>().Where(t => t.Visible).ToList();
+            int i = tabs.IndexOf(this);
+            if (i < 0) return;
+            var next = tabs[(i + (e.KeyCode == Keys.Right ? 1 : tabs.Count - 1)) % tabs.Count];
+            next.Focus();
+            next.PerformClick();
+            e.Handled = true;
+        }
+
+        sealed class TabAccessible(PageTab tab) : ButtonBaseAccessibleObject(tab)
+        {
+            public override AccessibleRole Role => AccessibleRole.PageTab;
+            public override AccessibleStates State =>
+                (base.State | AccessibleStates.Selectable) | (tab.Selected ? AccessibleStates.Selected : AccessibleStates.None);
+        }
+    }
     readonly Panel _pageHost = new() { Dock = DockStyle.Fill };
     ChainsForm? _chainsPage;
     WatchForm? _watchPage;
@@ -120,6 +168,7 @@ internal sealed class ManageForm : Form
         })
         {
             bool active = _activePage == page;
+            button.Selected = active;
             button.BackColor = active ? Theme.Accent : Theme.Surface;
             button.ForeColor = active ? Theme.OnAccentFor(Theme.CurrentPalette) : Theme.Text;
             button.FlatAppearance.BorderColor = active ? Theme.Accent : Theme.Border;

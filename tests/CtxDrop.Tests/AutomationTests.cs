@@ -154,12 +154,12 @@ public class AutomationTests
         var e = new StringWriter();
         int code = await Cli.RunAsync(["run", "file.hash", "--set"], new StringWriter(), e);
         Assert.Equal(2, code);
-        Assert.Contains("--set needs a value", e.ToString());
+        Assert.Contains("--set must have a value", e.ToString());
 
         e = new StringWriter();
         code = await Cli.RunAsync(["run", "file.hash", "--out-dir"], new StringWriter(), e);
         Assert.Equal(2, code);
-        Assert.Contains("--out-dir needs a folder path", e.ToString());
+        Assert.Contains("--out-dir must have a folder path", e.ToString());
     }
 
     [Fact]

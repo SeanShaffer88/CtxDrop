@@ -140,9 +140,9 @@ public static class Cli
                             stdout.WriteLine($"{a["id"],-20} {a["title"]}{p}{ff}{lo}");
                         }
                         if (r["ffmpeg_found"]?.GetValue<bool>() == false)
-                            stdout.WriteLine("\nFFmpeg isn't installed; actions marked (ffmpeg) need it: CtxDrop.exe ffmpeg install");
+                            stdout.WriteLine("\nFFmpeg is not installed. The actions marked (ffmpeg) need it. To install it, run: CtxDrop.exe ffmpeg install");
                         if (r["libreoffice_found"]?.GetValue<bool>() == false)
-                            stdout.WriteLine($"\nLibreOffice isn't installed; actions marked (libreoffice) need it: winget install {OfficeLocator.WingetId}");
+                            stdout.WriteLine($"\nLibreOffice is not installed. The actions marked (libreoffice) need it. To install it, run: winget install {OfficeLocator.WingetId}");
                         PrintChains(stdout, r["chains"]!.AsArray());
                     }
                     return Automation.ExitOk;
@@ -155,7 +155,7 @@ public static class Cli
                     else
                     {
                         var arr = r["chains"]!.AsArray();
-                        if (arr.Count == 0) stdout.WriteLine("No chains saved yet. Chains are made in the menu (Chains…).");
+                        if (arr.Count == 0) stdout.WriteLine("There are no saved chains. Make chains in the menu (Chains…).");
                         PrintChains(stdout, arr, header: null);
                     }
                     return Automation.ExitOk;
@@ -189,7 +189,7 @@ public static class Cli
                     {
                         var r = Automation.FfmpegStatus(settings);
                         if (json) Write(stdout, r);
-                        else stdout.WriteLine(r["found"]!.GetValue<bool>() ? $"FFmpeg: {r["path"]}" : "FFmpeg isn't installed. Run: CtxDrop.exe ffmpeg install");
+                        else stdout.WriteLine(r["found"]!.GetValue<bool>() ? $"FFmpeg: {r["path"]}" : "FFmpeg is not installed. To install it, run: CtxDrop.exe ffmpeg install");
                         return r["found"]!.GetValue<bool>() ? Automation.ExitOk : Automation.ExitNeedsFfmpeg;
                     }
                     if (sub == "install")
@@ -221,7 +221,7 @@ public static class Cli
                 {
                     var r = Automation.OfficeStatus(settings);
                     if (json) Write(stdout, r);
-                    else stdout.WriteLine(r["found"]!.GetValue<bool>() ? $"LibreOffice: {r["path"]}" : $"LibreOffice isn't installed. Install it with: winget install {OfficeLocator.WingetId}");
+                    else stdout.WriteLine(r["found"]!.GetValue<bool>() ? $"LibreOffice: {r["path"]}" : $"LibreOffice is not installed. To install it, run: winget install {OfficeLocator.WingetId}");
                     return r["found"]!.GetValue<bool>() ? Automation.ExitOk : Automation.ExitNeedsOffice;
                 }
 
@@ -277,7 +277,7 @@ public static class Cli
                     else
                     {
                         stdout.WriteLine($"backups: {BackupStore.Root(settings)}");
-                        if (all.Count == 0) stdout.WriteLine("  (none yet — a run that creates files records one)");
+                        if (all.Count == 0) stdout.WriteLine("  (none — CtxDrop makes a backup when a run creates files)");
                         foreach (var b in all)
                             stdout.WriteLine($"  {b.Id}  {b.CreatedUtc.ToLocalTime():yyyy-MM-dd HH:mm}  {b.ActionTitle}  [{b.Status}]  {b.Inputs.Count} in, {b.Outputs.Count} out");
                     }
@@ -287,7 +287,7 @@ public static class Cli
                 case "undo":
                 {
                     var batch = BackupStore.Find(settings, opts.Rest.Count > 0 ? opts.Rest[0] : "latest")
-                        ?? throw new AutomationException("not_found", "Nothing to undo: no completed run has a backup batch.", Automation.ExitFailed);
+                        ?? throw new AutomationException("not_found", "There is nothing to undo: no completed run has a backup batch.", Automation.ExitFailed);
                     var lines = BackupStore.Restore(batch);
                     if (json) Write(stdout, new JsonObject { ["batch"] = batch.Id, ["lines"] = new JsonArray(lines.Select(l => (JsonNode?)JsonValue.Create(l)).ToArray()) });
                     else foreach (var l in lines) stdout.WriteLine(l);
@@ -298,7 +298,7 @@ public static class Cli
                     await McpServer.RunAsync(Console.OpenStandardInput(), Console.OpenStandardOutput(), settings, ct).ConfigureAwait(false);
                     return Automation.ExitOk;
             }
-            throw new AutomationException("usage", $"Unknown command '{opts.Command}'. Try: CtxDrop.exe help", Automation.ExitUsage);
+            throw new AutomationException("usage", $"'{opts.Command}' is not a known command. For help, run: CtxDrop.exe help", Automation.ExitUsage);
         }
         catch (AutomationException ex)
         {
@@ -379,16 +379,16 @@ public static class Cli
                 case "--set" or "-p":
                 {
                     if (i + 1 >= args.Count)
-                        throw new AutomationException("usage", "--set needs a value: --set key=value.", Automation.ExitUsage);
+                        throw new AutomationException("usage", "--set must have a value: --set key=value.", Automation.ExitUsage);
                     var kv = args[++i];
                     int eq = kv.IndexOf('=');
-                    if (eq <= 0) throw new AutomationException("usage", $"--set needs key=value, got '{kv}'.", Automation.ExitUsage);
+                    if (eq <= 0) throw new AutomationException("usage", $"--set must have the form key=value. You gave '{kv}'.", Automation.ExitUsage);
                     ps[kv[..eq].Trim()] = kv[(eq + 1)..];
                     break;
                 }
                 case "--out-dir" or "-o":
                     if (i + 1 >= args.Count)
-                        throw new AutomationException("usage", "--out-dir needs a folder path.", Automation.ExitUsage);
+                        throw new AutomationException("usage", "--out-dir must have a folder path.", Automation.ExitUsage);
                     outDir = args[++i];
                     break;
                 default:
@@ -399,12 +399,12 @@ public static class Cli
                         else
                         {
                             int eq = v.IndexOf('=');
-                            if (eq <= 0) throw new AutomationException("usage", $"--set needs key=value, got '{v}'.", Automation.ExitUsage);
+                            if (eq <= 0) throw new AutomationException("usage", $"--set must have the form key=value. You gave '{v}'.", Automation.ExitUsage);
                             ps[v[..eq].Trim()] = v[(eq + 1)..];
                         }
                     }
                     else if (a.StartsWith("--", StringComparison.Ordinal) && a.IndexOfAny(['\\', ':']) < 0)
-                        throw new AutomationException("usage", $"Unknown option '{a}'. Try: CtxDrop.exe help", Automation.ExitUsage);
+                        throw new AutomationException("usage", $"'{a}' is not a known option. For help, run: CtxDrop.exe help", Automation.ExitUsage);
                     else rest.Add(a);
                     break;
             }
@@ -421,39 +421,39 @@ public static class Cli
     }
 
     public static string HelpText => $"""
-        CtxDrop {Automation.Version}: drop files, get actions for them.
+        CtxDrop {Automation.Version}: drop files and select an action for them.
 
         Interactive
           CtxDrop.exe                      floating drop target
           CtxDrop.exe <files or folders>   action menu for those files
 
         Scripting and AI agents (plain text, or one JSON object with --json)
-          CtxDrop.exe actions [--json] [files…]        list actions (only the ones that apply, if files are given)
-          CtxDrop.exe detect  [--json] <files…>        file type of each file (by content, not just extension)
+          CtxDrop.exe actions [--json] [files…]        list actions (with files, only the actions that can use them)
+          CtxDrop.exe detect  [--json] <files…>        file type of each file (from the content, not only the extension)
           CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json] <files…>
-                                                       run an action; prints the files it created
+                                                       run an action and show the files that it made
           CtxDrop.exe chains [--json]                  list the saved action chains and their steps
           CtxDrop.exe run-chain <name> [--out-dir DIR] [--json] <files…>
-                                                       run a saved chain: its steps run in order,
-                                                       each step's outputs feeding the next
-          CtxDrop.exe ffmpeg [status|install] [--json]  check for FFmpeg, or download the pinned build
-          CtxDrop.exe libreoffice [--json]              check for LibreOffice (document conversions)
-          CtxDrop.exe deps [--json]                     packs and the tools they need: what's installed, what's missing
+                                                       run a saved chain: its steps run in sequence,
+                                                       and the outputs of each step go to the next step
+          CtxDrop.exe ffmpeg [status|install] [--json]  find FFmpeg, or download the known build
+          CtxDrop.exe libreoffice [--json]              find LibreOffice (for document conversions)
+          CtxDrop.exe deps [--json]                     packs and the tools they need: what is installed and what is missing
           CtxDrop.exe language [auto|<code>] [--json]   show or set the UI language
           CtxDrop.exe backups [--json]                  list the undo backups (a plain folder you manage)
           CtxDrop.exe backups restore|delete <id>       restore a batch, or delete it
           CtxDrop.exe undo [id] [--json]                undo the latest run (or one batch): restores
-                                                       backed-up originals and removes what the run made
+                                                       the original files and deletes the files that the run made
           CtxDrop.exe mcp                               Model Context Protocol server on stdin/stdout
           CtxDrop.exe guide                             full guide for AI agents (Markdown)
           CtxDrop.exe version | help
 
-        Output never overwrites anything: name collisions get _2, _3… and failed jobs leave nothing behind.
+        CtxDrop never writes over a file. If a name is in use, CtxDrop adds _2, _3… A failed job leaves no files.
         Exit codes: 0 ok · 1 a job failed · 2 usage error · 3 FFmpeg needed · 4 LibreOffice needed.
         Examples:
           CtxDrop.exe run video.gif --set fps=12 --set width=360 --json "C:\clips\demo.mp4"
           CtxDrop.exe run file.hash --json a.iso b.iso
-        From PowerShell, pipe the output (| Out-String) so PowerShell waits for CtxDrop to finish.
+        In PowerShell, send the output to Out-String (| Out-String). Then PowerShell waits until CtxDrop completes.
 
         """;
 }

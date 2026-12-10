@@ -230,8 +230,8 @@ public static class Automation
             var names = all.Where(a => a.Chain != null).Select(a => a.Chain!.Name).ToList();
             throw new AutomationException("unknown_chain",
                 names.Count == 0
-                    ? $"No chain '{name}'. No chains are saved yet; chains are made in the menu (Chains…)."
-                    : $"No chain '{name}'. Saved chains: {string.Join(", ", names)}.", ExitUsage);
+                    ? $"There is no chain '{name}'. There are no saved chains. Make chains in the menu (Chains…)."
+                    : $"There is no chain '{name}'. Saved chains: {string.Join(", ", names)}.", ExitUsage);
         }
         return await RunAsync(new RunRequest(chain.Id, paths, new Dictionary<string, string>(), outputDir),
             s, log, ct).ConfigureAwait(false);
@@ -304,9 +304,9 @@ public static class Automation
         var all = ActionRegistry.Create(s);
         var action = all.FirstOrDefault(a => a.Id.Equals(req.ActionId, StringComparison.OrdinalIgnoreCase));
         if (action is null)
-            throw new AutomationException("unknown_action", $"No action '{req.ActionId}'. List them with: CtxDrop.exe actions --json", ExitUsage);
+            throw new AutomationException("unknown_action", $"There is no action '{req.ActionId}'. To list the actions, run: CtxDrop.exe actions --json", ExitUsage);
         if (action.Run is null)
-            throw new AutomationException("ui_only_action", $"'{action.Id}' only works from the menu (it acts on the desktop, not on files).", ExitUsage);
+            throw new AutomationException("ui_only_action", $"'{action.Id}' operates only from the menu. It acts on the desktop, not on files.", ExitUsage);
 
         if (!string.IsNullOrWhiteSpace(req.OutputDir))
         {
@@ -327,16 +327,16 @@ public static class Automation
             var kinds = string.Join(", ", items.Select(i => $"{i.Name} ({i.Kind.ToString().ToLowerInvariant()}{(i.Format.Length > 0 ? "/" + i.Format : "")})"));
             throw new AutomationException("not_applicable",
                 items.Count == 0
-                    ? "None of the paths are readable files. " + string.Join("; ", problems)
-                    : $"'{action.Id}' does not apply to: {kinds}. List what does with: CtxDrop.exe actions --json <files>");
+                    ? "CtxDrop cannot read a file at any of the paths. " + string.Join("; ", problems)
+                    : $"'{action.Id}' cannot use these files: {kinds}. To list the actions that can use them, run: CtxDrop.exe actions --json <files>");
         }
 
         var tools = new Tools(FfmpegLocator.Find(s), action.NeedsOffice ? OfficeLocator.Find(s) : null);
         if (tools.Ffmpeg is null && accepted.Any(action.NeedsFfmpeg))
             throw new AutomationException("ffmpeg_missing",
-                $"'{action.Id}' needs FFmpeg, which is not installed. Install it with: CtxDrop.exe ffmpeg install", ExitNeedsFfmpeg);
+                $"'{action.Id}' needs FFmpeg, which is not installed. To install it, run: CtxDrop.exe ffmpeg install", ExitNeedsFfmpeg);
         if (action.NeedsOffice && tools.Office is null)
-            throw new AutomationException("libreoffice_missing", string.Format(CultureInfo.InvariantCulture, "'{0}' needs LibreOffice, which is not installed. Install it (free) with: winget install TheDocumentFoundation.LibreOffice, or from https://www.libreoffice.org, then try again.", action.Id), ExitNeedsOffice);
+            throw new AutomationException("libreoffice_missing", string.Format(CultureInfo.InvariantCulture, "'{0}' needs LibreOffice, which is not installed. Install it (free) with: winget install TheDocumentFoundation.LibreOffice, or from https://www.libreoffice.org. Then try again.", action.Id), ExitNeedsOffice);
 
         var groups = action.Mode == ActionMode.Batch ? [accepted] : accepted.Select(i => new List<InputItem> { i }).ToList();
         var runner = new JobRunner(s.MaxParallelJobs);
@@ -386,8 +386,8 @@ public static class Automation
             var p = action.Params.FirstOrDefault(x => x.Key.Equals(rawKey, StringComparison.OrdinalIgnoreCase))
                 ?? throw new AutomationException("unknown_param",
                     action.Params.Count == 0
-                        ? $"'{action.Id}' takes no parameters."
-                        : $"'{action.Id}' has no parameter '{rawKey}'. Valid: {string.Join(", ", action.Params.Select(x => x.Key))}.", ExitUsage);
+                        ? $"'{action.Id}' has no parameters."
+                        : $"'{action.Id}' has no parameter '{rawKey}'. Use one of these: {string.Join(", ", action.Params.Select(x => x.Key))}.", ExitUsage);
             var v = rawValue.Trim();
             switch (p.Kind)
             {
@@ -442,7 +442,7 @@ public static class Automation
     {
         var code = value.Trim().Equals("auto", StringComparison.OrdinalIgnoreCase) ? "auto" : Loc.Normalize(value)
             ?? throw new AutomationException("unknown_language",
-                $"Unknown language '{value}'. Use auto or one of: {string.Join(", ", Loc.Languages.Select(l => l.Code))}.", ExitUsage);
+                $"'{value}' is not a known language. Use auto or one of these: {string.Join(", ", Loc.Languages.Select(l => l.Code))}.", ExitUsage);
         if (SettingsStore.Update(s => s.Language = code) is { } notSaved)
             throw new AutomationException("settings_not_saved", $"CtxDrop did not change the language. {notSaved}", ExitFailed);
         var (s, _) = SettingsStore.Load();

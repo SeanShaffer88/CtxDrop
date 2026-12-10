@@ -1,15 +1,16 @@
 # Runtime Requirements
 
-| Build | Target | Runtime required |
+| Build | Target | Necessary runtime |
 |-------|--------|------------------|
 | `CtxDrop.exe` (self-contained, the release download) | net10.0-windows | none |
 | Framework-dependent build | net10.0-windows | .NET 10 Desktop Runtime |
 
-CtxDrop targets **.NET 10**, which is a long-term support (LTS) release
-(supported through November 2028). It previously was suggested to move to
-.NET 8; that was rejected on review because .NET 8 left support in
-November 2026 - downgrading would have put users on an unsupported runtime.
+CtxDrop uses **.NET 10**. This is a long-term support (LTS) release, with support
+until November 2028. A proposal to move to .NET 8 was rejected after review,
+because support for .NET 8 stopped in November 2026. With .NET 8, users would have
+a runtime without support.
 
-External tools are never bundled (size and licensing): FFmpeg is a pinned,
-hash-verified one-click download; LibreOffice and the optional tools are
-located on the machine. See `CtxDrop.exe deps` for what is installed.
+CtxDrop never includes external tools, because of their size and their licenses.
+FFmpeg is a one-click download of a known build, with a hash check. CtxDrop finds
+LibreOffice and the optional tools on the computer. To see what is installed, run
+`CtxDrop.exe deps`.

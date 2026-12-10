@@ -1,61 +1,65 @@
 # Writing an external pack
 
-A pack is a .NET assembly that adds actions to CtxDrop. Packs can only add
-**external-CLI actions** — declarative rows that run a tool (FFmpeg, or any tool in the
-capability registry) through the same job pipeline as the built-in actions. A pack
-cannot add native handlers or run code inside CtxDrop, which keeps the trust model
-simple: a pack is data about command lines, loaded from a folder you control.
+A pack is a .NET assembly that adds actions to CtxDrop. A pack can add only
+**external-CLI actions**. These are declarative rows that run a tool (FFmpeg, or a tool
+in the capability registry) through the same job pipeline as the built-in actions. A
+pack cannot add native handlers or run code in CtxDrop. Thus the trust model stays
+simple: a pack is data about command lines, from a folder that you control.
 
 ## Quick start
 
-1. Copy `samples/SamplePack` and rename it.
+1. Copy `samples/SamplePack` and give it a new name.
 2. Implement `CtxDrop.Core.ICtxDropPack`:
-   - `Info` — a `CtxDropPack` with your pack id, a display name, the sections your
-     actions belong to, and the tools you need.
-   - `Actions` — one `ActionDescriptor` per action, `Kind: ActionKind.ExternalCli`,
-     with an argv template (see below).
+   - `Info`: a `CtxDropPack` with your pack id, a display name, the sections of your
+     actions, and the tools that you need.
+   - `Actions`: one `ActionDescriptor` for each action, `Kind: ActionKind.ExternalCli`,
+     with an argv template (refer to the next section).
 3. Build in Release.
-4. Copy the resulting `.dll` (only that file — do **not** copy `CtxDrop.dll`) into the
-   pack folder:
-   - default: a `packs` folder beside `config.json` (`%APPDATA%\CtxDrop\packs`), or
-   - the folder named by `"pluginDirectory"` in `config.json`. Set it to `""` to
-     disable external packs entirely.
-5. Restart CtxDrop. Run `CtxDrop.exe deps` to see your pack, its action count, and a
-   diagnostic for anything that was rejected.
+4. Copy the `.dll` that the build makes into the pack folder. Copy only that file. Do
+   **not** copy `CtxDrop.dll`. The pack folder is:
+   - By default, a `packs` folder next to `config.json` (`%APPDATA%\CtxDrop\packs`).
+   - Or the folder that `"pluginDirectory"` in `config.json` names. To turn off all
+     external packs, set it to `""`.
+5. Start CtxDrop again. Run `CtxDrop.exe deps`. It shows your pack, the number of its
+   actions, and a diagnostic for each row that CtxDrop rejected.
 
 ## The argv template
 
-Each argv element is one process argument — never a shell string, so filenames cannot
-inject commands. Placeholders:
+Each argv element is one process argument. It is never a shell string, so file names
+cannot add commands. Placeholders:
 
 | Token | Meaning |
 |---|---|
 | `{in}` | The input file (exactly one token must contain it) |
-| `{out}` | The reserved output file path |
-| `{outdir}` | The output file's folder |
-| `{outstem}` | The output path without its extension (for tools like Tesseract that append their own) |
-| `{basename}` | The input file's name without extension |
+| `{out}` | The path of the reserved output file |
+| `{outdir}` | The folder of the output file |
+| `{outstem}` | The output path without its extension (for tools such as Tesseract that add their own extension) |
+| `{basename}` | The name of the input file without the extension |
 | `{ext}` | The input extension without the dot |
-| `{opt.key:default}` | A parameter value, from the action's `Params` |
+| `{opt.key:default}` | A parameter value, from the `Params` of the action |
 
-Rules the loader enforces (the same lint the built-in catalog passes):
+The loader applies these rules. The built-in catalog passes the same lint.
 
-- Ids match `^[a-z0-9]+\.[a-z0-9._-]+$` and must not collide with a built-in action or
-  another pack — a colliding row is rejected, not overwritten.
+- Ids must match `^[a-z0-9]+\.[a-z0-9._-]+$`. An id must not be the same as the id of
+  a built-in action or of an action in a different pack. The loader rejects a row with
+  such an id. It does not write over the other action.
 - An action that declares an output extension needs an `{out}`, `{outdir}` or
   `{outstem}` token.
-- Folder-output rows set `OutputIsFolder` and use `{out}` (7-Zip extraction style).
-- Rows whose output extension equals the input's (PDF → PDF) set `AllowSameExtension`;
-  the pipeline writes `name_converted` so the input is never overwritten.
-- Every row's `PackId` is replaced with your pack's id.
+- A row with a folder as output sets `OutputIsFolder` and uses `{out}` (as 7-Zip
+  extraction does).
+- A row with an output extension that is the same as the input extension (PDF → PDF)
+  sets `AllowSameExtension`. The pipeline then writes `name_converted`, so that it
+  never writes over the input.
+- The loader replaces the `PackId` of each row with the id of your pack.
 
 ## Disabling a pack
 
-Add the pack id to `"disabledPacks"` in `config.json`, like any built-in pack.
+Add the pack id to `"disabledPacks"` in `config.json`, as for a built-in pack.
 
 ## Trust and safety
 
-Only load packs you trust, from a folder only you can write to. A pack's command lines
-run with your permissions when you pick its actions — the same trust you give your own
-custom actions. CtxDrop never downloads packs, and a pack that fails to load is skipped
-with a diagnostic in `CtxDrop.exe deps` and the log; it cannot break the app.
+Load only packs that you trust, from a folder that only you can write to. When you
+choose an action of a pack, its command lines run with your permissions. This is the
+same trust that you give to your own custom actions. CtxDrop never downloads packs.
+If a pack does not load, CtxDrop skips it and writes a diagnostic in
+`CtxDrop.exe deps` and in the log. A pack cannot stop the app.

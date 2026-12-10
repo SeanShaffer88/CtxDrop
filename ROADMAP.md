@@ -1,188 +1,187 @@
 # Roadmap
 
-What's next for CtxDrop, roughly in priority order. Finished work moves to the [changelog](CHANGELOG.md).
+This file shows the next work for CtxDrop, approximately in sequence of priority. When work is complete, it moves to the [changelog](CHANGELOG.md).
 
 ## Next
 
-Everything planned before has shipped. The safety foundation (pre-flight checks, verify-after-write, undo
-backed by a backup store) came in v0.8.0. Multiple watch rules, action chains and shrink-to-a-set-size came in
-v0.18.0. The run journal with safe resume came after v0.20.2.
+All the work that was planned before is released. The safety base (pre-flight checks, a check after each write, undo with a backup store) came in v0.8.0. Multiple watch rules, action chains and shrink-to-a-set-size came in v0.18.0. The run journal with a safe continue came after v0.20.2.
 
-A short README front page, a CI run in another time zone and language, a stable contract for AI agents, an
-accessibility pass on the newer windows, splitting the two largest files, and a manual "Check for updates" are
-done (see the changelog). The next pick comes from the tracks below.
+These items are also complete (refer to the changelog): a short README front page, a CI run in a different time zone and language, a stable contract for AI agents, an accessibility check of the newer windows, a split of the two largest files, and a manual "Check for updates". The next item comes from the tracks below.
 
 ## Context objects (a larger track)
 
-Treat every dropped file as a **structured context object**, not a blob of text: its parts, each with a
-citation back to where it came from. This makes every file type useful to AI tools: extract, search,
-transform and verify.
+CtxDrop will make a **structured context object** from each dropped file, not one block of text. The object has the parts of the file, and each part has a citation that shows where it came from. Thus each file type becomes useful to AI tools, which can extract, search, change and verify it.
 
-**How it fits CtxDrop's rules.** CtxDrop works offline, with no cloud APIs and no telemetry
-([out of scope](docs/KNOWN_ISSUES.md)). So the split is:
+**How it agrees with the rules of CtxDrop.** CtxDrop operates offline, with no cloud APIs and no telemetry
+([out of scope](docs/KNOWN_ISSUES.md)). Thus the work is divided:
 
-- **CtxDrop extracts.** Local parsers and the optional tools it already locates (Tesseract, Poppler,
-  Pandoc, ExifTool, FFmpeg) produce the context object. The same input always gives the same output.
-- **Your AI tool reasons.** Summaries, Q&A, action items from prose, sentiment and critique come from the
-  user's own AI tool (Claude, Codex and others), which reads the object through MCP or the CLI.
-- An in-app model would only ever be local, opt-in and off by default. It isn't planned.
+- **CtxDrop extracts.** Local parsers and the optional tools that CtxDrop already finds (Tesseract, Poppler,
+  Pandoc, ExifTool, FFmpeg) make the context object. The same input always gives the same output.
+- **Your AI tool does the reasoning.** Summaries, questions and answers, action items from text, sentiment and
+  critique come from the AI tool of the user (Claude, Codex and others). The AI tool reads the object through
+  MCP or the CLI.
+- A model in the app would always be local, the user would have to turn it on, and it would be off by
+  default. It is not in the plan.
 
-About 20 existing actions already pull out the raw pieces: PDF text, OCR, subtitles, frames, Markdown
-conversion, archive listing and photo details. This track gives them one shape, with citations.
+Approximately 20 actions already extract the raw parts: PDF text, OCR, subtitles, frames, Markdown
+conversion, archive lists and photo details. This track gives them one shape, with citations.
 
-### A. The context object (foundation): done
+### A. The context object (base): complete
 
 The schema `ctxdrop.context/1`, the actions "Extract context (JSON)" and "(Markdown)" and the MCP tool
-`ctxdrop_extract_context` are in (see the changelog and [docs/AI.md](docs/AI.md)). The first extractors are
-text and code (blocks with line ranges), Markdown, CSV/TSV, Word `.docx` and ZIP listings. The agent
+`ctxdrop_extract_context` are in CtxDrop (refer to the changelog and [docs/AI.md](docs/AI.md)). The first extractors are
+text and code (blocks with line ranges), Markdown, CSV/TSV, Word `.docx` and ZIP lists. The agent
 contract test covers the tool.
 
-Section B has started: PDFs (page text through Poppler, repeated headers and footers removed, pages with no
-text layer named), PowerPoint `.pptx` (slide titles, text, table rows and speaker notes) and Excel `.xlsx`
-(non-empty rows in groups of 50, cited as `Sheet!B1:D50`) are in. So are OpenDocument `.odt`, `.ods` and `.odp`
-(also flat XML and templates), and Word comments and tracked changes. Images (size, safe photo details
-and OCR text with pixel boxes) and OCR for PDF pages with no text layer are in too; both use Tesseract when it
-is installed, and OCR chunks carry `tier: "ocr"`. Still to do in B: PDF tables and form fields, OpenDocument
-tracked changes, audio and video.
+Section B has started. These file types are in CtxDrop: PDF (page text through Poppler; CtxDrop removes headers and footers that repeat,
+and names the pages that have no text layer), PowerPoint `.pptx` (slide titles, text, table rows and speaker notes), Excel `.xlsx`
+(rows that are not empty, in groups of 50, cited as `Sheet!B1:D50`), OpenDocument `.odt`, `.ods` and `.odp` (also flat XML
+and templates), and Word comments and tracked changes. Images (size, safe photo details, and OCR text with pixel boxes) and OCR
+for PDF pages that have no text layer are also in CtxDrop. Both use Tesseract when it is installed, and OCR chunks have
+`tier: "ocr"`. Work that remains in B: PDF tables and form fields, OpenDocument tracked changes, audio and video.
 
-### B. Extractors by file type (local and deterministic)
+### B. Extractors for each file type (local, with the same output each time)
 
 | Type | What it extracts |
 |------|------------------|
-| Documents (DOCX, ODT, RTF, HTML, MD, TXT) | Heading tree, lists, tables, comments and tracked changes, clean Markdown normalization |
-| PDFs | Page-cited text in reading order, tables, form fields (AcroForm), repeated headers and footers removed; OCR only for pages with no text layer |
+| Documents (DOCX, ODT, RTF, HTML, MD, TXT) | Heading tree, lists, tables, comments and tracked changes, clean Markdown |
+| PDFs | Text with page citations in reading order, tables, form fields (AcroForm), without repeated headers and footers; OCR only for pages with no text layer |
 | Images | OCR text with positions (Tesseract), screenshot text, photo details, dimensions |
-| Audio | Timestamped transcript through **whisper.cpp as an optional tool** (the pinned FFmpeg build has no speech-to-text); chapters and silence-based segments |
-| Video | Scene-change key frames with timestamps (FFmpeg), subtitle tracks, transcript of the audio, OCR of on-screen text in key frames |
-| Spreadsheets and data (CSV, XLSX, ODS, JSON) | Per sheet: columns, types, empty counts, ranges, outliers; Parquet needs a reader library (to decide) |
-| Presentations (PPTX, ODP) | Slide by slide: title, text and speaker notes. Keynote files aren't readable without a Mac; export to PPTX first |
-| Code and config (PY, TS, YAML, SQL, SH, …) | Language, outline (functions, classes), imports and dependencies, routes and endpoints, config keys |
-| Archives (ZIP, TAR, 7Z) | Tree with sizes and hashes; inner files go through their own extractors, within the existing extraction limits |
+| Audio | Transcript with timestamps through **whisper.cpp as an optional tool** (the known FFmpeg build has no speech-to-text); chapters and segments at silence |
+| Video | Key frames at scene changes with timestamps (FFmpeg), subtitle tracks, transcript of the audio, OCR of on-screen text in key frames |
+| Spreadsheets and data (CSV, XLSX, ODS, JSON) | For each sheet: columns, types, empty counts, ranges, outliers; Parquet needs a reader library (not decided) |
+| Presentations (PPTX, ODP) | Slide by slide: title, text and speaker notes. CtxDrop cannot read Keynote files without a Mac; export them to PPTX first |
+| Code and configuration (PY, TS, YAML, SQL, SH, …) | Language, outline (functions, classes), imports and dependencies, routes and endpoints, configuration keys |
+| Archives (ZIP, TAR, 7Z) | Tree with sizes and hashes; the files in the archive go through their own extractors, in the current extraction limits |
 
 ### C. Across files
 
-1. **Citations everywhere**: every chunk carries file id, format and location, so an answer built on it can
-   point to page 4 or 12:31 in a recording.
-2. **Bundles**: one context file for a whole drop, a folder or an archive, with a local full-text search
-   across its chunks. CtxDrop's compare actions already align two documents; the AI tool reconciles a
-   recording against a document, or a screenshot plus a log plus code.
-3. **Tiers by cost**: text layers first, OCR only on pages that have none, transcripts and key-frame OCR only
-   when asked. The object records which tier produced each chunk.
-4. **Output schemas**: named JSON Schemas shipped with CtxDrop (Contacts, Action items, Line items, Risks).
-   Parts CtxDrop can fill deterministically, it fills: emails, links, form fields, table rows. The rest goes
-   to the AI tool together with the schema.
+1. **Citations everywhere**: each chunk has the file id, the format and the location. Thus an answer that
+   uses the chunk can point to page 4, or to 12:31 in a recording.
+2. **Bundles**: one context file for a full drop, a folder or an archive, with a local full-text search
+   of its chunks. The compare actions of CtxDrop already align two documents. The AI tool compares a
+   recording with a document, or a screenshot with a log and code.
+3. **Tiers by cost**: text layers first, OCR only on pages that have no text layer, transcripts and key-frame
+   OCR only when the user asks. The object records which tier made each chunk.
+4. **Output schemas**: named JSON Schemas in CtxDrop (Contacts, Action items, Line items, Risks). CtxDrop
+   fills the parts that it can fill with the same result each time: emails, links, form fields, table rows.
+   CtxDrop gives the other parts to the AI tool, with the schema.
 
-**Not in CtxDrop itself**: summaries, sentiment, narrative critique, telling speakers apart, and reading
-values off charts. These need a language or vision model, so the user's AI tool does them from the context
-object.
+**Not in CtxDrop**: summaries, sentiment, critique of text, identification of different speakers, and values
+read from charts. These need a language model or a vision model, so the AI tool of the user does them from
+the context object.
 
-**Decisions needed before starting**: whisper.cpp as an optional tool; a Parquet reader library; a code
-outliner (simple patterns, or tree-sitter, which adds a native dependency).
+**Decisions that are necessary before the work starts**: whisper.cpp as an optional tool; a Parquet reader
+library; a code outliner (simple patterns, or tree-sitter, which adds a native dependency).
 
 ## A wider utility library (a larger track)
 
-Grow the action list toward a full everyday-utility library, organized in three tiers by what runs them.
-CtxDrop already has about 140 actions, so this lists **only what's missing**. CtxDrop is a .NET desktop
-app, so the engines are the ones it already uses: plain .NET code, Windows image decoding, FFmpeg, and the
-optional tools it locates (Ghostscript, Poppler, Pandoc, Tesseract, ExifTool). Node and Python libraries
-(Sharp, Pillow, pypdf) don't fit; the same jobs map onto those engines.
+Make the action list larger, until it is a full library of everyday utilities, in three tiers by the program
+that runs them. CtxDrop already has approximately 140 actions, so this section lists **only what is
+missing**. CtxDrop is a .NET desktop app, so it uses the engines that it already has: plain .NET code,
+Windows image decoding, FFmpeg, and the optional tools that it finds (Ghostscript, Poppler, Pandoc,
+Tesseract, ExifTool). Node and Python libraries (Sharp, Pillow, pypdf) are not a good fit. The engines above
+can do the same jobs.
 
-**Already in place**, so no new framework is needed:
-- **A uniform action interface**: each action declares an id, section, which files it accepts, typed
-  parameters, and a run step; the menu shows only what fits the dropped files. Third-party packs use the
-  same contract (`ICtxDropPack`).
-- **Chains**: saved recipes that feed one action's output into the next.
-- **Background jobs** with progress, cancel, undo backups and a run history. Quick actions finish at once;
-  long ones (FFmpeg, OCR) run with progress already.
+**These parts are already available**, so no new framework is necessary:
+- **One action interface**: each action declares an id, a section, the files that it accepts, typed
+  parameters and a run step. The menu shows only the actions that can use the dropped files. Packs from
+  other people use the same contract (`ICtxDropPack`).
+- **Chains**: saved recipes that send the output of one action to the next action.
+- **Background jobs** with progress, cancel, undo backups and a run history. Quick actions complete
+  immediately. Long actions (FFmpeg, OCR) already show progress.
 
-### Tier 1: instant, deterministic (plain .NET; ship in batches)
+### Tier 1: immediate, the same output each time (plain .NET; release in batches)
 
 | Area | Already there | To add |
 |------|---------------|--------|
-| Lines | sort A–Z/Z–A, reverse, shuffle, dedupe, trim, remove blanks, number | sort by length; keep or drop lines containing text or matching a regex |
-| Formatting | 8 cases (upper … kebab), strip HTML, LF/CRLF, UTF-8 | normalize whitespace, wrap or unwrap at N characters, prefix/suffix every line, strip Markdown |
-| Analysis | word/line count, compare two texts, extract emails/URLs/IPs/numbers | reading time and top words in the count, regex find-and-replace |
+| Lines | sort A–Z/Z–A, reverse, shuffle, remove duplicates, trim, remove empty lines, number | sort by length; keep or remove lines that contain text or match a regex |
+| Formatting | 8 cases (upper … kebab), strip HTML, LF/CRLF, UTF-8 | make white space the same, wrap or unwrap at N characters, add a prefix/suffix to each line, strip Markdown |
+| Analysis | word/line count, compare two texts, extract emails/URLs/IPs/numbers | reading time and top words in the count, regex find and replace |
 | Encoders and data | Base64, hex, URL encode/decode; JSON pretty/minify; CSV ↔ JSON | YAML and XML pretty/minify; CSV/JSON → Markdown table |
-| Images | resize, fit, square, trim borders, rotate 90°, flip horizontally, gray, invert, watermark text, JPG/PNG/WEBP/AVIF/ICO, compress, compress to a size, strip metadata | crop to 16:9, 9:16, 4:3; rotate 180°; flip vertically; sepia, blur, sharpen; brightness/contrast/saturation; logo watermark; dominant colors as hex codes; photo details (camera, lens, date) |
-| PDFs | merge, extract pages, split, render to images, to text, OCR, compress, images → PDF | delete, reorder and rotate pages; extract embedded images; flatten forms; add/remove a password; edit title/author; watermark |
+| Images | resize, fit, square, trim borders, rotate 90°, flip horizontally, gray, invert, watermark text, JPG/PNG/WEBP/AVIF/ICO, compress, compress to a size, strip metadata | crop to 16:9, 9:16, 4:3; rotate 180°; flip vertically; sepia, blur, sharpen; brightness/contrast/saturation; logo watermark; main colors as hex codes; photo details (camera, lens, date) |
+| PDFs | merge, extract pages, split, render to images, to text, OCR, compress, images → PDF | delete, change the sequence of and rotate pages; extract embedded images; flatten forms; add/remove a password; edit title/author; watermark |
 | Documents | DOCX ↔ Markdown, Markdown ↔ HTML, conversions through LibreOffice, ebooks | Markdown → EPUB; headings as a table of contents; list all links |
-| Privacy | strip metadata | redact emails, phone numbers and card-like numbers in text (rules, not a model) |
+| Privacy | strip metadata | hide emails, phone numbers and numbers that look like card numbers in text (rules, not a model) |
 | Codes | — | QR code and barcode reader and generator (ZXing.Net, a managed library) |
 
 ### Tier 2: FFmpeg presets (one binary, many actions)
 
 | Area | Already there | To add |
 |------|---------------|--------|
-| Audio | convert, trim, join, split, speed, normalize (−16 LUFS), silence, fade, volume, mono, denoise, tags | loudness target choice (−14 LUFS for YouTube and Spotify, −16, −23); 16 kHz mono speech prep |
-| Video | extract audio, GIF with palette, frame at a time, frames, mute, trim, join, scale, rotate, speed, compress, compress to a size, subtitles in and out | crop to 9:16 or 1:1; flip; burn in subtitles; logo watermark; contact sheet of key frames; scene-change list (FFmpeg's scene filter, no PySceneDetect) |
+| Audio | convert, trim, join, split, speed, normalize (−16 LUFS), silence, fade, volume, mono, denoise, tags | a choice of loudness target (−14 LUFS for YouTube and Spotify, −16, −23); 16 kHz mono for speech tools |
+| Video | extract audio, GIF with palette, one frame, frames, mute, trim, join, scale, rotate, speed, compress, compress to a size, subtitles in and out | crop to 9:16 or 1:1; flip; burn in subtitles; logo watermark; contact sheet of key frames; list of scene changes (the scene filter of FFmpeg, no PySceneDetect) |
 
-### Tier 3: heavier tools, optional and offline
+### Tier 3: larger tools, optional and offline
 
-Each is an optional tool CtxDrop locates or offers to download, like FFmpeg: never bundled, never a cloud
-service.
+Each is an optional tool that CtxDrop finds or offers to download, as it does for FFmpeg. It is never
+included in CtxDrop and never a cloud service.
 
-- **Speech to text and subtitles**: whisper.cpp (also in Context objects, B), producing `.srt`/`.vtt`.
-- **Background removal**: a U2-Net or similar ONNX model through ONNX Runtime; the model is a separate
+- **Speech to text and subtitles**: whisper.cpp (also in Context objects, B), which makes `.srt`/`.vtt` files.
+- **Background removal**: a U2-Net or similar ONNX model through ONNX Runtime. The model is a separate
   download.
-- **Upscaling**: Real-ESRGAN's standalone build.
-- **Grammar and spelling**: LanguageTool running locally (needs Java). Tone rewrites are for the user's AI
-  tool.
-- **Stem separation** (vocals/instruments): Demucs needs Python and is large; lowest priority.
+- **Upscaling**: the standalone build of Real-ESRGAN.
+- **Grammar and spelling**: LanguageTool that runs locally (needs Java). The AI tool of the user does changes
+  of tone.
+- **Stem separation** (vocals/instruments): Demucs needs Python and is large. This has the lowest priority.
 
 ### Where to look for more recipes
 
-- **[Nautilus Scripts](https://github.com/cfgnunes/nautilus-scripts)** (MIT, Bash): about 13 groups of
+- **[Nautilus Scripts](https://github.com/cfgnunes/nautilus-scripts)** (MIT, Bash): approximately 13 groups of
   right-click actions for Linux file managers. Use it as a checklist of everyday file tasks, not as code to
-  ship, since CtxDrop can't run Bash scripts on Windows. Its groups that CtxDrop doesn't cover yet: find junk
-  files (empty folders, temp files, broken links), encrypt and decrypt (an optional GPG or `age` tool), and
-  "Open with". Its "download a URL" and Git actions go online, so they stay out.
+  include, because CtxDrop cannot run Bash scripts on Windows. The groups that CtxDrop does not have: find
+  unwanted files (empty folders, temporary files, broken links), encrypt and decrypt (an optional GPG or
+  `age` tool), and "Open with". Its "download a URL" and Git actions use the internet, so they stay out.
 - **[Contractor](https://github.com/cfgnunes/contractor)** (GPL-3, Vala): an elementary OS service that adds
-  right-click entries from `.contract` files. It has no recipes of its own. It matters for the Linux port
-  (Platform and packs, below): CtxDrop could write `.contract` files instead of a Windows "Send to" entry.
-  Use the file format only, not its code, because of the GPL.
-- **[pdfannots](https://github.com/0xabu/pdfannots)** (MIT, Python with pdfminer): exports a PDF's comments
-  and highlights with page numbers and the section each sits in, as Markdown or JSON. Worth a native action,
-  **"Export comments and highlights"**, rebuilt in .NET (for example with PdfPig, Apache-2.0) rather than
-  shipping Python. It fits the context-object track too: each note becomes a chunk with a page citation.
+  right-click entries from `.contract` files. It has no recipes. It is important for the Linux version
+  (Platform and packs, below): CtxDrop can write `.contract` files in place of a Windows "Send to" entry.
+  Use only the file format, not its code, because of the GPL.
+- **[pdfannots](https://github.com/0xabu/pdfannots)** (MIT, Python with pdfminer): exports the comments and
+  highlights of a PDF with page numbers and the section of each one, as Markdown or JSON. A native action,
+  **"Export comments and highlights"**, is a good idea. Make it again in .NET (for example with PdfPig,
+  Apache-2.0), and do not include Python. It also agrees with the context-object track: each note becomes a
+  chunk with a page citation.
 
-**Decisions needed**: a PDF editing library for page and password work (PDFsharp, MIT, or qpdf as an
-optional tool); a PDF reading library for annotations (PdfPig); ZXing.Net as a new dependency; which Tier 3 tools are worth an optional download.
+**Decisions that are necessary**: a PDF editing library for page and password work (PDFsharp, MIT, or qpdf
+as an optional tool); a PDF reading library for annotations (PdfPig); ZXing.Net as a new dependency; which
+Tier 3 tools are worth an optional download.
 
 ## Platform and packs
 
-- **Action packs as separate assemblies**: done for third-party packs - assemblies in
-  the pack folder load through the `ICtxDropPack` contract and add external-CLI
-  actions (see docs/PACKS.md). The built-in packs still ship in the one executable;
-  splitting them out is possible now that the contract exists, but not planned.
-- **Linux / macOS**: Core and the catalog are OS-agnostic; a port is a new
-  `IPlatformServices` implementation (trash, reveal, shell integration) plus a UI.
-  No date is promised.
+- **Action packs as separate assemblies**: complete for packs from other people. Assemblies in the pack
+  folder load through the `ICtxDropPack` contract and add external-CLI actions (refer to docs/PACKS.md). The
+  built-in packs are still in the one executable. Now that the contract exists, it is possible to move them
+  into separate assemblies, but this is not in the plan.
+- **Linux / macOS**: Core and the catalog do not depend on one operating system. A port needs a new
+  `IPlatformServices` implementation (trash, reveal, shell integration) and a UI. There is no date.
 
 ## Still to check by hand
 
-These changes are covered by tests but haven't been tried in these real situations. Each needs something
-the development machine doesn't have:
+Tests cover these changes, but nobody tried them in these real conditions. Each check needs something that
+the development computer does not have:
 
-- Dropping a real OneDrive online-only file (tests set the Offline attribute instead). Needs OneDrive set up.
-- A LibreOffice conversion that runs into its time limit (at least 5 minutes). Needs a document that slow.
-- The "CtxDrop did not save this change" notice on the drop target, shown on screen (the CLI side was checked).
-  Put a typo in a portable copy's `config.json`, then change the theme from the drop target's menu.
-- Photo details carried over from real camera and phone photos, checked in Windows' file properties
-  (tests use a generated photo). Needs a real photo with camera details.
-- Hearing the spoken announcements with Narrator (Ctrl+Win+Enter): in the action menu, type in the search
-  box and press Down; each action should be read out, and the sample step should read its sizes. The
-  announcement calls are in place and the rest was checked through UI Automation (below), but the spoken
-  output itself needs a person listening.
+- Drop a real OneDrive online-only file (the tests set the Offline attribute). Needs OneDrive.
+- A LibreOffice conversion that gets to its time limit (a minimum of 5 minutes). Needs a document that is
+  that slow.
+- The "CtxDrop did not save this change" notice on the drop target, on the screen (the CLI side is checked).
+  Put an error in the `config.json` of a portable copy. Then change the theme from the menu of the drop
+  target.
+- Photo details that CtxDrop copies from real camera and phone photos, checked in the file properties of
+  Windows (the tests use a generated photo). Needs a real photo with camera details.
+- The spoken announcements in Narrator (Ctrl+Win+Enter): in the action menu, type in the search box and
+  push Down. Narrator must read each action, and it must read the sizes in the sample step. The
+  announcement calls are in the code, and the other parts were checked through UI Automation (below). A
+  person must listen to the spoken output.
 
 Checked on 2026-12-09:
 
-- **Accessibility, in the running app** (read through Windows UI Automation and MSAA, the interfaces Narrator
-  uses): the search box reads "Search actions" and the list "Actions"; Down moves the selection while the
-  focus stays in the search box. The Manage tabs read as page tabs, only the open one is selected, and
-  Left/Right switch tabs (wrapping at the ends). With a Windows contrast theme on, Manage and the menu take
-  the theme's colors.
-- **The file split**: the compiled `MenuForm` and `Handlers` before and after have the same members,
-  signatures and IL size (77,690 bytes); the menu and the CLI still run.
+- **Accessibility, in the running app** (read through Windows UI Automation and MSAA, the interfaces that
+  Narrator uses): the search box reads "Search actions" and the list reads "Actions". Down moves the
+  selection while the focus stays in the search box. The Manage tabs read as page tabs, only the open tab is
+  selected, and Left/Right change the tab (from the last tab to the first, and the opposite). With a Windows
+  contrast theme on, Manage and the menu use the colors of the theme.
+- **The file split**: the compiled `MenuForm` and `Handlers` before and after the split have the same
+  members, signatures and IL size (77,690 bytes). The menu and the CLI still run.
 
 - A full release build (`package.ps1 -NoStamp`): installer, portable app and `.mcpb`, no `server.json`.
 - **Find duplicates** on a real folder: 7,810 files (1.46 GB, the .NET install) in 3-4 seconds, 717 sets.

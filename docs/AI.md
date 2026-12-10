@@ -1,19 +1,19 @@
 # CtxDrop for AI agents
 
-CtxDrop converts and processes files on a Windows PC: video to GIF/MP4/WebM, audio extraction and conversion, image conversion/resizing/compression/metadata stripping, `.ico` icons, SHA-256 hashes, zip and unzip. Everything the drag-and-drop menu does is also available headlessly, two ways:
+CtxDrop converts and processes files on a Windows PC. It makes GIF, MP4 and WebM files from video, gets and converts audio, converts, resizes and compresses images, removes image metadata, and makes `.ico` icons, SHA-256 hashes and zip files, and extracts zip files. You can use all of the actions in the drag-and-drop menu without the window, in two ways:
 
-- **MCP server**: `CtxDrop.exe mcp` speaks the Model Context Protocol over stdio. Use it from Claude Code, Claude Desktop, Codex, Cursor, VS Code, or any MCP client.
-- **Command line**: `CtxDrop.exe <command> --json` prints one JSON object. Use it from any agent that can run shell commands.
+- **MCP server**: `CtxDrop.exe mcp` uses the Model Context Protocol over stdio. Use it from Claude Code, Claude Desktop, Codex, Cursor, VS Code or any other MCP client.
+- **Command line**: `CtxDrop.exe <command> --json` writes one JSON object. Use it from an agent that can run shell commands.
 
-Print this guide with `CtxDrop.exe guide`.
+To show this guide, run `CtxDrop.exe guide`.
 
 ## Where CtxDrop is
 
-The installer puts it at `%LocalAppData%\Programs\CtxDrop\CtxDrop.exe` (per-user install) or `%ProgramFiles%\CtxDrop\CtxDrop.exe` (all users). The portable release is wherever the user unpacked it.
+The installer puts CtxDrop at `%LocalAppData%\Programs\CtxDrop\CtxDrop.exe` (install for one user) or at `%ProgramFiles%\CtxDrop\CtxDrop.exe` (install for all users). The portable release is in the folder where the user extracted it.
 
 ## Connect an MCP client
 
-Replace the path with the real one. On Windows, JSON needs doubled backslashes.
+Replace the path with the real path. In JSON on Windows, write each backslash two times.
 
 **Claude Code**
 
@@ -21,7 +21,7 @@ Replace the path with the real one. On Windows, JSON needs doubled backslashes.
 claude mcp add ctxdrop -- "$env:LOCALAPPDATA\Programs\CtxDrop\CtxDrop.exe" mcp
 ```
 
-**Claude Desktop** (`%AppData%\Claude\claude_desktop_config.json`), **Cursor** (`.cursor/mcp.json`) and other clients using the `mcpServers` format:
+**Claude Desktop** (`%AppData%\Claude\claude_desktop_config.json`), **Cursor** (`.cursor/mcp.json`) and other clients that use the `mcpServers` format:
 
 ```json
 {
@@ -34,7 +34,7 @@ claude mcp add ctxdrop -- "$env:LOCALAPPDATA\Programs\CtxDrop\CtxDrop.exe" mcp
 }
 ```
 
-**VS Code** (`.vscode/mcp.json`): the same entry under `"servers"` with `"type": "stdio"`.
+**VS Code** (`.vscode/mcp.json`): put the same entry under `"servers"`, with `"type": "stdio"`.
 
 **Codex** (`%UserProfile%\.codex\config.toml`):
 
@@ -44,29 +44,29 @@ command = 'C:\Users\you\AppData\Local\Programs\CtxDrop\CtxDrop.exe'
 args = ["mcp"]
 ```
 
-**ChatGPT**: ChatGPT's connectors talk to remote (HTTP) MCP servers, and CtxDrop's server is local (stdio), so ChatGPT can't call it directly. Use Codex, or any ChatGPT setup that can run local commands, with the command line below.
+**ChatGPT**: ChatGPT connectors connect only to remote (HTTP) MCP servers. The CtxDrop server is local (stdio), so ChatGPT cannot use it directly. Use Codex, or a ChatGPT setup that can run local commands, with the command line below.
 
-The drop target's right-click menu has **AI tools**, which copies these snippets with the real path filled in.
+The right-click menu of the drop target has **AI tools**. It copies these examples with the real path in them.
 
 ## MCP tools
 
 | Tool | What it does |
 |---|---|
-| `ctxdrop_list_actions` | Lists action ids with their parameters (`type`, `default`, `min`/`max`) and whether they need FFmpeg or LibreOffice. Pass `paths` to list only the actions that apply to those files. |
-| `ctxdrop_detect_files` | Reports each file's kind and format, detected from content (magic bytes). Folders are expanded. |
-| `ctxdrop_run_action` | Runs `action` on `paths` with optional `params` and `output_dir`. Returns every created file in `outputs`. |
-| `ctxdrop_extract_context` | Reads each file in `paths` into a context object (schema `ctxdrop.context/1`, see below). Read-only; folders are expanded. Unsupported files are listed in `problems`. |
+| `ctxdrop_list_actions` | Lists the action ids with their parameters (`type`, `default`, `min`/`max`). It also tells you if an action needs FFmpeg or LibreOffice. Give `paths` to list only the actions that can use those files. |
+| `ctxdrop_detect_files` | Gives the kind and format of each file. CtxDrop finds them from the file content (magic bytes). It also examines the files in folders. |
+| `ctxdrop_run_action` | Runs `action` on `paths`, with optional `params` and `output_dir`. Gives each file that it made in `outputs`. |
+| `ctxdrop_extract_context` | Reads each file in `paths` and makes a context object (schema `ctxdrop.context/1`, refer to the next section). It does not change files. It also examines the files in folders. `problems` lists the files that it cannot read. |
 | `ctxdrop_list_chains` | Lists the saved action chains with their steps (action id, title, preset). |
-| `ctxdrop_run_chain` | Runs the saved chain `name` on `paths`: its steps run in order as one job with one undo backup, each step's outputs feeding the next. **Ask the user first.** |
-| `ctxdrop_ffmpeg_status` | Says whether FFmpeg is available. |
-| `ctxdrop_libreoffice_status` | Says whether LibreOffice is installed (needed for document conversions) and how the user can install it. CtxDrop never installs it. |
-| `ctxdrop_install_ffmpeg` | Downloads the pinned FFmpeg build (~114 MB), checks its SHA-256 and installs it. **Ask the user first.** |
+| `ctxdrop_run_chain` | Runs the saved chain `name` on `paths`. The steps run in sequence as one job with one undo backup, and the outputs of each step go to the next step. **Ask the user first.** |
+| `ctxdrop_ffmpeg_status` | Tells you if FFmpeg is available. |
+| `ctxdrop_libreoffice_status` | Tells you if LibreOffice is installed and how the user can install it. Document conversions need LibreOffice. CtxDrop never installs it. |
+| `ctxdrop_install_ffmpeg` | Downloads the known FFmpeg build (~114 MB), compares its SHA-256 value with the expected value and installs it. **Ask the user first.** |
 
-Paths must be absolute. Results come back as JSON in both `structuredContent` and a text block; failures set `isError` and carry `error.code` and `error.message`.
+All paths must be absolute. Each result is JSON, in `structuredContent` and in a text block. When a tool fails, it sets `isError` and gives `error.code` and `error.message`.
 
 ### Context objects (`ctxdrop.context/1`)
 
-`ctxdrop_extract_context` (and the actions `file.context.json` / `file.context.md`) turn a file into parts you can cite:
+`ctxdrop_extract_context` and the actions `file.context.json` / `file.context.md` divide a file into parts that you can cite:
 
 ```json
 {
@@ -83,10 +83,10 @@ Paths must be absolute. Results come back as JSON in both `structuredContent` an
 }
 ```
 
-- **Chunk types**: `heading` (with `level`), `paragraph`, `list`, `table`, `code`, `notes` (speaker notes), `comment` ("Author: text", Word and OpenDocument), `change` (a Word tracked change, for example `Ana inserted: "January"`), `details` (an image's size and photo details), `entry` (a file in an archive).
-- **Locations** (`loc`): `line_start`/`line_end` (text, code, Markdown), `paragraph` (Word, OpenDocument text), `table` + `row` (their tables), `row_start`/`row_end` (CSV data rows, header not counted), `page` (PDF), `slide` (+ `row` for a slide table), `sheet` + `range` (Excel and OpenDocument sheets, for example `"Totals"` and `"B1:D50"`), `box` (`{x, y, w, h}` in pixels, text read from an image), `path` (archive entries). A chunk with no location (image details) applies to the whole file.
-- **Extractors**: `text`, `code`, `markdown`, `csv`, `docx`, `pptx`, `xlsx`, `odt`, `ods`, `odp`, `pdf`, `image`, `zip`. ZIP archives are listed, not opened. PDF needs Poppler (`pdftotext`); repeated header and footer lines are removed, and pages with no text layer are named in `notes`. Excel values are shown as stored (a date is a day count; `notes` says so); OpenDocument sheets give the text as displayed. Word text includes tracked insertions and leaves out tracked deletions.
-- **Tiers**: text read from pixels by Tesseract has `"tier": "ocr"` on the chunk. The object's `tier` is `text`, `ocr` or `text+ocr`. PDFs use OCR only for pages with no text layer (at most 100 pages, rendered at 300 dpi), and only when Poppler's `pdftoppm` and Tesseract are both installed; otherwise `notes` names the pages. OCR uses the English model (`eng`). Image details never include the GPS location or serial numbers. At most 20,000 chunks; `truncated` says when the list was cut.
+- **Chunk types**: `heading` (with `level`), `paragraph`, `list`, `table`, `code`, `notes` (speaker notes), `comment` ("Author: text", Word and OpenDocument), `change` (a Word tracked change, for example `Ana inserted: "January"`), `details` (the size and photo details of an image), `entry` (a file in an archive).
+- **Locations** (`loc`): `line_start`/`line_end` (text, code, Markdown), `paragraph` (Word, OpenDocument text), `table` + `row` (the tables in these files), `row_start`/`row_end` (CSV data rows; the count does not include the header), `page` (PDF), `slide` (+ `row` for a table on a slide), `sheet` + `range` (Excel and OpenDocument sheets, for example `"Totals"` and `"B1:D50"`), `box` (`{x, y, w, h}` in pixels, for text from an image), `path` (archive entries). A chunk that has no location (image details) applies to the full file.
+- **Extractors**: `text`, `code`, `markdown`, `csv`, `docx`, `pptx`, `xlsx`, `odt`, `ods`, `odp`, `pdf`, `image`, `zip`. CtxDrop lists the entries of a ZIP archive. It does not open them. PDF needs Poppler (`pdftotext`). CtxDrop removes header and footer lines that repeat, and `notes` names the pages that have no text layer. Excel values are as stored: a date is a number of days, and `notes` tells you this. OpenDocument sheets give the text as it shows. Word text includes tracked insertions and does not include tracked deletions.
+- **Tiers**: when Tesseract reads text from pixels, the chunk has `"tier": "ocr"`. The `tier` of the object is `text`, `ocr` or `text+ocr`. For a PDF, CtxDrop uses OCR only on pages that have no text layer (a maximum of 100 pages, at 300 dpi). It does this only when Poppler (`pdftoppm`) and Tesseract are both installed. If one of them is not installed, `notes` names the pages. OCR uses the English model (`eng`). Image details never include the GPS location or serial numbers. The maximum is 20,000 chunks. `truncated` tells you when CtxDrop cut the list.
 - The same file always gives the same object. Use the `loc` values to cite your answer ("paragraph 12", "lines 30–41").
 
 ## Command line
@@ -103,9 +103,9 @@ CtxDrop.exe language [auto|<code>] [--json]
 CtxDrop.exe version | help | guide | mcp
 ```
 
-Exit codes: `0` ok, `1` a job failed, `2` usage error (unknown action, bad parameter), `3` FFmpeg needed, `4` LibreOffice needed.
+Exit codes: `0` ok, `1` a job failed, `2` usage error (unknown action, bad parameter), `3` FFmpeg is necessary, `4` LibreOffice is necessary.
 
-CtxDrop is a Windows GUI program, so PowerShell doesn't wait for it unless its output is captured. Pipe it: `& $exe run … --json | Out-String`. Bash (Git Bash, WSL interop), Python `subprocess` and Node `child_process` wait normally.
+CtxDrop is a Windows GUI program. PowerShell does not wait for it unless you capture its output. Send the output to `Out-String`: `& $exe run … --json | Out-String`. Bash (Git Bash, WSL interop), Python `subprocess` and Node `child_process` wait as usual.
 
 ### Examples
 
@@ -117,7 +117,7 @@ $exe = "$env:LOCALAPPDATA\Programs\CtxDrop\CtxDrop.exe"
 & $exe run file.hash --json "C:\iso\a.iso" | Out-String     # hash is in results[].text
 ```
 
-A `run` result looks like this:
+This is an example of a `run` result:
 
 ```json
 {"ok":true,"action":"video.gif","params":{"fps":"12","width":"360","start":"0","length":""},
@@ -125,24 +125,24 @@ A `run` result looks like this:
  "outputs":["C:\\clips\\demo.gif"],"not_applicable":[],"problems":[],"truncated":false}
 ```
 
-`status` is one of `done`, `skipped` (nothing to do, e.g. compression wouldn't shrink the file), `failed` or `canceled`.
+`status` is one of these values: `done`, `skipped` (there was nothing to do, for example compression did not make the file smaller), `failed` or `canceled`.
 
-## Behaviour to rely on
+## Behavior that you can trust
 
-- **Never overwrites.** An existing `demo.gif` makes the output `demo_2.gif`. Read the real names from `outputs`.
-- **Atomic.** Work goes to a temp name and is renamed only on success. Failed jobs leave nothing behind.
-- **Output location.** Beside each input by default (the user's `config.json` can change that), or `--out-dir` / `output_dir`. If the folder isn't writable, output goes to `Documents\CtxDrop Output` and `message` says so.
-- **Folders** are expanded recursively (hidden/system files and links skipped, up to `maxFolderFiles`, default 2000).
-- **Per-file vs batch.** Most actions run once per file. `file.zip`, `file.targz`, `file.hash`, `file.checksum`, `file.manifest`, `file.report`, `file.dupes`, `image.pdf`, `image.combine`, `comic.build` and the `*.compare` actions run once for all inputs.
-- **Selection rules.** `image.compare`, `text.compare` and `doc.compare` need exactly 2 files (`doc.compare`: at least one a document; Word, Excel, PowerPoint, OpenDocument, RTF or PDF), and `folder.compare` needs exactly 2 folders; action lists show this as `selection`, and other counts fail with code `not_applicable` (exit 2). Identical inputs give `status: skipped`. The summary (`+X −Y lines`, or percent of pixels differing and the changed area) is in `message`. Limits: text up to 64 MB and 2,000,000 lines, images up to 100 megapixels; larger inputs fail with a `message` saying which file and why.
-- **FFmpeg.** Video, audio, WebP and HEIC/AVIF actions need it; `needs_ffmpeg` says which. Without it they fail with code `ffmpeg_missing` (exit 3).
-- **LibreOffice.** `doc.*` actions need it (`needs_libreoffice: true`). Without it they fail with code `libreoffice_missing` (exit 4); tell the user to install it (`winget install TheDocumentFoundation.LibreOffice`), don't try to download it yourself.
-- **Settings.** `CtxDrop.exe language <code>` fails with code `settings_not_saved` (exit 1) when `config.json` has an error or can't be written; tell the user to fix or check the file, don't rewrite it yourself.
-- **Machine output is English** whatever UI language the user chose.
+- **CtxDrop never writes over a file.** If `demo.gif` exists, the output is `demo_2.gif`. Read the real names in `outputs`.
+- **Atomic.** CtxDrop writes to a temporary name. It renames the file only when the job is successful. A failed job leaves no files.
+- **Output location.** By default, the output goes next to each input. The `config.json` file of the user can change this. You can also use `--out-dir` or `output_dir`. If CtxDrop cannot write to the folder, the output goes to `Documents\CtxDrop Output`, and `message` tells you.
+- **Folders.** CtxDrop uses the files in folders and in all their subfolders. It does not use hidden files, system files or links. The maximum is `maxFolderFiles` files (default 2000).
+- **One job for each file, or one job for all files.** Most actions run one time for each file. `file.zip`, `file.targz`, `file.hash`, `file.checksum`, `file.manifest`, `file.report`, `file.dupes`, `image.pdf`, `image.combine`, `comic.build` and the `*.compare` actions run one time for all inputs.
+- **Selection rules.** `image.compare`, `text.compare` and `doc.compare` need exactly 2 files. For `doc.compare`, a minimum of one file must be a document (Word, Excel, PowerPoint, OpenDocument, RTF or PDF). `folder.compare` needs exactly 2 folders. Action lists show these rules as `selection`. With a different number of files, the action fails with code `not_applicable` (exit 2). Two identical inputs give `status: skipped`. The summary (`+X −Y lines`, or the percent of pixels that are different and the changed area) is in `message`. Limits: text up to 64 MB and 2,000,000 lines, images up to 100 megapixels. A larger input fails, and `message` tells you which file and why.
+- **FFmpeg.** Video, audio, WebP and HEIC/AVIF actions need FFmpeg. `needs_ffmpeg` shows which actions need it. Without FFmpeg, these actions fail with code `ffmpeg_missing` (exit 3).
+- **LibreOffice.** `doc.*` actions need LibreOffice (`needs_libreoffice: true`). Without it, they fail with code `libreoffice_missing` (exit 4). Tell the user to install it (`winget install TheDocumentFoundation.LibreOffice`). Do not try to download it yourself.
+- **Settings.** `CtxDrop.exe language <code>` fails with code `settings_not_saved` (exit 1) when `config.json` has an error or CtxDrop cannot write to it. Tell the user to examine and correct the file. Do not change the file yourself.
+- **Machine output is always English**, in all UI languages.
 
 ## Common action ids
 
-Run `actions --json` for the authoritative list, including the user's custom actions (`custom.N`).
+For the full and correct list, run `actions --json`. The list includes the custom actions of the user (`custom.N`).
 
 | Kind | Ids |
 |---|---|

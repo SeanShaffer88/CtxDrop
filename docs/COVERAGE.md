@@ -1,31 +1,199 @@
 # Format & Action Coverage
 
-_This file is generated from the action catalog - regenerate it on Windows with
-`dotnet run --project tools/CoverageGen -p:EnableWindowsTargeting=true > docs/COVERAGE.md`.
-Tiers describe what a user needs installed, not what ships in the box: **every pack ships
-in the one executable and is enabled by default**._
+_CtxDrop makes this file from its action catalog. Do not edit it by hand. To make it again, run
+`dotnet run --project tools/CoverageGen` on Windows. The tiers tell what a user must install.
+They do not tell what is in the download: **all packs are in the one executable, and all packs
+are on by default**._
 
-| Tier | Requirement | What it unlocks |
-|------|-------------|-----------------|
-| **0 - Native** | Nothing beyond CtxDrop | Any-file ops, ZIP/TAR, hashing, text/data transforms, PNG/JPEG/BMP/GIF/TIFF image ops, images to PDF |
-| **1 - FFmpeg** | One-click install (~114 MB, pinned and hash-verified) | Video and audio conversion, WebP/HEIC/AVIF stills, extract frames/audio, compress/trim/resize/normalize |
+| Tier | Requirement | What it gives |
+|------|-------------|---------------|
+| **0 - Native** | Only CtxDrop | Operations on any file, ZIP/TAR, hashes, text/data changes, PNG/JPEG/BMP/GIF/TIFF image operations, images to PDF |
+| **1 - FFmpeg** | One-click install (~114 MB, a known build with a hash check) | Video and audio conversion, WebP/HEIC/AVIF stills, extract frames/audio, compress/trim/resize/normalize |
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
-| **3 - Optional tools** | Per-tool, located when present | ImageMagick, 7-Zip, Pandoc, Tesseract, ExifTool, Poppler, Calibre, Ghostscript - one or more actions each, in the Optional tools pack |
+| **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (147 actions with a default config)
+## Packs (149 actions with the default settings)
 
-| Pack | Actions | Needs |
-|------|---------|-------|
-| Media (video & audio) | 49 | FFmpeg |
-| Image | 26 | FFmpeg for WebP/HEIC/AVIF only |
-| Documents | 21 | LibreOffice |
-| Text & data | 17 | - |
-| Archives | 5 | - |
-| Core (any file) | 16 | - |
-| Optional tools | 13 | per tool |
+| Pack | Id | Actions | Needs |
+|------|----|---------|-------|
+| Core (any file) | `core` | 18 | - |
+| Media (video & audio) | `media` | 50 | FFmpeg (some actions) |
+| Image | `image` | 25 | FFmpeg (some actions) |
+| Documents | `docs` | 19 | LibreOffice (some actions) |
+| Text & data | `text` | 18 | - |
+| Archives | `archives` | 4 | - |
+| Optional tools | `optional` | 15 | ImageMagick, 7-Zip, Pandoc, Tesseract OCR, ExifTool, Poppler (pdftotext/pdftoppm), Calibre (ebook tools), Ghostscript |
 
-External packs loaded from the pack folder add their own rows on top of these counts.
+External packs from the pack folder, custom actions and saved chains add their own actions to
+these counts. The counts come from the registry (`ActionCatalog.BuildAll`). The menu, the CLI
+and MCP use the same registry for their lists. To see the packs and the tool status on your
+computer, run `CtxDrop.exe deps`.
 
-Counts come from the registry itself (`ActionCatalog.BuildAll`), the same source the
-menu, CLI and MCP list from. Run `CtxDrop.exe deps` to see packs and tool status on
-your machine, and `CtxDrop.exe actions` for the full action list.
+## Actions
+
+| Id | Action | Pack | Needs | Extensions |
+|----|--------|------|-------|------------|
+| `archive.extract` | Extract here | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
+| `archive.extracttar` | Extract here | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
+| `archive.list` | Copy list of contents | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
+| `comic.extract` | Extract comic pages | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
+| `checksum.verify` | Verify checksums | core | - | * |
+| `file.checksum` | Checksum… | core | - | * |
+| `file.context.json` | Extract context (JSON) | core | - | * |
+| `file.context.md` | Extract context (Markdown) | core | - | * |
+| `file.copyname` | Copy name | core | - | * |
+| `file.copypath` | Copy path | core | - | * |
+| `file.copyquoted` | Copy as quoted path | core | - | * |
+| `file.dupes` | Find duplicate files | core | - | * |
+| `file.encode` | Encode or decode… | core | - | * |
+| `file.hash` | SHA-256 hash | core | - | * |
+| `file.manifest` | Save checksum file (.sha256) | core | - | * |
+| `file.peinfo` | Program details | core | - | * |
+| `file.rename` | Rename… | core | - | * |
+| `file.report` | Size report | core | - | * |
+| `file.reveal` | Show in Explorer | core | - | * |
+| `file.targz` | Compress to .tar.gz | core | - | * |
+| `file.zip` | Compress to .zip | core | - | * |
+| `folder.compare` | Compare folders… | core | - | * |
+| `doc.compare` | Compare documents… | docs | LibreOffice | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.csv` | Convert to CSV | docs | LibreOffice | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.docx` | Convert to Word (.docx) | docs | LibreOffice | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.html` | Convert to HTML | docs | LibreOffice | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.odp` | Convert to OpenDocument (.odp) | docs | LibreOffice | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.ods` | Convert to OpenDocument (.ods) | docs | LibreOffice | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.odt` | Convert to OpenDocument (.odt) | docs | LibreOffice | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.pdf` | Convert to PDF | docs | LibreOffice | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.pdf.merge` | Merge PDFs | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.pdf.ocr` | OCR PDF… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.pdf.pages` | Extract pages… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.pptx` | Convert to PowerPoint (.pptx) | docs | LibreOffice | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.print` | Print… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.rtf` | Convert to RTF | docs | LibreOffice | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.txt` | Convert to plain text | docs | LibreOffice | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.xlsx` | Convert to Excel (.xlsx) | docs | LibreOffice | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `ebook.convert` | Convert ebook… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `ebook.cover` | Extract cover image | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `ebook.meta` | Set title and author… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `comic.build` | Make comic (.cbz) | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.combine` | Combine images… | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.compare` | Compare images… | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.compress` | Compress (JPG) | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.fit` | Shrink to a set size… | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.fit1280` | Fit within 1280 px | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.fit1920` | Fit within 1920 px | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.flip` | Flip horizontally | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.gif2mp4` | Animated GIF to MP4 | image | FFmpeg | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.gray` | Black and white | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.half` | Resize to 50% | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.ico` | Make .ico icon | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.invert` | Invert colors | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.jpg` | Convert to JPG | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.pdf` | Convert to PDF | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.png` | Convert to PNG | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.resize` | Resize… | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.rotccw` | Rotate 90° counter-clockwise | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.rotcw` | Rotate 90° clockwise | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.square` | Pad to square | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.strip` | Strip metadata | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.thumb` | Thumbnail (256 px) | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.trim` | Trim borders | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.watermark` | Add watermark… | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.webp` | Convert to WebP | image | FFmpeg | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `audio.cue.split` | Split by cue sheet | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audio.denoise` | Reduce noise… | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audio.fade` | Fade in / out… | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audio.flac` | Convert to FLAC | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audio.join` | Join audio files | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audio.m4a` | Convert to M4A (AAC) | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audio.mono` | Convert to mono | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audio.mp3` | Convert to MP3 | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audio.normalize` | Normalize loudness | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audio.ogg` | Convert to OGG Vorbis | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audio.opus` | Convert to OPUS | media | FFmpeg | .mp3 .wav .flac .ogg .oga .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audio.reverse` | Reverse audio | media | FFmpeg | .wav .flac .ogg .oga .m4a .m4b .aac .wma .aif .aiff .mka .weba .opus |
+| `audio.silence` | Remove silence… | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audio.speed` | Change speed… | media | FFmpeg | .wav .flac .ogg .oga .m4a .m4b .aac .wma .aif .aiff .mka .weba .opus |
+| `audio.split` | Split into parts… | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audio.tags` | Edit tags… | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audio.trim` | Trim… | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audio.volume` | Change volume… | media | FFmpeg | .mp3 .wav .flac .ogg .oga .m4a .m4b .aac .wma .aif .aiff .mka .weba .opus |
+| `audio.wav` | Convert to WAV | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audio.waveform` | Waveform image | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audiobook.chapters` | Split into chapters | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `audiobook.merge` | Merge into audiobook | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `image.avif` | Convert to AVIF | media | FFmpeg | .png .jpg .jpeg .bmp .gif .tif .tiff .webp .heic .heif |
+| `sub.convert` | Convert subtitles… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `sub.shift` | Change subtitle times… | media | - | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.aac` | Extract audio (AAC) | media | FFmpeg | .mp4 .m4v .mkv .webm .mov .avi .wmv .flv .mpg .mpeg .m2ts .mts |
+| `video.compress` | Compress for sharing | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.denoise` | Reduce noise | media | FFmpeg | .mp4 .m4v .mkv .webm .mov .avi .wmv .flv .mpg .mpeg .m2ts .mts |
+| `video.fit` | Shrink to a set size… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.frames` | Extract frames… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.gif` | Make GIF | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.gif.custom` | Make GIF… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.gif.small` | Make small GIF | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.join` | Join video files | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.mkv` | Remux to MKV | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.mp3` | Extract audio (MP3) | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.mp4` | Convert to MP4 | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.mute` | Remove audio | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.normalize` | Normalize loudness | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.opus` | Extract audio (OPUS) | media | FFmpeg | .mp4 .m4v .mkv .webm .mov .avi .wmv .flv .mpg .mpeg .m2ts .mts |
+| `video.reverse` | Reverse video | media | FFmpeg | .mp4 .m4v .mkv .webm .mov .avi .wmv .flv .mpg .mpeg .m2ts .mts |
+| `video.rotate` | Rotate… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.scale` | Resize… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.speed` | Change speed… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.still` | Save a frame as PNG… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.subs.embed` | Add subtitle track… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.subs.extract` | Extract subtitles | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.trim` | Trim… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.wav` | Extract audio (WAV) | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.webm` | Convert to WebM | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `archive.7z` | Compress to 7Z (7-Zip) | optional | 7-Zip | * |
+| `archive.extract7z` | Extract with 7-Zip | optional | 7-Zip | .7z .rar .zst .zip .tar .gz .tgz .bz2 .xz .iso |
+| `doc.docx.md` | DOCX to Markdown (Pandoc) | optional | Pandoc | .docx |
+| `doc.epub` | Convert to EPUB (Calibre) | optional | Calibre (ebook tools) | .mobi .azw3 .azw .docx .odt .html .htm .txt .fb2 |
+| `doc.mobi` | Convert to MOBI (Calibre) | optional | Calibre (ebook tools) | .epub .azw3 .docx .odt .html .htm |
+| `doc.pdf.compress` | Compress PDF (Ghostscript) | optional | Ghostscript | .pdf |
+| `doc.pdf.images` | PDF to images (Poppler) | optional | Poppler (pdftotext/pdftoppm) | .pdf |
+| `doc.pdf.split` | Split PDF into pages (Poppler) | optional | Poppler (pdftotext/pdftoppm) | .pdf |
+| `doc.pdftotext` | PDF to text (Poppler) | optional | Poppler (pdftotext/pdftoppm) | .pdf |
+| `image.exif.strip` | Strip all metadata (ExifTool) | optional | ExifTool | .jpg .jpeg |
+| `image.ocr` | OCR to text (Tesseract) | optional | Tesseract OCR | .png .jpg .jpeg .tif .tiff .bmp .webp |
+| `image.svg.png` | SVG to PNG (ImageMagick) | optional | ImageMagick | .svg |
+| `text.html.md` | HTML to Markdown (Pandoc) | optional | Pandoc | .html .htm |
+| `text.md.docx` | Markdown to DOCX (Pandoc) | optional | Pandoc | .md .markdown |
+| `text.md.html` | Markdown to HTML (Pandoc) | optional | Pandoc | .md .markdown |
+| `playlist.build` | Make playlist (.m3u8) | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `playlist.copy` | Copy playlist files | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.case` | Change case… | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.compare` | Compare files… | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.crlf` | Line endings: CRLF (Windows) | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.csv2json` | Convert CSV to JSON | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.extract` | Extract… | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.json.min` | Minify JSON | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.json.pretty` | Format JSON | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.json2csv` | Convert JSON to CSV | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.lf` | Line endings: LF (Unix) | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.lines` | Sort and clean lines… | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.notepad` | Open in Notepad | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.srt` | Convert to SubRip (.srt) | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.stats` | Count words and lines | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.striphtml` | Strip HTML tags | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.utf8` | Convert to UTF-8 | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.vtt` | Convert to WebVTT (.vtt) | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+
+## Tools
+
+| Tool | How to get it |
+|------|---------------|
+| FFmpeg | One-click download in CtxDrop (a known build with a hash check) |
+| LibreOffice | `winget install TheDocumentFoundation.LibreOffice` |
+| ImageMagick | `winget install ImageMagick.ImageMagick` |
+| 7-Zip | `winget install 7zip.7zip` |
+| Pandoc | `winget install JohnMacFarlane.Pandoc` |
+| Tesseract OCR | `winget install UB-Mannheim.TesseractOCR` |
+| ExifTool | `winget install OliverBetz.ExifTool` |
+| Poppler (pdftotext/pdftoppm) | Install it, or set its path in `dependencyPaths` in config.json |
+| Calibre (ebook tools) | `winget install calibre.calibre` |
+| Ghostscript | `winget install ArtifexSoftware.GhostScript` |

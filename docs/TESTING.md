@@ -1,56 +1,72 @@
 # Testing Strategy
 
-CtxDrop has one test project today, split by what a test needs:
+CtxDrop has one test project. The tests have three tiers, by what each test needs:
 
 | Tier | Where | Scope | Runs in CI |
 |------|-------|-------|-----------|
-| Unit | `tests/CtxDrop.Tests` | Pure logic: path handling, collision suffixes, argv building, detector, catalog lint, template resolver, performance guard | Yes, every push |
-| Integration | `tests/CtxDrop.Tests` | Real filesystem I/O in temp dirs; no external binaries | Yes, every push |
-| E2E (opt-in) | `tests/CtxDrop.Tests`, `[Trait("Category","E2E")]` | Requires FFmpeg/LibreOffice installed | No - nightly / manual |
+| Unit | `tests/CtxDrop.Tests` | Logic only: path handling, collision suffixes, argv building, detector, catalog lint, template resolver, performance guard | Yes, on each push |
+| Integration | `tests/CtxDrop.Tests` | Real file system I/O in temporary folders; no external binaries | Yes, on each push |
+| E2E (opt-in) | `tests/CtxDrop.Tests`, `[Trait("Category","E2E")]` | FFmpeg/LibreOffice must be installed | No - nightly or manual |
 
-## Running locally
+## Run the tests on your computer
 
 ```powershell
 dotnet test CtxDrop.slnx                            # unit + integration
-dotnet test CtxDrop.slnx --filter Category=E2E     # E2E (needs the tools installed)
+dotnet test CtxDrop.slnx --filter Category=E2E     # E2E (the tools must be installed)
 ```
 
-CI also runs the whole suite on a UTC+9 clock under the de-DE, tr-TR and ar-SA cultures (`world-tests` in
-`.github/workflows/tests.yml`). To do the same locally, set the culture before running; the UI language stays
-English:
+CI also runs all tests on a UTC+9 clock with the de-DE, tr-TR and ar-SA cultures (`world-tests` in
+`.github/workflows/tests.yml`). To do the same on your computer, set the culture before you run the tests.
+The UI language stays English:
 
 ```powershell
 $env:CTXDROP_TEST_CULTURE = 'tr-TR'; dotnet test CtxDrop.slnx; Remove-Item Env:CTXDROP_TEST_CULTURE
 ```
 
-## Testing breadth (the catalog)
+## Test all actions (the catalog)
 
-There are about 140 actions; they are not E2E-tested one by one. Instead:
+There are approximately 140 actions. There is no E2E test for each action. These tests
+cover them:
 
-1. **Catalog lint** (every push): every descriptor from the live registry has a unique,
-   well-formed id; extensions are dotted or `*`; external rows have an argv template with
-   exactly one `{in}` and an `{out}`/`{outdir}` when they declare an output; native rows
-   name a registered handler; a row that needs no tool is never external.
-2. **Template golden tests**: representative descriptors resolve a pathological filename
-   (`a b; rm -rf .mp4`) to a single argv element - argv is an array, never a shell string.
-3. **Capability smoke tests** (nightly, `Category=E2E`): one representative action per
-   external tool, run on a tiny fixture, asserting exit 0 and output header bytes.
-4. **Native handlers** are covered by the unit/integration tests for the underlying
-   operations (image, text, archive, document logic).
+1. **Catalog lint** (on each push): each descriptor from the live registry has a unique id
+   with the correct form. Extensions start with a dot or are `*`. External rows have an
+   argv template with exactly one `{in}`, and with an `{out}`/`{outdir}` when they declare
+   an output. Native rows name a registered handler. A row that needs no tool is never
+   external.
+2. **Template golden tests**: for some typical descriptors, a dangerous file name
+   (`a b; rm -rf .mp4`) becomes one argv element. argv is an array, never a shell string.
+3. **Capability smoke tests** (nightly, `Category=E2E`): for each external tool, one typical
+   action runs on a very small fixture. The test makes sure that the exit code is 0 and
+   checks the header bytes of the output.
+4. **Native handlers**: the unit and integration tests for the operations below them
+   (image, text, archive, document logic) cover these handlers.
 
 ## The agent contract
 
-`AgentContractTests` compares the names AI agents and scripts depend on with a saved copy,
-`tests/CtxDrop.Tests/Contract/agent-contract.json`: action ids with their parameter names, types, defaults
-and choices; MCP tools with their inputs and read-only/destructive hints; CLI commands and flags; exit codes;
-error codes; and settings keys. Display text (titles, descriptions) is left out. A rename or removal fails
-the test. When a change is deliberate, regenerate the copy, review its diff, and add a changelog line:
+`AgentContractTests` compares the names that AI agents and scripts use with a saved copy,
+`tests/CtxDrop.Tests/Contract/agent-contract.json`. The names are: the action ids with their parameter
+names, types, defaults and choices; the MCP tools with their inputs and read-only/destructive hints; the CLI
+commands and flags; the exit codes; the error codes; and the settings keys. The test does not include display
+text (titles, descriptions). If a name changes or is removed, the test fails. When you make such a change
+intentionally, make the copy again, review its diff, and add a changelog line:
 
 ```powershell
 $env:CTXDROP_UPDATE_CONTRACT = '1'; dotnet test tests/CtxDrop.Tests --filter AgentContract; Remove-Item Env:CTXDROP_UPDATE_CONTRACT
 ```
 
+## Plain English
+
+`PlainEnglishTests` reads the English UI text and the error messages. The test fails if it finds a
+contraction ("can't", "isn't", "it's"). All text that people see follows Simplified Technical English
+(ASD-STE100).
+
+## The coverage doc
+
+`tools/CoverageGen` makes `docs/COVERAGE.md` from the action catalog. `CoverageDocTests` compares the
+committed file with the output of the generator, and fails if they are different. To correct the file, run
+`dotnet run --project tools/CoverageGen`.
+
 ## Coverage policy
 
-- PRs must not drop project coverage by more than 1% (see `codecov.yml`).
-- New public types ship with unit tests.
+- A PR must not decrease the project coverage by more than 1% (refer to `codecov.yml`).
+- New public types must have unit tests.

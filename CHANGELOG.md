@@ -14,6 +14,10 @@ The release workflow copies the section matching the tag into the GitHub release
 - **Runs save each file's result as its job finishes**: the record lands at once, not at the end of the run. A crash mid-run leaves an accurate record behind.
 - **Resume trusts the record**: files the run already finished are skipped. Files that changed since the run are named in the prompt. Files with no recorded result run again only when you say so.
 - **Manage gains a Recent runs tab**: the short run history sits beside Chains, Watch folders, and Undo backups. A picked run can open its outputs. Its failed files can run again with the same action and the same settings.
+- **The Settings window fits a small screen**: the window never opens larger than the screen. The sections scroll when they do not fit. The Close button stays in place at the bottom.
+- **The Manage window fits a small screen too**: it opens inside the screen and can shrink further. Each page list shrinks with it.
+- **The tile size fields have their own spoken names**: a screen reader now hears Width and Height. The two fields no longer share the one name Size.
+- **A layout proof runs in CI**: a script drives the real Settings window at a small size. It checks the scroll, the Close button, the Tab key path, and the spoken names. It runs the checks in English and in German.
 
 ## [0.20.2] - 2026-12-09
 

@@ -604,6 +604,8 @@
   "settings.previewIdle": "待機中",
   "settings.previewReady": "準備完了",
   "settings.size": "サイズ (&Z)",
+  "settings.sizeHeight": "高さ",
+  "settings.sizeWidth": "幅",
   "settings.tileTheme": "タイルのテーマ (&T)",
   "status.canceled": "キャンセル済み",
   "status.done": "完了",

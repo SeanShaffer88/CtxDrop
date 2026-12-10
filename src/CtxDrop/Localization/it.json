@@ -627,6 +627,8 @@
   "settings.previewIdle": "A riposo",
   "settings.previewReady": "Pronto",
   "settings.size": "&Dimensione",
+  "settings.sizeHeight": "Altezza",
+  "settings.sizeWidth": "Larghezza",
   "settings.tileTheme": "&Tema del riquadro",
   "status.canceled": "Annullato",
   "status.done": "Fatto",

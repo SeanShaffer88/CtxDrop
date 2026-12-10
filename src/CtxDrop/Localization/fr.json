@@ -627,6 +627,8 @@
   "settings.previewIdle": "Au repos",
   "settings.previewReady": "Prêt",
   "settings.size": "Ta&ille",
+  "settings.sizeHeight": "Hauteur",
+  "settings.sizeWidth": "Largeur",
   "settings.tileTheme": "&Thème de la tuile",
   "status.canceled": "Annulé",
   "status.done": "Terminé",

@@ -604,6 +604,8 @@
   "settings.previewIdle": "空闲",
   "settings.previewReady": "就绪",
   "settings.size": "大小 (&Z)",
+  "settings.sizeHeight": "高度",
+  "settings.sizeWidth": "宽度",
   "settings.tileTheme": "瓷砖主题 (&T)",
   "status.canceled": "已取消",
   "status.done": "完成",

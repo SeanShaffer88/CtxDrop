@@ -11,6 +11,9 @@ The release workflow copies the section matching the tag into the GitHub release
 - **The watch rule preview names each output file**: a taken file shows the exact name the run will give its output. The preview plans the name with the run's own naming code and the rule's own settings. It does not guess.
 - **The preview marks a taken name**: when the first name is in use, the row shows the moved name the run will pick. The row says that the first name is taken. Two files that plan the same name show apart in the same way.
 - **The preview names one more skip reason**: a file that sits in the output folder now says so. The run skips such a file, and the preview no longer blames the action for it.
+- **Runs save each file's result as its job finishes**: the record lands at once, not at the end of the run. A crash mid-run leaves an accurate record behind.
+- **Resume trusts the record**: files the run already finished are skipped. Files that changed since the run are named in the prompt. Files with no recorded result run again only when you say so.
+- **Manage gains a Recent runs tab**: the short run history sits beside Chains, Watch folders, and Undo backups. A picked run can open its outputs. Its failed files can run again with the same action and the same settings.
 
 ## [0.20.2] - 2026-12-09
 

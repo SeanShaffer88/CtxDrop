@@ -88,6 +88,7 @@ internal sealed class MenuForm : Form
     readonly Rectangle? _anchor;
     readonly string? _preferredActionId;
     PendingRun? _resumeRun;
+    bool _autoResume;
     string? _pendingRunId;
     string? _dropActionId;
     readonly Point _launchCursor = Cursor.Position;
@@ -172,13 +173,14 @@ internal sealed class MenuForm : Form
     readonly ToolTip _tip = new();
     Font _fTitle = null!, _fBody = null!, _fSmall = null!, _fSmallBold = null!;
 
-    public MenuForm(AppHost host, IReadOnlyList<string> rawPaths, Rectangle? anchor, string? preferredActionId = null, PendingRun? resumeRun = null)
+    public MenuForm(AppHost host, IReadOnlyList<string> rawPaths, Rectangle? anchor, string? preferredActionId = null, PendingRun? resumeRun = null, bool autoResume = false)
     {
         _host = host;
         _raw = rawPaths;
         _anchor = anchor;
         _preferredActionId = preferredActionId;
         _resumeRun = resumeRun;
+        _autoResume = autoResume;
 
         Text = "CtxDrop";
         Icon = Theme.AppIcon;
@@ -379,7 +381,7 @@ internal sealed class MenuForm : Form
         RebuildRows();
         Relayout();
         _filter.Focus();
-        if (_resumeRun != null) BeginInvoke(OfferResume);
+        if (_resumeRun != null) BeginInvoke(() => { if (_autoResume) AutoResume(); else OfferResume(); });
         if (_preferredActionId is { } preferred)
             BeginInvoke(() =>
             {
@@ -415,26 +417,93 @@ internal sealed class MenuForm : Form
             return;
         }
 
-        var resume = new TaskDialogButton(Loc.T("resume.resume", "Resume"));
+        // The journal knows what the interrupted run already proved, when it has a
+        // record for this run: files done there are not run again, files that
+        // changed are named, and files with no recorded result are retried only
+        // when the user says so. A run with no record (saved before the journal
+        // existed) resumes the way it always has.
+        var record = RunHistory.Load().FirstOrDefault(r => r.Id == pending.Id);
+        var plan = record is null ? null : ResumePlanner.Plan(targets.Select(t => t.Path), record);
+
         var discardRun = new TaskDialogButton(Loc.T("resume.discard", "Discard"));
         var later = new TaskDialogButton(Loc.T("resume.later", "Later"));
         var prompt = new TaskDialogPage
         {
             Caption = "CtxDrop",
             Heading = Loc.T("resume.heading", "Resume an interrupted action?"),
-            Text = Loc.F("resume.text", "{0} · {1} files\n\nThe action may repeat work completed just before the app closed.", Loc.ActionTitle(action, targets.Count), targets.Count),
             Icon = TaskDialogIcon.Information,
-            Buttons = { resume, discardRun, later },
         };
-        if (!ShowTask(prompt, out var selected)) return;
-        if (selected == discardRun) PendingRuns.Remove(pending.Id);
-        else if (selected == resume)
+        prompt.Buttons.Add(discardRun);
+        prompt.Buttons.Add(later);
+
+        if (plan is null)
         {
-            var values = action.Params.ToDictionary(p => p.Key, p => p.Default);
-            foreach (var (key, value) in pending.Parameters)
-                if (values.ContainsKey(key)) values[key] = value;
-            _ = RunJobsAsync(action, targets, values, pending.Id);
+            var resume = new TaskDialogButton(Loc.T("resume.resume", "Resume"));
+            prompt.Text = Loc.F("resume.text", "{0} · {1} files\n\nThe action may repeat work completed just before the app closed.", Loc.ActionTitle(action, targets.Count), targets.Count);
+            prompt.Buttons.Insert(0, resume);
+            if (!ShowTask(prompt, out var picked)) return;
+            if (picked == discardRun) PendingRuns.Remove(pending.Id);
+            else if (picked == resume) RunSeeded(pending, action, targets);
+            return;
         }
+
+        var lines = new List<string>
+        {
+            Loc.F("resume.textKnown", "{0} · {1} files\n\nThe run's saved results say what is left to do.", Loc.ActionTitle(action, targets.Count), targets.Count),
+        };
+        if (plan.Skipped.Count > 0)
+            lines.Add(Loc.N("resume.skipped", plan.Skipped.Count, "{0} file is done and will be skipped", "{0} files are done and will be skipped"));
+        if (plan.Changed.Count > 0)
+            lines.Add(Loc.N("resume.changed", plan.Changed.Count, "{0} file changed since the run", "{0} files changed since the run"));
+        if (plan.Uncertain.Count > 0)
+            lines.Add(Loc.N("resume.uncertain", plan.Uncertain.Count, "{0} file has no recorded result", "{0} files have no recorded result"));
+        prompt.Text = string.Join("\n", lines);
+
+        TaskDialogButton? resumePlanned = null, resumeRetry = null;
+        if (plan.ToRun.Count > 0)
+        {
+            resumePlanned = new TaskDialogButton(Loc.T("resume.resume", "Resume"));
+            prompt.Buttons.Insert(0, resumePlanned);
+        }
+        if (plan.Uncertain.Count > 0)
+        {
+            resumeRetry = new TaskDialogButton(Loc.T("resume.resumeRetry", "Resume and retry uncertain files"));
+            prompt.Buttons.Insert(resumePlanned is null ? 0 : 1, resumeRetry);
+        }
+        if (!ShowTask(prompt, out var selected)) return;
+        if (selected == discardRun) { PendingRuns.Remove(pending.Id); return; }
+        List<string>? chosen = null;
+        if (resumePlanned is not null && selected == resumePlanned) chosen = [.. plan.ToRun];
+        else if (resumeRetry is not null && selected == resumeRetry) chosen = [.. plan.ToRun, .. plan.Uncertain];
+        if (chosen is null) return; // Later, or the dialog was closed
+        var chosenSet = chosen.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var runTargets = targets.Where(t => chosenSet.Contains(t.Path)).ToList();
+        if (runTargets.Count > 0) RunSeeded(pending, action, runTargets);
+    }
+
+    /// <summary>A run the caller already decided on (a resume the user approved,
+    /// a retry from the Recent runs page): it starts at once, with the saved
+    /// action and parameters, and no prompt. A seed whose action no longer fits
+    /// its files falls back to the resume prompt, which explains why.</summary>
+    void AutoResume()
+    {
+        if (_resumeRun is not { } pending || IsDisposed || _phase != Phase.Menu) return;
+        var action = _actions.FirstOrDefault(a => a.Id == pending.ActionId);
+        var targets = action?.Targets(_items) ?? [];
+        if (action is null || targets.Count == 0) { OfferResume(); return; }
+        _resumeRun = null;
+        RunSeeded(pending, action, targets);
+    }
+
+    /// <summary>Runs a saved run's targets with its saved parameters over the
+    /// action's defaults, under the saved run's own id — so the journal record
+    /// and the queue entry both stay the same run.</summary>
+    void RunSeeded(PendingRun pending, DropAction action, List<InputItem> targets)
+    {
+        var values = action.Params.ToDictionary(p => p.Key, p => p.Default);
+        foreach (var (key, value) in pending.Parameters)
+            if (values.ContainsKey(key)) values[key] = value;
+        _ = RunJobsAsync(action, targets, values, pending.Id);
     }
 
     string Summary()
@@ -944,7 +1013,7 @@ internal sealed class MenuForm : Form
             InvalidateJob(job);
             UpdateRunningSubtitle();
         });
-        var result = await _host.Runner.RunAsync(a, group, values, _settings, _tools, progress, ct, batchProgress);
+        var result = await _host.Runner.RunAsync(a, group, values, _settings, _tools, progress, ct, batchProgress, runId: _pendingRunId);
         if (IsDisposed) return;
         job.Result = result;
         if (job.Status == JobStatus.Queued && result.Status != JobStatus.Canceled)
@@ -1263,14 +1332,20 @@ internal sealed class MenuForm : Form
         finally { _modal = false; }
         if (IsDisposed) return;
         Activate();
-        if (!dlg.ChainsChanged) { _filter.Focus(); return; }
-        var (s, _) = SettingsStore.Load();
-        _settings = s;
-        _actions = ActionRegistry.Create(_settings);
-        var known = _actions.Select(a => a.Id).ToHashSet();
-        _settings.PinnedActions = ActionLists.Prune(_settings.PinnedActions, known);
-        _settings.RecentActions = ActionLists.Prune(_settings.RecentActions, known, ActionLists.MaxRecent);
-        RebuildRows();
+        if (dlg.ChainsChanged)
+        {
+            var (s, _) = SettingsStore.Load();
+            _settings = s;
+            _actions = ActionRegistry.Create(_settings);
+            var known = _actions.Select(a => a.Id).ToHashSet();
+            _settings.PinnedActions = ActionLists.Prune(_settings.PinnedActions, known);
+            _settings.RecentActions = ActionLists.Prune(_settings.RecentActions, known, ActionLists.MaxRecent);
+            RebuildRows();
+        }
+        // A retry from the Recent runs page opens as a menu of its own, now that
+        // the modal Manage window is out of its way.
+        if (dlg.RetrySeed is { } seed) _host.OpenMenu(seed.Paths, null, resumeRun: seed, autoResume: true);
+        else if (!dlg.ChainsChanged) _filter.Focus();
     }
 
     void ShowError(string heading, string text)

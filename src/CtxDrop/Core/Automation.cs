@@ -340,10 +340,13 @@ public static class Automation
 
         var groups = action.Mode == ActionMode.Batch ? [accepted] : accepted.Select(i => new List<InputItem> { i }).ToList();
         var runner = new JobRunner(s.MaxParallelJobs);
+        // One journal record for the whole call: the groups are one run the user
+        // asked for, however they parallelize.
+        var runId = Guid.NewGuid().ToString("N");
         var results = await Task.WhenAll(groups.Select(async g =>
         {
             log?.Report($"{action.Id}: {(g.Count == 1 ? g[0].Name : $"{g.Count} files")}");
-            var r = await runner.RunAsync(action, g, values, s, tools, new Progress<double>(), ct).ConfigureAwait(false);
+            var r = await runner.RunAsync(action, g, values, s, tools, new Progress<double>(), ct, runId: runId).ConfigureAwait(false);
             return (Group: g, Result: r);
         })).ConfigureAwait(false);
 

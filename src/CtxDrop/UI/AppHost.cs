@@ -118,9 +118,9 @@ internal sealed class AppHost : ApplicationContext
         }
     }
 
-    public void OpenMenu(IReadOnlyList<string> paths, Rectangle? anchor, string? preferredActionId = null, PendingRun? resumeRun = null)
+    public void OpenMenu(IReadOnlyList<string> paths, Rectangle? anchor, string? preferredActionId = null, PendingRun? resumeRun = null, bool autoResume = false)
     {
-        var menu = new MenuForm(this, paths, anchor, preferredActionId, resumeRun);
+        var menu = new MenuForm(this, paths, anchor, preferredActionId, resumeRun, autoResume);
         Track(menu);
         menu.ShowNear();
     }
@@ -216,11 +216,14 @@ internal sealed class AppHost : ApplicationContext
     }
 
     /// <summary>The Manage window (chains, watches, history in one place),
-    /// opened on the page the caller names.</summary>
+    /// opened on the page the caller names. A retry the Recent runs page asked
+    /// for starts once the window has closed: the run opens as a menu of its
+    /// own, which a modal dialog would block.</summary>
     public void OpenManage(IWin32Window? owner, ManagePage page)
     {
         using var dlg = new ManageForm(this, page);
         dlg.ShowDialog(owner);
+        if (dlg.RetrySeed is { } seed) OpenMenu(seed.Paths, null, resumeRun: seed, autoResume: true);
     }
 
     /// <summary>

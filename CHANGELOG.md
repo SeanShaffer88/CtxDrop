@@ -16,6 +16,10 @@ The release workflow copies the section matching the tag into the GitHub release
 - **Manage gains a Recent runs tab**: the short run history sits beside Chains, Watch folders, and Undo backups. A picked run can open its outputs. Its failed files can run again with the same action and the same settings.
 - **Resume keeps unfinished files pending**: a partial resume no longer drops the files you did not run. They stay in the saved run until you retry them or discard them.
 - **A changed unfinished file waits for your choice**: plain Resume no longer reruns a file with no recorded result, even when the file changed. The prompt still names the change.
+- **The Settings window fits a small screen**: the window never opens larger than the screen. The sections scroll when they do not fit. The Close button stays in place at the bottom.
+- **The Manage window fits a small screen too**: it opens inside the screen and can shrink further. Each page list shrinks with it.
+- **The tile size fields have their own spoken names**: a screen reader now hears Width and Height. The two fields no longer share the one name Size.
+- **A layout proof runs in CI**: a script drives the real Settings window at a small size. It checks the scroll, the Close button, the Tab key path, and the spoken names. It runs the checks in English and in German.
 - **HEIC and AVIF dates stay as taken**: the date read through ffprobe keeps its clock time. It is no longer moved into this computer's time zone. The zone goes in the EXIF offset tag when the file names one.
 - **Smaller source files**: the action menu window (`MenuForm`, 1,838 lines) is now seven files by phase (loading, running, sample, tools, window, layout), and the action handlers (`Handlers`, 1,430 lines) six files by file type (video, audio, image, documents, text, files). Nothing changed in behaviour: the compiled code has the same members and size.
 - **A flaky test fixed**: a progress test waited a fixed 1.3 seconds for a timer and sometimes failed on a busy CI machine. It now waits for the progress itself.

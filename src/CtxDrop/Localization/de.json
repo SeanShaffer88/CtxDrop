@@ -631,6 +631,8 @@
   "settings.previewIdle": "Ruhezustand",
   "settings.previewReady": "Bereit",
   "settings.size": "G&röße",
+  "settings.sizeHeight": "Höhe",
+  "settings.sizeWidth": "Breite",
   "settings.tileTheme": "Design der &Kachel",
   "status.canceled": "Abgebrochen",
   "status.done": "Fertig",

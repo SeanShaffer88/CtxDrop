@@ -654,6 +654,8 @@
   "settings.previewIdle": "Покой",
   "settings.previewReady": "Готов",
   "settings.size": "Р&азмер",
+  "settings.sizeHeight": "Высота",
+  "settings.sizeWidth": "Ширина",
   "settings.tileTheme": "&Тема плитки",
   "status.canceled": "Отменено",
   "status.done": "Готово",

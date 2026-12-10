@@ -1,0 +1,41 @@
+name: Layout proof
+
+# Drives the real Settings window through UI Automation at a small size, in
+# English and in German: the sections scroll, Close stays on screen, Tab
+# reaches it, and the tile size's width and height fields carry distinct
+# spoken names. See scripts/Test-Layout.ps1 for what it checks — and what it
+# honestly cannot (high contrast: the app paints its own palette and never
+# reads the system theme colors). The installer and the portable package
+# ship the same published exe this proof runs.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/CtxDrop/UI/**'
+      - 'src/CtxDrop/Localization/**'
+      - 'scripts/Test-Layout.ps1'
+      - '.github/workflows/layout-proof.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  layout-proof:
+    name: Layout proof (UI Automation)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Publish the app
+        shell: pwsh
+        run: dotnet publish src/CtxDrop/CtxDrop.csproj -c Release -r win-x64 --self-contained true -p:EnableCompressionInSingleFile=true -o artifacts/layout-proof -nologo
+
+      - name: Run the layout proof
+        shell: powershell
+        run: scripts/Test-Layout.ps1 -ExePath artifacts/layout-proof/CtxDrop.exe

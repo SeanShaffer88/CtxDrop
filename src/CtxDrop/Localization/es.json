@@ -631,6 +631,8 @@
   "settings.previewIdle": "En reposo",
   "settings.previewReady": "Listo",
   "settings.size": "Tama&ño",
+  "settings.sizeHeight": "Alto",
+  "settings.sizeWidth": "Ancho",
   "settings.tileTheme": "&Tema del azulejo",
   "status.canceled": "Cancelado",
   "status.done": "Hecho",

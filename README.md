@@ -2,14 +2,47 @@
 
 Drop a file to see what you can do with it: convert images, make GIFs, extract audio, or pack files on Windows.
 
+**On this page:** [Start here](#start-here) · [Screenshots](#screenshots) · [Guide](#help-and-reference) · [Changelog](CHANGELOG.md)
+
+## Start here
+
 Choose the Windows x64 setup or portable edition. Drop a file, pick an action, and check where the result will save. Some actions require extra tools.
 
 [Downloads](https://github.com/SeanShaffer88/CtxDrop/releases)
 
-![CtxDrop menu showing actions for document files](docs/images/menu-documents.png)
+## Install
+
+**Installer** (recommended): download `CtxDrop-v<version>-x64-Setup.exe` from [Releases](https://github.com/SeanShaffer88/CtxDrop/releases/latest) and run it. It installs for your account only (no admin), adds shortcuts and an uninstaller, asks which language you want (and sets CtxDrop to it), and offers to download FFmpeg when it isn't already on the PC. Silent install: `CtxDrop-v<version>-x64-Setup.exe --install --silent --lang de --optional all` (`--optional none` skips the FFmpeg download).
+
+**Portable**:
+
+1. Download `CtxDropPortable_<version>.paf.exe` from [Releases](https://github.com/SeanShaffer88/CtxDrop/releases/latest) and run it. Release notes list SHA-256 checksums.
+2. Pick a folder; CtxDrop unpacks there as a PortableApps package. Run `CtxDropPortable.exe` in that folder.
+3. Settings, the log and downloaded tools stay in the package's `Data` folder, so the whole package can move with you, and upgrading keeps them.
+4. Run it once and right-click the drop target → **Add to Send To menu** and/or **Create desktop shortcut**.
+5. Video/audio/WebP/HEIC need FFmpeg: CtxDrop offers a one-click download the first time you pick one of those actions (see [FFmpeg](#ffmpeg)).
+
+Windows SmartScreen may warn about an unsigned download on first run: **More info → Run anyway**.
+
+## Screenshots
+
+![CtxDrop actions for a dropped document](docs/images/menu-documents.png)
 
 <details>
-<summary>Full guide and reference</summary>
+<summary>More screenshots</summary>
+
+![CtxDrop: compare images](docs/images/compare-images.png)
+
+![CtxDrop: compare text dark](docs/images/compare-text-dark.png)
+
+![CtxDrop: compare text light](docs/images/compare-text-light.png)
+
+</details>
+
+## Help and reference
+
+<details>
+<summary>Usage and troubleshooting</summary>
 
 [![CI](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml/badge.svg)](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/SeanShaffer88/CtxDrop/graph/badge.svg)](https://codecov.io/gh/SeanShaffer88/CtxDrop)
@@ -32,20 +65,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The optional tray icon stays visible while the Drop-Box hides. Reset its position after a monitor change, pause watches, open Recent runs, and find actions by intent. Previews explain skipped files and output names; Settings and Manage fit small screens.
 Every change, release by release, is in the [changelog](CHANGELOG.md); what's planned is in the [roadmap](ROADMAP.md).
-
-## Install
-
-**Installer** (recommended): download `CtxDrop-v<version>-x64-Setup.exe` from [Releases](https://github.com/SeanShaffer88/CtxDrop/releases/latest) and run it. It installs for your account only (no admin), adds shortcuts and an uninstaller, asks which language you want (and sets CtxDrop to it), and offers to download FFmpeg when it isn't already on the PC. Silent install: `CtxDrop-v<version>-x64-Setup.exe --install --silent --lang de --optional all` (`--optional none` skips the FFmpeg download).
-
-**Portable**:
-
-1. Download `CtxDropPortable_<version>.paf.exe` from [Releases](https://github.com/SeanShaffer88/CtxDrop/releases/latest) and run it. Release notes list SHA-256 checksums.
-2. Pick a folder; CtxDrop unpacks there as a PortableApps package. Run `CtxDropPortable.exe` in that folder.
-3. Settings, the log and downloaded tools stay in the package's `Data` folder, so the whole package can move with you, and upgrading keeps them.
-4. Run it once and right-click the drop target → **Add to Send To menu** and/or **Create desktop shortcut**.
-5. Video/audio/WebP/HEIC need FFmpeg: CtxDrop offers a one-click download the first time you pick one of those actions (see [FFmpeg](#ffmpeg)).
-
-Windows SmartScreen may warn about an unsigned download on first run: **More info → Run anyway**.
 
 ## Ways in
 
@@ -206,21 +225,6 @@ Custom commands get an argv array (`{input} {output} {inputDir} {name} {stem} {e
 - Images: up to 100 megapixels (e.g. 12,000 × 8,000), for both the image dropped and the image made; larger ones are refused with a message.
 - Comparisons: text up to 64 MB and 2 million lines. When two texts differ in more than 4,000 lines, everything between their common start and end is shown as replaced, so the +/− counts are higher than the true minimum.
 
-## Build
-
-```powershell
-dotnet test CtxDrop.slnx
-./tools/publish.ps1      # dist/CtxDrop.exe (self-contained, ~50 MB) and dist/CtxDrop-lite.exe (~0.4 MB, needs .NET 10 Desktop Runtime)
-./tools/package.ps1      # the release: installer (needs CrimsonInstall, below), PortableApps .paf.exe and the .mcpb MCP bundle
-./tools/make-icon.ps1    # regenerates the app icon
-```
-
-Requires the .NET 10 SDK (pinned in `global.json`). Version and metadata live in `Directory.Build.props`.
-
-The installer is packed with [CrimsonInstall](https://github.com/SeanShaffer88/CrimsonInstall) (v0.10.0+) from `installer/installer.toml`. `package.ps1` uses `-CrimsonInstall <exe>`, `%CRIMSONINSTALL_EXE%`, or a sibling `..\CrimsonInstall` build, and skips the installer with a warning when none is found. A local CrimsonInstall build made without `windres` has no resource section, so add `-NoStamp` (the installer then keeps the stub's icon and version info).
-
-Translations are `src/CtxDrop/Localization/<code>.json`; English lives inline in the code as the fallback. The tests fail if a language misses a key or a `{0}` placeholder.
-
 ## Releasing
 
 1. Move the `[Unreleased]` notes in `CHANGELOG.md` under a new `## [x.y.z] - date` heading, and bump `<Version>` in `Directory.Build.props`.
@@ -242,5 +246,25 @@ What's planned next is in [ROADMAP.md](ROADMAP.md).
 ## License
 
 [MIT](LICENSE) © 2026 Sean Shaffer. FFmpeg is not included; it is a separate program under its own license (GPL for the build CtxDrop can download), fetched only when you ask.
+
+</details>
+
+<details>
+<summary>Build, tests and automation</summary>
+
+## Build
+
+```powershell
+dotnet test CtxDrop.slnx
+./tools/publish.ps1      # dist/CtxDrop.exe (self-contained, ~50 MB) and dist/CtxDrop-lite.exe (~0.4 MB, needs .NET 10 Desktop Runtime)
+./tools/package.ps1      # the release: installer (needs CrimsonInstall, below), PortableApps .paf.exe and the .mcpb MCP bundle
+./tools/make-icon.ps1    # regenerates the app icon
+```
+
+Requires the .NET 10 SDK (pinned in `global.json`). Version and metadata live in `Directory.Build.props`.
+
+The installer is packed with [CrimsonInstall](https://github.com/SeanShaffer88/CrimsonInstall) (v0.10.0+) from `installer/installer.toml`. `package.ps1` uses `-CrimsonInstall <exe>`, `%CRIMSONINSTALL_EXE%`, or a sibling `..\CrimsonInstall` build, and skips the installer with a warning when none is found. A local CrimsonInstall build made without `windres` has no resource section, so add `-NoStamp` (the installer then keeps the stub's icon and version info).
+
+Translations are `src/CtxDrop/Localization/<code>.json`; English lives inline in the code as the fallback. The tests fail if a language misses a key or a `{0}` placeholder.
 
 </details>

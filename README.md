@@ -14,206 +14,15 @@ Windows 10/11 x64 · installer or PortableApps portable · 10 languages · works
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 > **Platform support:** Windows 10/11 x64 today. The action catalog and platform
-> services are OS-agnostic, so Linux and macOS are a matter of implementing one
-> interface - see [ROADMAP.md](ROADMAP.md).
+> services are OS-agnostic, so a Linux or macOS port is one new platform
+> implementation plus a UI - see [ROADMAP.md](ROADMAP.md).
 
-## What's new in 0.20.2
+## Latest: 0.20.2
 
-- **The Settings window opens at once**: the FFmpeg check no
-  longer runs while the window opens. It runs after the window
-  shows. Later opens reuse the result.
-- **The Chains page shows its Create a chain button**: with no
-  chain picked, the button stands in place of the blank editor.
-- **Themed lists and text boxes have no white border**: the
-  surface color marks the edge instead.
-
-## What was new in 0.20.1
-
-- **The Settings and Manage windows read right in the dark
-  theme**: every control takes the theme colors now. No white
-  lists. No faint section titles. The Appearance and Integrations
-  sections show their controls again.
-- **Settings is compact**: sections use titles and space, not
-  boxes. A live preview sits beside the look controls. A size
-  control sets the tile size. A missing log file says so.
-- **Manage uses top tabs**: Chains, Watch folders, and Undo
-  backups sit at the top. Chain steps carry numbers. No chain
-  picked shows a Create a chain button.
-
-## What was new in 0.20.0
-
-- **The 147 actions are easier to trust and repeat**: watched
-  folders no longer trigger themselves. A stopped run resumes with
-  the exact files it started with. Resize, Shrink, and Trim can run
-  one sample file first, so you see the result before the batch.
-- **Chains are one-click recipes**: each chain gets a link in the
-  Explorer Send To folder. A watch rule can run a chain and match
-  files by type or name. A rule shows its files before you turn it on.
-- **The picker opens short**: pinned and suggested actions come
-  first. The search box has a label. A bottom line says what the
-  marked action will do. Actions that change the original files
-  show a review step first.
-- **Setup has its own windows**: a Settings window holds the look,
-  the links, the hotkey, and the logs. Chains, watches, and history
-  share one Manage window. The tile menu keeps work only.
-- **The tile has three designs**: Tile rests solid graphite and
-  takes color only when a drop is ready. Edge Tab docks to a screen
-  edge. Minimal rests as a small icon and opens on drag-over. The
-  tile and the windows take separate themes. The accent can match
-  Windows or use a custom color.
-
-## What was new in 0.19.0
-
-- **24 new actions, 147 in all**: shrink a video to a set size,
-  split and merge audiobooks, convert ebooks and take their covers,
-  edit audio tags, fade, silence and noise tools, split audio by
-  length, silence or cue sheet, print files, make and copy
-  playlists, open ISO files, check checksum files, make and open
-  comic files, convert, shift, extract and embed subtitles, rename
-  files, and read the text in a PDF.
-- **The done notice gains an Open outputs button**: one file opens
-  its folder with the file selected. The button has an Open With
-  item and room for pinned programs.
-- **Video join works again, and frames can take every frame**: the
-  join reads its probe data from the right stream. Extract frames
-  gains an Every frame mode and a JPG choice.
-
-## What was new in 0.18.0
-
-- **The watch takes many rules**: add one rule per folder. Each rule
-  has its own folder, action, and preset. One rule can pause. The
-  other rules keep watch.
-- **Action chains run several actions as one job**: save a chain in
-  the new Chains dialog. Drop files on a chain in the menu. Each step
-  takes the files the step before it made. One undo restores the
-  files you dropped.
-- **A new action shrinks a picture to a set size**: pick the size
-  limit in KB and the format. The action writes a copy under the
-  limit. It lowers the quality first. It shrinks the picture next.
-
-## What was new in 0.17.0
-
-- **A global hotkey shows or hides the drop box**: press Ctrl+Alt+D
-  in any app. Pick another chord in the drop box menu, or turn the
-  hotkey off. The change works at once.
-- **The app can watch a folder**: pick one folder and one action.
-  New files run through the action on their own. Each run keeps its
-  backup and its undo.
-- **The done notice has an Undo button**: a run that saved a backup
-  gets an Undo button. One click asks first. Undo puts the original
-  files back.
-- **The portable build uses shared build tools**: one build script
-  and one preflight serve all projects. The build fetches the tools
-  from DevTools at a pinned commit.
-
-## What was new in 0.16.0
-
-- **Favorites sit at the top of the menu**: right-click an action.
-  Click Add to favorites. The action gets a row in the Favorites
-  group at the top. Right-click again to remove it.
-- **Recent actions sit under Favorites**: the menu shows the last
-  five actions you ran. A run from the menu, the command line, or an
-  AI tool all count. The newest run sits first.
-
-## What was new in 0.15.0
-
-- **Always on top is in the main menu**: the item sits at the top level
-  of the drop box menu. The choice is saved. The change takes effect
-  at once.
-- **The drop box has four looks**: Classic, Rounded, Pill, and Ghost.
-  Pick one in the Drop box style menu. The looks change the shape of
-  the box, not just the color. Ghost rests at 70 % opacity. It turns
-  solid when files drag over it or when it has the keyboard focus.
-- **You can resize the drop box**: unlock the position first. Drag an
-  edge or a corner. The box keeps its new size at the next start.
-
-## What was new in 0.14.0
-
-- **All screens use the chosen language**: the resume prompt and the
-  preset row in the options window showed English text in every
-  language. They now use the language you pick.
-- **The drop target works from the keyboard**: click the drop target.
-  Press Enter or the Menu key. The right-click menu opens.
-- **Buttons take the Tab key**: the buttons in the menu window and the
-  options window are in the Tab order. A focused button shows an
-  accent border.
-- **The Backups window names its controls**: Restore, Delete, and
-  Close have key letters. The list and the report have names for
-  screen readers.
-- **Screen readers name the option fields**: each field in the options
-  window carries its label as its spoken name.
-- **The progress bar cannot jump back**: progress reports now stay
-  in order.
-- **A clearer command-line error**: `--set` or `--out-dir` with no
-  value now names the option and what it needs.
-
-## What was new in 0.13.0
-
-- **Large batches**: the run shows progress for each file, with the name
-  of the file in work. A stopped run is saved. At the next start, the app
-  offers resume or discard.
-- **Presets**: the options window can save, load, and delete named
-  presets for an action. You can drag files onto an action row to run
-  that action on those files.
-- **Tray mode**: a tray mode can replace the floating drop target. Set
-  it in the Window menu.
-- **HEIC/AVIF photo details**: the app can carry HEIC and AVIF photo
-  details into JPEG and TIFF results, read with ffprobe. The FFmpeg
-  setup now installs `ffprobe.exe` with `ffmpeg.exe`.
-- Everything from 0.12.0 is still here - see the [changelog](CHANGELOG.md).
-
-## What was new in 0.12.0
-
-- **Join video files**: drop two or more video files. The tool makes one
-  MP4. The files can have mixed sizes and mixed formats. The first file
-  sets the picture size. A file with no sound gets a silent track.
-- Everything from 0.11.0 is still here - see the [changelog](CHANGELOG.md).
-
-## What was new in 0.11.0
-
-- **Normalize loudness for video**: the video tool uses the same loudness
-  target as the audio tool.
-- **Join audio files**: drop two or more audio files. The tool makes one
-  MP3. The files can have mixed formats.
-- **Add watermark**: the tool writes your text in the bottom-right corner
-  of an image.
-- **Extract pages**: the tool makes a new PDF from a page range. This tool
-  needs Ghostscript.
-- Everything from 0.10.0 is still here - see the [changelog](CHANGELOG.md).
-
-## What was new in 0.10.0
-
-- **Undo has a screen**: the menu has a **Backups** button. The button opens
-  a list of all backup batches. Select a batch. Click **Restore** to undo
-  the run. Click **Delete** to remove the batch.
-- **AI tools can undo**: an AI tool can list the batches. The tool can undo
-  one batch. The tool can delete one batch.
-- **Media files get a full check**: the check decodes the full stream of a
-  media file up to 256 MB. A damaged stream fails the check.
-- Everything from 0.9.0 is still here - see the [changelog](CHANGELOG.md).
-
-## What was new in 0.9.0
-
-- **Progress always moves**: the bar moves during each run. The bar shows
-  done only at the end. This works for all tools.
-- **Cancel always works**: press Esc or click Cancel. The run stops. The
-  run writes no files. Your original file stays safe.
-- **Stronger tests**: tests now use corrupt files, very large files, and a
-  missing tool. The tests check all default values. All built-in tools pass.
-- Everything from 0.8.0 is still here - see the [changelog](CHANGELOG.md).
-
-## What was new in 0.8.0
-
-- **Undo for every run**: each run records a batch in a backup folder you
-  control. `CtxDrop.exe undo` puts originals back and removes what the run
-  made. `CtxDrop.exe backups` lists, restores or deletes batches.
-- **Checks before and after**: a run first checks the files, the tool it
-  needs and the free space, then proves every output before calling it done.
-  A bad result is set aside in the batch's quarantine folder, never delivered.
-- **More for the major types**: Change volume for audio, Change speed for
-  video, Convert to AVIF for images, and Merge PDFs, PDF to images and
-  Split PDF into pages (these three use Poppler, if you have it).
-- Everything from 0.7.0 is still here - see the [changelog](CHANGELOG.md).
+Recent releases added action chains, several watch folders, shrinking a picture
+or video to a set size, undo backups, and the Settings and Manage windows.
+Every change, release by release, is in the
+[changelog](CHANGELOG.md); what's planned is in the [roadmap](ROADMAP.md).
 
 ## Install
 
@@ -391,7 +200,7 @@ Custom commands get an argv array (`{input} {output} {inputDir} {name} {stem} {e
 ```powershell
 dotnet test CtxDrop.slnx
 ./tools/publish.ps1      # dist/CtxDrop.exe (self-contained, ~50 MB) and dist/CtxDrop-lite.exe (~0.4 MB, needs .NET 10 Desktop Runtime)
-./tools/package.ps1      # release archives (.zip, .7z; needs 7-Zip) and the installer (needs CrimsonInstall, below)
+./tools/package.ps1      # the release: installer (needs CrimsonInstall, below), PortableApps .paf.exe and the .mcpb MCP bundle
 ./tools/make-icon.ps1    # regenerates the app icon
 ```
 
@@ -411,7 +220,7 @@ Translations are `src/CtxDrop/Localization/<code>.json`; English lives inline in
    git push origin main v0.2.0
    ```
 
-3. `.github/workflows/release.yml` runs the tests, builds the self-contained exe with that version, checks that both archives contain exactly `CtxDrop.exe` (byte-identical), builds CrimsonInstall at the ref pinned in the workflow (`CRIMSONINSTALL_REF`), packs and verifies the installer, and publishes a GitHub release with the installer, the `.zip`, the `.7z` and that version's changelog section plus SHA-256 checksums. A tag with a suffix (`v0.2.0-beta.1`) becomes a pre-release.
+3. `.github/workflows/release.yml` builds CrimsonInstall at the ref pinned in the workflow (`CRIMSONINSTALL_REF`), runs the tests and `package.ps1` with that version (installer, PortableApps `.paf.exe` and `.mcpb`, each verified), and publishes a GitHub release with those three files and that version's changelog section plus SHA-256 checksums. A tag with a suffix (`v0.2.0-beta.1`) becomes a pre-release.
 
 You can also run it from the Actions tab (**Release → Run workflow**) with a version; that creates the tag at the chosen commit.
 

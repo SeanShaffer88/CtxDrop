@@ -14,6 +14,8 @@ internal sealed class AppHost : ApplicationContext
     NotifyIcon? _trayIcon;
     ContextMenuStrip? _trayMenu;
     ToolStripMenuItem? _trayWatchStatus;
+    ToolStripMenuItem? _trayToggleTarget, _trayTopMost, _trayPauseWatches;
+    bool _watchesPaused;
     volatile bool _exiting;
 
     public JobRunner Runner { get; }
@@ -67,6 +69,7 @@ internal sealed class AppHost : ApplicationContext
             () => !AnyModalOpen());
         _watches.Add(new WatchRuntime { Folder = folder, Service = service });
         service.Start(rule, scanExisting);
+        if (_watchesPaused) service.Pause();
     }
 
     void StopWatch(WatchRuntime runtime)
@@ -97,8 +100,8 @@ internal sealed class AppHost : ApplicationContext
         if (_target is { IsDisposed: false } t)
         {
             if (!t.Visible) { t.Show(); t.BringToFront(); t.Activate(); }
-            else if (SettingsStore.Load().Settings.DropTarget.UseSystemTray) UseSystemTray();
             else t.Hide();
+            RefreshTrayMenu();
             return;
         }
         if (_trayIcon != null) ShowDropTargetFromTray();
@@ -133,7 +136,8 @@ internal sealed class AppHost : ApplicationContext
             ShowTray();
             return;
         }
-        RemoveTray();
+        if (settings.DropTarget.TrayIconEnabled) ShowTray();
+        else RemoveTray();
         if (_target is { IsDisposed: false })
         {
             // A target made for the Settings window was never tracked; track it
@@ -142,12 +146,14 @@ internal sealed class AppHost : ApplicationContext
             _target.Show();
             _target.BringToFront();
             _target.Activate(); // keyboard focus, so Enter/Menu key reach its menu
+            RefreshTrayMenu();
             return;
         }
         _target = new DropTargetForm(this);
         Track(_target);
         _target.Show();
         _target.Activate();
+        RefreshTrayMenu();
     }
 
     public void UseSystemTray()
@@ -161,20 +167,30 @@ internal sealed class AppHost : ApplicationContext
     {
         if (_trayIcon != null) return;
         _trayMenu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer() };
-        _trayMenu.Items.Add(Loc.T("tray.choose", "Choose files…"), null, (_, _) => ChooseFiles());
-        _trayMenu.Items.Add(Loc.T("tray.showTarget", "Show drop target"), null, (_, _) => ShowDropTargetFromTray());
+        _trayMenu.Items.Add(Loc.T("tray.choose", "Choose files..."), null, (_, _) => ChooseFiles());
+        _trayMenu.Items.Add(Loc.T("target.paste", "Paste from clipboard"), null, (_, _) => PasteFromTray());
         _trayMenu.Items.Add(new ToolStripSeparator());
+        _trayMenu.Items.Add(Loc.T("button.manage", "Manage..."), null, (_, _) => OpenManage(null, ManagePage.Chains));
+        _trayMenu.Items.Add(Loc.T("target.settingsOpen", "Settings..."), null, (_, _) => OpenSettingsWindow(null));
+        _trayMenu.Items.Add(Loc.T("manage.recent", "Recent runs"), null, (_, _) => OpenManage(null, ManagePage.Recent));
+        _trayTopMost = new ToolStripMenuItem(Loc.T("target.onTop", "Always on top")) { CheckOnClick = true };
+        _trayTopMost.Click += (_, _) => SetAlwaysOnTop(_trayTopMost.Checked);
+        _trayMenu.Items.Add(_trayTopMost);
         _trayMenu.Items.Add(new ToolStripSeparator());
+        _trayToggleTarget = new ToolStripMenuItem();
+        _trayToggleTarget.Click += (_, _) => ToggleDropTargetFromTray();
+        _trayMenu.Items.Add(_trayToggleTarget);
+        _trayMenu.Items.Add(Loc.T("tray.resetPosition", "Reset Drop-Box position"), null, (_, _) => ResetDropTargetPosition());
+        _trayMenu.Items.Add(new ToolStripSeparator());
+        _trayPauseWatches = new ToolStripMenuItem();
+        _trayPauseWatches.Click += (_, _) => ToggleWatchPause();
+        _trayMenu.Items.Add(_trayPauseWatches);
         _trayWatchStatus = new ToolStripMenuItem { Enabled = false };
         _trayMenu.Items.Add(_trayWatchStatus);
-        _trayMenu.Items.Add(Loc.T("tray.watch", "Watch folder…"), null, (_, _) => OpenManage(null, ManagePage.Watches));
-        _trayMenu.Opening += (_, _) => RefreshTrayWatch();
-        _trayMenu.Items.Add(Loc.T("target.settings", "&Open settings file"), null, (_, _) =>
-        {
-            if (!File.Exists(AppPaths.ConfigFile)) SettingsStore.TrySave(new Settings());
-            ShellOps.OpenInNotepad(AppPaths.ConfigFile);
-        });
-        _trayMenu.Items.Add(Loc.T("target.exit", "&Exit"), null, (_, _) => ExitApp());
+        _trayMenu.Items.Add(Loc.T("tray.watch", "Watch folder..."), null, (_, _) => OpenManage(null, ManagePage.Watches));
+        _trayMenu.Items.Add(new ToolStripSeparator());
+        _trayMenu.Items.Add(Loc.T("target.exit", "Quit"), null, (_, _) => ExitApp());
+        _trayMenu.Opening += (_, _) => RefreshTrayMenu();
         _trayIcon = new NotifyIcon
         {
             Icon = Theme.AppIcon,
@@ -182,7 +198,21 @@ internal sealed class AppHost : ApplicationContext
             ContextMenuStrip = _trayMenu,
             Visible = true,
         };
-        _trayIcon.DoubleClick += (_, _) => ShowDropTargetFromTray();
+        _trayIcon.DoubleClick += (_, _) => ToggleDropTargetFromTray();
+        RefreshTrayMenu();
+    }
+
+    void RefreshTrayMenu()
+    {
+        if (_trayIcon is null) return;
+        bool visible = _target is { IsDisposed: false, Visible: true };
+        if (_trayToggleTarget is not null)
+            _trayToggleTarget.Text = visible
+                ? Loc.T("tray.hideTarget", "Hide Drop-Box")
+                : Loc.T("tray.showTarget", "Show Drop-Box");
+        if (_trayTopMost is not null)
+            _trayTopMost.Checked = SettingsStore.Load().Settings.DropTarget.AlwaysOnTop;
+        RefreshTrayWatch();
     }
 
     void RefreshTrayWatch()
@@ -190,14 +220,81 @@ internal sealed class AppHost : ApplicationContext
         if (_trayWatchStatus is null) return;
         var states = _watches.Select(w => w.Service.State).ToList();
         int watching = states.Count(s => s == WatchState.Watching);
+        if (_trayPauseWatches is not null)
+        {
+            _trayPauseWatches.Checked = _watchesPaused;
+            _trayPauseWatches.Enabled = _watches.Count > 0;
+            _trayPauseWatches.Text = _watchesPaused
+                ? Loc.T("tray.resumeWatches", "Resume all watches")
+                : Loc.T("tray.pauseWatches", "Pause all watches");
+        }
         _trayWatchStatus.Text =
-            states.Contains(WatchState.Stopped) ? Loc.T("watch.statusStopped", "Watch: stopped after an error")
-            : watching > 0 && _watches.Count > 1 ? Loc.N("watch.watching", watching, "Watch: on · {0} folder", "Watch: on · {0} folders")
+            _watchesPaused ? Loc.T("watch.statusPaused", "Watch: paused")
+            : states.Contains(WatchState.Stopped) ? Loc.T("watch.statusStopped", "Watch: stopped after an error")
+            : watching > 0 && _watches.Count > 1 ? Loc.N("watch.watching", watching, "Watch: on - {0} folder", "Watch: on - {0} folders")
             : watching > 0 ? Loc.T("watch.statusWatching", "Watch: on")
             : states.Contains(WatchState.FolderMissing) ? Loc.T("watch.statusMissing", "Watch: folder missing")
             : Loc.T("watch.statusOff", "Watch: off");
     }
 
+    public void SetAlwaysOnTop(bool on)
+    {
+        if (_target is { IsDisposed: false } target) target.SetTopMost(on);
+        else SettingsStore.Update(s => s.DropTarget.AlwaysOnTop = on);
+        RefreshTrayMenu();
+    }
+
+    public void SetTrayIconEnabled(bool enabled)
+    {
+        SettingsStore.Update(s =>
+        {
+            s.DropTarget.TrayIconEnabled = enabled;
+            if (!enabled) s.DropTarget.UseSystemTray = false;
+        });
+        if (enabled) ShowTray();
+        else
+        {
+            RemoveTray();
+            if (_target is not { IsDisposed: false, Visible: true }) ShowDropTarget();
+        }
+    }
+
+    void PasteFromTray()
+    {
+        var target = SettingsTarget;
+        target.PasteFromClipboard();
+    }
+
+    void ToggleDropTargetFromTray()
+    {
+        if (_target is { IsDisposed: false, Visible: true })
+        {
+            _target.Hide();
+            RefreshTrayMenu();
+        }
+        else ShowDropTargetFromTray();
+    }
+
+    void ResetDropTargetPosition()
+    {
+        SettingsTarget.ResetPosition(Screen.FromPoint(Cursor.Position));
+        if (_target is { IsDisposed: false, Visible: true })
+        {
+            _target.BringToFront();
+            _target.Activate();
+        }
+    }
+
+    void ToggleWatchPause()
+    {
+        _watchesPaused = !_watchesPaused;
+        foreach (var watch in _watches)
+        {
+            if (_watchesPaused) watch.Service.Pause();
+            else watch.Service.Resume();
+        }
+        RefreshTrayMenu();
+    }
     /// <summary>
     /// The drop target the Settings window acts on: the live one when there is
     /// one. In tray mode there may be none yet — then one is made for the
@@ -246,7 +343,10 @@ internal sealed class AppHost : ApplicationContext
                 w => w.Folder.Equals(rule.Folder, StringComparison.OrdinalIgnoreCase));
             if (runtime is null) StartWatch(rule, scanExisting: true);
             else if (runtime.Service.State is WatchState.Off or WatchState.Stopped)
+            {
                 runtime.Service.Start(rule, scanExisting: true);
+                if (_watchesPaused) runtime.Service.Pause();
+            }
         }
     }
 
@@ -323,8 +423,8 @@ internal sealed class AppHost : ApplicationContext
     /// and still exists, else the action's last-used values, else its defaults.</summary>
     void ShowDropTargetFromTray()
     {
-        SettingsStore.Update(s => s.DropTarget.UseSystemTray = false);
-        RemoveTray();
+        SettingsStore.Update(s => { s.DropTarget.UseSystemTray = false; s.DropTarget.TrayIconEnabled = true; });
+        ShowTray();
         ShowDropTarget();
     }
 

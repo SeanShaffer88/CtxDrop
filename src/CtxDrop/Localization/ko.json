@@ -711,5 +711,19 @@
   "watch.statusStopped": "감시: 오류 후 중지됨",
   "watch.statusWatching": "감시: 켬",
   "watch.title": "폴더 감시",
-  "watch.watching.other": "감시: 켬 · 폴더 {0}개"
+  "watch.watching.other": "감시: 켬 · 폴더 {0}개",
+  "menu.partialCount": "{0}: {2}개 파일 중 {1}개",
+  "menu.skipEmpty": "빈 파일",
+  "menu.skipKind": "{0} 파일이 아님",
+  "menu.skippedDetails": "건너뜀: {0}",
+  "menu.skipUnreadable": "파일을 읽을 수 없음",
+  "menu.skipUnsupported": "이 형식 또는 파일 상태는 지원되지 않음",
+  "preview.output": "저장 위치: {0} | 예: {1} | 이름 충돌 시 _2, _3 추가",
+  "target.showTray": "알림 영역 아이콘 표시 유지",
+  "tray.hideTarget": "Drop-Box 숨기기",
+  "tray.pauseWatches": "모든 감시 일시 중지",
+  "tray.resetPosition": "Drop-Box 위치 재설정",
+  "tray.resumeWatches": "모든 감시 다시 시작",
+  "watch.statePaused": "일시 중지됨",
+  "watch.statusPaused": "감시: 일시 중지됨"
 }

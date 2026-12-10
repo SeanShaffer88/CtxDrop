@@ -736,5 +736,19 @@
   "watch.statusWatching": "Surveillance : activée",
   "watch.title": "Surveillance de dossier",
   "watch.watching.one": "Surveillance : activée · {0} dossier",
-  "watch.watching.other": "Surveillance : activée · {0} dossiers"
+  "watch.watching.other": "Surveillance : activée · {0} dossiers",
+  "menu.partialCount": "{0} : {1} fichiers sur {2}",
+  "menu.skipEmpty": "fichier vide",
+  "menu.skipKind": "pas un fichier {0}",
+  "menu.skippedDetails": "Ignorés : {0}",
+  "menu.skipUnreadable": "fichier illisible",
+  "menu.skipUnsupported": "ce format ou cet état de fichier n’est pas pris en charge",
+  "preview.output": "Enregistrer dans : {0} | Exemple : {1} | Si le nom existe, ajoute _2, _3",
+  "target.showTray": "Garder l’icône dans la zone de notification",
+  "tray.hideTarget": "Masquer la Drop-Box",
+  "tray.pauseWatches": "Mettre toutes les surveillances en pause",
+  "tray.resetPosition": "Réinitialiser la position de la Drop-Box",
+  "tray.resumeWatches": "Reprendre toutes les surveillances",
+  "watch.statePaused": "En pause",
+  "watch.statusPaused": "Surveillance : en pause"
 }

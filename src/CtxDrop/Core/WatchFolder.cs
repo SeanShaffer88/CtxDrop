@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace CtxDrop.Core;
 
 /// <summary>What the folder watch is doing right now, in words the tray and the dialog can show.</summary>
-public enum WatchState { Off, Watching, FolderMissing, Stopped }
+public enum WatchState { Off, Watching, FolderMissing, Paused, Stopped }
 
 /// <summary>
 /// Decides when a file that just landed has finished arriving: its size must stay the
@@ -254,6 +254,11 @@ public sealed class FolderWatchService : IDisposable
     WatchSettings? _settings;
     bool _restartedAfterError;
     bool _disposed;
+    volatile bool _paused;
+    WatchState _stateBeforePause = WatchState.Off;
+    Dictionary<string, (long Size, DateTime LastWriteUtc)>? _pauseSnapshot;
+    readonly HashSet<string> _inFlight = new(StringComparer.OrdinalIgnoreCase);
+    readonly HashSet<string> _completedWhilePaused = new(StringComparer.OrdinalIgnoreCase);
 
     public FolderWatchService(Func<string, bool> accepts, Func<string, CancellationToken, Task> runFile,
         Func<bool> canRunNow)
@@ -264,6 +269,7 @@ public sealed class FolderWatchService : IDisposable
     }
 
     public WatchState State { get; private set; } = WatchState.Off;
+    public bool IsPaused => _paused;
 
     /// <summary>Runs the host finished for the watch since the app started, whatever their result.</summary>
     public int FilesRunThisSession { get; private set; }
@@ -283,6 +289,7 @@ public sealed class FolderWatchService : IDisposable
         if (_disposed) return;
         Stop();
         _settings = settings;
+        _paused = false;
         _restartedAfterError = false;
         _cts = new CancellationTokenSource();
         _folderTimer = new System.Threading.Timer(_ => CheckFolder(), null,
@@ -301,6 +308,57 @@ public sealed class FolderWatchService : IDisposable
         _ = RunLoop(_cts.Token);
     }
 
+    public void Pause()
+    {
+        if (_disposed || _paused || _settings is null) return;
+        var snapshot = SnapshotFiles(_settings.Folder);
+        lock (_gate)
+        {
+            if (_disposed || _paused || _settings is null) return;
+            _completedWhilePaused.Clear();
+            _stateBeforePause = State;
+            _pauseSnapshot = snapshot;
+            _paused = true;
+        }
+        StopWatcher();
+        if (State is WatchState.Watching or WatchState.FolderMissing) SetState(WatchState.Paused);
+    }
+
+    public void Resume()
+    {
+        HashSet<string> completed;
+        HashSet<string> inFlight;
+        lock (_gate)
+        {
+            if (_disposed || !_paused || _settings is null) return;
+            _paused = false;
+            completed = new HashSet<string>(_completedWhilePaused, StringComparer.OrdinalIgnoreCase);
+            inFlight = new HashSet<string>(_inFlight, StringComparer.OrdinalIgnoreCase);
+        }
+        if (_stateBeforePause is WatchState.Watching or WatchState.FolderMissing)
+        {
+            if (Directory.Exists(_settings.Folder))
+            {
+                try
+                {
+                    StartWatcher();
+                    SetState(WatchState.Watching);
+                    var current = SnapshotFiles(_settings.Folder);
+                    foreach (var (path, now) in current)
+                    {
+                        if (completed.Contains(path) || inFlight.Contains(path)) continue;
+                        if (_pauseSnapshot is null || !_pauseSnapshot.TryGetValue(path, out var before)
+                            || before.Size != now.Size || before.LastWriteUtc != now.LastWriteUtc) Enqueue(path);
+                    }
+                }
+                catch (Exception ex) { Log.Error("Restarting a resumed watch failed", ex); SetState(WatchState.Stopped); }
+            }
+            else SetState(WatchState.FolderMissing);
+        }
+        _pauseSnapshot = null;
+        _completedWhilePaused.Clear();
+        lock (_gate) if (_queue.Count > 0) _signal.Release();
+    }
     public void Stop()
     {
         _cts?.Cancel();
@@ -312,6 +370,9 @@ public sealed class FolderWatchService : IDisposable
         lock (_gate) { _queue.Clear(); _queued.Clear(); }
         while (_signal.Wait(0)) { }
         _settings = null;
+        _paused = false;
+        _pauseSnapshot = null;
+        _completedWhilePaused.Clear();
         SetState(WatchState.Off);
     }
 
@@ -341,7 +402,7 @@ public sealed class FolderWatchService : IDisposable
     void OnWatcherError(Exception? ex)
     {
         Log.Error($"The watch on {_settings?.Folder} hit an error", ex);
-        if (_disposed || _settings is null) return;
+        if (_disposed || _paused || _settings is null) return;
         if (!_restartedAfterError && Directory.Exists(_settings.Folder))
         {
             _restartedAfterError = true;
@@ -360,7 +421,7 @@ public sealed class FolderWatchService : IDisposable
     /// <summary>The folder can vanish or return at any time; the watch follows it.</summary>
     void CheckFolder()
     {
-        if (_disposed || _settings is null) return;
+        if (_disposed || _paused || _settings is null) return;
         bool exists = Directory.Exists(_settings.Folder);
         if (State == WatchState.Watching && !exists)
         {
@@ -386,7 +447,7 @@ public sealed class FolderWatchService : IDisposable
         if (_settings is not null && WatchFiles.IsWatchOutput(_settings.Folder, path)) return;
         lock (_gate)
         {
-            if (!_queued.Add(path)) return;
+            if (_paused || !_queued.Add(path)) return;
             _queue.Enqueue(path);
         }
         _signal.Release();
@@ -401,19 +462,29 @@ public sealed class FolderWatchService : IDisposable
             string path;
             lock (_gate)
             {
-                if (_queue.Count == 0) continue;
+                if (_paused || _queue.Count == 0) continue;
                 path = _queue.Dequeue();
+                _inFlight.Add(path);
             }
             try { await ProcessAsync(path, ct).ConfigureAwait(false); }
             catch (OperationCanceledException) { return; }
             catch (Exception ex) { Log.Error($"The watch could not process {path}", ex); }
-            finally { lock (_gate) _queued.Remove(path); }
+            finally
+            {
+                lock (_gate)
+                {
+                    _queued.Remove(path);
+                    _inFlight.Remove(path);
+                    if (_paused) _completedWhilePaused.Add(path);
+                }
+            }
         }
     }
 
     async Task ProcessAsync(string path, CancellationToken ct)
     {
         if (!await WaitUntilReadyAsync(path, ct).ConfigureAwait(false)) return;
+        await WaitWhilePausedAsync(ct).ConfigureAwait(false);
 
         // A modal dialog defers the run; the file waits in line instead of dropping.
         while (!_canRunNow())
@@ -422,6 +493,7 @@ public sealed class FolderWatchService : IDisposable
             if (!File.Exists(path)) return;
         }
 
+        await WaitWhilePausedAsync(ct).ConfigureAwait(false);
         bool accepted;
         try { accepted = _accepts(path); }
         catch (Exception ex) { Log.Error($"The watch could not check {path}", ex); return; }
@@ -431,6 +503,7 @@ public sealed class FolderWatchService : IDisposable
             return;
         }
 
+        await WaitWhilePausedAsync(ct).ConfigureAwait(false);
         Log.Info($"Watch: running {path}.");
         try { await _runFile(path, ct).ConfigureAwait(false); }
         finally
@@ -438,6 +511,26 @@ public sealed class FolderWatchService : IDisposable
             FilesRunThisSession++;
             StateChanged?.Invoke();
         }
+    }
+
+    static Dictionary<string, (long Size, DateTime LastWriteUtc)> SnapshotFiles(string folder)
+    {
+        var snapshot = new Dictionary<string, (long, DateTime)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in WatchFiles.TopLevelFiles(folder))
+        {
+            try
+            {
+                var info = new FileInfo(path);
+                snapshot[path] = (info.Length, info.LastWriteTimeUtc);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        return snapshot;
+    }
+
+    async Task WaitWhilePausedAsync(CancellationToken ct)
+    {
+        while (_paused) await Task.Delay(250, ct).ConfigureAwait(false);
     }
 
     /// <summary>Polls the file size until it holds still (see FileStability) or the wait runs out.</summary>

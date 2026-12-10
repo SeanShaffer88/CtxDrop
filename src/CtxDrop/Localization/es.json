@@ -736,5 +736,19 @@
   "watch.statusWatching": "Observación: activada",
   "watch.title": "Observar carpeta",
   "watch.watching.one": "Observación: activada · {0} carpeta",
-  "watch.watching.other": "Observación: activada · {0} carpetas"
+  "watch.watching.other": "Observación: activada · {0} carpetas",
+  "menu.partialCount": "{0}: {1} de {2} archivos",
+  "menu.skipEmpty": "el archivo está vacío",
+  "menu.skipKind": "no es un archivo {0}",
+  "menu.skippedDetails": "Omitidos: {0}",
+  "menu.skipUnreadable": "no se puede leer el archivo",
+  "menu.skipUnsupported": "este formato o estado no es compatible",
+  "preview.output": "Guardar en: {0} | Ejemplo: {1} | Si existe, agrega _2, _3",
+  "target.showTray": "Mantener visible el icono de la bandeja",
+  "tray.hideTarget": "Ocultar el cuadro de CtxDrop",
+  "tray.pauseWatches": "Pausar todas las vigilancias",
+  "tray.resetPosition": "Restablecer la posición del cuadro",
+  "tray.resumeWatches": "Reanudar todas las vigilancias",
+  "watch.statePaused": "En pausa",
+  "watch.statusPaused": "Vigilancia: en pausa"
 }

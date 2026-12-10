@@ -736,5 +736,19 @@
   "watch.statusWatching": "Observação: ativada",
   "watch.title": "Observar pasta",
   "watch.watching.one": "Observação: ativada · {0} pasta",
-  "watch.watching.other": "Observação: ativada · {0} pastas"
+  "watch.watching.other": "Observação: ativada · {0} pastas",
+  "menu.partialCount": "{0}: {1} de {2} arquivos",
+  "menu.skipEmpty": "arquivo vazio",
+  "menu.skipKind": "não é um arquivo {0}",
+  "menu.skippedDetails": "Ignorados: {0}",
+  "menu.skipUnreadable": "arquivo não pode ser lido",
+  "menu.skipUnsupported": "este formato ou estado do arquivo não é compatível",
+  "preview.output": "Salvar em: {0} | Exemplo: {1} | Se existir, acrescenta _2, _3",
+  "target.showTray": "Manter o ícone da bandeja visível",
+  "tray.hideTarget": "Ocultar a caixa do CtxDrop",
+  "tray.pauseWatches": "Pausar todas as monitorações",
+  "tray.resetPosition": "Redefinir a posição da caixa",
+  "tray.resumeWatches": "Retomar todas as monitorações",
+  "watch.statePaused": "Pausada",
+  "watch.statusPaused": "Monitoração: pausada"
 }

@@ -248,7 +248,8 @@ internal sealed partial class MenuForm
                 {
                     Action = a,
                     Count = accepted.Count,
-                    Title = Loc.ActionTitle(a, accepted.Count),
+                    Title = PartialTitle(a, accepted.Count),
+                    SkipDetails = SkipDetailsFor(a, _items, accepted),
                     Shortcut = shortcut <= 9 ? shortcut++ : 0,
                     FfmpegMissing = _tools.Ffmpeg is null && accepted.Any(a.NeedsFfmpeg),
                     OfficeMissing = _tools.Office is null && a.NeedsOffice,
@@ -286,7 +287,8 @@ internal sealed partial class MenuForm
                 {
                     Action = a,
                     Count = accepted.Count,
-                    Title = Loc.ActionTitle(a, accepted.Count),
+                    Title = PartialTitle(a, accepted.Count),
+                    SkipDetails = SkipDetailsFor(a, _items, accepted),
                     Shortcut = shortcut <= 9 ? shortcut++ : 0,
                     FfmpegMissing = _tools.Ffmpeg is null && accepted.Any(x => a.NeedsFfmpeg(x)),
                     OfficeMissing = _tools.Office is null && a.NeedsOffice,
@@ -358,15 +360,62 @@ internal sealed partial class MenuForm
     {
         if (_phase != Phase.Menu) return;
         var row = _list.SelectedItem as Row;
-        _hint.Text = row?.Action is { } a
+        var effect = row?.Action is { } a
             ? EffectLine.For(a, row.Count, _settings.OutputLocation, RegistryById())
             : EffectLine.For(null, _items.Count, _settings.OutputLocation);
+        var preview = row?.Action is { } selected ? OutputPreviewFor(selected) : null;
+        _hint.Text = preview is null ? effect : effect + Environment.NewLine + preview;
+        _tip.SetToolTip(_hint, preview ?? "");
     }
 
+    string? OutputPreviewFor(DropAction action)
+    {
+        if (action.PlannedOutput is null) return null;
+        var targets = action.Targets(_items);
+        if (targets.Count == 0) return null;
+        var input = targets[0];
+        var values = action.Params.ToDictionary(p => p.Key, p => p.Default);
+        if (_settings.LastParams.TryGetValue(action.Id, out var last))
+            foreach (var (key, value) in last) if (values.ContainsKey(key)) values[key] = value;
+        var resolved = Automation.ResolveParams(action, values);
+        var planned = action.PlannedOutput(input, resolved);
+        if (planned is null) return null;
+
+        var dir = _settings.OutputLocation switch
+        {
+            "subfolder" => Path.Combine(input.Dir, _settings.SubfolderName),
+            "folder" when !string.IsNullOrWhiteSpace(_settings.OutputFolder) =>
+                Environment.ExpandEnvironmentVariables(_settings.OutputFolder),
+            _ => input.Dir,
+        };
+        var outputName = OutputPlanner.PickFreeName(dir, planned.Value.Stem, planned.Value.Ext,
+            path => File.Exists(path) || Directory.Exists(path) || OutputPlanner.IsReserved(path));
+        return Loc.F("preview.output", "Save to: {0} | Example: {1} | If taken, adds _2, _3", dir, Path.GetFileName(outputName));
+    }
+
+    string PartialTitle(DropAction action, int acceptedCount) => acceptedCount < _items.Count
+        ? Loc.F("menu.partialCount", "{0} {1} of {2} files", Loc.ActionTitle(action), acceptedCount, _items.Count)
+        : Loc.ActionTitle(action, acceptedCount);
+
+    static string? SkipDetailsFor(DropAction action, IReadOnlyList<InputItem> all, IReadOnlyList<InputItem> accepted)
+    {
+        var acceptedPaths = accepted.Select(i => i.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var skipped = all.Where(i => !acceptedPaths.Contains(i.Path)).ToList();
+        if (skipped.Count == 0) return null;
+        var details = skipped.Select(i => $"{i.Name}: {SkipReason(action, i)}");
+        return Loc.F("menu.skippedDetails", "Skipped: {0}", string.Join("; ", details));
+    }
+
+    static string SkipReason(DropAction action, InputItem item)
+    {
+        if (!item.Readable) return Loc.T("menu.skipUnreadable", "file cannot be read");
+        if (item.Size <= 0) return Loc.T("menu.skipEmpty", "file is empty");
+        if (Sections.KindOf(action.Section) is { } kind && item.Kind != kind)
+            return Loc.F("menu.skipKind", "not the expected {0} type", kind.ToString().ToLowerInvariant());
+        return Loc.T("menu.skipUnsupported", "this format or file state is not supported");
+    }
     static bool Matches(DropAction a, string[] words)
     {
-        if (words.Length == 0) return true;
-        var hay = $"{a.Title} {a.DetailText} {a.Section} {Loc.ActionTitle(a)} {Loc.ActionDetail(a)} {Loc.Section(a.Section)}";
-        return words.All(w => hay.Contains(w, StringComparison.OrdinalIgnoreCase));
+        return ActionIntentSearch.Matches(a, words);
     }
 }

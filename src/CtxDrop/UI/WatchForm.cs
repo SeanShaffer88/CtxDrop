@@ -333,6 +333,7 @@ internal sealed class WatchForm : Form
         WatchState.Watching => Loc.T("watch.stateWatching", "Watching"),
         WatchState.FolderMissing => Loc.T("watch.stateMissing", "Folder missing — the watch is paused"),
         WatchState.Stopped => Loc.T("watch.stateStopped", "Stopped after an error"),
+        WatchState.Paused => Loc.T("watch.statePaused", "Paused"),
         _ => Loc.T("watch.stateOff", "Off"),
     };
 

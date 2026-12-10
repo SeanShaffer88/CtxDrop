@@ -711,5 +711,19 @@
   "watch.statusStopped": "监视:出错后已停止",
   "watch.statusWatching": "监视:开启",
   "watch.title": "监视文件夹",
-  "watch.watching.other": "监视:开启 · {0} 个文件夹"
+  "watch.watching.other": "监视:开启 · {0} 个文件夹",
+  "menu.partialCount": "{0}：{2} 个文件中的 {1} 个",
+  "menu.skipEmpty": "文件为空",
+  "menu.skipKind": "不是 {0} 文件",
+  "menu.skippedDetails": "已跳过：{0}",
+  "menu.skipUnreadable": "无法读取文件",
+  "menu.skipUnsupported": "不支持此格式或文件状态",
+  "preview.output": "保存到：{0} | 示例：{1} | 冲突时添加 _2、_3",
+  "target.showTray": "保持显示通知区域图标",
+  "tray.hideTarget": "隐藏 Drop-Box",
+  "tray.pauseWatches": "暂停所有监视",
+  "tray.resetPosition": "重置 Drop-Box 位置",
+  "tray.resumeWatches": "恢复所有监视",
+  "watch.statePaused": "已暂停",
+  "watch.statusPaused": "监视：已暂停"
 }

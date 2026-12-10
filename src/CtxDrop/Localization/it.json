@@ -736,5 +736,19 @@
   "watch.statusWatching": "Monitoraggio: attivo",
   "watch.title": "Monitora cartella",
   "watch.watching.one": "Monitoraggio: attivo · {0} cartella",
-  "watch.watching.other": "Monitoraggio: attivo · {0} cartelle"
+  "watch.watching.other": "Monitoraggio: attivo · {0} cartelle",
+  "menu.partialCount": "{0}: {1} di {2} file",
+  "menu.skipEmpty": "file vuoto",
+  "menu.skipKind": "non è un file {0}",
+  "menu.skippedDetails": "Saltati: {0}",
+  "menu.skipUnreadable": "file non leggibile",
+  "menu.skipUnsupported": "questo formato o stato del file non è supportato",
+  "preview.output": "Salva in: {0} | Esempio: {1} | Se esiste, aggiunge _2, _3",
+  "target.showTray": "Mantieni visibile l’icona nell’area di notifica",
+  "tray.hideTarget": "Nascondi Drop-Box",
+  "tray.pauseWatches": "Metti in pausa tutti i controlli",
+  "tray.resetPosition": "Reimposta la posizione di Drop-Box",
+  "tray.resumeWatches": "Riprendi tutti i controlli",
+  "watch.statePaused": "In pausa",
+  "watch.statusPaused": "Controllo: in pausa"
 }

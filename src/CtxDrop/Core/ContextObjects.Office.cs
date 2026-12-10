@@ -243,16 +243,7 @@ public static partial class ContextObjects
         var value = new StringBuilder();
         bool numbers = false;
 
-        void Flush()
-        {
-            if (group.Count == 0) return;
-            int min = group.Min(g => g.Cells.Keys.First()), max = group.Max(g => g.Cells.Keys.Last());
-            var lines = group.Select(g => string.Join(" | ", Enumerable.Range(min, max - min + 1)
-                .Select(c => g.Cells.TryGetValue(c, out var v) ? v : "")).TrimEnd(' ', '|'));
-            var range = $"{ColumnName(min)}{group[0].Row}:{ColumnName(max)}{group[^1].Row}";
-            chunks.Add(new ContextChunk("table", string.Join("\n", lines), new ChunkLocation(Sheet: sheet, Range: range)));
-            group.Clear();
-        }
+        void Flush() => SheetChunk(group, sheet, chunks);
 
         while (!xml.EOF)
         {
@@ -299,6 +290,18 @@ public static partial class ContextObjects
         }
         Flush();
         return numbers;
+    }
+
+    /// <summary>One group of sheet rows as a table chunk cited by its cell range; clears the group.</summary>
+    static void SheetChunk(List<(int Row, SortedDictionary<int, string> Cells)> group, string sheet, List<ContextChunk> chunks)
+    {
+        if (group.Count == 0) return;
+        int min = group.Min(g => g.Cells.Keys.First()), max = group.Max(g => g.Cells.Keys.Last());
+        var lines = group.Select(g => string.Join(" | ", Enumerable.Range(min, max - min + 1)
+            .Select(c => g.Cells.TryGetValue(c, out var v) ? v : "")).TrimEnd(' ', '|'));
+        var range = $"{ColumnName(min)}{group[0].Row}:{ColumnName(max)}{group[^1].Row}";
+        chunks.Add(new ContextChunk("table", string.Join("\n", lines), new ChunkLocation(Sheet: sheet, Range: range)));
+        group.Clear();
     }
 
     /// <summary>"C7" → 3; null when the reference has no column letters.</summary>

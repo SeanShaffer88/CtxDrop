@@ -8,20 +8,15 @@ Everything planned before has shipped. The safety foundation (pre-flight checks,
 backed by a backup store) came in v0.8.0. Multiple watch rules, action chains and shrink-to-a-set-size came in
 v0.18.0. The run journal with safe resume came after v0.20.2.
 
-A short README front page and a CI run in another time zone and language are done (see the changelog).
+A short README front page, a CI run in another time zone and language, and a stable contract for AI agents
+are done (see the changelog).
 
-1. **A stable contract for AI agents**: nothing checks that action ids, parameter names, exit codes and MCP tool
-   names stay the same between releases, and a rename silently breaks agents' scripts. Compare them to a saved
-   copy in a test, so a change has to be deliberate and goes in the changelog.
-
-## Then
-
-2. **Accessibility pass on the newer windows**: Settings, Manage (Chains, Watch folders, Undo backups, Recent
+1. **Accessibility pass on the newer windows**: Settings, Manage (Chains, Watch folders, Undo backups, Recent
    runs), the tile menu and the sample player, walked through with Narrator, keyboard only and the High
    contrast theme. The action menu was covered in 0.5.0.
-3. **Split the two largest files**: `MenuForm.cs` (1,838 lines) and `Handlers.cs` (1,430) split by area with no
+2. **Split the two largest files**: `MenuForm.cs` (1,838 lines) and `Handlers.cs` (1,430) split by area with no
    change in behaviour, so new features stop landing in them.
-4. **A manual "Check for updates"**, off by default: only when clicked, compare the running version with the
+3. **A manual "Check for updates"**, off by default: only when clicked, compare the running version with the
    latest GitHub release and offer the download page. No background checks, no automatic updates.
 
 ## Context objects (a larger track)
@@ -135,8 +130,24 @@ service.
   tool.
 - **Stem separation** (vocals/instruments): Demucs needs Python and is large; lowest priority.
 
+### Where to look for more recipes
+
+- **[Nautilus Scripts](https://github.com/cfgnunes/nautilus-scripts)** (MIT, Bash): about 13 groups of
+  right-click actions for Linux file managers. Use it as a checklist of everyday file tasks, not as code to
+  ship, since CtxDrop can't run Bash scripts on Windows. Its groups that CtxDrop doesn't cover yet: find junk
+  files (empty folders, temp files, broken links), encrypt and decrypt (an optional GPG or `age` tool), and
+  "Open with". Its "download a URL" and Git actions go online, so they stay out.
+- **[Contractor](https://github.com/cfgnunes/contractor)** (GPL-3, Vala): an elementary OS service that adds
+  right-click entries from `.contract` files. It has no recipes of its own. It matters for the Linux port
+  (Platform and packs, below): CtxDrop could write `.contract` files instead of a Windows "Send to" entry.
+  Use the file format only, not its code, because of the GPL.
+- **[pdfannots](https://github.com/0xabu/pdfannots)** (MIT, Python with pdfminer): exports a PDF's comments
+  and highlights with page numbers and the section each sits in, as Markdown or JSON. Worth a native action,
+  **"Export comments and highlights"**, rebuilt in .NET (for example with PdfPig, Apache-2.0) rather than
+  shipping Python. It fits the context-object track too: each note becomes a chunk with a page citation.
+
 **Decisions needed**: a PDF editing library for page and password work (PDFsharp, MIT, or qpdf as an
-optional tool); ZXing.Net as a new dependency; which Tier 3 tools are worth an optional download.
+optional tool); a PDF reading library for annotations (PdfPig); ZXing.Net as a new dependency; which Tier 3 tools are worth an optional download.
 
 ## Platform and packs
 

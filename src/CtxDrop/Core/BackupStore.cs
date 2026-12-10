@@ -204,7 +204,7 @@ public static class BackupStore
         foreach (var input in batch.Inputs)
         {
             if (input.BackupFile is null) continue;
-            if (!File.Exists(input.BackupFile)) { lines.Add($"backup copy missing, can't restore {input.Path}"); continue; }
+            if (!File.Exists(input.BackupFile)) { lines.Add($"backup copy missing, cannot restore {input.Path}"); continue; }
             var dir = Path.GetDirectoryName(input.Path);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             File.Copy(input.BackupFile, input.Path, overwrite: true);

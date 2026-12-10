@@ -161,7 +161,7 @@ internal sealed class ParamDialog : Form
             };
             if (p.Kind == ParamKind.Time)
             {
-                if (v.Length == 0 && !p.Optional) { Fail(Loc.F("param.required", "{0} is required.", Loc.ParamLabel(p))); return null; }
+                if (v.Length == 0 && !p.Optional) { Fail(Loc.F("param.required", "{0} must have a value.", Loc.ParamLabel(p))); return null; }
                 if (v.Length > 0 && !Ffmpeg.TryParseTime(v, out _)) { Fail(Loc.F("param.badTime", "{0}: use seconds (12.5) or m:ss (1:05).", Loc.ParamLabel(p))); return null; }
             }
             values[p.Key] = v;

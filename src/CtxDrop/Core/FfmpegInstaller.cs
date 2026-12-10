@@ -32,7 +32,7 @@ public static class FfmpegInstaller
         HttpMessageHandler? handler = null, string? toolsDir = null, Func<string, bool>? validate = null)
     {
         if (!pkg.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-            throw new ToolException("Refusing to download FFmpeg over an insecure connection.");
+            throw new ToolException("CtxDrop does not download FFmpeg over a connection that is not secure.");
 
         toolsDir ??= AppPaths.ToolsDir;
         validate ??= FfmpegLocator.Validate;
@@ -49,10 +49,10 @@ public static class FfmpegInstaller
             using (var zip = ZipFile.OpenRead(zipPath))
             {
                 var exes = zip.Entries.Where(e => e.FullName.EndsWith("/bin/ffmpeg.exe", StringComparison.OrdinalIgnoreCase)).ToList();
-                if (exes.Count != 1) throw new ToolException("The FFmpeg download didn't contain ffmpeg.exe where expected.");
+                if (exes.Count != 1) throw new ToolException("The FFmpeg download does not have ffmpeg.exe in the expected location.");
                 exes[0].ExtractToFile(exeTemp, overwrite: true);
                 var probes = zip.Entries.Where(e => e.FullName.EndsWith("/bin/ffprobe.exe", StringComparison.OrdinalIgnoreCase)).ToList();
-                if (probes.Count != 1) throw new ToolException("The FFmpeg download didn't contain ffprobe.exe where expected.");
+                if (probes.Count != 1) throw new ToolException("The FFmpeg download does not have ffprobe.exe in the expected location.");
                 probes[0].ExtractToFile(probeTemp, overwrite: true);
 
                 var license = zip.Entries.FirstOrDefault(e => e.FullName.Count(c => c == '/') == 1 &&
@@ -60,7 +60,7 @@ public static class FfmpegInstaller
                 license?.ExtractToFile(Path.Combine(toolsDir, "ffmpeg-LICENSE.txt"), overwrite: true);
             }
 
-            if (!validate(exeTemp)) throw new ToolException("The downloaded ffmpeg.exe didn't run correctly.");
+            if (!validate(exeTemp)) throw new ToolException("The downloaded ffmpeg.exe did not run correctly.");
             var exe = ExePath(toolsDir);
             File.Move(probeTemp, probePath, overwrite: true);
             File.Move(exeTemp, exe, overwrite: true);
@@ -103,11 +103,11 @@ public static class FfmpegInstaller
                 try { n = await src.ReadAsync(buffer, stall.Token).ConfigureAwait(false); }
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested)
                 {
-                    throw new ToolException("The FFmpeg download stalled. Check your connection and try again.");
+                    throw new ToolException("The FFmpeg download stopped. Make sure that the computer has an internet connection. Then try again.");
                 }
                 if (n == 0) break;
                 done += n;
-                if (done > limit) throw new ToolException("The FFmpeg download is larger than expected; stopped.");
+                if (done > limit) throw new ToolException("The FFmpeg download is larger than expected, so CtxDrop stopped it.");
                 sha.AppendData(buffer, 0, n);
                 await dst.WriteAsync(buffer.AsMemory(0, n), ct).ConfigureAwait(false);
                 if (done - lastReport >= 256 * 1024) { lastReport = done; progress?.Report((done, total)); }
@@ -117,7 +117,7 @@ public static class FfmpegInstaller
 
         var actual = Convert.ToHexString(sha.GetHashAndReset());
         if (!actual.Equals(pkg.Sha256, StringComparison.OrdinalIgnoreCase))
-            throw new ToolException("The FFmpeg download didn't match its expected checksum, so it was discarded.");
+            throw new ToolException("The checksum of the FFmpeg download is not correct, so CtxDrop deleted the download.");
     }
 
     static void TryDelete(string path)

@@ -121,7 +121,7 @@ internal static partial class Handlers
     public static async Task ShiftSubtitles(JobContext c, CancellationToken ct)
     {
         if (c.Item.Ext == ".ass")
-            throw new ToolException("Timing shift doesn't support ASS files. Convert the file to SRT first, then shift it.");
+            throw new ToolException("'Change subtitle times' does not support ASS files. Convert the file to SRT first. Then change the times.");
         var offset = c.Num("offset", 1);
         if (Math.Abs(offset) < 0.0005) { c.Skip("The offset is zero; nothing moves."); return; }
         var text = await ReadText(c, ct).ConfigureAwait(false);
@@ -157,13 +157,13 @@ internal static partial class Handlers
     {
         var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, c.Settings, "ffprobe.exe");
         if (ffprobe is null)
-            throw new ToolException("ffprobe isn't available, so the subtitle tracks can't be read.");
+            throw new ToolException("ffprobe is not available, so CtxDrop cannot read the subtitle tracks.");
         var lines = new List<string>();
         var result = await ProcessRunner.RunAsync(ffprobe,
             ["-v", "quiet", "-print_format", "json", "-show_streams", c.Item.Path],
             line => { lock (lines) lines.Add(line); }, null, null, ct).ConfigureAwait(false);
         if (result.ExitCode != 0)
-            throw new ToolException($"Couldn't read '{c.Item.Name}' as a video file.");
+            throw new ToolException($"CtxDrop cannot read '{c.Item.Name}' as a video file.");
         return SubtitleProbe.ParseStreams(string.Join("\n", lines), c.Item.Name);
     }
 
@@ -193,7 +193,7 @@ internal static partial class Handlers
     public static async Task JoinVideos(JobContext c, CancellationToken ct)
     {
         var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, c.Settings, "ffprobe.exe")
-            ?? throw new ToolException("'Join video files' needs ffprobe, which ships with FFmpeg. Run 'CtxDrop.exe deps' for the guided install.");
+            ?? throw new ToolException("'Join video files' needs ffprobe, which is part of FFmpeg. Run 'CtxDrop.exe deps' for the guided install.");
         var probes = new List<ProbeInfo>();
         foreach (var item in c.Items)
             probes.Add(await ProbeAsync(ffprobe, item, ct).ConfigureAwait(false));
@@ -235,7 +235,7 @@ internal static partial class Handlers
             ["-v", "quiet", "-print_format", "json", "-show_streams", "-show_format", item.Path],
             onStdout: line => { lock (lines) lines.Add(line); }, onStderr: null, stallTimeout: null, ct).ConfigureAwait(false);
         if (result.ExitCode != 0)
-            throw new ToolException($"Couldn't read '{item.Name}' as a video file.");
+            throw new ToolException($"CtxDrop cannot read '{item.Name}' as a video file.");
         return VideoJoin.ParseProbe(string.Join("\n", lines), item.Name);
     }
 
@@ -253,10 +253,10 @@ internal static partial class Handlers
     {
         long limit = (long)(c.Num("maxmb", 25) * 1024 * 1024);
         var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, c.Settings, "ffprobe.exe")
-            ?? throw new ToolException("'Shrink to a set size' needs ffprobe, which ships with FFmpeg. Run 'CtxDrop.exe deps' for the guided install.");
+            ?? throw new ToolException("'Shrink to a set size' needs ffprobe, which is part of FFmpeg. Run 'CtxDrop.exe deps' for the guided install.");
         var probe = await ProbeAsync(ffprobe, c.Item, ct).ConfigureAwait(false);
         if (probe.Duration <= 0)
-            throw new ToolException($"Couldn't tell how long '{c.Item.Name}' runs, so it can't be shrunk to a set size.");
+            throw new ToolException($"CtxDrop cannot find the length of '{c.Item.Name}', so it cannot make a copy under the size limit.");
         var plan = VideoFit.Plan(probe.Duration, probe.HasAudio, limit);
         if (plan is null)
         {

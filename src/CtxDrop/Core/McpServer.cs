@@ -22,10 +22,10 @@ public static class McpServer
         "text encoding and line endings, SHA-256 hashes, zip and unzip. " +
         "Pass absolute Windows paths. Call ctxdrop_list_actions with the files first to see which action ids apply and their parameters, " +
         "then ctxdrop_run_action. Saved chains (ctxdrop_list_chains) run several actions in order on the same files; run one with ctxdrop_run_chain. " +
-        "Outputs are written beside the inputs (or into output_dir) and never overwrite existing files; " +
+        "CtxDrop writes the outputs next to the inputs (or into output_dir) and never writes over a file that exists; " +
         "the result lists every created path. Video, audio, WebP and HEIC work needs FFmpeg: check ctxdrop_ffmpeg_status and, " +
         "only if the user agrees to a ~114 MB download, call ctxdrop_install_ffmpeg. Document conversions need LibreOffice, " +
-        "which CtxDrop never installs: check ctxdrop_libreoffice_status and tell the user how to install it if it's missing.";
+        "which CtxDrop never installs: check ctxdrop_libreoffice_status and tell the user how to install it if it is missing.";
 
     public static async Task RunAsync(Stream input, Stream output, Settings settings, CancellationToken ct)
     {
@@ -172,18 +172,18 @@ public static class McpServer
                 "ctxdrop_list_actions" => Automation.ListActions(Paths(args, required: false), s),
                 "ctxdrop_detect_files" => Automation.Detect(Paths(args, required: true), s),
                 "ctxdrop_run_action" => await Automation.RunAsync(new Automation.RunRequest(
-                        (string?)args["action"] ?? throw new AutomationException("bad_arguments", "'action' is required.", Automation.ExitUsage),
+                        (string?)args["action"] ?? throw new AutomationException("bad_arguments", "'action' must have a value.", Automation.ExitUsage),
                         Paths(args, required: true), Params(args), (string?)args["output_dir"]), s, null, ct).ConfigureAwait(false),
                 "ctxdrop_list_chains" => Automation.ListChains(s),
                 "ctxdrop_run_chain" => await Automation.RunChainAsync(
-                        (string?)args["name"] ?? throw new AutomationException("bad_arguments", "'name' is required.", Automation.ExitUsage),
+                        (string?)args["name"] ?? throw new AutomationException("bad_arguments", "'name' must have a value.", Automation.ExitUsage),
                         Paths(args, required: true), (string?)args["output_dir"], s, null, ct).ConfigureAwait(false),
                 "ctxdrop_ffmpeg_status" => Automation.FfmpegStatus(s),
                 "ctxdrop_libreoffice_status" => Automation.OfficeStatus(s),
                 "ctxdrop_list_backups" => Automation.BackupsList(s),
                 "ctxdrop_undo_backup" => Automation.BackupRestore(s, (string?)args["id"] ?? "latest"),
                 "ctxdrop_delete_backup" => Automation.BackupDelete(s,
-                    (string?)args["id"] ?? throw new AutomationException("bad_arguments", "'id' is required.", Automation.ExitUsage)),
+                    (string?)args["id"] ?? throw new AutomationException("bad_arguments", "'id' must have a value.", Automation.ExitUsage)),
                 "ctxdrop_install_ffmpeg" => await InstallFfmpeg(s, ct).ConfigureAwait(false),
                 _ => throw new McpError(-32602, $"Unknown tool: {name}"),
             };
@@ -227,10 +227,10 @@ public static class McpServer
                 list.Add(one);
                 break;
         }
-        if (required && list.Count == 0) throw new AutomationException("bad_arguments", "'paths' needs at least one absolute file or folder path.", Automation.ExitUsage);
+        if (required && list.Count == 0) throw new AutomationException("bad_arguments", "'paths' must have a minimum of one absolute file or folder path.", Automation.ExitUsage);
         foreach (var p in list)
             if (!Path.IsPathFullyQualified(p))
-                throw new AutomationException("bad_arguments", $"Use absolute paths; got '{p}'.", Automation.ExitUsage);
+                throw new AutomationException("bad_arguments", $"Use absolute paths. This path is not absolute: '{p}'.", Automation.ExitUsage);
         return list;
     }
 
@@ -316,7 +316,7 @@ public static class McpServer
                 new JsonObject { ["id"] = new JsonObject { ["type"] = "string", ["description"] = "Batch id, a unique prefix, or 'latest'. Default: latest." } },
                 [], readOnly: false, destructive: true),
             Tool("ctxdrop_delete_backup", "Delete an undo backup",
-                "Deletes one backup batch, which makes that run un-undoable and frees its space. Ask the user before calling this.",
+                "Deletes one backup batch, which frees its space. After that, nobody can undo that run. Ask the user before calling this.",
                 new JsonObject { ["id"] = new JsonObject { ["type"] = "string", ["description"] = "Batch id or a unique prefix." } },
                 ["id"], readOnly: false, destructive: true),
             Tool("ctxdrop_install_ffmpeg", "Download FFmpeg",

@@ -70,7 +70,7 @@ public static partial class Ffmpeg
             },
             stallTimeout: TimeSpan.FromMinutes(2), ct, Path.GetDirectoryName(exe)).ConfigureAwait(false);
 
-        if (result.Stalled) throw new ToolException("FFmpeg stopped responding (no output for 2 minutes).");
+        if (result.Stalled) throw new ToolException("FFmpeg stopped. It gave no output for 2 minutes.");
         if (result.ExitCode != 0) throw new ToolException(Summarize(result.StderrTail));
     }
 
@@ -639,7 +639,7 @@ public static class VideoJoin
                 if (type == "audio" && audio is null) audio = s;
             }
             if (video is null)
-                throw new ToolException($"'{fileName}' has no video stream, so it can't be joined.");
+                throw new ToolException($"'{fileName}' has no video stream, so CtxDrop cannot join it.");
             var v = video.Value;
             var fps = 0.0;
             if (v.TryGetProperty("avg_frame_rate", out var rate) && rate.GetString() is { } r)
@@ -662,7 +662,7 @@ public static class VideoJoin
         catch (ToolException) { throw; }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
-            throw new ToolException($"Couldn't read '{fileName}' as a video file.");
+            throw new ToolException($"CtxDrop cannot read '{fileName}' as a video file.");
         }
     }
 }
@@ -738,7 +738,7 @@ public static class AudiobookChapters
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException)
         {
-            throw new ToolException($"Couldn't read '{fileName}' as an audio file.");
+            throw new ToolException($"CtxDrop cannot read '{fileName}' as an audio file.");
         }
     }
 
@@ -845,7 +845,7 @@ public static class SubtitleProbe
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
-            throw new ToolException($"Couldn't read '{fileName}' as a video file.");
+            throw new ToolException($"CtxDrop cannot read '{fileName}' as a video file.");
         }
     }
 

@@ -346,7 +346,7 @@ internal sealed class DropTargetForm : Form
     void UpdateTooltip()
     {
         var text = _elevated
-            ? Loc.T("target.tipAdmin", "Running as administrator: Windows blocks drops from Explorer.\nRestart CtxDrop normally, or right-click → Choose files…")
+            ? Loc.T("target.tipAdmin", "CtxDrop runs as administrator, so Windows stops drops from Explorer.\nStart CtxDrop again without administrator rights, or right-click → Choose files…")
             : Loc.T("target.tip", "Drop files or folders here\nRight-click for options") + (_locked ? Loc.T("target.tipLocked", " · position locked") : Loc.T("target.tipMove", " · drag to move"));
         _tip.SetToolTip(this, text);
     }
@@ -752,12 +752,12 @@ internal sealed class DropTargetForm : Form
                 File.WriteAllText(saved, text, new System.Text.UTF8Encoding(false));
             }
             if (saved != null) _host.OpenMenu([saved], Visible ? Bounds : null);
-            else _tip.Show(Loc.T("target.pasteEmpty", "Nothing on the clipboard to use"), this, 0, -S(28), 1800);
+            else _tip.Show(Loc.T("target.pasteEmpty", "The clipboard has nothing that CtxDrop can use"), this, 0, -S(28), 1800);
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or IOException or UnauthorizedAccessException)
         {
             Log.Error("Paste from clipboard", ex);
-            _tip.Show(Loc.F("target.pasteFailed", "Couldn't paste: {0}", ex.Message), this, 0, -S(28), 2500);
+            _tip.Show(Loc.F("target.pasteFailed", "CtxDrop cannot paste: {0}", ex.Message), this, 0, -S(28), 2500);
         }
     }
 

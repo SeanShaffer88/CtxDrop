@@ -225,10 +225,10 @@ internal sealed partial class MenuForm
         if (clip.Length > 0)
         {
             try { ShellOps.CopyText(clip); parts.Add(Loc.T("done.copied", "copied to clipboard")); }
-            catch (System.Runtime.InteropServices.ExternalException) { parts.Add(Loc.T("done.clipboardBusy", "clipboard busy, not copied")); }
+            catch (System.Runtime.InteropServices.ExternalException) { parts.Add(Loc.T("done.clipboardBusy", "the clipboard is busy, so CtxDrop did not copy")); }
         }
 
-        _title.Text = failed > 0 ? Loc.T("done.errors", "Finished with errors") : canceled > 0 ? Loc.T("status.canceled", "Canceled") : Loc.T("status.done", "Done");
+        _title.Text = failed > 0 ? Loc.T("done.errors", "Complete with errors") : canceled > 0 ? Loc.T("status.canceled", "Canceled") : Loc.T("status.done", "Done");
         _sub.Text = string.Join("  ·  ", parts);
         // Undo covers this run only, and only the batches it recorded as completed.
         var undoBatches = UndoNotice.BatchesForRun(_settings, _jobs.Select(j => j.Result).OfType<JobResult>());
@@ -267,7 +267,7 @@ internal sealed partial class MenuForm
         {
             Caption = "CtxDrop",
             Heading = Loc.T("done.undoHeading", "Undo this run?"),
-            Text = Loc.F("done.undoText", "{0} · {1} in, {2} out\n\nThe original files go back as they were. The files this run made are removed.",
+            Text = Loc.F("done.undoText", "{0} · {1} in, {2} out\n\nCtxDrop restores the original files. It deletes the files that this run made.",
                 live[0].ActionTitle, live.Sum(b => b.Inputs.Count), live.Sum(b => b.Outputs.Count)),
             Icon = TaskDialogIcon.Warning,
             Buttons = { undo, TaskDialogButton.Cancel },
@@ -382,7 +382,7 @@ internal sealed partial class MenuForm
         switch (ProgramPins.TryAdd(pins, dlg.FileName))
         {
             case ProgramPins.AddResult.Added: SavePins(pins); break;
-            case ProgramPins.AddResult.NotExe: _sub.Text = Loc.T("done.pinNotExe", "That file is not a program. Pick an .exe file."); break;
+            case ProgramPins.AddResult.NotExe: _sub.Text = Loc.T("done.pinNotExe", "That file is not a program. Choose an .exe file."); break;
             case ProgramPins.AddResult.Duplicate: _sub.Text = Loc.T("done.pinDuplicate", "That program is already pinned."); break;
             case ProgramPins.AddResult.Full: _sub.Text = Loc.F("done.pinFull", "The pin list is full ({0}). Remove a pin first.", ProgramPins.MaxPins); break;
         }
@@ -426,14 +426,14 @@ internal sealed partial class MenuForm
         {
             Caption = "CtxDrop",
             Heading = Loc.N("stop.heading", active, "Stop {0} job?", "Stop {0} jobs?"),
-            Text = Loc.T("stop.text", "Unfinished output files are deleted. Files already finished are kept."),
+            Text = Loc.T("stop.text", "CtxDrop deletes the output files that are not complete. It keeps the files that are complete."),
             Buttons = { new TaskDialogButton(Loc.T("button.stop", "Stop")) { Tag = true }, TaskDialogButton.Cancel },
             Icon = TaskDialogIcon.Warning,
             AllowCancel = true,
         };
         if (!ShowTask(page, out var clicked) || clicked.Tag is not true) return false;
         _cts.Cancel();
-        _sub.Text = Loc.T("run.stopping", "Stopping…");
+        _sub.Text = Loc.T("run.stopping", "CtxDrop stops the jobs…");
         return true;
     }
 }

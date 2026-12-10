@@ -107,7 +107,7 @@ internal sealed class BackupsForm : Form
                 b.ActionTitle, b.Inputs.Count, b.Outputs.Count, FormatSize(BackupStore.SizeOf(b))));
         if (_batches.Count > 0) _list.SelectedIndex = 0;
         _report.Text = _batches.Count == 0
-            ? Loc.T("backups.empty", "No backups yet. A run that creates files records one.")
+            ? Loc.T("backups.empty", "There are no backups. CtxDrop makes a backup when a run creates files.")
             : report;
         UpdateButtons();
     }
@@ -136,7 +136,7 @@ internal sealed class BackupsForm : Form
         var page = new TaskDialogPage
         {
             Caption = "CtxDrop",
-            Heading = Loc.T("backups.confirmDelete", "Delete this backup? The run can no longer be undone."),
+            Heading = Loc.T("backups.confirmDelete", "Delete this backup? Then you cannot undo the run."),
             Text = batch.ActionTitle,
             Icon = TaskDialogIcon.Warning,
             Buttons = { yes, TaskDialogButton.Cancel },

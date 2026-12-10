@@ -19,17 +19,17 @@ public static class FileRename
         if (string.IsNullOrEmpty(find))
             return new(null, "Enter the text to find.");
         if (!stem.Contains(find, StringComparison.Ordinal))
-            return new(null, $"The name doesn't contain '{find}'.");
+            return new(null, $"The name does not contain '{find}'.");
         var next = stem.Replace(find, replace ?? "", StringComparison.Ordinal);
         if (next == stem)
-            return new(null, "The name wouldn't change.");
+            return new(null, "The name would not change.");
         if (string.IsNullOrWhiteSpace(next))
             return new(null, "That would leave the file with no name.");
         var at = next.IndexOfAny(Path.GetInvalidFileNameChars());
         if (at >= 0)
-            return new(null, $"The new name has a character Windows doesn't allow: '{next[at]}'.");
+            return new(null, $"The new name has a character Windows does not allow: '{next[at]}'.");
         if (next.EndsWith('.') || next.EndsWith(' '))
-            return new(null, "The new name can't end with a dot or a space.");
+            return new(null, "The new name cannot end with a dot or a space.");
         return new(next, null);
     }
 }

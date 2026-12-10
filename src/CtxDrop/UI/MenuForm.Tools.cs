@@ -28,7 +28,7 @@ internal sealed partial class MenuForm
         {
             Caption = "CtxDrop",
             Heading = Loc.T("office.heading", "Document conversions need LibreOffice"),
-            Text = Loc.F("office.text", "LibreOffice is a free office suite. CtxDrop uses it in the background to convert Word, Excel, PowerPoint and OpenDocument files. Install it, then try again.\n\nOr in a terminal: {0}",
+            Text = Loc.F("office.text", "LibreOffice is a free office program. CtxDrop uses it to convert Word, Excel, PowerPoint and OpenDocument files. Install LibreOffice. Then try again.\n\nYou can also use this command in a terminal: {0}",
                 "winget install " + OfficeLocator.WingetId),
             Icon = TaskDialogIcon.Information,
             Buttons = { open, copy, TaskDialogButton.Close },

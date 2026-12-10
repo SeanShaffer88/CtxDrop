@@ -54,7 +54,7 @@ public class VideoJoinTests
     public void Probe_refuses_garbage_plainly()
     {
         var ex = Assert.Throws<ToolException>(() => VideoJoin.ParseProbe("not json", "clip.mp4"));
-        Assert.Contains("Couldn't read", ex.Message);
+        Assert.Contains("CtxDrop cannot read", ex.Message);
     }
 
     [Fact]

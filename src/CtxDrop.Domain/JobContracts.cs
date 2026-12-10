@@ -26,15 +26,15 @@ public sealed record JobFailure(JobFailureKind Kind, string Message)
     {
         ToolException => new(JobFailureKind.ActionFailed, SecretRedactor.Redact(ex.Message)),
         IOException io when io.HResult is unchecked((int)0x80070070) or unchecked((int)0x80070027)
-            => new(JobFailureKind.DiskFull, "Out of disk space."),
+            => new(JobFailureKind.DiskFull, "The disk is full."),
         IOException io when io.HResult == unchecked((int)0x80070020)
-            => new(JobFailureKind.FileInUse, "The file is in use by another program."),
-        UnauthorizedAccessException => new(JobFailureKind.AccessDenied, "Access denied."),
-        FileNotFoundException => new(JobFailureKind.FileNotFound, "The file no longer exists."),
-        DirectoryNotFoundException => new(JobFailureKind.DirectoryNotFound, "The folder no longer exists."),
-        HttpRequestException => new(JobFailureKind.Network, "A network request failed."),
+            => new(JobFailureKind.FileInUse, "Another program uses the file."),
+        UnauthorizedAccessException => new(JobFailureKind.AccessDenied, "Access is denied."),
+        FileNotFoundException => new(JobFailureKind.FileNotFound, "CtxDrop cannot find the file."),
+        DirectoryNotFoundException => new(JobFailureKind.DirectoryNotFound, "CtxDrop cannot find the folder."),
+        HttpRequestException => new(JobFailureKind.Network, "The network connection failed."),
         IOException => new(JobFailureKind.Io, SecretRedactor.Redact(ex.Message)),
-        _ => new(JobFailureKind.Unexpected, "The action failed unexpectedly. Check the local run.log for details."),
+        _ => new(JobFailureKind.Unexpected, "The action failed because of an unexpected problem. Look in the local run.log file for the details."),
     };
 }
 

@@ -20,9 +20,9 @@ public class EffectLineTests
             Id = "file.copypath", Title = "file.copypath", Section = Sections.File,
             Instant = _ => { },
         };
-        Assert.Equal("Copies result to clipboard.", EffectLine.For(copy, 1, "beside"));
-        Assert.Equal("Copies result to clipboard.", EffectLine.For(Act("file.hash"), 2, "beside"));
-        Assert.Equal("Copies result to clipboard.", EffectLine.For(Act("text.stats"), 1, "folder"));
+        Assert.Equal("Copies the result to the clipboard.", EffectLine.For(copy, 1, "beside"));
+        Assert.Equal("Copies the result to the clipboard.", EffectLine.For(Act("file.hash"), 2, "beside"));
+        Assert.Equal("Copies the result to the clipboard.", EffectLine.For(Act("text.stats"), 1, "folder"));
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public class EffectLineTests
         Assert.True(EffectLine.ChangesOriginals(Act("file.rename")));
         Assert.False(EffectLine.ChangesOriginals(Act("image.png")));
         Assert.False(EffectLine.DestroysOriginals(Act("image.png")));
-        Assert.Equal("Changes the original files. A backup is kept.",
+        Assert.Equal("Changes the original files. CtxDrop keeps a backup.",
             EffectLine.For(Act("custom.0", mayTouch: true), 2, "beside"));
     }
 

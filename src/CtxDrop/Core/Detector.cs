@@ -118,7 +118,7 @@ public static class Detector
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             item.Readable = false;
-            item.Note = "Can't read this file (locked or access denied)";
+            item.Note = "CtxDrop cannot read this file (locked or access denied)";
         }
 
         var head = buf.AsSpan(0, n);

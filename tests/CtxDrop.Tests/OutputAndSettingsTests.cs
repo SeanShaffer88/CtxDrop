@@ -283,7 +283,7 @@ public class SettingsTests
         Assert.NotNull(warning);
         Assert.True(s.LoadFailed);
         Assert.False(SettingsStore.TrySave(s, file));
-        Assert.Equal("config.json has an error (line 1): using defaults, and changes aren't saved until it's fixed.",
+        Assert.Equal("config.json has an error (line 1). CtxDrop uses the default settings and does not save changes until you correct the error.",
             SettingsStore.Update(x => x.DropTarget.Locked = true, file));
         Assert.Contains("oops", File.ReadAllText(file));
     }
@@ -301,7 +301,7 @@ public class SettingsTests
         try
         {
             var why = SettingsStore.Update(x => x.Theme = "light", file);
-            Assert.StartsWith("Couldn't write config.json: ", why);
+            Assert.StartsWith("CtxDrop cannot write config.json: ", why);
             Assert.Equal("dark", SettingsStore.Load(file).Settings.Theme);
         }
         finally { File.SetAttributes(file, FileAttributes.Normal); }

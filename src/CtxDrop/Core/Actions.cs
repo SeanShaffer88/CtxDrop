@@ -157,7 +157,7 @@ public static class ActionRegistry
     [
         new("format", "Result", ParamKind.Choice, "html", Choices: ["html", "diff"],
             ChoiceLabels: ["Side by side (.html)", "Unified diff (.diff)"]),
-        new("ignorespace", "Ignore spacing changes", ParamKind.Bool, "false"),
+        new("ignorespace", "Ignore changes in spaces", ParamKind.Bool, "false"),
     ];
 
     static ParamDef Start => new("start", "Start time", ParamKind.Time, "0", Hint: "e.g. 0:05 or 12.5");
@@ -220,11 +220,11 @@ public static class ActionRegistry
         a.Add(Video("video.normalize", "Normalize loudness", "EBU R128 · −16 LUFS · to MP4", MediaHandlers.NormalizeVideo,
             planned: (i, _) => PlannedName.FromSuffix(i, "_normalized", ".mp4")));
         a.Add(Video("video.fit", "Shrink to a set size…", "Writes an MP4 copy under the size limit", Handlers.FitVideo,
-            [new("maxmb", "Max size (MB)", ParamKind.Number, "25", 1, 10240, Hint: "the copy must stay under this size")],
+            [new("maxmb", "Max size (MB)", ParamKind.Number, "25", 1, 10240, Hint: "the copy must be smaller than this size")],
             planned: (i, _) => PlannedName.FromSuffix(i, "_fitted", ".mp4")));
         a.Add(new DropAction
         {
-            Id = "video.join", Title = "Join video files", Detail = "One MP4, in drop order · mixed sizes are fitted to the first file", Section = Sections.Video,
+            Id = "video.join", Title = "Join video files", Detail = "One MP4, in drop order · CtxDrop fits all sizes to the first file", Section = Sections.Video,
             Mode = ActionMode.Batch, NeedsFfmpeg = Always, Run = Handlers.JoinVideos,
             Accepts = IsVideo,
             Selection = items => items.Count >= 2 ? null : $"needs at least 2 video files ({items.Count} given)",
@@ -260,10 +260,10 @@ public static class ActionRegistry
             }));
         a.Add(new DropAction
         {
-            Id = "sub.shift", Title = "Shift subtitle timing…", Detail = "Move every cue earlier or later · SRT and WebVTT",
+            Id = "sub.shift", Title = "Change subtitle times…", Detail = "Move every cue earlier or later · SRT and WebVTT",
             Section = Sections.Video, Run = Handlers.ShiftSubtitles, Accepts = IsSubtitle,
             Params = [new("offset", "Offset in seconds", ParamKind.Number, "1", -3600, 3600,
-                Hint: "negative moves cues earlier")],
+                Hint: "a negative value moves cues earlier")],
             // ASS always fails in the handler, and a zero offset always skips: no output either way.
             PlannedOutput = (i, p) => i.Ext == ".ass" || Math.Abs(PNum(p, "offset", 1)) < 0.0005
                 ? null
@@ -294,13 +294,13 @@ public static class ActionRegistry
             a.Add(ExternalActions.Create(row, FileKind.Image));
         a.Add(Image("image.half", "Resize to 50%", null, (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.ScalePercent(w, h, 50)),
             planned: ResizePlan((w, h) => ImageOps.ScalePercent(w, h, 50))));
-        a.Add(Image("image.fit1920", "Fit within 1920 px", "Never upscales", (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.FitWithin(w, h, 1920, 1920)),
+        a.Add(Image("image.fit1920", "Fit within 1920 px", "Does not make images larger", (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.FitWithin(w, h, 1920, 1920)),
             planned: ResizePlan((w, h) => ImageOps.FitWithin(w, h, 1920, 1920))));
-        a.Add(Image("image.fit1280", "Fit within 1280 px", "Never upscales", (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.FitWithin(w, h, 1280, 1280)),
+        a.Add(Image("image.fit1280", "Fit within 1280 px", "Does not make images larger", (c, ct) => Handlers.Resize(c, ct, (w, h) => ImageOps.FitWithin(w, h, 1280, 1280)),
             planned: ResizePlan((w, h) => ImageOps.FitWithin(w, h, 1280, 1280))));
         a.Add(Image("image.resize", "Resize…", "By percent or max size", Handlers.ResizeCustom, null,
             [
-                new("percent", "Scale %", ParamKind.Number, "100", 1, 1000, Hint: "used when the box sizes are 0"),
+                new("percent", "Scale %", ParamKind.Number, "100", 1, 1000, Hint: "CtxDrop uses this when the maximum sizes are 0"),
                 new("maxw", "Max width (0 = any)", ParamKind.Int, "0", 0, 65535),
                 new("maxh", "Max height (0 = any)", ParamKind.Int, "0", 0, 65535),
             ], sample: true,
@@ -311,7 +311,7 @@ public static class ActionRegistry
             planned: (i, _) => PlannedName.FromSuffix(i, "_small", ".jpg")));
         a.Add(Image("image.fit", "Shrink to a set size…", "Writes a copy under the size limit", Handlers.FitImage, null,
             [
-                new("maxkb", "Max size (KB)", ParamKind.Int, "500", 5, 102400, Hint: "the copy must stay under this size"),
+                new("maxkb", "Max size (KB)", ParamKind.Int, "500", 5, 102400, Hint: "the copy must be smaller than this size"),
                 new("fitformat", "Output format", ParamKind.Choice, "keep",
                     Choices: ["keep", "jpeg", "webp"],
                     ChoiceLabels: ["Keep format", "JPEG", "WebP"]),
@@ -345,7 +345,7 @@ public static class ActionRegistry
             planned: (i, _) => PlannedName.FromSuffix(i, "_bw", ImageOps.KeepExt(i))));
         a.Add(Image("image.invert", "Invert colors", null, MediaHandlers.Invert,
             planned: (i, _) => PlannedName.FromSuffix(i, "_inverted", ImageOps.KeepExt(i))));
-        a.Add(Image("image.trim", "Trim borders", "Crops plain edges", MediaHandlers.TrimBorders,
+        a.Add(Image("image.trim", "Trim borders", "Removes plain edges", MediaHandlers.TrimBorders,
             planned: (i, _) => PlannedName.FromSuffix(i, "_trimmed", ImageOps.KeepExt(i))));
         a.Add(Image("image.square", "Pad to square", "Transparent or white edges", MediaHandlers.Square,
             planned: (i, _) => PlannedName.FromSuffix(i, "_square", ImageOps.KeepExt(i))));
@@ -381,7 +381,7 @@ public static class ActionRegistry
         });
         a.Add(new DropAction
         {
-            Id = "image.compare", Title = "Compare images…", Detail = "Highlights the differing pixels", Section = Sections.Image,
+            Id = "image.compare", Title = "Compare images…", Detail = "Shows the pixels that are different", Section = Sections.Image,
             Mode = ActionMode.Batch, Accepts = IsStill, NeedsFfmpeg = NotGdi, Run = CompareHandlers.Images,
             Selection = CompareHandlers.ExactlyTwo, SelectionNote = "exactly 2 files",
             Params = [new("tolerance", "Ignore differences up to (0–255)", ParamKind.Int, "16", 0, 255, Hint: "0 = any change counts")],
@@ -439,7 +439,7 @@ public static class ActionRegistry
                  new("year", "Year", ParamKind.Text, "", Optional: true, Hint: "4 digits, e.g. 2026"),
                  new("track", "Track", ParamKind.Text, "", Optional: true, Hint: "e.g. 3 or 3/12"),
                  new("genre", "Genre", ParamKind.Text, "", Optional: true),
-                 new("clear", "Clear existing tags first", ParamKind.Bool, "false")],
+                 new("clear", "Remove the current tags first", ParamKind.Bool, "false")],
             // No tag value and no clear: the handler skips, so there is no output to name.
             planned: (i, p) => PBool(p, "clear")
                 || new[] { "title", "artist", "album", "year", "track", "genre" }.Any(k => PStr(p, k).Trim().Length > 0)
@@ -452,15 +452,15 @@ public static class ActionRegistry
             planned: (i, p) => PNum(p, "fadein", 2) <= 0 && PNum(p, "fadeout", 2) <= 0
                 ? null
                 : PlannedName.FromSuffix(i, "_faded", Handlers.SameAudioExt(i))));
-        a.Add(Audio("audio.silence", "Remove silence…", "Cuts the quiet parts", Handlers.RemoveSilence,
+        a.Add(Audio("audio.silence", "Remove silence…", "Removes the quiet parts", Handlers.RemoveSilence,
             ps: [new("silencemode", "Silence to remove", ParamKind.Choice, "ends",
                     Choices: ["ends", "all"],
                     ChoiceLabels: ["Start and end only", "Throughout the file"]),
                  new("threshold", "Silence threshold (dB)", ParamKind.Number, "-50", -80, -20)],
             planned: (i, _) => PlannedName.FromSuffix(i, "_nosilence", Handlers.SameAudioExt(i))));
-        a.Add(Audio("audio.denoise", "Reduce noise…", "Cleans background hiss", Handlers.DenoiseAudio,
+        a.Add(Audio("audio.denoise", "Reduce noise…", "Removes background hiss", Handlers.DenoiseAudio,
             ps: [new("strength", "Strength", ParamKind.Number, "12", 0, 97,
-                    Hint: "more removes more noise; too much can dull the sound")],
+                    Hint: "a higher value removes more noise · too high a value can make the sound dull")],
             planned: (i, _) => PlannedName.FromSuffix(i, "_denoised", Handlers.SameAudioExt(i))));
         a.Add(Audio("audio.split", "Split into parts…", "By length, or at silence", Handlers.SplitAudio,
             ps:
@@ -523,7 +523,7 @@ public static class ActionRegistry
             Id = "doc.print", Title = "Print…", Detail = "On the default printer", Section = Sections.Document,
             Run = Handlers.Print,
             Accepts = i => IsDoc(i, "pdf") || IsPrintableDoc(i) || IsStill(i) || IsText(i, ".txt", ".md", ".log", ".csv"),
-            Params = [new("copies", "Copies", ParamKind.Int, "1", 1, 10, Hint: "each file prints this many times")],
+            Params = [new("copies", "Copies", ParamKind.Int, "1", 1, 10, Hint: "CtxDrop prints each file this number of times")],
         });
 
         // ── Ebooks (Calibre for convert and metadata; the cover needs no tool) ──
@@ -614,7 +614,7 @@ public static class ActionRegistry
         a.Add(new DropAction
         {
             Id = "playlist.build", Title = "Make playlist (.m3u8)", Section = Sections.Text,
-            Detail = "In drop order; names only in one folder, full paths across folders",
+            Detail = "In drop order · names only for one folder, full paths for more folders",
             Mode = ActionMode.Batch, Accepts = i => IsAudio(i) || IsVideo(i), Run = Handlers.BuildPlaylist,
             PlannedOutput = (i, _) => new PlannedName(i.Stem + "_playlist", ".m3u8"),
         });
@@ -683,12 +683,12 @@ public static class ActionRegistry
         });
         a.Add(new DropAction
         {
-            Id = "checksum.verify", Title = "Verify checksums", Detail = "Check files against a checksum file", Section = Sections.File,
+            Id = "checksum.verify", Title = "Verify checksums", Detail = "Compares files with a checksum file", Section = Sections.File,
             Accepts = i => i.Readable && ChecksumFile.AlgorithmForExtension(i.Ext) is not null, Run = Handlers.VerifyChecksum,
         });
         a.Add(new DropAction
         {
-            Id = "file.rename", Title = "Rename…", Detail = "Find and replace in the name; the extension stays", Section = Sections.File,
+            Id = "file.rename", Title = "Rename…", Detail = "Find and replace text in the name · the extension does not change", Section = Sections.File,
             Accepts = Usable, MayTouchInputs = true, Run = Handlers.Rename,
             Params = [new("find", "Find", ParamKind.Text, "", Optional: true), new("replace", "Replace with", ParamKind.Text, "", Optional: true)],
             // The handler's own transform decides; a failed or unchanged rename plans nothing.
@@ -725,7 +725,7 @@ public static class ActionRegistry
         });
         a.Add(new DropAction
         {
-            Id = "file.dupes", Title = "Find duplicate files", Detail = "Lists identical files; deletes nothing", Section = Sections.File,
+            Id = "file.dupes", Title = "Find duplicate files", Detail = "Lists identical files · does not delete files", Section = Sections.File,
             Mode = ActionMode.Batch, Accepts = i => i.Readable, Run = ToolHandlers.Duplicates,
             PlannedOutput = (i, _) => new PlannedName(i.Stem + " duplicates", ".txt"),
         });

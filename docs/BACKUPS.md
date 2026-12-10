@@ -48,7 +48,7 @@ Old batches clean themselves up after each run:
 - If the store still holds more than `BackupMaxSizeMb` (default 2048), the oldest
   batches are deleted until it fits.
 
-Delete a batch by hand at any time to make its run un-undoable and free the space.
+You can delete a batch by hand at any time to free the space. After that, you cannot undo its run.
 
 ## When a result fails its check
 

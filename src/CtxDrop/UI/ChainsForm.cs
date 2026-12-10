@@ -324,12 +324,12 @@ internal sealed class ChainsForm : Form
         {
             if (def.Name.Trim().Length == 0 || !ids.Add(ActionChains.IdFor(def.Name)))
             {
-                _status.Text = Loc.T("chains.needName", "Give every chain its own name.");
+                _status.Text = Loc.T("chains.needName", "Give each chain a different name.");
                 return;
             }
             if (def.Steps.Count < 2)
             {
-                _status.Text = Loc.T("chains.needSteps", "A chain needs at least two steps.");
+                _status.Text = Loc.T("chains.needSteps", "A chain must have a minimum of two steps.");
                 return;
             }
         }

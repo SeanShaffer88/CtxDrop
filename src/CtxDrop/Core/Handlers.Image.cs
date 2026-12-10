@@ -45,7 +45,7 @@ internal static partial class Handlers
         if (new FileInfo(o.TempPath).Length >= c.Item.Size)
         {
             c.Drop(o);
-            c.Skip("Already well compressed; the result wasn't smaller");
+            c.Skip("The file is already small. The result was not smaller");
         }
     }
 

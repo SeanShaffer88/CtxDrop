@@ -30,7 +30,7 @@ internal sealed partial class MenuForm
         {
             Log.Error("Inspecting dropped files failed", ex);
             if (IsDisposed || !TryEnter(Phase.Done)) return;
-            _title.Text = Loc.T("menu.readFailed", "Couldn't read those files");
+            _title.Text = Loc.T("menu.readFailed", "CtxDrop cannot read those files");
             _sub.Text = ex.Message;
             SetListItems([]);
             SetFooter(Loc.T("footer.escClose", "Esc to close"), (Loc.T("button.close", "Close"), Close));
@@ -46,7 +46,7 @@ internal sealed partial class MenuForm
         var known = _actions.Select(a => a.Id).ToHashSet();
         _settings.PinnedActions = ActionLists.Prune(_settings.PinnedActions, known);
         _settings.RecentActions = ActionLists.Prune(_settings.RecentActions, known, ActionLists.MaxRecent);
-        _title.Text = _items.Count == 1 ? ShortName(_items[0].Name) : _items.Count == 0 ? Loc.T("menu.nothing", "Nothing to work with") : Loc.N("count.items", _items.Count, "{0} item", "{0} items");
+        _title.Text = _items.Count == 1 ? ShortName(_items[0].Name) : _items.Count == 0 ? Loc.T("menu.nothing", "There are no files to use") : Loc.N("count.items", _items.Count, "{0} item", "{0} items");
         _sub.Text = Summary();
         var details = _ingest!.Problems.Concat(_items.Where(i => i.Note != null).Select(i => $"{i.Name}: {i.Note}")).Take(25).ToList();
         _tip.SetToolTip(_sub, details.Count > 0 ? string.Join(Environment.NewLine, details) : null);
@@ -65,7 +65,7 @@ internal sealed partial class MenuForm
                 // not a mismatch — swap views and look again before saying so.
                 if (row is null && _startView) { _startView = false; RebuildRows(); row = FindRow(); }
                 if (row != null) Execute(row);
-                else _sub.Text = Loc.T("menu.mismatch", "Those files don't match the dropped action. Choose an action below.");
+                else _sub.Text = Loc.T("menu.mismatch", "The dropped action cannot use those files. Choose an action below.");
             });
     }
 
@@ -77,12 +77,12 @@ internal sealed partial class MenuForm
         var targets = action?.Targets(_items) ?? [];
         if (action is null || targets.Count == 0)
         {
-            var discard = new TaskDialogButton(Loc.T("resume.discardRun", "Discard saved run"));
+            var discard = new TaskDialogButton(Loc.T("resume.discardRun", "Delete saved run"));
             var page = new TaskDialogPage
             {
                 Caption = "CtxDrop",
-                Heading = Loc.T("resume.cantHeading", "A saved run can't be resumed"),
-                Text = Loc.T("resume.cantText", "Its action is no longer available for these files. You can discard the saved run; otherwise it remains in the queue."),
+                Heading = Loc.T("resume.cantHeading", "CtxDrop cannot continue a saved run"),
+                Text = Loc.T("resume.cantText", "Its action is not available for these files now. You can delete the saved run. If you do not delete it, it stays in the queue."),
                 Icon = TaskDialogIcon.Warning,
                 Buttons = { discard, TaskDialogButton.Cancel },
             };
@@ -98,12 +98,12 @@ internal sealed partial class MenuForm
         var record = RunHistory.Load().FirstOrDefault(r => r.Id == pending.Id);
         var plan = record is null ? null : ResumePlanner.Plan(targets.Select(t => t.Path), record);
 
-        var discardRun = new TaskDialogButton(Loc.T("resume.discard", "Discard"));
+        var discardRun = new TaskDialogButton(Loc.T("resume.discard", "Delete"));
         var later = new TaskDialogButton(Loc.T("resume.later", "Later"));
         var prompt = new TaskDialogPage
         {
             Caption = "CtxDrop",
-            Heading = Loc.T("resume.heading", "Resume an interrupted action?"),
+            Heading = Loc.T("resume.heading", "Continue an action that did not complete?"),
             Icon = TaskDialogIcon.Information,
         };
         prompt.Buttons.Add(discardRun);
@@ -111,8 +111,8 @@ internal sealed partial class MenuForm
 
         if (plan is null)
         {
-            var resume = new TaskDialogButton(Loc.T("resume.resume", "Resume"));
-            prompt.Text = Loc.F("resume.text", "{0} · {1} files\n\nThe action may repeat work completed just before the app closed.", Loc.ActionTitle(action, targets.Count), targets.Count);
+            var resume = new TaskDialogButton(Loc.T("resume.resume", "Continue"));
+            prompt.Text = Loc.F("resume.text", "{0} · {1} files\n\nThe action can do again some work that it completed just before the app closed.", Loc.ActionTitle(action, targets.Count), targets.Count);
             prompt.Buttons.Insert(0, resume);
             if (!ShowTask(prompt, out var picked)) return;
             if (picked == discardRun) PendingRuns.Remove(pending.Id);
@@ -130,10 +130,10 @@ internal sealed partial class MenuForm
 
         var lines = new List<string>
         {
-            Loc.F("resume.textKnown", "{0} · {1} files\n\nThe run's saved results say what is left to do.", Loc.ActionTitle(action, targets.Count), targets.Count),
+            Loc.F("resume.textKnown", "{0} · {1} files\n\nThe saved results of the run show the work that remains.", Loc.ActionTitle(action, targets.Count), targets.Count),
         };
         if (plan.Skipped.Count > 0)
-            lines.Add(Loc.N("resume.skipped", plan.Skipped.Count, "{0} file is done and will be skipped", "{0} files are done and will be skipped"));
+            lines.Add(Loc.N("resume.skipped", plan.Skipped.Count, "{0} file is complete. CtxDrop will skip it", "{0} files are complete. CtxDrop will skip them"));
         if (plan.Changed.Count > 0)
             lines.Add(Loc.N("resume.changed", plan.Changed.Count, "{0} file changed since the run", "{0} files changed since the run"));
         if (plan.Uncertain.Count > 0)
@@ -143,12 +143,12 @@ internal sealed partial class MenuForm
         TaskDialogButton? resumePlanned = null, resumeRetry = null;
         if (plan.ToRun.Count > 0)
         {
-            resumePlanned = new TaskDialogButton(Loc.T("resume.resume", "Resume"));
+            resumePlanned = new TaskDialogButton(Loc.T("resume.resume", "Continue"));
             prompt.Buttons.Insert(0, resumePlanned);
         }
         if (plan.Uncertain.Count > 0)
         {
-            resumeRetry = new TaskDialogButton(Loc.T("resume.resumeRetry", "Resume and retry uncertain files"));
+            resumeRetry = new TaskDialogButton(Loc.T("resume.resumeRetry", "Continue and try the uncertain files again"));
             prompt.Buttons.Insert(resumePlanned is null ? 0 : 1, resumeRetry);
         }
         if (!ShowTask(prompt, out var selected)) return;
@@ -390,7 +390,7 @@ internal sealed partial class MenuForm
         };
         var outputName = OutputPlanner.PickFreeName(dir, planned.Value.Stem, planned.Value.Ext,
             path => File.Exists(path) || Directory.Exists(path) || OutputPlanner.IsReserved(path));
-        return Loc.F("preview.output", "Save to: {0} | Example: {1} | If taken, adds _2, _3", dir, Path.GetFileName(outputName));
+        return Loc.F("preview.output", "Save to: {0} | Example: {1} | If the name is in use, CtxDrop adds _2, _3", dir, Path.GetFileName(outputName));
     }
 
     string PartialTitle(DropAction action, int acceptedCount) => acceptedCount < _items.Count
@@ -408,11 +408,11 @@ internal sealed partial class MenuForm
 
     static string SkipReason(DropAction action, InputItem item)
     {
-        if (!item.Readable) return Loc.T("menu.skipUnreadable", "file cannot be read");
+        if (!item.Readable) return Loc.T("menu.skipUnreadable", "CtxDrop cannot read the file");
         if (item.Size <= 0) return Loc.T("menu.skipEmpty", "file is empty");
         if (Sections.KindOf(action.Section) is { } kind && item.Kind != kind)
             return Loc.F("menu.skipKind", "not the expected {0} type", kind.ToString().ToLowerInvariant());
-        return Loc.T("menu.skipUnsupported", "this format or file state is not supported");
+        return Loc.T("menu.skipUnsupported", "CtxDrop does not support this format or file state");
     }
     static bool Matches(DropAction a, string[] words)
     {

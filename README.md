@@ -117,7 +117,7 @@ Folders: files only in one folder, files that changed, and how many are the same
 
 ## FFmpeg
 
-Video, audio, WebP, HEIC and AVIF work needs FFmpeg, which isn't bundled (it's large and GPL-licensed). Those actions still appear without it, marked "needs FFmpeg". Picking one (or right-clicking the drop target → **FFmpeg not found — set up…**) offers:
+Video, audio, WebP, HEIC and AVIF work needs FFmpeg, which is not included with CtxDrop because it is large and has its own license (GPL). Those actions still appear without it, marked "needs FFmpeg". Picking one (or right-clicking the drop target → **FFmpeg not found — install…**) offers:
 
 - **Download FFmpeg (~114 MB)**: fetches the pinned [FFmpeg 9.1 essentials build](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) from Gyan's GitHub releases over HTTPS, refuses it unless the SHA-256 and size match the values built into CtxDrop, checks that it runs, and keeps `ffmpeg.exe`, `ffprobe.exe` and the license in `%LocalAppData%\CtxDrop\tools`. Nothing is downloaded unless you click it. To remove it, delete that folder.
 - **Locate ffmpeg.exe…**: use a copy you already have.

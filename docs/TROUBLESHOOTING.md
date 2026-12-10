@@ -17,7 +17,7 @@ Get-FileHash .\CtxDrop.exe -Algorithm SHA256
   non-elevated process. Run CtxDrop as admin too, or drop onto a normal window.
 - Check the log at `%LOCALAPPDATA%\CtxDrop\ctxdrop.log`.
 
-## "FFmpeg not found" / "LibreOffice isn't installed"
+## "FFmpeg not found" / "LibreOffice is not installed"
 
 Run `CtxDrop.exe deps` to see every pack and tool and what is missing.
 FFmpeg: pick any action marked "needs FFmpeg" and CtxDrop offers the one-click

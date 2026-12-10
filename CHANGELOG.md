@@ -5,6 +5,9 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **The program text follows Simplified Technical English (ASD-STE100)**: the menu, the Drop-Box, Settings, Manage, the action hints, the error messages, the CLI help and the MCP messages use short sentences, active voice and no contractions. For example, "Couldn't read those files" becomes "CtxDrop cannot read those files". "Shift subtitle timing…" becomes "Change subtitle times…", and "FFmpeg not found — set up…" becomes "FFmpeg not found — install…". Error codes, CLI words, MCP tool names and action ids do not change.
+- **A test keeps contractions out**: the tests fail when English UI text or an error message has "can't", "isn't", "it's" or a similar contraction.
+
 ## [0.21.0] - 2026-12-10
 
 - **The tray can stay visible while the Drop-Box hides**: show, hide, or reset the box; open Recent runs; pause watches; and control Always on top. Action previews explain skipped files and output names, and search accepts intent phrases.

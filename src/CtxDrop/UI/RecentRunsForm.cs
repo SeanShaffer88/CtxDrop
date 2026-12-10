@@ -106,7 +106,7 @@ internal sealed class RecentRunsForm : Form
         _open.Enabled = run is not null && OutputsFolder(run) is not null;
         _retry.Enabled = run is not null && run.Files.Any(f => f.State == RunFileState.Failed);
         _report.Text = run is null
-            ? Loc.T("recent.empty", "No runs yet. Runs that finish are listed here.")
+            ? Loc.T("recent.empty", "There are no runs. This list shows each run that completes.")
             : Detail(run);
     }
 

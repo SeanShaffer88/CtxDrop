@@ -51,17 +51,17 @@ public static class EffectLine
         if (action is null)
             return Loc.N("count.items", Math.Max(0, targetCount), "{0} item", "{0} items");
         if (ClipboardIds.Contains(action.Id))
-            return Loc.T("effect.clipboard", "Copies result to clipboard.");
+            return Loc.T("effect.clipboard", "Copies the result to the clipboard.");
         if (action.Id == "file.rename")
             return Loc.N("effect.renames", targetCount, "Renames {0} file.", "Renames {0} files.");
         if (DestroysOriginals(action))
-            return Loc.T("effect.destroys", "Deletes the original files. This cannot be undone.");
+            return Loc.T("effect.destroys", "Deletes the original files. You cannot undo this.");
         if (ChangesOriginals(action, byId))
-            return Loc.T("effect.changes", "Changes the original files. A backup is kept.");
+            return Loc.T("effect.changes", "Changes the original files. CtxDrop keeps a backup.");
         if (action.Id == "doc.print")
             return Loc.T("effect.prints", "Prints the files on the default printer.");
         if (action.Instant != null)
-            return Loc.T("effect.opens", "Opens the files; nothing is changed.");
+            return Loc.T("effect.opens", "Opens the files. It does not change them.");
         return outputLocation switch
         {
             "subfolder" => Loc.T("effect.copySubfolder", "Creates a copy in the CtxDrop output subfolder."),

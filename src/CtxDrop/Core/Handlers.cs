@@ -27,6 +27,6 @@ internal static partial class Handlers
         if (r.ExitCode != 0)
             throw new ToolException($"{Path.GetFileName(exe)} exited with code {r.ExitCode}: {string.Join(" · ", r.StderrTail.TakeLast(2))}");
         if (o != null && !File.Exists(o.TempPath))
-            throw new ToolException($"{Path.GetFileName(exe)} didn't write the {{output}} file.");
+            throw new ToolException($"{Path.GetFileName(exe)} did not write the {{output}} file.");
     }
 }

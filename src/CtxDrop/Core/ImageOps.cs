@@ -43,14 +43,14 @@ public static class ImageOps
         }
         catch (Exception ex) when (ex is ArgumentException or OutOfMemoryException or ExternalException)
         {
-            throw new ToolException("Couldn't decode this image (unsupported or corrupt).");
+            throw new ToolException("CtxDrop cannot decode this image (unsupported or corrupt).");
         }
         fs.Position = 0;
         Image img;
         try { img = Image.FromStream(fs, useEmbeddedColorManagement: true, validateImageData: true); }
         catch (Exception ex) when (ex is ArgumentException or OutOfMemoryException or ExternalException)
         {
-            throw new ToolException("Couldn't decode this image (unsupported or corrupt).");
+            throw new ToolException("CtxDrop cannot decode this image (unsupported or corrupt).");
         }
 
         using (img)
@@ -87,7 +87,7 @@ public static class ImageOps
         try { return Image.FromStream(new MemoryStream(bytes), useEmbeddedColorManagement: false, validateImageData: true); }
         catch (Exception ex) when (ex is ArgumentException or OutOfMemoryException or ExternalException)
         {
-            throw new ToolException("Couldn't decode this image (unsupported or corrupt).");
+            throw new ToolException("CtxDrop cannot decode this image (unsupported or corrupt).");
         }
     }
 

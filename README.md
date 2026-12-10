@@ -1,5 +1,16 @@
 # CtxDrop
 
+Drop a file to see what you can do with it: convert images, make GIFs, extract audio, or pack files on Windows.
+
+Choose the Windows x64 setup or portable edition. Drop a file, pick an action, and check where the result will save. Some actions require extra tools.
+
+[Downloads](https://github.com/SeanShaffer88/CtxDrop/releases)
+
+![CtxDrop menu showing actions for document files](docs/images/menu-documents.png)
+
+<details>
+<summary>Full guide and reference</summary>
+
 [![CI](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml/badge.svg)](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/SeanShaffer88/CtxDrop/graph/badge.svg)](https://codecov.io/gh/SeanShaffer88/CtxDrop)
 
@@ -231,3 +242,5 @@ What's planned next is in [ROADMAP.md](ROADMAP.md).
 ## License
 
 [MIT](LICENSE) © 2026 Sean Shaffer. FFmpeg is not included; it is a separate program under its own license (GPL for the build CtxDrop can download), fetched only when you ask.
+
+</details>

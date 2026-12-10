@@ -61,7 +61,7 @@ public static partial class ContextObjects
     /// The text of one text:p or text:h element; the reader ends after the element. Spaces (text:s), tabs and line breaks
     /// are kept; footnotes are left out; comments (office:annotation) go to <paramref name="comments"/>.
     /// </summary>
-    static string OdfInline(XmlReader xml, List<string>? comments)
+    static string OdfInline(XmlReader xml, List<string>? comments, OdfChanges? changes = null)
     {
         var sb = new StringBuilder();
         if (xml.IsEmptyElement) { xml.Read(); return ""; }
@@ -70,7 +70,12 @@ public static partial class ContextObjects
         while (!xml.EOF && !(xml.NodeType == XmlNodeType.EndElement && xml.Depth == depth))
         {
             if (xml.NodeType is XmlNodeType.Text or XmlNodeType.SignificantWhitespace or XmlNodeType.Whitespace or XmlNodeType.CDATA)
+            {
                 sb.Append(xml.Value);
+                changes?.Append(xml.Value);
+            }
+            else if (changes is not null && xml.NodeType == XmlNodeType.Element && xml.NamespaceURI == TextNs && xml.LocalName is "change-start" or "change-end" or "change")
+                changes.Mark(xml);
             else if (xml.NodeType == XmlNodeType.Element && xml.NamespaceURI == TextNs && xml.LocalName == "s")
                 sb.Append(' ', Math.Clamp(int.TryParse(xml.GetAttribute("c", TextNs), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 1, 1, 1000));
             else if (xml.NodeType == XmlNodeType.Element && xml.NamespaceURI == TextNs && xml.LocalName == "tab") sb.Append('\t');
@@ -124,6 +129,7 @@ public static partial class ContextObjects
         var cells = new List<string>();
         var cell = new StringBuilder();
         var comments = new List<string>();
+        var changes = new OdfChanges();
         bool inBody = false;
 
         while (!xml.EOF)
@@ -135,7 +141,8 @@ public static partial class ContextObjects
             {
                 bool heading = xml.LocalName == "h";
                 int level = int.TryParse(xml.GetAttribute("outline-level", TextNs), NumberStyles.None, CultureInfo.InvariantCulture, out var lv) && lv is >= 1 and <= 10 ? lv : 1;
-                var t = OdfInline(xml, comments).Trim();
+                var t = OdfInline(xml, comments, changes).Trim();
+                changes.Append("\n");   // an insertion over more than one paragraph
                 ChunkLocation loc;
                 if (tableDepth > 0)
                 {
@@ -149,9 +156,12 @@ public static partial class ContextObjects
                     if (t.Length > 0)
                         chunks.Add(heading ? new ContextChunk("heading", t, loc, level) : new ContextChunk(listDepth > 0 ? "list" : "paragraph", t, loc));
                 }
+                foreach (var c in changes.Pending) chunks.Add(new ContextChunk("change", c, loc));
+                if (changes.Pending.Count > 0) changes.Any = true;
+                changes.Pending.Clear();
                 foreach (var c in comments) chunks.Add(new ContextChunk("comment", c, loc));
                 comments.Clear();
-                if (chunks.Count > MaxChunks) return;
+                if (chunks.Count > MaxChunks) break;
                 continue;
             }
             if (Odf(xml, TextNs, "list") && !xml.IsEmptyElement) listDepth++;
@@ -171,8 +181,103 @@ public static partial class ContextObjects
                 if (cells.Any(c => c.Length > 0))
                     chunks.Add(new ContextChunk("table", string.Join(" | ", cells), new ChunkLocation(Table: table, Row: row)));
             }
-            else if (Odf(xml, TextNs, "tracked-changes")) { xml.Skip(); notes.Add("Tracked changes in OpenDocument files are not read. The text is the current text."); continue; }
+            else if (Odf(xml, TextNs, "tracked-changes")) { OdfTrackedChanges(xml, changes); continue; }
+            else if (xml.NodeType == XmlNodeType.Element && xml.NamespaceURI == TextNs && xml.LocalName is "change-start" or "change-end" or "change")
+                changes.Mark(xml);   // a mark between paragraphs; its chunk goes with the next paragraph
             xml.Read();
+        }
+        if (changes.Any)
+            notes.Add("The text includes tracked insertions and leaves out tracked deletions. Each change is also a \"change\" chunk.");
+    }
+
+    /// <summary>
+    /// Reads text:tracked-changes: for each changed region, its kind, author and (for a deletion) the deleted text.
+    /// The reader ends after the element. Format changes are kept as regions but give no chunk.
+    /// </summary>
+    static void OdfTrackedChanges(XmlReader xml, OdfChanges changes)
+    {
+        if (xml.IsEmptyElement) { xml.Read(); return; }
+        int depth = xml.Depth;
+        string? id = null, kind = null;
+        string author = "";
+        var deleted = new List<string>();
+        xml.Read();
+        while (!xml.EOF && !(xml.NodeType == XmlNodeType.EndElement && xml.Depth == depth))
+        {
+            if (Odf(xml, TextNs, "changed-region"))
+            {
+                id = xml.GetAttribute("id", TextNs) ?? xml.GetAttribute("id", "http://www.w3.org/XML/1998/namespace");
+                kind = null; author = ""; deleted.Clear();
+                if (xml.IsEmptyElement) id = null;
+            }
+            else if (xml.NodeType == XmlNodeType.Element && xml.NamespaceURI == TextNs && xml.LocalName is "insertion" or "deletion" or "format-change")
+                kind = xml.LocalName switch { "insertion" => "inserted", "deletion" => "deleted", _ => "format" };
+            else if (Odf(xml, OfficeNs, "change-info"))
+            {
+                // dc:creator and dc:date; a text:p here is a comment on the change, not deleted text.
+                using (var info = xml.ReadSubtree())
+                    while (info.Read())
+                        if (info.NodeType == XmlNodeType.Element && info.NamespaceURI == DcNs && info.LocalName == "creator")
+                        { author = info.ReadElementContentAsString().Trim(); break; }
+                xml.Skip();
+                continue;
+            }
+            else if (kind == "deleted" && xml.NodeType == XmlNodeType.Element && xml.NamespaceURI == TextNs && xml.LocalName is "p" or "h")
+            {
+                var d = OdfInline(xml, null).Trim();
+                if (d.Length > 0) deleted.Add(d);
+                continue;
+            }
+            else if (Odf(xml, TextNs, "changed-region", XmlNodeType.EndElement))
+            {
+                if (id is { Length: > 0 } && kind is not null && changes.Regions.Count < MaxChunks)
+                    changes.Regions[id] = (kind, author, string.Join(" ", deleted));
+                id = null;
+            }
+            xml.Read();
+        }
+        xml.Read();
+    }
+
+    /// <summary>
+    /// Tracked changes of a text document. Insertions are marked in the body by text:change-start and text:change-end;
+    /// deletions by text:change at the place of the deleted text, which is kept only in text:tracked-changes.
+    /// </summary>
+    sealed class OdfChanges
+    {
+        const int MaxOpen = 100, MaxText = 4000;
+        public readonly Dictionary<string, (string Kind, string Author, string Deleted)> Regions = new(StringComparer.Ordinal);
+        readonly Dictionary<string, StringBuilder> open = new(StringComparer.Ordinal);
+        public readonly List<string> Pending = [];
+        public bool Any;
+
+        public void Append(string text)
+        {
+            foreach (var sb in open.Values)
+                if (sb.Length < MaxText) sb.Append(text);
+        }
+
+        public void Mark(XmlReader xml)
+        {
+            var id = xml.GetAttribute("change-id", TextNs) ?? "";
+            switch (xml.LocalName)
+            {
+                case "change-start" when open.Count < MaxOpen: open[id] = new StringBuilder(); break;
+                case "change-end" when open.Remove(id, out var sb): Emit(id, sb.ToString()); break;
+                case "change": Emit(id, null); break;
+            }
+        }
+
+        void Emit(string id, string? inserted)
+        {
+            if (!Regions.TryGetValue(id, out var r)) return;
+            string text;
+            if (r.Kind == "inserted" && inserted is not null) text = inserted;
+            else if (r.Kind == "deleted" && inserted is null) text = r.Deleted;
+            else return;
+            text = string.Join(" ", text.Split((char[])[' ', '\n', '\t', '\r'], StringSplitOptions.RemoveEmptyEntries)).Trim();
+            if (text.Length > MaxText) text = text[..MaxText] + "…";
+            if (text.Length > 0) Pending.Add((r.Author.Length > 0 ? r.Author + " " : "") + $"{r.Kind}: \"{text}\"");
         }
     }
 

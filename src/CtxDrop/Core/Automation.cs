@@ -51,7 +51,7 @@ public static class Automation
                 problems.Add($"{item.Path}: CtxDrop does not have a context extractor for this file type.");
                 continue;
             }
-            try { objects.Add(ContextObjects.ToJson(await ContextObjects.ExtractAsync(item, ct).ConfigureAwait(false))); }
+            try { objects.Add(ContextObjects.ToJson(await ContextObjects.ExtractAsync(item, s, ct).ConfigureAwait(false))); }
             catch (Exception ex) when (ex is ToolException or IOException or UnauthorizedAccessException or InvalidDataException or System.Xml.XmlException)
             {
                 problems.Add($"{item.Path}: {ex.Message}");

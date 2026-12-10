@@ -83,9 +83,9 @@ Paths must be absolute. Results come back as JSON in both `structuredContent` an
 }
 ```
 
-- **Chunk types**: `heading` (with `level`), `paragraph`, `list`, `table`, `code`, `entry` (a file in an archive).
-- **Locations** (`loc`): `line_start`/`line_end` (text, code, Markdown), `paragraph` (Word), `table` + `row` (Word tables), `row_start`/`row_end` (CSV data rows, header not counted), `path` (archive entries).
-- **Extractors**: `text`, `code`, `markdown`, `csv`, `docx`, `zip`. ZIP archives are listed, not opened. At most 20,000 chunks; `truncated` says when the list was cut.
+- **Chunk types**: `heading` (with `level`), `paragraph`, `list`, `table`, `code`, `notes` (PowerPoint speaker notes), `entry` (a file in an archive).
+- **Locations** (`loc`): `line_start`/`line_end` (text, code, Markdown), `paragraph` (Word), `table` + `row` (Word tables), `row_start`/`row_end` (CSV data rows, header not counted), `page` (PDF), `slide` (+ `row` for a slide table), `sheet` + `range` (Excel, for example `"Totals"` and `"B1:D50"`), `path` (archive entries).
+- **Extractors**: `text`, `code`, `markdown`, `csv`, `docx`, `pptx`, `xlsx`, `pdf`, `zip`. ZIP archives are listed, not opened. PDF needs Poppler (`pdftotext`); repeated header and footer lines are removed, and pages with no text layer are named in `notes`. Excel values are shown as stored (a date is a day count; `notes` says so). At most 20,000 chunks; `truncated` says when the list was cut.
 - The same file always gives the same object. Use the `loc` values to cite your answer ("paragraph 12", "lines 30–41").
 
 ## Command line

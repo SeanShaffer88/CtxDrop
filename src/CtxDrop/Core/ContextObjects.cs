@@ -55,7 +55,7 @@ public static partial class ContextObjects
     public static bool Supports(InputItem i) =>
         i.Kind == FileKind.Text
         || (i.Kind == FileKind.Document && (WordExts.Contains(i.Ext) || IsOdf(i.Ext) || SlideExts.Contains(i.Ext) || SheetExts.Contains(i.Ext) || i.Format == "pdf"))
-        || (i.Kind == FileKind.Archive && i.Format == "zip")
+        || (i.Kind == FileKind.Archive && i.Format == "zip") || IsListedArchive(i)
         || (i.Kind == FileKind.Image && OcrImageExts.Contains(i.Ext));
 
     public static async Task<ContextObject> ExtractAsync(InputItem item, Settings settings, CancellationToken ct)
@@ -65,6 +65,7 @@ public static partial class ContextObjects
         var notes = new List<string>();
         string extractor;
         if (item.Kind == FileKind.Archive && item.Format == "zip") { extractor = "zip"; Zip(item.Path, chunks, notes, ct); }
+        else if (IsListedArchive(item)) { extractor = "archive"; Archive(item.Path, chunks, notes, ct); }
         else if (item.Kind == FileKind.Document && WordExts.Contains(item.Ext)) { extractor = "docx"; Docx(item.Path, chunks, notes, ct); }
         else if (item.Kind == FileKind.Document && IsOdf(item.Ext)) { extractor = OdsExts.Contains(item.Ext) ? "ods" : OdpExts.Contains(item.Ext) ? "odp" : "odt"; Odf(item.Path, item.Ext, chunks, notes, ct); }
         else if (item.Kind == FileKind.Document && SlideExts.Contains(item.Ext)) { extractor = "pptx"; Pptx(item.Path, chunks, ct); }

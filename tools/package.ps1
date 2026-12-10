@@ -49,6 +49,7 @@ dotnet publish $proj -c Release -r $Runtime --self-contained true `
 if ($LASTEXITCODE) { throw 'Publish failed.' }
 
 $exe = Join-Path $stage 'CtxDrop.exe'
+if (-not (Test-Path (Join-Path $stage 'THIRD-PARTY-NOTICES.txt'))) { throw 'Publish did not copy THIRD-PARTY-NOTICES.txt beside the exe.' }
 $fileVersion = (Get-Item $exe).VersionInfo.ProductVersion
 if (-not $fileVersion.StartsWith($Version)) { throw "Built exe reports version '$fileVersion', expected '$Version'." }
 
@@ -70,6 +71,7 @@ if (-not $SkipPortable) {
 $mcpbStage = Join-Path $stage 'mcpb'
 New-Item -ItemType Directory (Join-Path $mcpbStage 'server') -Force | Out-Null
 Copy-Item $exe (Join-Path $mcpbStage 'server\CtxDrop.exe')
+Copy-Item (Join-Path $stage 'THIRD-PARTY-NOTICES.txt') (Join-Path $mcpbStage 'server')
 $manifest = Get-Content (Join-Path $root 'packaging\mcpb\manifest.json') -Raw | ConvertFrom-Json
 $manifest.version = $Version
 $manifest | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $mcpbStage 'manifest.json') -Encoding utf8NoBOM
@@ -110,6 +112,7 @@ if (-not $ci) {
     $payload = Join-Path $stage 'payload'
     New-Item -ItemType Directory $payload | Out-Null
     Copy-Item $exe $payload
+    Copy-Item (Join-Path $stage 'THIRD-PARTY-NOTICES.txt') $payload
     $setup = Join-Path $dist "CtxDrop-v$Version-x64-Setup.exe"
     $packArgs = @('pack', '--manifest', (Join-Path $root 'installer\installer.toml'), '--payload', $payload,
         '--stub', $ci, '--out', $setup, '--version', $Version, '--json')

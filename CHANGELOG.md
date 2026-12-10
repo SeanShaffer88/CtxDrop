@@ -14,6 +14,8 @@ The release workflow copies the section matching the tag into the GitHub release
 - **Runs save each file's result as its job finishes**: the record lands at once, not at the end of the run. A crash mid-run leaves an accurate record behind.
 - **Resume trusts the record**: files the run already finished are skipped. Files that changed since the run are named in the prompt. Files with no recorded result run again only when you say so.
 - **Manage gains a Recent runs tab**: the short run history sits beside Chains, Watch folders, and Undo backups. A picked run can open its outputs. Its failed files can run again with the same action and the same settings.
+- **Resume keeps unfinished files pending**: a partial resume no longer drops the files you did not run. They stay in the saved run until you retry them or discard them.
+- **A changed unfinished file waits for your choice**: plain Resume no longer reruns a file with no recorded result, even when the file changed. The prompt still names the change.
 
 ## [0.20.2] - 2026-12-09
 

@@ -183,7 +183,7 @@ public class RunHistoryTests
     }
 
     [Fact]
-    public void An_uncertain_file_that_changed_runs_and_is_flagged()
+    public void An_uncertain_file_that_changed_is_held_and_flagged()
     {
         using var d = new TestDir();
         var file = d.File("a.txt", "a");
@@ -193,10 +193,97 @@ public class RunHistoryTests
         File.WriteAllText(file, "changed while the app was closed");
         File.SetLastWriteTimeUtc(file, Entry(OnlyRun(d), file).InputWriteUtc.AddHours(2));
 
+        // The job never finished, so a plain resume never re-runs the file,
+        // changed or not. The change is still flagged, and the file waits in
+        // the uncertain list for the explicit retry choice.
         var plan = ResumePlanner.Plan([file], OnlyRun(d));
-        Assert.Equal([file], plan.ToRun);
+        Assert.Equal([file], plan.Uncertain);
         Assert.Equal([file], plan.Changed);
-        Assert.Empty(plan.Uncertain);
+        Assert.Empty(plan.ToRun);
+        Assert.Empty(plan.Skipped);
+    }
+
+    /// <summary>A run whose three jobs ended three ways: one done, one failed,
+    /// one started and never settled.</summary>
+    static (RunRecord Record, string Done, string Failed, string Uncertain) MixedRecord(TestDir d)
+    {
+        var doneItem = Make.Item(d.File("done.txt", "d"), d.Path);
+        var failedItem = Make.Item(d.File("failed.txt", "f"), d.Path);
+        var uncertainItem = Make.Item(d.File("uncertain.txt", "u"), d.Path);
+        RunHistory.JobStarted("run-1", Action, Params, null, [doneItem], Journal(d));
+        RunHistory.JobFinished("run-1", [doneItem], new JobResult(JobStatus.Done, [], null, null), Journal(d));
+        RunHistory.JobStarted("run-1", Action, Params, null, [failedItem], Journal(d));
+        RunHistory.JobFinished("run-1", [failedItem], new JobResult(JobStatus.Failed, [], "no", null), Journal(d));
+        RunHistory.JobStarted("run-1", Action, Params, null, [uncertainItem], Journal(d));
+        return (OnlyRun(d), doneItem.Path, failedItem.Path, uncertainItem.Path);
+    }
+
+    [Fact]
+    public void Remainder_after_a_plain_resume_holds_the_uncertain_and_untargeted_files()
+    {
+        using var d = new TestDir();
+        var (record, done, failed, uncertain) = MixedRecord(d);
+        // In the saved run but never among the resume's targets: the action
+        // no longer takes it, and it stays pending all the same.
+        var extra = Path.Combine(d.Path, "extra.txt");
+        var pending = new[] { done, failed, uncertain, extra };
+
+        var plan = ResumePlanner.Plan([done, failed, uncertain], record);
+        var remainder = ResumePlanner.Remainder(pending, plan, plan.ToRun);
+
+        Assert.Equal([uncertain, extra], remainder);
+    }
+
+    [Fact]
+    public void Remainder_after_resume_and_retry_leaves_out_the_uncertain_files()
+    {
+        using var d = new TestDir();
+        var (record, done, failed, uncertain) = MixedRecord(d);
+        var extra = Path.Combine(d.Path, "extra.txt");
+        var pending = new[] { done, failed, uncertain, extra };
+
+        var plan = ResumePlanner.Plan([done, failed, uncertain], record);
+        var chosen = plan.ToRun.Concat(plan.Uncertain).ToList();
+        var remainder = ResumePlanner.Remainder(pending, plan, chosen);
+
+        Assert.Equal([extra], remainder);
+    }
+
+    [Fact]
+    public void Remainder_is_empty_when_every_file_runs_or_skips()
+    {
+        using var d = new TestDir();
+        var (record, done, failed, _) = MixedRecord(d);
+        var pending = new[] { done, failed };
+
+        var plan = ResumePlanner.Plan(pending, record);
+        var remainder = ResumePlanner.Remainder(pending, plan, plan.ToRun);
+
+        Assert.Empty(remainder);
+    }
+
+    [Fact]
+    public void KeepOnly_narrows_a_saved_run_and_removes_it_when_nothing_is_kept()
+    {
+        using var d = new TestDir();
+        var file = Path.Combine(d.Path, "queue.json");
+        var run = new PendingRun
+        {
+            Id = "run-1", ActionId = "file.hash",
+            Paths = [@"C:\photos\a.jpg", @"C:\photos\b.jpg", @"C:\photos\c.jpg"],
+        };
+        Assert.True(PendingRuns.Save(run, file));
+
+        Assert.True(PendingRuns.KeepOnly("run-1", [@"C:\photos\b.jpg"], file));
+        var saved = Assert.Single(PendingRuns.Load(file));
+        Assert.Equal([@"C:\photos\b.jpg"], saved.Paths);
+
+        Assert.True(PendingRuns.KeepOnly("run-1", [], file));
+        Assert.Empty(PendingRuns.Load(file));
+
+        // A run that is not there is already in the state KeepOnly asks for.
+        Assert.True(PendingRuns.KeepOnly("run-1", [@"C:\photos\b.jpg"], file));
+        Assert.Empty(PendingRuns.Load(file));
     }
 
     [Fact]

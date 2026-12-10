@@ -90,6 +90,10 @@ internal sealed class MenuForm : Form
     PendingRun? _resumeRun;
     bool _autoResume;
     string? _pendingRunId;
+    // The files a resume held back, handed from the prompt to the run it starts:
+    // the run keeps them in the saved run while it works and leaves them there
+    // when it ends. Null for every run that is not a partial resume.
+    IReadOnlyList<string>? _pendingRemainder;
     string? _dropActionId;
     readonly Point _launchCursor = Cursor.Position;
 
@@ -443,7 +447,15 @@ internal sealed class MenuForm : Form
             prompt.Buttons.Insert(0, resume);
             if (!ShowTask(prompt, out var picked)) return;
             if (picked == discardRun) PendingRuns.Remove(pending.Id);
-            else if (picked == resume) RunSeeded(pending, action, targets);
+            else if (picked == resume)
+            {
+                // Files the action no longer takes stay in the saved run; only
+                // the files that run leave it. The rewrite lands before the
+                // run starts, so a crash during the run cannot lose them.
+                var remainder = ResumePlanner.Remainder(pending.Paths, null, targets.Select(t => t.Path));
+                PendingRuns.KeepOnly(pending.Id, remainder);
+                RunSeeded(pending, action, targets, remainder);
+            }
             return;
         }
 
@@ -478,7 +490,16 @@ internal sealed class MenuForm : Form
         if (chosen is null) return; // Later, or the dialog was closed
         var chosenSet = chosen.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var runTargets = targets.Where(t => chosenSet.Contains(t.Path)).ToList();
-        if (runTargets.Count > 0) RunSeeded(pending, action, runTargets);
+        if (runTargets.Count > 0)
+        {
+            // The files the user did not choose — the held uncertain files —
+            // stay in the saved run. The rewrite lands before the run starts,
+            // so a crash during the run cannot lose them; the run leaves
+            // exactly this remainder behind when it ends.
+            var remainder = ResumePlanner.Remainder(pending.Paths, plan, chosen);
+            PendingRuns.KeepOnly(pending.Id, remainder);
+            RunSeeded(pending, action, runTargets, remainder);
+        }
     }
 
     /// <summary>A run the caller already decided on (a resume the user approved,
@@ -497,12 +518,16 @@ internal sealed class MenuForm : Form
 
     /// <summary>Runs a saved run's targets with its saved parameters over the
     /// action's defaults, under the saved run's own id — so the journal record
-    /// and the queue entry both stay the same run.</summary>
-    void RunSeeded(PendingRun pending, DropAction action, List<InputItem> targets)
+    /// and the queue entry both stay the same run. A <paramref name="remainder"/>
+    /// names the saved run's files this run does not touch: they stay in the
+    /// queue entry while the run works, and the entry is left holding exactly
+    /// them when the run ends.</summary>
+    void RunSeeded(PendingRun pending, DropAction action, List<InputItem> targets, IReadOnlyList<string>? remainder = null)
     {
         var values = action.Params.ToDictionary(p => p.Key, p => p.Default);
         foreach (var (key, value) in pending.Parameters)
             if (values.ContainsKey(key)) values[key] = value;
+        _pendingRemainder = remainder;
         _ = RunJobsAsync(action, targets, values, pending.Id);
     }
 
@@ -950,6 +975,10 @@ internal sealed class MenuForm : Form
     /// (the sample's row stays for "Run the rest").</summary>
     async Task RunJobsAsync(DropAction a, List<InputItem> targets, IReadOnlyDictionary<string, string> values, string? resumeId = null, bool finish = true, bool append = false)
     {
+        // A partial resume hands over the files it held back; take them now,
+        // before anything can start a second run with a stale handover.
+        var remainder = _pendingRemainder;
+        _pendingRemainder = null;
         if (!TryEnter(Phase.Running)) return;
         var queued = new PendingRun
         {
@@ -957,8 +986,12 @@ internal sealed class MenuForm : Form
             ActionId = a.Id,
             // The expanded target files, not the raw drop: a dropped folder must not be
             // expanded again at resume time, or the resumed run takes whatever the
-            // folder holds then instead of the files this run started with.
-            Paths = [.. targets.Select(t => t.Path)],
+            // folder holds then instead of the files this run started with. A resume's
+            // held files ride along, so the saved run loses nothing if the app
+            // closes mid-run; the cleanup below leaves it holding only them.
+            Paths = remainder is null
+                ? [.. targets.Select(t => t.Path)]
+                : [.. targets.Select(t => t.Path).Union(remainder, StringComparer.OrdinalIgnoreCase)],
             Parameters = new Dictionary<string, string>(values),
         };
         _pendingRunId = queued.Id;
@@ -988,7 +1021,14 @@ internal sealed class MenuForm : Form
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         await Task.WhenAll(groups.Select((g, i) => RunOneAsync(a, g, values, _jobs[offset + i], ct)));
-        if (_pendingRunId is { } pendingId) PendingRuns.Remove(pendingId);
+        if (_pendingRunId is { } pendingId)
+        {
+            // A partial resume leaves the saved run holding exactly the files
+            // it held back (KeepOnly removes the entry when none are left);
+            // any other run's saved entry is spent.
+            if (remainder is not null) PendingRuns.KeepOnly(pendingId, remainder);
+            else PendingRuns.Remove(pendingId);
+        }
         _pendingRunId = null;
         if (finish) EnterDone();
     }

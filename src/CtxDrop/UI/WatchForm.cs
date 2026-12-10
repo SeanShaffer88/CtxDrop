@@ -106,8 +106,8 @@ internal sealed class WatchForm : Form
 
         var note = new Label
         {
-            Text = Loc.T("watch.note", "Files already in the folder are checked when you turn the watch on. Subfolders are not watched.")
-                + " " + Loc.T("watch.matchHint", "The match list takes extensions like .png and name patterns like IMG_*, split by commas. An empty match list takes every file."),
+            Text = Loc.T("watch.note", "When you start the watch, CtxDrop examines the files that are already in the folder. CtxDrop does not watch subfolders.")
+                + " " + Loc.T("watch.matchHint", "Type extensions such as .png and name patterns such as IMG_*. Put a comma between the items. If the match list is empty, CtxDrop uses all files."),
             AutoSize = true, UseMnemonic = false, MaximumSize = new Size(532, 0),
         };
 
@@ -275,15 +275,15 @@ internal sealed class WatchForm : Form
             _previewList.Items.Add(row.Accepted
                 ? row.OutputName is { } planned
                     ? row.Collision
-                        ? Loc.F("watch.previewTakeCollision", "{0} → {1} · the first name is taken", row.Name, planned)
+                        ? Loc.F("watch.previewTakeCollision", "{0} → {1} · the first name is in use", row.Name, planned)
                         : Loc.F("watch.previewTake", "{0} → {1}", row.Name, planned)
                     : Loc.F("watch.previewTake", "{0} → {1}", row.Name, row.OutputDir)
                 : Loc.F("watch.previewSkip", "{0} — skipped: {1}", row.Name,
                     row.SkipReason switch
                     {
-                        "match" => Loc.T("watch.previewNoMatch", "the match rule does not take it"),
-                        "output" => Loc.T("watch.previewOutput", "it sits in the output folder"),
-                        _ => Loc.T("watch.previewNoAction", "the action does not take it"),
+                        "match" => Loc.T("watch.previewNoMatch", "the match rule does not include it"),
+                        "output" => Loc.T("watch.previewOutput", "it is in the output folder"),
+                        _ => Loc.T("watch.previewNoAction", "the action cannot use it"),
                     }));
         if (rows.Count > cap)
             _previewList.Items.Add(Loc.F("watch.previewMore", "… and {0} more files", rows.Count - cap));
@@ -325,12 +325,12 @@ internal sealed class WatchForm : Form
             ? Loc.F("watch.statusLine", "Status: {0} · Files run this session: {1}",
                 StateText(svc.State), svc.FilesRunThisSession)
             : Loc.F("watch.statusLine", "Status: {0} · Files run this session: {1}",
-                _current.Saved ? Loc.T("watch.stateOff", "Off") : Loc.T("watch.stateNew", "Not saved yet"), 0);
+                _current.Saved ? Loc.T("watch.stateOff", "Off") : Loc.T("watch.stateNew", "Not saved"), 0);
     }
 
     static string StateText(WatchState state) => state switch
     {
-        WatchState.Watching => Loc.T("watch.stateWatching", "Watching"),
+        WatchState.Watching => Loc.T("watch.stateWatching", "On"),
         WatchState.FolderMissing => Loc.T("watch.stateMissing", "Folder missing — the watch is paused"),
         WatchState.Stopped => Loc.T("watch.stateStopped", "Stopped after an error"),
         WatchState.Paused => Loc.T("watch.statePaused", "Paused"),
@@ -377,7 +377,7 @@ internal sealed class WatchForm : Form
             if (rule.Enabled && (rule.Folder.Length == 0 || rule.ActionId.Length == 0))
             {
                 _list.SelectedIndex = _entries.IndexOf(entry);
-                _status.Text = Loc.T("watch.needFolderAction", "Pick a folder and an action first.");
+                _status.Text = Loc.T("watch.needFolderAction", "Choose a folder and an action first.");
                 return;
             }
         }

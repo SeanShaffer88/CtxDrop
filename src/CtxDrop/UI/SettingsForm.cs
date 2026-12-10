@@ -326,7 +326,7 @@ internal sealed class SettingsForm : Form
                 ? HotkeyChord.Choices[_hotkey.SelectedIndex].Id : HotkeyChord.Off);
             _hotkeyNote.Visible = _host.HotkeyInUse;
         };
-        _hotkeyNote.Text = Loc.T("target.hotkeyInUse", "That shortcut is used by another app");
+        _hotkeyNote.Text = Loc.T("target.hotkeyInUse", "Another app uses that shortcut");
         _hotkeyNote.Visible = _host.HotkeyInUse;
 
         _ffmpeg.Click += (_, _) => { SetUpFfmpeg(); RefreshFfmpeg(reprobe: true); };
@@ -335,7 +335,7 @@ internal sealed class SettingsForm : Form
         {
             // The window paints first; the probe runs once it is up, and the
             // button shows a looking-for line until the result lands.
-            _ffmpeg.Text = Loc.T("target.ffmpegChecking", "Looking for FFmpeg…");
+            _ffmpeg.Text = Loc.T("target.ffmpegChecking", "CtxDrop does a search for FFmpeg…");
             Shown += (_, _) => BeginInvoke(() => RefreshFfmpeg());
         }
 
@@ -385,7 +385,7 @@ internal sealed class SettingsForm : Form
         _log.Text = Loc.T("target.log", "Open lo&g file");
         _log.Visible = hasLog;
         _log.Click += (_, _) => ShellOps.OpenInNotepad(AppPaths.LogFile);
-        _noLog.Text = Loc.T("settings.noLog", "No log file yet");
+        _noLog.Text = Loc.T("settings.noLog", "There is no log file");
         _noLog.Visible = !hasLog;
         _noLog.Padding = new Padding(0, 4, 8, 0);
         var settingsFile = new Button { Text = Loc.T("target.settings", "&Open settings file"), AutoSize = true };
@@ -695,7 +695,7 @@ internal sealed class SettingsForm : Form
         catch (Exception ex)
         {
             Log.Error("Creating shortcut", ex);
-            MessageBox.Show(this, Loc.F("target.shortcutFailed", "Couldn't create the shortcut: {0}", ex.Message), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, Loc.F("target.shortcutFailed", "CtxDrop cannot create the shortcut: {0}", ex.Message), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
@@ -744,7 +744,7 @@ internal sealed class SettingsForm : Form
     void ShowFfmpegState()
     {
         _ffmpeg.Text = _ffmpegKnown is null
-            ? Loc.T("target.ffmpegMissing", "&FFmpeg not found — set up…")
+            ? Loc.T("target.ffmpegMissing", "&FFmpeg not found — install…")
             : Loc.T("target.ffmpegFound", "&FFmpeg found ✓  (locate another…)");
     }
 }

@@ -20,7 +20,7 @@ internal static class SettingsNotice
         var page = new TaskDialogPage
         {
             Caption = "CtxDrop",
-            Heading = Loc.T("settings.notSaved", "This change isn't saved"),
+            Heading = Loc.T("settings.notSaved", "CtxDrop did not save this change"),
             Text = Loc.F("settings.notSavedText", "It applies until CtxDrop closes. {0}", why),
             Icon = TaskDialogIcon.Warning,
             Buttons = { open, TaskDialogButton.Close },

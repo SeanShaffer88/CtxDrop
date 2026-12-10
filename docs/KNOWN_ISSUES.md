@@ -20,3 +20,6 @@
 - **Cloud APIs** - no upload, transcription or OCR-via-cloud. Any future
   MCP-backed agent actions are opt-in, logged, and off by default.
 - **Telemetry** - none.
+- **Automatic updates** - none. Settings has a "Check for updates" button that
+  asks GitHub once per click and offers the download page; it never runs on its
+  own and never downloads or installs anything.

@@ -251,7 +251,7 @@ internal sealed class SettingsForm : Form
 
         _topMost.Text = Loc.T("target.onTop", "Alwa&ys on top");
         _topMost.Checked = _target.TopMost;
-        _topMost.CheckedChanged += (_, _) => { if (!_loading) _target.Host.SetAlwaysOnTop(_topMost.Checked); };
+        _topMost.CheckedChanged += (_, _) => { if (!_loading) SetTopMost(_topMost.Checked); };
         _snap.Text = Loc.T("target.snap", "&Snap to screen edges");
         _snap.Checked = _target.SnapOn;
         _snap.CheckedChanged += (_, _) => { if (!_loading) _target.SetSnap(_snap.Checked); };
@@ -455,6 +455,8 @@ internal sealed class SettingsForm : Form
     /// The swatches keep the tile size's proportions, so the size control
     /// shows its effect here too. The window's opacity is not simulated.
     /// </summary>
+    void SetTopMost(bool on) => _host.SetAlwaysOnTop(on);
+
     void RefreshPreview()
     {
         int w = (int)_sizeW.Value, h = (int)_sizeH.Value;

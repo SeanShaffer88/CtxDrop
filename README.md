@@ -56,7 +56,7 @@ The first time that you run the download, Windows SmartScreen can show a warning
 
 Drop files on CtxDrop. It shows a menu of quick actions for those files: make a GIF from a video, convert or compress images, extract audio, make a hash, make a zip file, and more.
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · AI tools can use it (MCP + CLI) · current version **0.21.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · installer or PortableApps portable · 10 languages · AI tools can use it (MCP + CLI) · current version **0.22.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -68,9 +68,9 @@ project, read [CONTRIBUTING.md](CONTRIBUTING.md).
 > platform services do not depend on one operating system. A Linux or macOS version needs
 > one new platform layer and a new UI. Refer to [ROADMAP.md](ROADMAP.md).
 
-## Latest: 0.21.0
+## Latest: 0.22.0
 
-The optional tray icon stays visible when the Drop-Box is hidden. From the tray icon, you can reset the position of the Drop-Box after a monitor change, pause the watches, open Recent runs, and find actions by what you want to do. Previews tell why CtxDrop skips a file and show the output names. Settings and Manage fit on small screens.
+Two new actions, "Extract context (JSON)" and "Extract context (Markdown)", put a file into parts that an AI tool can cite. Each part has its location: a page, a slide, a cell range, a line range or a paragraph. They read text, Markdown, CSV, Word, PowerPoint, Excel, OpenDocument, PDF, images and ZIP files. With Tesseract, they also read the text in images and in scanned PDF pages. AI tools get the same parts through the new MCP tool `ctxdrop_extract_context`. Settings has a Check for updates button. All program text and docs now use Simplified Technical English.
 The [changelog](CHANGELOG.md) lists all changes in each release. The [roadmap](ROADMAP.md) shows the plans.
 
 ## How to start CtxDrop

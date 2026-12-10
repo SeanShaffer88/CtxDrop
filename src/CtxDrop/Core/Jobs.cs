@@ -35,12 +35,23 @@ public sealed class JobContext
     public void Skip(string why) { Skipped = true; Message = why; }
 
     /// <summary>name.ext beside the input; adds the suffix only when the extension wouldn't change.</summary>
-    public OutputTarget NewOutput(string ext, string suffixIfSameExt) =>
-        Add(Planner.Reserve(Item.Dir, Item.Stem + (string.Equals(ext, Item.Ext, StringComparison.OrdinalIgnoreCase) ? suffixIfSameExt : ""), ext));
+    public OutputTarget NewOutput(string ext, string suffixIfSameExt)
+    {
+        var name = PlannedName.FromOutput(Item, ext, suffixIfSameExt);
+        return Add(Planner.Reserve(Item.Dir, name.Stem, name.Ext));
+    }
 
-    public OutputTarget NewSuffixed(string suffix, string ext) => Add(Planner.Reserve(Item.Dir, Item.Stem + suffix, ext));
+    public OutputTarget NewSuffixed(string suffix, string ext)
+    {
+        var name = PlannedName.FromSuffix(Item, suffix, ext);
+        return Add(Planner.Reserve(Item.Dir, name.Stem, name.Ext));
+    }
 
-    public OutputTarget NewFolder(string suffix) => Add(Planner.Reserve(Item.Dir, Item.Stem + suffix, "", folder: true));
+    public OutputTarget NewFolder(string suffix)
+    {
+        var name = PlannedName.FolderOf(Item, suffix);
+        return Add(Planner.Reserve(Item.Dir, name.Stem, name.Ext, folder: true));
+    }
 
     public OutputTarget NewOutputIn(string dir, string stem, string ext, bool folder = false) => Add(Planner.Reserve(dir, stem, ext, folder));
 

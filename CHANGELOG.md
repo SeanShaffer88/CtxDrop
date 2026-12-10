@@ -8,6 +8,9 @@ The release workflow copies the section matching the tag into the GitHub release
 - **Sample previews now play**: a Trim sample plays the real trimmed file in the window before the rest run. Play and Pause buttons sit under the picture. The facts line shows the result's duration, dimensions, and file size.
 - **The GIF actions join the sample step**: Make GIF, Make small GIF, and Make GIF… can run one file first. The sample shows the real GIF in motion. The facts line shows its dimensions and file size.
 - **A video that cannot play in the window still shows its result**: a frame from the output stands in for the picture. An Open button plays the file in the default player.
+- **The watch rule preview names each output file**: a taken file shows the exact name the run will give its output. The preview plans the name with the run's own naming code and the rule's own settings. It does not guess.
+- **The preview marks a taken name**: when the first name is in use, the row shows the moved name the run will pick. The row says that the first name is taken. Two files that plan the same name show apart in the same way.
+- **The preview names one more skip reason**: a file that sits in the output folder now says so. The run skips such a file, and the preview no longer blames the action for it.
 
 ## [0.20.2] - 2026-12-09
 

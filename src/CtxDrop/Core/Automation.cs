@@ -35,6 +35,38 @@ public static class Automation
         return (ingest.Items, ingest.Problems, ingest.Truncated);
     }
 
+    // ── context objects ──────────────────────────────────────────────────────────
+
+    /// <summary>One context object per supported file. Files with no extractor go to "problems", not to an error.</summary>
+    public static async Task<JsonObject> ExtractContextAsync(IReadOnlyList<string> paths, Settings s, CancellationToken ct)
+    {
+        if (paths.Count == 0) throw new AutomationException("no_paths", "Give at least one file or folder path.", ExitUsage);
+        var (items, problems, truncated) = Inspect(paths, s);
+        var objects = new JsonArray();
+        foreach (var item in items)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!item.Readable || !ContextObjects.Supports(item))
+            {
+                problems.Add($"{item.Path}: CtxDrop does not have a context extractor for this file type.");
+                continue;
+            }
+            try { objects.Add(ContextObjects.ToJson(await ContextObjects.ExtractAsync(item, ct).ConfigureAwait(false))); }
+            catch (Exception ex) when (ex is ToolException or IOException or UnauthorizedAccessException or InvalidDataException or System.Xml.XmlException)
+            {
+                problems.Add($"{item.Path}: {ex.Message}");
+            }
+        }
+        return new JsonObject
+        {
+            ["ok"] = objects.Count > 0,
+            ["schema"] = ContextObjects.Schema,
+            ["objects"] = objects,
+            ["problems"] = Strings(problems),
+            ["truncated"] = truncated,
+        };
+    }
+
     // ── status / detect / actions ────────────────────────────────────────────────
 
     public static JsonObject FfmpegStatus(Settings s)

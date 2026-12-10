@@ -182,8 +182,8 @@ public class ContextObjectTests
     public void Other_file_types_have_no_extractor_yet()
     {
         using var dir = new TestDir();
-        var png = Path.Combine(dir.Path, "a.png");
-        File.WriteAllBytes(png, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0]);
+        var png = Path.Combine(dir.Path, "a.mp3");
+        File.WriteAllBytes(png, [0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0]);
         Assert.False(ContextObjects.Supports(Item(png)));
     }
 
@@ -192,11 +192,11 @@ public class ContextObjectTests
     {
         using var dir = new TestDir();
         File.WriteAllText(Path.Combine(dir.Path, "a.txt"), "hello");
-        File.WriteAllBytes(Path.Combine(dir.Path, "b.png"), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0]);
+        File.WriteAllBytes(Path.Combine(dir.Path, "b.mp3"), [0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0]);
         var r = await Automation.ExtractContextAsync([dir.Path], new Settings(), CancellationToken.None);
         Assert.True((bool)r["ok"]!);
         Assert.Single(r["objects"]!.AsArray());
-        Assert.Contains(r["problems"]!.AsArray(), p => ((string)p!).Contains("b.png"));
+        Assert.Contains(r["problems"]!.AsArray(), p => ((string)p!).Contains("b.mp3"));
     }
 
     [Fact]
@@ -204,9 +204,9 @@ public class ContextObjectTests
     {
         using var dir = new TestDir();
         var md = Path.Combine(dir.Path, "a.md");
-        var png = Path.Combine(dir.Path, "b.png");
+        var png = Path.Combine(dir.Path, "b.mp3");
         File.WriteAllText(md, "# x");
-        File.WriteAllBytes(png, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0]);
+        File.WriteAllBytes(png, [0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0]);
         string[] Ids(string path) => [.. Automation.ListActions([path], new Settings())["actions"]!.AsArray().Select(a => (string)a!["id"]!)];
         Assert.Contains("file.context.json", Ids(md));
         Assert.Contains("file.context.md", Ids(md));

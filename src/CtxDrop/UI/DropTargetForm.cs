@@ -17,7 +17,7 @@ internal sealed class DropTargetForm : Form
 {
     readonly AppHost _host;
     readonly ContextMenuStrip _menu = new();
-    readonly ToolStripMenuItem _lockItem;
+    readonly ToolStripMenuItem _topMostItem, _lockItem;
     readonly ToolStripMenuItem _chooseItem, _pasteItem, _manageItem, _settingsItem, _exitItem;
     bool _snap = true;
     readonly ToolTip _tip = new() { InitialDelay = 600 };
@@ -59,6 +59,8 @@ internal sealed class DropTargetForm : Form
         DoubleBuffered = true;
         SetStyle(ControlStyles.ResizeRedraw | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
 
+        _topMostItem = new ToolStripMenuItem("");
+        _topMostItem.Click += (_, _) => _host.SetAlwaysOnTop(!_topMostItem.Checked);
         _lockItem = new ToolStripMenuItem("", null, (_, _) => SetLocked(!_locked));
         _chooseItem = new ToolStripMenuItem("", null, (_, _) => ChooseFiles());
         _pasteItem = new ToolStripMenuItem("", null, (_, _) => PasteFromClipboard()) { ShortcutKeyDisplayString = "Ctrl+V" };
@@ -66,6 +68,7 @@ internal sealed class DropTargetForm : Form
         _settingsItem = new ToolStripMenuItem("", null, (_, _) => _host.OpenSettingsWindow(this));
         _exitItem = new ToolStripMenuItem("", null, (_, _) => _host.ExitApp());
         _menu.Items.AddRange([
+            _topMostItem,
             _lockItem,
             _chooseItem,
             _pasteItem,
@@ -292,6 +295,22 @@ internal sealed class DropTargetForm : Form
             ?? Placement.DefaultTarget(size, Screen.PrimaryScreen?.WorkingArea ?? areas[0], 48);
     }
 
+    internal void ResetPosition(Screen screen)
+    {
+        _ = Handle;
+        if (_style == DropBoxStyle.Edge)
+        {
+            _edgeOffset = null;
+            DockToEdge(screen.WorkingArea);
+            SaveEdge();
+        }
+        else
+        {
+            Location = Placement.DefaultTarget(Size, screen.WorkingArea, S(16));
+            SavePosition();
+        }
+    }
+
     void SavePosition()
     {
         var p = Location;
@@ -334,6 +353,8 @@ internal sealed class DropTargetForm : Form
 
     void RefreshMenu()
     {
+        _topMostItem.Text = Loc.T("target.onTop", "Always on top");
+        _topMostItem.Checked = TopMost;
         _lockItem.Checked = _locked;
         _lockItem.Text = _locked ? Loc.T("target.unlock", "&Unlock position") : Loc.T("target.lock", "&Lock position");
         _chooseItem.Text = Loc.T("target.choose", "&Choose files…");
@@ -710,14 +731,14 @@ internal sealed class DropTargetForm : Form
     /// Opens the action menu for what's on the clipboard: copied files as they are; a copied image or
     /// text is saved first (as "Clipboard …" .png/.txt in Downloads) so results land somewhere findable.
     /// </summary>
-    void PasteFromClipboard()
+    internal void PasteFromClipboard()
     {
         try
         {
             if (Clipboard.ContainsFileDropList())
             {
                 var files = Clipboard.GetFileDropList().Cast<string>().Where(p => File.Exists(p) || Directory.Exists(p)).ToArray();
-                if (files.Length > 0) _host.OpenMenu(files, Bounds);
+                if (files.Length > 0) _host.OpenMenu(files, Visible ? Bounds : null);
                 return;
             }
             string? saved = null;
@@ -730,7 +751,7 @@ internal sealed class DropTargetForm : Form
                 saved = ClipboardFile(".txt");
                 File.WriteAllText(saved, text, new System.Text.UTF8Encoding(false));
             }
-            if (saved != null) _host.OpenMenu([saved], Bounds);
+            if (saved != null) _host.OpenMenu([saved], Visible ? Bounds : null);
             else _tip.Show(Loc.T("target.pasteEmpty", "Nothing on the clipboard to use"), this, 0, -S(28), 1800);
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or IOException or UnauthorizedAccessException)

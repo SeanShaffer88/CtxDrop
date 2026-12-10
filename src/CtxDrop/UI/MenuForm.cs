@@ -17,6 +17,7 @@ internal sealed partial class MenuForm : Form
         /// <summary>The start view's last row: choosing it swaps the short list for the full grouped list.</summary>
         public bool AllActions;
         public string Title = "";
+        public string? SkipDetails;
         public bool Selectable => Action != null || AllActions;
 
         /// <summary>What screen readers say for the row (the list is owner-drawn, so they read this text).</summary>
@@ -27,6 +28,7 @@ internal sealed partial class MenuForm : Form
             var parts = new List<string> { Shortcut > 0 ? $"{Shortcut}  {Title}" : Title };
             if (Action != null && Loc.ActionDetail(Action) is { Length: > 0 } detail) parts.Add(detail);
             if (RowTag(this) is { Length: > 1 } tag) parts.Add(tag); // "…" alone isn't worth reading out
+            if (SkipDetails is { Length: > 0 } skipped) parts.Add(skipped);
             return string.Join(", ", parts);
         }
     }
@@ -168,7 +170,7 @@ internal sealed partial class MenuForm : Form
     /// <summary>An extra line for the done notice, set by the sample step's stop.</summary>
     string? _doneNote;
     readonly Panel _footer = new() { Dock = DockStyle.Bottom };
-    readonly Label _hint = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
+    readonly Label _hint = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false, AutoEllipsis = true };
     readonly FlowLayoutPanel _buttons = new()
     {
         Dock = DockStyle.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,

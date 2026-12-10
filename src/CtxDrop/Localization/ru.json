@@ -763,5 +763,19 @@
   "watch.title": "Мониторинг папки",
   "watch.watching.few": "Наблюдение: включено · {0} папки",
   "watch.watching.many": "Наблюдение: включено · {0} папок",
-  "watch.watching.one": "Наблюдение: включено · {0} папка"
+  "watch.watching.one": "Наблюдение: включено · {0} папка",
+  "menu.partialCount": "{0}: {1} из {2} файлов",
+  "menu.skipEmpty": "файл пуст",
+  "menu.skipKind": "не файл типа {0}",
+  "menu.skippedDetails": "Пропущено: {0}",
+  "menu.skipUnreadable": "файл не читается",
+  "menu.skipUnsupported": "формат или состояние файла не поддерживается",
+  "preview.output": "Сохранить в: {0} | Пример: {1} | При конфликте добавляется _2, _3",
+  "target.showTray": "Всегда показывать значок в области уведомлений",
+  "tray.hideTarget": "Скрыть Drop-Box",
+  "tray.pauseWatches": "Приостановить все наблюдения",
+  "tray.resetPosition": "Сбросить положение Drop-Box",
+  "tray.resumeWatches": "Возобновить все наблюдения",
+  "watch.statePaused": "Приостановлено",
+  "watch.statusPaused": "Наблюдение: приостановлено"
 }

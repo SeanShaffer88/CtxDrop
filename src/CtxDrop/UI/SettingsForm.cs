@@ -56,6 +56,7 @@ internal sealed class SettingsForm : Form
     readonly CheckBox _topMost = new() { AutoSize = true };
     readonly CheckBox _snap = new() { AutoSize = true };
     readonly CheckBox _showLabel = new() { AutoSize = true };
+    readonly CheckBox _trayEnabled = new() { AutoSize = true };
     readonly ComboBox _hotkey = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210 };
     readonly Label _hotkeyNote = new() { AutoSize = true, UseMnemonic = false };
     readonly Button _ffmpeg = new() { AutoSize = true };
@@ -259,7 +260,7 @@ internal sealed class SettingsForm : Form
 
         _topMost.Text = Loc.T("target.onTop", "Alwa&ys on top");
         _topMost.Checked = _target.TopMost;
-        _topMost.CheckedChanged += (_, _) => { if (!_loading) _target.SetTopMost(_topMost.Checked); };
+        _topMost.CheckedChanged += (_, _) => { if (!_loading) SetTopMost(_topMost.Checked); };
         _snap.Text = Loc.T("target.snap", "&Snap to screen edges");
         _snap.Checked = _target.SnapOn;
         _snap.CheckedChanged += (_, _) => { if (!_loading) _target.SetSnap(_snap.Checked); };
@@ -349,13 +350,17 @@ internal sealed class SettingsForm : Form
         aiRow.Controls.Add(aiCodex);
         aiRow.Controls.Add(aiGuide);
 
+        _trayEnabled.Text = Loc.T("target.showTray", "Keep tray icon visible");
+        var dropTargetSettings = SettingsStore.Load().Settings.DropTarget;
+        _trayEnabled.Checked = dropTargetSettings.TrayIconEnabled || dropTargetSettings.UseSystemTray;
+        _trayEnabled.CheckedChanged += (_, _) => { if (!_loading) _host.SetTrayIconEnabled(_trayEnabled.Checked); };
         var tray = new Button { Text = Loc.T("target.useTray", "&Use system tray instead"), AutoSize = true };
         tray.Click += (_, _) => { Close(); _host.UseSystemTray(); };
 
-        var integrations = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = 7 };
+        var integrations = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = 8 };
         integrations.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         integrations.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        for (int r = 0; r < 7; r++) integrations.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (int r = 0; r < 8; r++) integrations.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         integrations.Controls.Add(shortcutRow, 0, 0);
         integrations.SetColumnSpan(shortcutRow, 2);
         integrations.Controls.Add(RowLabel(Loc.T("target.hotkey", "&Hotkey"), 20), 0, 1);
@@ -368,7 +373,9 @@ internal sealed class SettingsForm : Form
         integrations.Controls.Add(aiRow, 1, 4);
         integrations.Controls.Add(_aiStatus, 0, 5);
         integrations.SetColumnSpan(_aiStatus, 2);
-        integrations.Controls.Add(tray, 0, 6);
+        integrations.Controls.Add(_trayEnabled, 0, 6);
+        integrations.SetColumnSpan(_trayEnabled, 2);
+        integrations.Controls.Add(tray, 0, 7);
         integrations.SetColumnSpan(tray, 2);
         var integrationsBox = Section(Loc.T("settings.integrations", "Integrations"), integrations);
 
@@ -514,6 +521,8 @@ internal sealed class SettingsForm : Form
     /// The swatches keep the tile size's proportions, so the size control
     /// shows its effect here too. The window's opacity is not simulated.
     /// </summary>
+    void SetTopMost(bool on) => _host.SetAlwaysOnTop(on);
+
     void RefreshPreview()
     {
         int w = (int)_sizeW.Value, h = (int)_sizeH.Value;

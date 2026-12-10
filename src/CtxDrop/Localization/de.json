@@ -738,5 +738,19 @@
   "watch.statusWatching": "Überwachung: ein",
   "watch.title": "Ordner überwachen",
   "watch.watching.one": "Überwachung: ein · {0} Ordner",
-  "watch.watching.other": "Überwachung: ein · {0} Ordner"
+  "watch.watching.other": "Überwachung: ein · {0} Ordner",
+  "menu.partialCount": "{0}: {1} von {2} Dateien",
+  "menu.skipEmpty": "Datei ist leer",
+  "menu.skipKind": "keine {0}-Datei",
+  "menu.skippedDetails": "Übersprungen: {0}",
+  "menu.skipUnreadable": "Datei kann nicht gelesen werden",
+  "menu.skipUnsupported": "Dieses Format oder dieser Dateistand wird nicht unterstützt",
+  "preview.output": "Speichern unter: {0} | Beispiel: {1} | Bei Konflikt: _2, _3",
+  "target.showTray": "Infobereichssymbol dauerhaft anzeigen",
+  "tray.hideTarget": "Drop-Box ausblenden",
+  "tray.pauseWatches": "Alle Überwachungen pausieren",
+  "tray.resetPosition": "Drop-Box-Position zurücksetzen",
+  "tray.resumeWatches": "Alle Überwachungen fortsetzen",
+  "watch.statePaused": "Pausiert",
+  "watch.statusPaused": "Überwachung: pausiert"
 }

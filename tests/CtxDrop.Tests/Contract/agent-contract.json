@@ -1244,6 +1244,7 @@
     "dropTarget.showLabel",
     "dropTarget.snapToEdges",
     "dropTarget.style",
+    "dropTarget.trayIconEnabled",
     "dropTarget.useSystemTray",
     "dropTarget.width",
     "enabledPacks",

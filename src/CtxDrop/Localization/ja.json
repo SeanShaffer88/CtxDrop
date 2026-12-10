@@ -713,5 +713,19 @@
   "watch.statusStopped": "監視: エラーのため停止",
   "watch.statusWatching": "監視: オン",
   "watch.title": "フォルダーを監視",
-  "watch.watching.other": "監視: オン · {0} フォルダー"
+  "watch.watching.other": "監視: オン · {0} フォルダー",
+  "menu.partialCount": "{0}: {2}個中{1}個のファイル",
+  "menu.skipEmpty": "ファイルが空です",
+  "menu.skipKind": "{0}ファイルではありません",
+  "menu.skippedDetails": "スキップ: {0}",
+  "menu.skipUnreadable": "ファイルを読み取れません",
+  "menu.skipUnsupported": "この形式またはファイル状態はサポートされていません",
+  "preview.output": "保存先: {0} | 例: {1} | 競合時は _2、_3 を追加",
+  "target.showTray": "通知領域のアイコンを表示したままにする",
+  "tray.hideTarget": "Drop-Boxを隠す",
+  "tray.pauseWatches": "すべての監視を一時停止",
+  "tray.resetPosition": "Drop-Boxの位置をリセット",
+  "tray.resumeWatches": "すべての監視を再開",
+  "watch.statePaused": "一時停止",
+  "watch.statusPaused": "監視: 一時停止"
 }

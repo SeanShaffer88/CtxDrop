@@ -184,6 +184,8 @@ public sealed class DropTargetSettings
     public bool AlwaysOnTop { get; set; } = true;
     /// <summary>Use the notification area icon instead of the floating drop target.</summary>
     public bool UseSystemTray { get; set; }
+    /// <summary>Keep the tray icon available while the drop box is shown or hidden.</summary>
+    public bool TrayIconEnabled { get; set; }
     /// <summary>Window opacity in percent (25–100).</summary>
     public int Opacity { get; set; } = 100;
     /// <summary>Snap to screen edges and corners when dragged near them.</summary>

@@ -64,7 +64,7 @@ internal sealed partial class MenuForm
         _filterWrap.SetBounds(S(12), S(64), w - S(24), S(30));
         _filter.SetBounds(S(10), (S(30) - _filter.PreferredHeight) / 2, _filterWrap.Width - S(20), _filter.PreferredHeight);
         _bar.Height = S(3);
-        _footer.Height = S(42);
+        _footer.Height = S(62);
         _hint.Padding = new Padding(S(14), 0, 0, 0);
 
         int listH = S(6);
@@ -145,6 +145,7 @@ internal sealed partial class MenuForm
         int i = _list.IndexFromPoint(e.Location);
         bool selectable = i >= 0 && _list.Items[i] is Row { Selectable: true };
         _list.Cursor = selectable ? Cursors.Hand : Cursors.Default;
+        _tip.SetToolTip(_list, i >= 0 && _list.Items[i] is Row { SkipDetails: { Length: > 0 } details } ? details : "");
         if (selectable && i != _list.SelectedIndex) Select(i);
     }
 

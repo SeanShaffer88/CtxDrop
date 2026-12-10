@@ -39,8 +39,9 @@ contract test covers the tool.
 
 Section B has started: PDFs (page text through Poppler, repeated headers and footers removed, pages with no
 text layer named), PowerPoint `.pptx` (slide titles, text, table rows and speaker notes) and Excel `.xlsx`
-(non-empty rows in groups of 50, cited as `Sheet!B1:D50`) are in. Still to do in B: PDF tables and form
-fields, OCR, ODT/ODP/ODS, Word comments and tracked changes, images, audio and video.
+(non-empty rows in groups of 50, cited as `Sheet!B1:D50`) are in. So are OpenDocument `.odt`, `.ods` and `.odp`
+(also flat XML and templates), and Word comments and tracked changes. Still to do in B: PDF tables and form
+fields, OCR, OpenDocument tracked changes, images, audio and video.
 
 ### B. Extractors by file type (local and deterministic)
 

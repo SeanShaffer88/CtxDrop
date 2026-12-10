@@ -48,7 +48,7 @@ public static partial class ContextObjects
     /// <summary>Whether CtxDrop has an extractor for this file. A PDF also needs Poppler when it is read.</summary>
     public static bool Supports(InputItem i) =>
         i.Kind == FileKind.Text
-        || (i.Kind == FileKind.Document && (WordExts.Contains(i.Ext) || SlideExts.Contains(i.Ext) || SheetExts.Contains(i.Ext) || i.Format == "pdf"))
+        || (i.Kind == FileKind.Document && (WordExts.Contains(i.Ext) || IsOdf(i.Ext) || SlideExts.Contains(i.Ext) || SheetExts.Contains(i.Ext) || i.Format == "pdf"))
         || (i.Kind == FileKind.Archive && i.Format == "zip");
 
     public static async Task<ContextObject> ExtractAsync(InputItem item, Settings settings, CancellationToken ct)
@@ -59,6 +59,7 @@ public static partial class ContextObjects
         string extractor;
         if (item.Kind == FileKind.Archive && item.Format == "zip") { extractor = "zip"; Zip(item.Path, chunks, notes, ct); }
         else if (item.Kind == FileKind.Document && WordExts.Contains(item.Ext)) { extractor = "docx"; Docx(item.Path, chunks, notes, ct); }
+        else if (item.Kind == FileKind.Document && IsOdf(item.Ext)) { extractor = OdsExts.Contains(item.Ext) ? "ods" : OdpExts.Contains(item.Ext) ? "odp" : "odt"; Odf(item.Path, item.Ext, chunks, notes, ct); }
         else if (item.Kind == FileKind.Document && SlideExts.Contains(item.Ext)) { extractor = "pptx"; Pptx(item.Path, chunks, ct); }
         else if (item.Kind == FileKind.Document && SheetExts.Contains(item.Ext)) { extractor = "xlsx"; Xlsx(item.Path, chunks, notes, ct); }
         else if (item.Kind == FileKind.Document && item.Format == "pdf") { extractor = "pdf"; await PdfAsync(item.Path, settings, chunks, notes, ct).ConfigureAwait(false); }
@@ -212,6 +213,10 @@ public static partial class ContextObjects
         bool numbered = false;
         var cells = new List<string>();
         var cell = new StringBuilder();
+        var comments = WordComments(zip);
+        var pending = new List<(string Type, string Text)>();   // comments and tracked changes of the current paragraph
+        TrackedChange? change = null;
+        bool anyChange = false;
 
         xml.MoveToContent();
         while (!xml.EOF)
@@ -219,11 +224,26 @@ public static partial class ContextObjects
             ct.ThrowIfCancellationRequested();
             if (xml.NamespaceURI != W) { xml.Read(); continue; }
             // ReadElementContentAsString moves past the element, so the loop must not read again after it.
-            if (xml.NodeType == XmlNodeType.Element && xml.LocalName == "t") { text.Append(xml.ReadElementContentAsString()); continue; }
+            // Deleted text (delText) is not part of the paragraph; it is kept only in the change record.
+            if (xml.NodeType == XmlNodeType.Element && xml.LocalName is "t" or "delText")
+            {
+                bool deleted = xml.LocalName == "delText";
+                var s = xml.ReadElementContentAsString();
+                if (!deleted) text.Append(s);
+                change?.Text.Append(s);
+                continue;
+            }
             if (xml.NodeType == XmlNodeType.Element)
             {
                 switch (xml.LocalName)
                 {
+                    case "ins" or "del" when !xml.IsEmptyElement && change is null:
+                        change = new TrackedChange(xml.LocalName == "ins" ? "inserted" : "deleted", xml.GetAttribute("author", W) ?? "", new StringBuilder());
+                        break;
+                    case "commentReference":
+                        if (xml.GetAttribute("id", W) is { } cid && comments.TryGetValue(cid, out var c))
+                            pending.Add(("comment", c.Author.Length > 0 ? $"{c.Author}: {c.Text}" : c.Text));
+                        break;
                     case "tbl":
                         if (++tableDepth == 1) { table++; row = 0; }
                         break;
@@ -248,6 +268,15 @@ public static partial class ContextObjects
             {
                 switch (xml.LocalName)
                 {
+                    case "ins" or "del" when change is { } ch && (xml.LocalName == "ins") == (ch.Kind == "inserted"):
+                        var changed = ch.Text.ToString().Trim();
+                        if (changed.Length > 0)
+                        {
+                            pending.Add(("change", (ch.Author.Length > 0 ? ch.Author + " " : "") + $"{ch.Kind}: \"{changed}\""));
+                            anyChange = true;
+                        }
+                        change = null;
+                        break;
                     case "p": EndParagraph(); break;
                     case "tc" when tableDepth == 1: cells.Add(cell.ToString().Trim()); break;
                     case "tr" when tableDepth == 1:
@@ -261,22 +290,60 @@ public static partial class ContextObjects
             if (chunks.Count > MaxChunks) return;
             xml.Read();
         }
+        if (anyChange) notes.Add("The text includes tracked insertions and leaves out tracked deletions. Each change is also a \"change\" chunk.");
 
         void EndParagraph()
         {
             var t = text.ToString().Trim();
             text.Clear();
+            ChunkLocation loc;
             if (tableDepth > 0)
             {
                 if (t.Length > 0) cell.Append(cell.Length > 0 ? " " : "").Append(t);
-                return;
+                loc = new ChunkLocation(Table: table, Row: row + 1);
             }
-            paragraph++;
-            if (t.Length == 0) return;
-            var loc = new ChunkLocation(Paragraph: paragraph);
-            if (HeadingLevel(style, outline) is { } level) chunks.Add(new ContextChunk("heading", t, loc, level));
-            else chunks.Add(new ContextChunk(numbered ? "list" : "paragraph", t, loc));
+            else
+            {
+                paragraph++;
+                loc = new ChunkLocation(Paragraph: paragraph);
+                if (t.Length > 0)
+                {
+                    if (HeadingLevel(style, outline) is { } level) chunks.Add(new ContextChunk("heading", t, loc, level));
+                    else chunks.Add(new ContextChunk(numbered ? "list" : "paragraph", t, loc));
+                }
+            }
+            foreach (var (type, value) in pending) chunks.Add(new ContextChunk(type, value, loc));
+            pending.Clear();
         }
+    }
+
+    sealed record TrackedChange(string Kind, string Author, StringBuilder Text);
+
+    /// <summary>The comments part: id → (author, text). Empty when the file has no comments.</summary>
+    static Dictionary<string, (string Author, string Text)> WordComments(ZipArchive zip)
+    {
+        var map = new Dictionary<string, (string, string)>(StringComparer.Ordinal);
+        var target = Rels(zip, "word/document.xml").FirstOrDefault(r => r.Type.EndsWith("/comments", StringComparison.Ordinal))?.Target ?? "word/comments.xml";
+        using var xml = OpenPart(zip, target);
+        if (xml is null) return map;
+        string? id = null, author = null;
+        var body = new StringBuilder();
+        var para = new StringBuilder();
+        while (!xml.EOF)
+        {
+            if (xml.NodeType == XmlNodeType.Element && xml.NamespaceURI == W && xml.LocalName == "t") { para.Append(xml.ReadElementContentAsString()); continue; }
+            if (xml.NamespaceURI == W)
+            {
+                if (xml.NodeType == XmlNodeType.Element && xml.LocalName == "comment")
+                { id = xml.GetAttribute("id", W); author = xml.GetAttribute("author", W); body.Clear(); }
+                else if (xml.NodeType == XmlNodeType.EndElement && xml.LocalName == "p" && para.Length > 0)
+                { body.Append(body.Length > 0 ? " " : "").Append(para.ToString().Trim()); para.Clear(); }
+                else if (xml.NodeType == XmlNodeType.EndElement && xml.LocalName == "comment" && id is not null)
+                { map[id] = (author ?? "", body.ToString()); id = null; }
+            }
+            xml.Read();
+        }
+        return map;
     }
 
     /// <summary>"Title" → 1, "Heading2" → 2; or the paragraph's outline level (0-based in the file).</summary>
@@ -386,6 +453,11 @@ public static partial class ContextObjects
                 case "list" when !ListItem.IsMatch(c.Text):
                     // A Word list item is one paragraph with no marker in its text.
                     sb.Append("- ").Append(c.Text).Append("\n*(").Append(cite).Append(")*\n\n");
+                    break;
+                case "comment" or "change" or "notes":
+                    // Quoted and labeled, so they do not read as the document's own text.
+                    var label = c.Type switch { "comment" => "Comment", "change" => "Change", _ => "Speaker notes" };
+                    sb.Append("> **").Append(label).Append(":** ").Append(c.Text.Replace("\n", "\n> ")).Append("\n*(").Append(cite).Append(")*\n\n");
                     break;
                 default:
                     sb.Append(c.Text).Append("\n*(").Append(cite).Append(")*\n\n");

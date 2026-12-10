@@ -5,6 +5,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **Tracked changes in OpenDocument text files**: "Extract context" now reads the tracked changes in `.odt`, `.ott` and `.fodt` files, as it does for Word. Each insertion and deletion is a "change" part with the author, for example `Ana inserted: "January"`, at the paragraph where the change is. Before, CtxDrop ignored these changes and gave a note.
 - **Context for more archive types**: "Extract context" and `ctxdrop_extract_context` now list the files in 7z, RAR, TAR, .tar.gz, .tar.bz2 and .tar.xz archives, with their sizes and CRC-32 values where the format has them. CtxDrop reads only the file list, and does not need 7-Zip for this. A password-protected archive gives a clear message. This uses SharpCompress (MIT license), the first library that CtxDrop includes; its license is in `THIRD-PARTY-NOTICES.txt` beside `CtxDrop.exe`.
 
 ## [0.22.0] - 2026-12-10

@@ -51,7 +51,34 @@ public class ContextObjectOdfTests
         Assert.Equal(["heading:Plan:paragraph 1", "paragraph:Two  spaces\ttab:paragraph 2", "comment:Ana: Check this:paragraph 2",
                       "list:Step one:paragraph 4", "table:A |  | C:table 1, row 1"], Summary(o));
         Assert.Equal(2, o.Chunks[0].Level);
-        Assert.Contains(o.Notes, n => n.Contains("Tracked changes"));
+        Assert.DoesNotContain(o.Notes, n => n.Contains("tracked"));   // a region with no id and no mark gives nothing
+    }
+
+    [Fact]
+    public async Task Odt_tracked_changes_become_change_chunks()
+    {
+        // The shape LibreOffice 25 writes: regions first (with xml:id and text:id), then marks in the body. A text:p in
+        // office:change-info is a comment on the change, not deleted text.
+        using var dir = new TestDir();
+        var path = Pack(dir.Path, "changes.odt", ("mimetype", "application/vnd.oasis.opendocument.text"), ("content.xml", OdfDoc(
+            """<office:text><text:tracked-changes>"""
+            + """<text:changed-region xml:id="c1" text:id="c1"><text:insertion><office:change-info><dc:creator>Ana</dc:creator><dc:date>2026-12-01T10:00:00</dc:date></office:change-info></text:insertion></text:changed-region>"""
+            + """<text:changed-region xml:id="c2" text:id="c2"><text:deletion><office:change-info><dc:creator>Bo</dc:creator><dc:date>2026-12-01T11:00:00</dc:date><text:p>why</text:p><text:p/></office:change-info><text:p>old words</text:p></text:deletion></text:changed-region>"""
+            + """<text:changed-region text:id="c3"><text:insertion><office:change-info><dc:creator>Cy</dc:creator></office:change-info></text:insertion></text:changed-region>"""
+            + """<text:changed-region text:id="c4"><text:format-change><office:change-info><dc:creator>Di</dc:creator></office:change-info></text:format-change></text:changed-region>"""
+            + """</text:tracked-changes>"""
+            + """<text:p>Due in <text:change-start text:change-id="c1"/>January<text:change-end text:change-id="c1"/> now.</text:p>"""
+            + """<text:p>Keep this<text:change text:change-id="c2"/> part.</text:p>"""
+            + """<text:p>Start <text:change-start text:change-id="c3"/>one</text:p><text:p>two<text:change-end text:change-id="c3"/> end</text:p>"""
+            + """<text:p><text:change-start text:change-id="c4"/>Bold<text:change-end text:change-id="c4"/></text:p>"""
+            + "</office:text>")));
+
+        var o = await Run(path);
+        Assert.Equal(["paragraph:Due in January now.:paragraph 1", "change:Ana inserted: \"January\":paragraph 1",
+                      "paragraph:Keep this part.:paragraph 2", "change:Bo deleted: \"old words\":paragraph 2",
+                      "paragraph:Start one:paragraph 3", "paragraph:two end:paragraph 4", "change:Cy inserted: \"one two\":paragraph 4",
+                      "paragraph:Bold:paragraph 5"], Summary(o));
+        Assert.Contains(o.Notes, n => n.Contains("tracked insertions"));
     }
 
     [Fact]

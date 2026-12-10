@@ -36,9 +36,9 @@ contract test covers the tool.
 Section B has started. These file types are in CtxDrop: PDF (page text through Poppler; CtxDrop removes headers and footers that repeat,
 and names the pages that have no text layer), PowerPoint `.pptx` (slide titles, text, table rows and speaker notes), Excel `.xlsx`
 (rows that are not empty, in groups of 50, cited as `Sheet!B1:D50`), OpenDocument `.odt`, `.ods` and `.odp` (also flat XML
-and templates), and Word comments and tracked changes. Images (size, safe photo details, and OCR text with pixel boxes) and OCR
+and templates), and comments and tracked changes in Word and OpenDocument text files. Images (size, safe photo details, and OCR text with pixel boxes) and OCR
 for PDF pages that have no text layer are also in CtxDrop. Both use Tesseract when it is installed, and OCR chunks have
-`tier: "ocr"`. Work that remains in B: PDF tables and form fields, OpenDocument tracked changes, audio and video.
+`tier: "ocr"`. Work that remains in B: PDF tables and form fields (they need a PDF reading library, PdfPig; see the decisions), audio and video.
 
 ### B. Extractors for each file type (local, with the same output each time)
 

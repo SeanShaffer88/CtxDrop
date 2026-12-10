@@ -10,7 +10,7 @@ internal static class FfmpegSetup
     {
         heading ??= Loc.T("ffmpeg.needed", "This action needs FFmpeg");
         var download = new TaskDialogCommandLinkButton(Loc.F("ffmpeg.download", "Download FFmpeg ({0})", SizeText),
-            Loc.F("ffmpeg.downloadNote", "FFmpeg {0} from {1}, checked against a fixed SHA-256 and kept in CtxDrop's own folder.",
+            Loc.F("ffmpeg.downloadNote", "Gets FFmpeg {0} from {1}. CtxDrop compares it with a known SHA-256 value and keeps it in the CtxDrop folder.",
                 FfmpegInstaller.Pinned.Version, FfmpegInstaller.SourceDescription));
         var locate = new TaskDialogCommandLinkButton(Loc.T("ffmpeg.locate", "Locate ffmpeg.exe…"), Loc.T("ffmpeg.locateNote", "Use a copy you already have."));
         var winget = new TaskDialogCommandLinkButton(Loc.T("ffmpeg.winget", "Copy winget command"), "winget install --id Gyan.FFmpeg -e");
@@ -18,7 +18,7 @@ internal static class FfmpegSetup
         {
             Caption = "CtxDrop",
             Heading = heading,
-            Text = Loc.T("ffmpeg.why", "Video, audio, WebP and HEIC/AVIF work runs through FFmpeg. It isn't bundled with CtxDrop because it's large and has its own (GPL) license."),
+            Text = Loc.T("ffmpeg.why", "CtxDrop uses FFmpeg for video, audio, WebP and HEIC/AVIF files. FFmpeg is not included with CtxDrop because it is large and has its own license (GPL)."),
             Buttons = { download, locate, winget, TaskDialogButton.Cancel },
             Icon = TaskDialogIcon.Information,
             AllowCancel = true,
@@ -41,8 +41,8 @@ internal static class FfmpegSetup
         var page = new TaskDialogPage
         {
             Caption = "CtxDrop",
-            Heading = Loc.F("ffmpeg.downloading", "Downloading FFmpeg {0}", FfmpegInstaller.Pinned.Version),
-            Text = Loc.F("ffmpeg.connecting", "Connecting to {0}…", FfmpegInstaller.SourceDescription),
+            Heading = Loc.F("ffmpeg.downloading", "CtxDrop downloads FFmpeg {0}", FfmpegInstaller.Pinned.Version),
+            Text = Loc.F("ffmpeg.connecting", "CtxDrop connects to {0}…", FfmpegInstaller.SourceDescription),
             ProgressBar = bar,
             Buttons = { TaskDialogButton.Cancel },
             AllowCancel = true,
@@ -77,8 +77,8 @@ internal static class FfmpegSetup
             TaskDialog.ShowDialog(owner, new TaskDialogPage
             {
                 Caption = "CtxDrop",
-                Heading = Loc.T("ffmpeg.failed", "Couldn't set up FFmpeg"),
-                Text = error is ToolException ? error.Message : error.Message + "\n\n" + Loc.T("ffmpeg.retry", "You can try again, or install it with:") + " winget install Gyan.FFmpeg",
+                Heading = Loc.T("ffmpeg.failed", "CtxDrop cannot install FFmpeg"),
+                Text = error is ToolException ? error.Message : error.Message + "\n\n" + Loc.T("ffmpeg.retry", "Try again, or use this command to install it:") + " winget install Gyan.FFmpeg",
                 Icon = TaskDialogIcon.Error,
                 Buttons = { TaskDialogButton.OK },
             });
@@ -94,8 +94,8 @@ internal static class FfmpegSetup
         {
             TaskDialog.ShowDialog(owner, new TaskDialogPage
             {
-                Caption = "CtxDrop", Heading = Loc.T("ffmpeg.notWorking", "That isn't a working FFmpeg"),
-                Text = Loc.F("ffmpeg.notWorkingText", "{0} didn't respond like ffmpeg.exe.", ofd.FileName), Icon = TaskDialogIcon.Warning, Buttons = { TaskDialogButton.OK },
+                Caption = "CtxDrop", Heading = Loc.T("ffmpeg.notWorking", "That file is not a usable FFmpeg"),
+                Text = Loc.F("ffmpeg.notWorkingText", "{0} did not operate as ffmpeg.exe does.", ofd.FileName), Icon = TaskDialogIcon.Warning, Buttons = { TaskDialogButton.OK },
             });
             return null;
         }

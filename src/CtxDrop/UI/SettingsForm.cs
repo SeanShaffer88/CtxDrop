@@ -715,7 +715,7 @@ internal sealed class SettingsForm : Form
     void SetUpFfmpeg()
     {
         var (settings, _) = SettingsStore.Load();
-        if (FfmpegLocator.Find(settings) is null) FfmpegSetup.Prompt(this, Loc.T("ffmpeg.setUp", "Set up FFmpeg"));
+        if (FfmpegLocator.Find(settings) is null) FfmpegSetup.Prompt(this, Loc.T("ffmpeg.setUp", "Install FFmpeg"));
         else FfmpegSetup.Locate(this);
     }
 

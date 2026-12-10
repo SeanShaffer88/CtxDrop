@@ -69,7 +69,7 @@ internal sealed partial class MenuForm : Form
 
     static string StatusText(JobRow job) => job.Status switch
     {
-        JobStatus.Queued => Loc.T("status.waiting", "Waiting"),
+        JobStatus.Queued => Loc.T("status.waiting", "In queue"),
         JobStatus.Running when job.BatchTotal > 1 => $"{job.BatchCompleted}/{job.BatchTotal} files",
         JobStatus.Running => $"{job.Value * 100:0}%",
         JobStatus.Done => Loc.T("status.done", "Done"),
@@ -302,7 +302,7 @@ internal sealed partial class MenuForm : Form
                 _host.OpenMenu(paths, null);
         };
 
-        SetListItems([new Row { Info = Loc.N("menu.inspecting", _raw.Count, "Inspecting {0} item…", "Inspecting {0} items…") }]);
+        SetListItems([new Row { Info = Loc.N("menu.inspecting", _raw.Count, "CtxDrop examines {0} item…", "CtxDrop examines {0} items…") }]);
     }
 
     int S(double v) => (int)Math.Round(v * DeviceDpi / 96.0);

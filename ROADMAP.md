@@ -74,6 +74,24 @@ the context object.
 **Decisions that are necessary before the work starts**: whisper.cpp as an optional tool; a Parquet reader
 library; a code outliner (simple patterns, or tree-sitter, which adds a native dependency).
 
+**More decisions (OCR and PDF layout)**:
+- **Umi-OCR** (MIT) as a second optional OCR engine, located like Tesseract. It is a portable Windows app with
+  PaddleOCR or RapidOCR inside, and it has a command line and a local HTTP API. It reads Chinese, Japanese and
+  screenshots better than Tesseract. Its last update was in November 2025.
+- **MinerU** (Apache-2.0 with extra terms; read them first) as an optional external tool for PDF layout:
+  tables, formulas and reading order, as Markdown or JSON. It needs Python and large models, so CtxDrop
+  would only locate it and run its command line, as it does with LibreOffice.
+- **PaddleOCR** (Apache-2.0) directly: only through Umi-OCR or an ONNX port (RapidOCR). Its Python runtime
+  does not fit a single-file Windows program.
+- **paperless-ngx** (GPL-3.0) is a server, not a library. Ideas to use from it: write a text layer into
+  scanned PDFs (OCRmyPDF) and full-text search across files (see Bundles in section C).
+
+**MCP protocol 2026-07-28**: this revision removes the `initialize` handshake. CtxDrop's server supports
+2024-11-05 to 2025-11-25. The official C# SDK client (2.4.1) still negotiates 2025-11-25 with it, and
+`McpOfficialClientTests` checks this in CI. If clients stop offering the handshake, either add the new
+revision to `McpServer` or move to the official SDK (it adds the Microsoft.Extensions AI, Hosting and
+Logging abstractions as dependencies).
+
 ## A wider utility library (a larger track)
 
 Make the action list larger, until it is a full library of everyday utilities, in three tiers by the program

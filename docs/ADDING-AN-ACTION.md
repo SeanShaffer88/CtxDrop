@@ -1,21 +1,23 @@
 # Adding an action
 
-Most new actions are **data, not code**:
+For most new actions, you add **data, not code**:
 
-1. Find the pack for your action in `src/CtxDrop/Core/Catalog/` (packs are sections of
-   the registry: media, image, docs, text, archives, core).
-2. If the action is "run tool X with these arguments", add one `ActionDescriptor` row
-   (see `ExternalActions.ExtraRows` for the template) and register it with
+1. Find the pack for your action in `src/CtxDrop/Core/Catalog/`. The packs are
+   sections of the registry: media, image, docs, text, archives, core.
+2. If the action runs tool X with some arguments, add one `ActionDescriptor` row.
+   Use `ExternalActions.ExtraRows` as the template. Register the row with
    `ExternalActions.Create(descriptor, kind)` in `ActionRegistry.Create`.
    - argv is an **array** with `{in}`, `{out}`, `{outdir}`, `{basename}`, `{ext}` and
-     `{opt.key:default}` placeholders - never a shell string.
-   - Declare the tool it needs (`Capability.Ffmpeg`, ...). If the tool is new, add one
-     record to `ToolCatalog` instead of hard-coding paths.
-3. If the action is managed logic, add a handler and a normal registry entry - the
-   catalog generates its descriptor automatically.
-4. Keep the id stable and dotted (`audio.opus`). Ids are a public contract.
-5. Run `dotnet test CtxDrop.slnx` - the catalog lint checks your row (unique id,
-   dotted extensions, exactly one `{in}`, an output token when you declare an output).
-6. Update `CHANGELOG.md` under `## [Unreleased]`, and regenerate `docs/COVERAGE.md`
-   with `tools/CoverageGen` when you add a format.
+     `{opt.key:default}` placeholders. It is never a shell string.
+   - Declare the tool that the action needs (`Capability.Ffmpeg`, ...). If the tool
+     is new, add one record to `ToolCatalog`. Do not write paths in the code.
+3. If the action is managed logic, add a handler and a usual registry entry. The
+   catalog makes its descriptor automatically.
+4. Use a stable id with dots (`audio.opus`). Ids are a public contract.
+5. Run `dotnet test CtxDrop.slnx`. The catalog lint checks your row: a unique id,
+   extensions with dots, exactly one `{in}`, and an output token when you declare
+   an output.
+6. Add an entry to `CHANGELOG.md` under `## [Unreleased]`. Then run
+   `dotnet run --project tools/CoverageGen` to make `docs/COVERAGE.md` again.
+   `CoverageDocTests` fails if the file does not agree with the catalog.
 7. Open the PR.

@@ -15,12 +15,18 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <PackageReference Include="ModelContextProtocol.Core" Version="2.4.1" />
     <PackageReference Include="xunit" Version="2.*" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.*" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CtxDrop\CtxDrop.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The generator of docs/COVERAGE.md, compiled here so that CoverageDocTests can compare its output with the committed file. -->
+    <Compile Include="..\..\tools\CoverageGen\CoverageDoc.cs" Link="Tools\CoverageDoc.cs" />
   </ItemGroup>
 
   <ItemGroup>

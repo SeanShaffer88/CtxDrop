@@ -8,20 +8,15 @@ Everything planned before has shipped. The safety foundation (pre-flight checks,
 backed by a backup store) came in v0.8.0. Multiple watch rules, action chains and shrink-to-a-set-size came in
 v0.18.0. The run journal with safe resume came after v0.20.2.
 
-A short README front page and a CI run in another time zone and language are done (see the changelog).
+A short README front page, a CI run in another time zone and language, and a stable contract for AI agents
+are done (see the changelog).
 
-1. **A stable contract for AI agents**: nothing checks that action ids, parameter names, exit codes and MCP tool
-   names stay the same between releases, and a rename silently breaks agents' scripts. Compare them to a saved
-   copy in a test, so a change has to be deliberate and goes in the changelog.
-
-## Then
-
-2. **Accessibility pass on the newer windows**: Settings, Manage (Chains, Watch folders, Undo backups, Recent
+1. **Accessibility pass on the newer windows**: Settings, Manage (Chains, Watch folders, Undo backups, Recent
    runs), the tile menu and the sample player, walked through with Narrator, keyboard only and the High
    contrast theme. The action menu was covered in 0.5.0.
-3. **Split the two largest files**: `MenuForm.cs` (1,838 lines) and `Handlers.cs` (1,430) split by area with no
+2. **Split the two largest files**: `MenuForm.cs` (1,838 lines) and `Handlers.cs` (1,430) split by area with no
    change in behaviour, so new features stop landing in them.
-4. **A manual "Check for updates"**, off by default: only when clicked, compare the running version with the
+3. **A manual "Check for updates"**, off by default: only when clicked, compare the running version with the
    latest GitHub release and offer the download page. No background checks, no automatic updates.
 
 ## Context objects (a larger track)
@@ -84,6 +79,75 @@ object.
 
 **Decisions needed before starting**: whisper.cpp as an optional tool; a Parquet reader library; a code
 outliner (simple patterns, or tree-sitter, which adds a native dependency).
+
+## A wider utility library (a larger track)
+
+Grow the action list toward a full everyday-utility library, organized in three tiers by what runs them.
+CtxDrop already has about 140 actions, so this lists **only what's missing**. CtxDrop is a .NET desktop
+app, so the engines are the ones it already uses: plain .NET code, Windows image decoding, FFmpeg, and the
+optional tools it locates (Ghostscript, Poppler, Pandoc, Tesseract, ExifTool). Node and Python libraries
+(Sharp, Pillow, pypdf) don't fit; the same jobs map onto those engines.
+
+**Already in place**, so no new framework is needed:
+- **A uniform action interface**: each action declares an id, section, which files it accepts, typed
+  parameters, and a run step; the menu shows only what fits the dropped files. Third-party packs use the
+  same contract (`ICtxDropPack`).
+- **Chains**: saved recipes that feed one action's output into the next.
+- **Background jobs** with progress, cancel, undo backups and a run history. Quick actions finish at once;
+  long ones (FFmpeg, OCR) run with progress already.
+
+### Tier 1: instant, deterministic (plain .NET; ship in batches)
+
+| Area | Already there | To add |
+|------|---------------|--------|
+| Lines | sort A–Z/Z–A, reverse, shuffle, dedupe, trim, remove blanks, number | sort by length; keep or drop lines containing text or matching a regex |
+| Formatting | 8 cases (upper … kebab), strip HTML, LF/CRLF, UTF-8 | normalize whitespace, wrap or unwrap at N characters, prefix/suffix every line, strip Markdown |
+| Analysis | word/line count, compare two texts, extract emails/URLs/IPs/numbers | reading time and top words in the count, regex find-and-replace |
+| Encoders and data | Base64, hex, URL encode/decode; JSON pretty/minify; CSV ↔ JSON | YAML and XML pretty/minify; CSV/JSON → Markdown table |
+| Images | resize, fit, square, trim borders, rotate 90°, flip horizontally, gray, invert, watermark text, JPG/PNG/WEBP/AVIF/ICO, compress, compress to a size, strip metadata | crop to 16:9, 9:16, 4:3; rotate 180°; flip vertically; sepia, blur, sharpen; brightness/contrast/saturation; logo watermark; dominant colors as hex codes; photo details (camera, lens, date) |
+| PDFs | merge, extract pages, split, render to images, to text, OCR, compress, images → PDF | delete, reorder and rotate pages; extract embedded images; flatten forms; add/remove a password; edit title/author; watermark |
+| Documents | DOCX ↔ Markdown, Markdown ↔ HTML, conversions through LibreOffice, ebooks | Markdown → EPUB; headings as a table of contents; list all links |
+| Privacy | strip metadata | redact emails, phone numbers and card-like numbers in text (rules, not a model) |
+| Codes | — | QR code and barcode reader and generator (ZXing.Net, a managed library) |
+
+### Tier 2: FFmpeg presets (one binary, many actions)
+
+| Area | Already there | To add |
+|------|---------------|--------|
+| Audio | convert, trim, join, split, speed, normalize (−16 LUFS), silence, fade, volume, mono, denoise, tags | loudness target choice (−14 LUFS for YouTube and Spotify, −16, −23); 16 kHz mono speech prep |
+| Video | extract audio, GIF with palette, frame at a time, frames, mute, trim, join, scale, rotate, speed, compress, compress to a size, subtitles in and out | crop to 9:16 or 1:1; flip; burn in subtitles; logo watermark; contact sheet of key frames; scene-change list (FFmpeg's scene filter, no PySceneDetect) |
+
+### Tier 3: heavier tools, optional and offline
+
+Each is an optional tool CtxDrop locates or offers to download, like FFmpeg: never bundled, never a cloud
+service.
+
+- **Speech to text and subtitles**: whisper.cpp (also in Context objects, B), producing `.srt`/`.vtt`.
+- **Background removal**: a U2-Net or similar ONNX model through ONNX Runtime; the model is a separate
+  download.
+- **Upscaling**: Real-ESRGAN's standalone build.
+- **Grammar and spelling**: LanguageTool running locally (needs Java). Tone rewrites are for the user's AI
+  tool.
+- **Stem separation** (vocals/instruments): Demucs needs Python and is large; lowest priority.
+
+### Where to look for more recipes
+
+- **[Nautilus Scripts](https://github.com/cfgnunes/nautilus-scripts)** (MIT, Bash): about 13 groups of
+  right-click actions for Linux file managers. Use it as a checklist of everyday file tasks, not as code to
+  ship, since CtxDrop can't run Bash scripts on Windows. Its groups that CtxDrop doesn't cover yet: find junk
+  files (empty folders, temp files, broken links), encrypt and decrypt (an optional GPG or `age` tool), and
+  "Open with". Its "download a URL" and Git actions go online, so they stay out.
+- **[Contractor](https://github.com/cfgnunes/contractor)** (GPL-3, Vala): an elementary OS service that adds
+  right-click entries from `.contract` files. It has no recipes of its own. It matters for the Linux port
+  (Platform and packs, below): CtxDrop could write `.contract` files instead of a Windows "Send to" entry.
+  Use the file format only, not its code, because of the GPL.
+- **[pdfannots](https://github.com/0xabu/pdfannots)** (MIT, Python with pdfminer): exports a PDF's comments
+  and highlights with page numbers and the section each sits in, as Markdown or JSON. Worth a native action,
+  **"Export comments and highlights"**, rebuilt in .NET (for example with PdfPig, Apache-2.0) rather than
+  shipping Python. It fits the context-object track too: each note becomes a chunk with a page citation.
+
+**Decisions needed**: a PDF editing library for page and password work (PDFsharp, MIT, or qpdf as an
+optional tool); a PDF reading library for annotations (PdfPig); ZXing.Net as a new dependency; which Tier 3 tools are worth an optional download.
 
 ## Platform and packs
 

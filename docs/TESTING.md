@@ -25,7 +25,7 @@ $env:CTXDROP_TEST_CULTURE = 'tr-TR'; dotnet test CtxDrop.slnx; Remove-Item Env:C
 
 ## Testing breadth (the catalog)
 
-There are ~93 actions; they are not E2E-tested one by one. Instead:
+There are about 140 actions; they are not E2E-tested one by one. Instead:
 
 1. **Catalog lint** (every push): every descriptor from the live registry has a unique,
    well-formed id; extensions are dotted or `*`; external rows have an argv template with
@@ -37,6 +37,18 @@ There are ~93 actions; they are not E2E-tested one by one. Instead:
    external tool, run on a tiny fixture, asserting exit 0 and output header bytes.
 4. **Native handlers** are covered by the unit/integration tests for the underlying
    operations (image, text, archive, document logic).
+
+## The agent contract
+
+`AgentContractTests` compares the names AI agents and scripts depend on with a saved copy,
+`tests/CtxDrop.Tests/Contract/agent-contract.json`: action ids with their parameter names, types, defaults
+and choices; MCP tools with their inputs and read-only/destructive hints; CLI commands and flags; exit codes;
+error codes; and settings keys. Display text (titles, descriptions) is left out. A rename or removal fails
+the test. When a change is deliberate, regenerate the copy, review its diff, and add a changelog line:
+
+```powershell
+$env:CTXDROP_UPDATE_CONTRACT = '1'; dotnet test tests/CtxDrop.Tests --filter AgentContract; Remove-Item Env:CTXDROP_UPDATE_CONTRACT
+```
 
 ## Coverage policy
 

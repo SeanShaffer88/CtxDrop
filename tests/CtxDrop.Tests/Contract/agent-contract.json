@@ -1,0 +1,1268 @@
+{
+  "note": "Names AI agents and scripts depend on. Regenerate only for a deliberate change (see AgentContractTests).",
+  "exit_codes": {
+    "ExitOk": 0,
+    "ExitFailed": 1,
+    "ExitUsage": 2,
+    "ExitNeedsFfmpeg": 3,
+    "ExitNeedsOffice": 4
+  },
+  "error_codes": [
+    "bad_arguments",
+    "ffmpeg_missing",
+    "libreoffice_missing",
+    "no_paths",
+    "not_applicable",
+    "not_found",
+    "settings_not_saved",
+    "ui_only_action",
+    "unknown_action",
+    "unknown_chain",
+    "unknown_language",
+    "unknown_param",
+    "usage"
+  ],
+  "cli": [
+    "--",
+    "--deps",
+    "--force",
+    "--gui",
+    "--help",
+    "--json",
+    "--out-dir",
+    "--set",
+    "--version",
+    "-h",
+    "-o",
+    "-p",
+    "-v",
+    "/?",
+    "actions",
+    "backups",
+    "chains",
+    "deps",
+    "detect",
+    "ffmpeg",
+    "guide",
+    "help",
+    "language",
+    "libreoffice",
+    "mcp",
+    "run",
+    "run-chain",
+    "undo",
+    "version"
+  ],
+  "mcp_tools": {
+    "ctxdrop_delete_backup": {
+      "inputs": {
+        "id": "string"
+      },
+      "required": [
+        "id"
+      ],
+      "readOnly": false,
+      "destructive": true
+    },
+    "ctxdrop_detect_files": {
+      "inputs": {
+        "paths": "array"
+      },
+      "required": [
+        "paths"
+      ],
+      "readOnly": true,
+      "destructive": false
+    },
+    "ctxdrop_ffmpeg_status": {
+      "inputs": {},
+      "required": [],
+      "readOnly": true,
+      "destructive": false
+    },
+    "ctxdrop_install_ffmpeg": {
+      "inputs": {},
+      "required": [],
+      "readOnly": false,
+      "destructive": false
+    },
+    "ctxdrop_libreoffice_status": {
+      "inputs": {},
+      "required": [],
+      "readOnly": true,
+      "destructive": false
+    },
+    "ctxdrop_list_actions": {
+      "inputs": {
+        "paths": "array"
+      },
+      "required": [],
+      "readOnly": true,
+      "destructive": false
+    },
+    "ctxdrop_list_backups": {
+      "inputs": {},
+      "required": [],
+      "readOnly": true,
+      "destructive": false
+    },
+    "ctxdrop_list_chains": {
+      "inputs": {},
+      "required": [],
+      "readOnly": true,
+      "destructive": false
+    },
+    "ctxdrop_run_action": {
+      "inputs": {
+        "action": "string",
+        "output_dir": "string",
+        "params": "object",
+        "paths": "array"
+      },
+      "required": [
+        "action",
+        "paths"
+      ],
+      "readOnly": false,
+      "destructive": false
+    },
+    "ctxdrop_run_chain": {
+      "inputs": {
+        "name": "string",
+        "output_dir": "string",
+        "paths": "array"
+      },
+      "required": [
+        "name",
+        "paths"
+      ],
+      "readOnly": false,
+      "destructive": true
+    },
+    "ctxdrop_undo_backup": {
+      "inputs": {
+        "id": "string"
+      },
+      "required": [],
+      "readOnly": false,
+      "destructive": true
+    }
+  },
+  "actions": {
+    "archive.7z": {
+      "batch": false,
+      "params": {}
+    },
+    "archive.extract": {
+      "batch": false,
+      "params": {}
+    },
+    "archive.extract7z": {
+      "batch": false,
+      "params": {}
+    },
+    "archive.extracttar": {
+      "batch": false,
+      "params": {}
+    },
+    "archive.list": {
+      "batch": false,
+      "params": {}
+    },
+    "audio.cue.split": {
+      "batch": false,
+      "params": {}
+    },
+    "audio.denoise": {
+      "batch": false,
+      "params": {
+        "strength": {
+          "type": "number",
+          "default": "12"
+        }
+      }
+    },
+    "audio.fade": {
+      "batch": false,
+      "params": {
+        "fadein": {
+          "type": "number",
+          "default": "2"
+        },
+        "fadeout": {
+          "type": "number",
+          "default": "2"
+        }
+      }
+    },
+    "audio.flac": {
+      "batch": false,
+      "params": {}
+    },
+    "audio.join": {
+      "batch": true,
+      "params": {}
+    },
+    "audio.m4a": {
+      "batch": false,
+      "params": {}
+    },
+    "audio.mono": {
+      "batch": false,
+      "params": {}
+    },
+    "audio.mp3": {
+      "batch": false,
+      "params": {}
+    },
+    "audio.normalize": {
+      "batch": false,
+      "params": {}
+    },
+    "audio.ogg": {
+      "batch": false,
+      "params": {}
+    },
+    "audio.opus": {
+      "batch": false,
+      "params": {
+        "bitrate": {
+          "type": "choice",
+          "default": "128k",
+          "choices": [
+            "64k",
+            "96k",
+            "128k",
+            "160k",
+            "192k",
+            "256k"
+          ]
+        }
+      }
+    },
+    "audio.reverse": {
+      "batch": false,
+      "params": {}
+    },
+    "audio.silence": {
+      "batch": false,
+      "params": {
+        "silencemode": {
+          "type": "choice",
+          "default": "ends",
+          "choices": [
+            "ends",
+            "all"
+          ]
+        },
+        "threshold": {
+          "type": "number",
+          "default": "-50"
+        }
+      }
+    },
+    "audio.speed": {
+      "batch": false,
+      "params": {
+        "tempo": {
+          "type": "choice",
+          "default": "1.5",
+          "choices": [
+            "0.5",
+            "0.75",
+            "1.25",
+            "1.5",
+            "2.0"
+          ]
+        }
+      }
+    },
+    "audio.split": {
+      "batch": false,
+      "params": {
+        "splitmode": {
+          "type": "choice",
+          "default": "length",
+          "choices": [
+            "length",
+            "silence"
+          ]
+        },
+        "splitminutes": {
+          "type": "number",
+          "default": "10"
+        },
+        "splitdb": {
+          "type": "number",
+          "default": "-50"
+        }
+      }
+    },
+    "audio.tags": {
+      "batch": false,
+      "params": {
+        "title": {
+          "type": "choice",
+          "default": ""
+        },
+        "artist": {
+          "type": "choice",
+          "default": ""
+        },
+        "album": {
+          "type": "choice",
+          "default": ""
+        },
+        "year": {
+          "type": "choice",
+          "default": ""
+        },
+        "track": {
+          "type": "choice",
+          "default": ""
+        },
+        "genre": {
+          "type": "choice",
+          "default": ""
+        },
+        "clear": {
+          "type": "boolean",
+          "default": "false"
+        }
+      }
+    },
+    "audio.trim": {
+      "batch": false,
+      "params": {
+        "start": {
+          "type": "time",
+          "default": "0"
+        },
+        "end": {
+          "type": "time",
+          "default": ""
+        }
+      }
+    },
+    "audio.volume": {
+      "batch": false,
+      "params": {
+        "gain": {
+          "type": "choice",
+          "default": "1.5",
+          "choices": [
+            "0.5",
+            "0.75",
+            "1.5",
+            "2.0"
+          ]
+        }
+      }
+    },
+    "audio.wav": {
+      "batch": false,
+      "params": {}
+    },
+    "audio.waveform": {
+      "batch": false,
+      "params": {}
+    },
+    "audiobook.chapters": {
+      "batch": false,
+      "params": {}
+    },
+    "audiobook.merge": {
+      "batch": true,
+      "params": {}
+    },
+    "checksum.verify": {
+      "batch": false,
+      "params": {}
+    },
+    "comic.build": {
+      "batch": true,
+      "params": {}
+    },
+    "comic.extract": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.compare": {
+      "batch": true,
+      "params": {
+        "format": {
+          "type": "choice",
+          "default": "html",
+          "choices": [
+            "html",
+            "diff"
+          ]
+        },
+        "ignorespace": {
+          "type": "boolean",
+          "default": "false"
+        }
+      }
+    },
+    "doc.csv": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.docx": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.docx.md": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.epub": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.html": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.mobi": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.odp": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.ods": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.odt": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.pdf": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.pdf.compress": {
+      "batch": false,
+      "params": {
+        "quality": {
+          "type": "choice",
+          "default": "/ebook",
+          "choices": [
+            "/screen",
+            "/ebook",
+            "/printer",
+            "/prepress"
+          ]
+        }
+      }
+    },
+    "doc.pdf.images": {
+      "batch": false,
+      "params": {
+        "dpi": {
+          "type": "choice",
+          "default": "150",
+          "choices": [
+            "150",
+            "300"
+          ]
+        }
+      }
+    },
+    "doc.pdf.merge": {
+      "batch": true,
+      "params": {}
+    },
+    "doc.pdf.ocr": {
+      "batch": false,
+      "params": {
+        "lang": {
+          "type": "choice",
+          "default": "eng",
+          "choices": [
+            "eng",
+            "deu",
+            "fra",
+            "spa",
+            "ita",
+            "por",
+            "rus",
+            "jpn",
+            "kor",
+            "chi_sim"
+          ]
+        }
+      }
+    },
+    "doc.pdf.pages": {
+      "batch": false,
+      "params": {
+        "first": {
+          "type": "integer",
+          "default": "1"
+        },
+        "last": {
+          "type": "integer",
+          "default": "0"
+        }
+      }
+    },
+    "doc.pdf.split": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.pdftotext": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.pptx": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.print": {
+      "batch": false,
+      "params": {
+        "copies": {
+          "type": "integer",
+          "default": "1"
+        }
+      }
+    },
+    "doc.rtf": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.txt": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.xlsx": {
+      "batch": false,
+      "params": {}
+    },
+    "ebook.convert": {
+      "batch": false,
+      "params": {
+        "bookformat": {
+          "type": "choice",
+          "default": "epub",
+          "choices": [
+            "epub",
+            "mobi",
+            "azw3",
+            "pdf",
+            "txt"
+          ]
+        }
+      }
+    },
+    "ebook.cover": {
+      "batch": false,
+      "params": {}
+    },
+    "ebook.meta": {
+      "batch": false,
+      "params": {
+        "title": {
+          "type": "choice",
+          "default": ""
+        },
+        "author": {
+          "type": "choice",
+          "default": ""
+        }
+      }
+    },
+    "file.checksum": {
+      "batch": true,
+      "params": {
+        "algo": {
+          "type": "choice",
+          "default": "md5",
+          "choices": [
+            "sha256",
+            "sha1",
+            "md5",
+            "sha512",
+            "crc32"
+          ]
+        }
+      }
+    },
+    "file.dupes": {
+      "batch": true,
+      "params": {}
+    },
+    "file.encode": {
+      "batch": false,
+      "params": {
+        "codec": {
+          "type": "choice",
+          "default": "base64",
+          "choices": [
+            "base64",
+            "base64-decode",
+            "hex",
+            "hex-decode",
+            "url",
+            "url-decode"
+          ]
+        }
+      }
+    },
+    "file.hash": {
+      "batch": true,
+      "params": {}
+    },
+    "file.manifest": {
+      "batch": true,
+      "params": {}
+    },
+    "file.peinfo": {
+      "batch": false,
+      "params": {}
+    },
+    "file.rename": {
+      "batch": false,
+      "params": {
+        "find": {
+          "type": "choice",
+          "default": ""
+        },
+        "replace": {
+          "type": "choice",
+          "default": ""
+        }
+      }
+    },
+    "file.report": {
+      "batch": true,
+      "params": {}
+    },
+    "file.targz": {
+      "batch": true,
+      "params": {}
+    },
+    "file.zip": {
+      "batch": true,
+      "params": {}
+    },
+    "folder.compare": {
+      "batch": true,
+      "params": {
+        "content": {
+          "type": "boolean",
+          "default": "true"
+        }
+      }
+    },
+    "image.avif": {
+      "batch": false,
+      "params": {
+        "quality": {
+          "type": "choice",
+          "default": "30",
+          "choices": [
+            "24",
+            "30",
+            "36"
+          ]
+        }
+      }
+    },
+    "image.combine": {
+      "batch": true,
+      "params": {
+        "layout": {
+          "type": "choice",
+          "default": "grid",
+          "choices": [
+            "grid",
+            "row",
+            "column"
+          ]
+        }
+      }
+    },
+    "image.compare": {
+      "batch": true,
+      "params": {
+        "tolerance": {
+          "type": "integer",
+          "default": "16"
+        }
+      }
+    },
+    "image.compress": {
+      "batch": false,
+      "params": {}
+    },
+    "image.exif.strip": {
+      "batch": false,
+      "params": {}
+    },
+    "image.fit": {
+      "batch": false,
+      "params": {
+        "maxkb": {
+          "type": "integer",
+          "default": "500"
+        },
+        "fitformat": {
+          "type": "choice",
+          "default": "keep",
+          "choices": [
+            "keep",
+            "jpeg",
+            "webp"
+          ]
+        }
+      }
+    },
+    "image.fit1280": {
+      "batch": false,
+      "params": {}
+    },
+    "image.fit1920": {
+      "batch": false,
+      "params": {}
+    },
+    "image.flip": {
+      "batch": false,
+      "params": {}
+    },
+    "image.gif2mp4": {
+      "batch": false,
+      "params": {}
+    },
+    "image.gray": {
+      "batch": false,
+      "params": {}
+    },
+    "image.half": {
+      "batch": false,
+      "params": {}
+    },
+    "image.ico": {
+      "batch": false,
+      "params": {}
+    },
+    "image.invert": {
+      "batch": false,
+      "params": {}
+    },
+    "image.jpg": {
+      "batch": false,
+      "params": {}
+    },
+    "image.ocr": {
+      "batch": false,
+      "params": {
+        "lang": {
+          "type": "choice",
+          "default": "eng",
+          "choices": [
+            "eng",
+            "deu",
+            "fra",
+            "spa",
+            "ita",
+            "por",
+            "rus",
+            "jpn",
+            "kor",
+            "chi_sim"
+          ]
+        }
+      }
+    },
+    "image.pdf": {
+      "batch": true,
+      "params": {}
+    },
+    "image.png": {
+      "batch": false,
+      "params": {}
+    },
+    "image.resize": {
+      "batch": false,
+      "params": {
+        "percent": {
+          "type": "number",
+          "default": "100"
+        },
+        "maxw": {
+          "type": "integer",
+          "default": "0"
+        },
+        "maxh": {
+          "type": "integer",
+          "default": "0"
+        }
+      }
+    },
+    "image.rotccw": {
+      "batch": false,
+      "params": {}
+    },
+    "image.rotcw": {
+      "batch": false,
+      "params": {}
+    },
+    "image.square": {
+      "batch": false,
+      "params": {}
+    },
+    "image.strip": {
+      "batch": false,
+      "params": {}
+    },
+    "image.svg.png": {
+      "batch": false,
+      "params": {}
+    },
+    "image.thumb": {
+      "batch": false,
+      "params": {}
+    },
+    "image.trim": {
+      "batch": false,
+      "params": {}
+    },
+    "image.watermark": {
+      "batch": false,
+      "params": {
+        "text": {
+          "type": "choice",
+          "default": ""
+        }
+      }
+    },
+    "image.webp": {
+      "batch": false,
+      "params": {}
+    },
+    "playlist.build": {
+      "batch": true,
+      "params": {}
+    },
+    "playlist.copy": {
+      "batch": false,
+      "params": {}
+    },
+    "sub.convert": {
+      "batch": false,
+      "params": {
+        "subformat": {
+          "type": "choice",
+          "default": "srt",
+          "choices": [
+            "srt",
+            "vtt",
+            "ass"
+          ]
+        }
+      }
+    },
+    "sub.shift": {
+      "batch": false,
+      "params": {
+        "offset": {
+          "type": "number",
+          "default": "1"
+        }
+      }
+    },
+    "text.case": {
+      "batch": false,
+      "params": {
+        "case": {
+          "type": "choice",
+          "default": "lower",
+          "choices": [
+            "upper",
+            "lower",
+            "title",
+            "sentence",
+            "camel",
+            "pascal",
+            "snake",
+            "kebab"
+          ]
+        }
+      }
+    },
+    "text.compare": {
+      "batch": true,
+      "params": {
+        "format": {
+          "type": "choice",
+          "default": "html",
+          "choices": [
+            "html",
+            "diff"
+          ]
+        },
+        "ignorespace": {
+          "type": "boolean",
+          "default": "false"
+        }
+      }
+    },
+    "text.crlf": {
+      "batch": false,
+      "params": {}
+    },
+    "text.csv2json": {
+      "batch": false,
+      "params": {}
+    },
+    "text.extract": {
+      "batch": false,
+      "params": {
+        "extract": {
+          "type": "choice",
+          "default": "emails",
+          "choices": [
+            "emails",
+            "urls",
+            "ips",
+            "numbers"
+          ]
+        }
+      }
+    },
+    "text.html.md": {
+      "batch": false,
+      "params": {}
+    },
+    "text.json.min": {
+      "batch": false,
+      "params": {}
+    },
+    "text.json.pretty": {
+      "batch": false,
+      "params": {}
+    },
+    "text.json2csv": {
+      "batch": false,
+      "params": {}
+    },
+    "text.lf": {
+      "batch": false,
+      "params": {}
+    },
+    "text.lines": {
+      "batch": false,
+      "params": {
+        "lines": {
+          "type": "choice",
+          "default": "sort",
+          "choices": [
+            "sort",
+            "sortdesc",
+            "dedupe",
+            "reverse",
+            "shuffle",
+            "trim",
+            "noblank",
+            "number"
+          ]
+        }
+      }
+    },
+    "text.md.docx": {
+      "batch": false,
+      "params": {}
+    },
+    "text.md.html": {
+      "batch": false,
+      "params": {}
+    },
+    "text.srt": {
+      "batch": false,
+      "params": {}
+    },
+    "text.stats": {
+      "batch": false,
+      "params": {}
+    },
+    "text.striphtml": {
+      "batch": false,
+      "params": {}
+    },
+    "text.utf8": {
+      "batch": false,
+      "params": {}
+    },
+    "text.vtt": {
+      "batch": false,
+      "params": {}
+    },
+    "video.aac": {
+      "batch": false,
+      "params": {
+        "bitrate": {
+          "type": "choice",
+          "default": "128k",
+          "choices": [
+            "64k",
+            "96k",
+            "128k",
+            "160k",
+            "192k",
+            "256k"
+          ]
+        }
+      }
+    },
+    "video.compress": {
+      "batch": false,
+      "params": {}
+    },
+    "video.denoise": {
+      "batch": false,
+      "params": {}
+    },
+    "video.fit": {
+      "batch": false,
+      "params": {
+        "maxmb": {
+          "type": "number",
+          "default": "25"
+        }
+      }
+    },
+    "video.frames": {
+      "batch": false,
+      "params": {
+        "fps": {
+          "type": "number",
+          "default": "1"
+        },
+        "framesmode": {
+          "type": "choice",
+          "default": "rate",
+          "choices": [
+            "rate",
+            "every"
+          ]
+        },
+        "framesformat": {
+          "type": "choice",
+          "default": "png",
+          "choices": [
+            "png",
+            "jpg"
+          ]
+        }
+      }
+    },
+    "video.gif": {
+      "batch": false,
+      "params": {}
+    },
+    "video.gif.custom": {
+      "batch": false,
+      "params": {
+        "fps": {
+          "type": "integer",
+          "default": "15"
+        },
+        "width": {
+          "type": "integer",
+          "default": "480"
+        },
+        "start": {
+          "type": "time",
+          "default": "0"
+        },
+        "length": {
+          "type": "time",
+          "default": ""
+        }
+      }
+    },
+    "video.gif.small": {
+      "batch": false,
+      "params": {}
+    },
+    "video.join": {
+      "batch": true,
+      "params": {}
+    },
+    "video.mkv": {
+      "batch": false,
+      "params": {}
+    },
+    "video.mp3": {
+      "batch": false,
+      "params": {}
+    },
+    "video.mp4": {
+      "batch": false,
+      "params": {}
+    },
+    "video.mute": {
+      "batch": false,
+      "params": {}
+    },
+    "video.normalize": {
+      "batch": false,
+      "params": {}
+    },
+    "video.opus": {
+      "batch": false,
+      "params": {
+        "bitrate": {
+          "type": "choice",
+          "default": "128k",
+          "choices": [
+            "64k",
+            "96k",
+            "128k",
+            "160k",
+            "192k",
+            "256k"
+          ]
+        }
+      }
+    },
+    "video.reverse": {
+      "batch": false,
+      "params": {}
+    },
+    "video.rotate": {
+      "batch": false,
+      "params": {
+        "rotate": {
+          "type": "choice",
+          "default": "cw",
+          "choices": [
+            "cw",
+            "ccw",
+            "180"
+          ]
+        }
+      }
+    },
+    "video.scale": {
+      "batch": false,
+      "params": {
+        "height": {
+          "type": "choice",
+          "default": "720",
+          "choices": [
+            "2160",
+            "1440",
+            "1080",
+            "720",
+            "480",
+            "360"
+          ]
+        }
+      }
+    },
+    "video.speed": {
+      "batch": false,
+      "params": {
+        "tempo": {
+          "type": "choice",
+          "default": "1.5",
+          "choices": [
+            "0.5",
+            "0.75",
+            "1.25",
+            "1.5",
+            "2.0"
+          ]
+        }
+      }
+    },
+    "video.still": {
+      "batch": false,
+      "params": {
+        "at": {
+          "type": "time",
+          "default": "0"
+        }
+      }
+    },
+    "video.subs.embed": {
+      "batch": true,
+      "params": {}
+    },
+    "video.subs.extract": {
+      "batch": false,
+      "params": {}
+    },
+    "video.trim": {
+      "batch": false,
+      "params": {
+        "start": {
+          "type": "time",
+          "default": "0"
+        },
+        "end": {
+          "type": "time",
+          "default": ""
+        },
+        "precise": {
+          "type": "boolean",
+          "default": "true"
+        }
+      }
+    },
+    "video.wav": {
+      "batch": false,
+      "params": {}
+    },
+    "video.webm": {
+      "batch": false,
+      "params": {}
+    }
+  },
+  "settings_keys": [
+    "accent",
+    "backupMaxSizeMb",
+    "backupRetentionDays",
+    "chains",
+    "closeOnFocusLoss",
+    "closeWhenDone",
+    "customActions",
+    "dependencyPaths",
+    "disabledPacks",
+    "dropTarget",
+    "dropTarget.alwaysOnTop",
+    "dropTarget.edge",
+    "dropTarget.height",
+    "dropTarget.locked",
+    "dropTarget.opacity",
+    "dropTarget.showLabel",
+    "dropTarget.snapToEdges",
+    "dropTarget.style",
+    "dropTarget.useSystemTray",
+    "dropTarget.width",
+    "enabledPacks",
+    "hiddenActions",
+    "hotkey",
+    "jpegQuality",
+    "language",
+    "lastParams",
+    "lowMemoryMode",
+    "maxFolderFiles",
+    "maxParallelJobs",
+    "outputLocation",
+    "parameterPresets",
+    "pinnedActions",
+    "pinnedPrograms",
+    "recentActions",
+    "subfolderName",
+    "theme",
+    "tileTheme",
+    "watchRules"
+  ]
+}

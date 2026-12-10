@@ -2,24 +2,26 @@
 
 | # | Issue | Workaround | Status |
 |---|-------|-----------|--------|
-| 1 | SmartScreen warning on first run | More info -> Run anyway | Unsigned by design; see Troubleshooting |
-| 2 | Dropping onto elevated windows does nothing | Run CtxDrop elevated too, or drop onto a non-elevated window | Windows limitation |
-| 3 | LibreOffice conversion of a document open in LibreOffice can fail | CtxDrop uses a throwaway profile, so this is rare; close the document if it happens | Upstream behavior |
-| 4 | External packs can only add external-CLI actions | Native handlers cannot come from a pack, by design | See docs/PACKS.md for the contract |
-| 5 | `docs/COVERAGE.md` counts are per default config | Custom actions add more | Regenerate with `tools/CoverageGen` |
+| 1 | SmartScreen shows a warning the first time that you run CtxDrop | More info -> Run anyway | Refer to Troubleshooting |
+| 2 | A drop on an elevated window does nothing | Run CtxDrop elevated too, or drop on a window that is not elevated | Windows limit |
+| 3 | A LibreOffice conversion of a document that is open in LibreOffice can fail | CtxDrop uses a temporary profile, so this does not occur frequently. If it occurs, close the document | Behavior of LibreOffice |
+| 4 | External packs can add only external-CLI actions | A pack cannot add native handlers. This is intentional | Refer to docs/PACKS.md for the contract |
+| 5 | The counts in `docs/COVERAGE.md` are for the default settings | Custom actions add more | Make the file again with `tools/CoverageGen` |
 
-## Out of scope (deliberately)
+## Not in scope (intentional)
 
-- **DRM'd content** - we do not and will not strip or bypass DRM.
-- **Live streaming / capture** - CtxDrop is a file transformer, not a recorder.
-- **Optical disc ripping** - out of scope; see HandBrake/MakeMKV.
-- **Password-protected archives** - not surfaced by default.
-- **Codec licensing traps** - where a codec's redistributable license is unclear
-  (e.g. H.265 encoding via libx265), we surface the action but ship no codec
-  binary; the FFmpeg build the user installs decides. See RUNTIME.md.
-- **Cloud APIs** - no upload, transcription or OCR-via-cloud. Any future
-  MCP-backed agent actions are opt-in, logged, and off by default.
-- **Telemetry** - none.
-- **Automatic updates** - none. Settings has a "Check for updates" button that
-  asks GitHub once per click and offers the download page; it never runs on its
-  own and never downloads or installs anything.
+- **Content with DRM**: CtxDrop does not remove or go around DRM, and it never will.
+- **Live streams and screen capture**: CtxDrop changes files. It does not record.
+- **Optical disc ripping**: not in scope. Use HandBrake or MakeMKV.
+- **Archives with a password**: not shown by default.
+- **Codec license problems**: when the license of a codec is not clear (for
+  example H.265 encoding through libx265), CtxDrop shows the action but does not
+  include a codec binary. The FFmpeg build that the user installs decides. Refer
+  to RUNTIME.md.
+- **Cloud APIs**: no upload, no transcription and no cloud OCR. If agent actions
+  that use MCP come in the future, they will be off by default, the user must
+  turn them on, and CtxDrop will log them.
+- **Telemetry**: none.
+- **Automatic updates**: none. Settings has a "Check for updates" button. Each click
+  asks GitHub one time and shows the download page. The check never starts
+  automatically, and it never downloads or installs anything.

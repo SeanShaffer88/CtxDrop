@@ -417,6 +417,7 @@ internal sealed class SettingsForm : Form
         var updatesRow = new FlowLayoutPanel { AutoSize = true };
         updatesRow.Controls.Add(version);
         updatesRow.Controls.Add(check);
+        updatesRow.SetFlowBreak(check, true); // the note goes on its own line, so it does not make the window wider
         updatesRow.Controls.Add(updateNote);
         var updatesBox = Section(Loc.T("settings.updates", "Updates"), updatesRow);
 

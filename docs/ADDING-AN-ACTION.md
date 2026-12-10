@@ -17,6 +17,7 @@ For most new actions, you add **data, not code**:
 5. Run `dotnet test CtxDrop.slnx`. The catalog lint checks your row: a unique id,
    extensions with dots, exactly one `{in}`, and an output token when you declare
    an output.
-6. Add an entry to `CHANGELOG.md` under `## [Unreleased]`. When you add a format,
-   make `docs/COVERAGE.md` again with `tools/CoverageGen`.
+6. Add an entry to `CHANGELOG.md` under `## [Unreleased]`. Then run
+   `dotnet run --project tools/CoverageGen` to make `docs/COVERAGE.md` again.
+   `CoverageDocTests` fails if the file does not agree with the catalog.
 7. Open the PR.

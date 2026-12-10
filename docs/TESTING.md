@@ -60,6 +60,12 @@ $env:CTXDROP_UPDATE_CONTRACT = '1'; dotnet test tests/CtxDrop.Tests --filter Age
 contraction ("can't", "isn't", "it's"). All text that people see follows Simplified Technical English
 (ASD-STE100).
 
+## The coverage doc
+
+`tools/CoverageGen` makes `docs/COVERAGE.md` from the action catalog. `CoverageDocTests` compares the
+committed file with the output of the generator, and fails if they are different. To correct the file, run
+`dotnet run --project tools/CoverageGen`.
+
 ## Coverage policy
 
 - A PR must not decrease the project coverage by more than 1% (refer to `codecov.yml`).

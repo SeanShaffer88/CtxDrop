@@ -58,6 +58,35 @@ public static class PendingRuns
         }
     }
 
+    /// <summary>
+    /// Narrows a saved run to the named files, in the run's own order; a run
+    /// left with no files is removed. Files the run does not hold are never
+    /// added. A run that is not there is already in the state this asks for.
+    /// </summary>
+    public static bool KeepOnly(string id, IReadOnlyCollection<string> keep, string? path = null)
+    {
+        path ??= AppPaths.QueueFile;
+        lock (Gate)
+        {
+            try
+            {
+                var runs = Read(path);
+                var run = runs.FirstOrDefault(x => x.Id == id);
+                if (run is null) return true;
+                var keepSet = new HashSet<string>(keep, StringComparer.OrdinalIgnoreCase);
+                run.Paths = run.Paths.Where(p => keepSet.Contains(p)).ToList();
+                if (run.Paths.Count == 0) runs.Remove(run);
+                Write(runs, path);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                Log.Error("Updating the saved queue failed", ex);
+                return false;
+            }
+        }
+    }
+
     public static bool Remove(string id, string? path = null)
     {
         path ??= AppPaths.QueueFile;

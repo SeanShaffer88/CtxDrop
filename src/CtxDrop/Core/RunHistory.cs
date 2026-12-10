@@ -226,9 +226,9 @@ public static class ResumePlanner
     /// <summary>
     /// Done with the same fingerprint is skipped — never re-run. Done with a
     /// changed fingerprint runs again, and the change is flagged. Failed runs
-    /// again. Uncertain with the same fingerprint is held back for the user to
-    /// decide; uncertain with a changed fingerprint runs, because the change
-    /// settles the question the missing result left open. A file with no journal
+    /// again. Uncertain is held back for the user to decide, changed or not:
+    /// the job never finished, so a plain resume never re-runs it — the change
+    /// is still flagged, so the prompt names both facts. A file with no journal
     /// entry runs, as resumes always have.
     /// </summary>
     public static ResumePlan Plan(IEnumerable<string> paths, RunRecord? record, Func<string, InputFingerprint> probe)
@@ -249,7 +249,7 @@ public static class ResumePlanner
                 case RunFileState.Done when !differs:
                     skipped.Add(path);
                     break;
-                case RunFileState.Uncertain when !differs:
+                case RunFileState.Uncertain:
                     uncertain.Add(path);
                     break;
                 default:
@@ -258,5 +258,21 @@ public static class ResumePlanner
             }
         }
         return new ResumePlan(toRun, skipped, changed, uncertain);
+    }
+
+    /// <summary>
+    /// The files of a saved run that stay pending after a resume decision:
+    /// everything except the files the user chose to run and the files the
+    /// plan skips as done. Uncertain files the user did not choose, and files
+    /// the plan never saw (the action no longer takes them), stay on the list,
+    /// in the saved run's own order. A null plan (a run saved before the
+    /// journal existed) skips nothing.
+    /// </summary>
+    public static IReadOnlyList<string> Remainder(
+        IEnumerable<string> pendingFiles, ResumePlan? plan, IEnumerable<string> chosen)
+    {
+        var leaving = chosen.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (plan is not null) leaving.UnionWith(plan.Skipped);
+        return pendingFiles.Where(p => !leaving.Contains(p)).ToList();
     }
 }

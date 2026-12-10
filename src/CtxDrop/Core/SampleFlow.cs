@@ -2,11 +2,12 @@ namespace CtxDrop.Core;
 
 /// <summary>
 /// The sample step: for the few actions whose result is hard to judge from the
-/// settings alone (image resize, shrink to a set size, video trim), a multi-file
-/// run in the picker can run one file first and show what came out before the
-/// rest follow. The offer decision and the facts line live here; the picker
-/// (MenuForm) owns the phase itself. Chains, watch rules, the CLI and MCP never
-/// offer it — they run whole batches, as before.
+/// settings alone (image resize, shrink to a set size, video trim, the GIF
+/// makers), a multi-file run in the picker can run one file first and show what
+/// came out before the rest follow. The offer decision, the preview-kind
+/// decision and the facts line live here; the picker (MenuForm) owns the phase
+/// itself. Chains, watch rules, the CLI and MCP never offer it — they run
+/// whole batches, as before.
 /// </summary>
 public static class SampleFlow
 {
@@ -14,6 +15,18 @@ public static class SampleFlow
     /// a sample, and the run has at least two files, so a rest exists to decide on.</summary>
     public static bool ShouldOffer(DropAction action, int targetCount) =>
         action.SampleCapable && targetCount >= 2;
+
+    /// <summary>How the sample step shows one result: a still picture, an
+    /// animated GIF in motion, or a video that plays.</summary>
+    public enum Kind { Picture, Gif, Video }
+
+    /// <summary>The preview kind for one produced file. The output decides: a
+    /// GIF shows as a GIF, from a picture action or a video action alike; any
+    /// other output of a picture action is a still picture, and any other
+    /// output of a video action is a video.</summary>
+    public static Kind KindFor(FileKind inputKind, string outputPath) =>
+        Path.GetExtension(outputPath).Equals(".gif", StringComparison.OrdinalIgnoreCase) ? Kind.Gif
+        : inputKind == FileKind.Image ? Kind.Picture : Kind.Video;
 
     /// <summary>A duration as m:ss, or h:mm:ss past an hour.</summary>
     public static string Duration(double seconds)

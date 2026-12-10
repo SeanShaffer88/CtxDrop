@@ -47,6 +47,14 @@ internal static class ShellOps
 
     public static void OpenUrl(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
+    /// <summary>
+    /// Opens a file in the program registered for its type — the default player
+    /// or viewer. The path goes as the FileName property, never inside a
+    /// command-line string.
+    /// </summary>
+    public static void OpenFile(string path) =>
+        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+
     public static void CopyText(string text)
     {
         // The clipboard is briefly locked by other apps now and then; retry rather than fail.

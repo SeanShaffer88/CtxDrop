@@ -76,8 +76,10 @@ public class KeyboardAccessTests
             ["watch.add"], ["watch.remove"], ["watch.enable"], ["watch.folder"], ["watch.browse"],
             ["watch.action"], ["watch.preset"], ["watch.save"], ["watch.cancel"],
         ],
-        [ // the menu window's sample step: run the rest, or stop after the sample
-            ["sample.runRest"], ["sample.stop"],
+        [ // the menu window's sample step: run the rest, or stop after the sample;
+          // a video sample adds its Play/Pause pair (one slot: they trade places)
+          // and the Open button beside them
+            ["sample.runRest"], ["sample.stop"], ["sample.play", "sample.pause"], ["sample.open"],
         ],
     ];
 

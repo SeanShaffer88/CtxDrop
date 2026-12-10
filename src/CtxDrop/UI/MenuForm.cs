@@ -139,11 +139,23 @@ internal sealed class MenuForm : Form
     };
     /// <summary>The sample step's panel: it takes the list's place (the list hides)
     /// while the user looks at the one file that already ran. The picture shows the
-    /// sample image itself when it can be decoded; the facts line under it (or
-    /// filling the panel, for video) carries the before/after facts.</summary>
+    /// sample image itself when it can be decoded — a GIF result in motion — and a
+    /// video result plays in the video panel, with Play/Pause and Open in the bar
+    /// under it; the facts line under it all (or filling the panel, when nothing
+    /// can be shown) carries the before/after facts.</summary>
     readonly Panel _samplePanel = new() { Dock = DockStyle.Fill, Visible = false };
     readonly PictureBox _samplePic = new() { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom };
+    readonly Panel _sampleVideo = new() { Dock = DockStyle.Fill, Visible = false };
+    readonly FlowLayoutPanel _sampleBar = new()
+    {
+        Dock = DockStyle.Bottom, Visible = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+        FlowDirection = FlowDirection.LeftToRight, WrapContents = false,
+    };
     readonly Label _sampleFacts = new() { Dock = DockStyle.Bottom, UseMnemonic = false };
+    Button _playBtn = null!, _openBtn = null!;
+    readonly System.Windows.Forms.Timer _playTimer = new() { Interval = 400 };
+    SamplePlayer? _player;
+    string? _sampleOutput;
     // The sample step's pending decision: what "Run the rest" would run.
     DropAction? _sampleAction;
     IReadOnlyDictionary<string, string>? _sampleValues;
@@ -202,7 +214,19 @@ internal sealed class MenuForm : Form
         _samplePanel.BackColor = Theme.Bg;
         _samplePic.BackColor = Theme.Bg;
         _sampleFacts.ForeColor = Theme.Text;
+        _sampleVideo.BackColor = Color.Black;
+        _sampleBar.BackColor = Theme.Bg;
+        _playBtn = Theme.MakeButton(Loc.T("sample.play", "&Play"), Font, (_, _) => TogglePlay());
+        _openBtn = Theme.MakeButton(Loc.T("sample.open", "&Open"), Font, (_, _) => OpenSample());
+        _sampleBar.Controls.Add(_playBtn);
+        _sampleBar.Controls.Add(_openBtn);
+        _sampleVideo.Resize += (_, _) => _player?.FitWindow();
+        _playTimer.Tick += (_, _) => OnPlayTick();
+        // Dock order inside the panel: the facts dock first (the bottom), the bar
+        // above them, then the picture and the video panel fill what is left.
         _samplePanel.Controls.Add(_samplePic);
+        _samplePanel.Controls.Add(_sampleVideo);
+        _samplePanel.Controls.Add(_sampleBar);
         _samplePanel.Controls.Add(_sampleFacts);
 
         // Dock order: the last added docks first. The sample panel is added before
@@ -674,10 +698,12 @@ internal sealed class MenuForm : Form
     }
 
     /// <summary>The sample step itself: the produced image when it can be shown,
-    /// and the before/after facts either way. The facts come from the same probes
-    /// the handlers use — the image header reader and the FFmpeg probe.</summary>
+    /// a produced GIF in motion, a produced video playing, and the before/after
+    /// facts either way. The facts come from the same probes the handlers use —
+    /// the image header reader and the FFmpeg probe.</summary>
     async Task EnterSampleAsync(DropAction a, InputItem input, string output, int totalCount)
     {
+        var kind = SampleFlow.KindFor(input.Kind, output);
         string facts;
         Image? pic = null;
         if (input.Kind == FileKind.Image)
@@ -685,16 +711,24 @@ internal sealed class MenuForm : Form
             facts = SampleFlow.ImageFacts(input.Name, Path.GetFileName(output),
                 ImageOps.TryProbeSize(input.Path), input.Size,
                 ImageOps.TryProbeSize(output), FileSize(output));
-            try { pic = ImageOps.LoadGdi(output); }
+            try { pic = kind == SampleFlow.Kind.Gif ? ImageOps.LoadAnimated(output) : ImageOps.LoadGdi(output); }
             catch (Exception ex) { Log.Error("The sample image could not be shown", ex); }
         }
         else
         {
+            if (kind == SampleFlow.Kind.Gif)
+            {
+                try { pic = ImageOps.LoadAnimated(output); }
+                catch (Exception ex) { Log.Error("The sample GIF could not be shown", ex); }
+            }
             var exe = _tools.Ffmpeg;
             var inDur = exe != null ? await Ffmpeg.ProbeDurationAsync(exe, input.Path, default) : null;
             var outDur = exe != null ? await Ffmpeg.ProbeDurationAsync(exe, output, default) : null;
             var inSize = exe != null ? await Ffmpeg.ProbeSizeAsync(exe, input.Path, default) : null;
             var outSize = exe != null ? await Ffmpeg.ProbeSizeAsync(exe, output, default) : null;
+            // The probe reads a GIF's header too; the GIF on show is the backstop
+            // for its dimensions when the probe could not read the output.
+            outSize ??= pic != null ? (pic.Width, pic.Height) : null;
             facts = SampleFlow.VideoFacts(input.Name, Path.GetFileName(output),
                 inDur, inSize, input.Size, outDur, outSize, FileSize(output));
         }
@@ -702,14 +736,79 @@ internal sealed class MenuForm : Form
         _bar.Visible = false;
         _title.Text = Loc.T("sample.heading", "Sample result");
         _sub.Text = Loc.ActionTitle(a, totalCount);
+        _sampleOutput = output;
         _samplePic.Image = pic;
         _samplePic.Visible = pic != null;
-        _sampleFacts.Dock = pic != null ? DockStyle.Bottom : DockStyle.Fill;
+        _sampleFacts.Dock = pic != null || kind == SampleFlow.Kind.Video ? DockStyle.Bottom : DockStyle.Fill;
         _sampleFacts.Text = facts;
         SetFooter("", (Loc.T("sample.runRest", "&Run the rest"), () => _ = RunRestAsync()),
                       (Loc.T("sample.stop", "Stop &here"), StopSample));
         Relayout();
-        if (_buttons.Controls.Count > 0) _buttons.Controls[0].Focus();
+        if (kind == SampleFlow.Kind.Video) await SetupVideoSampleAsync(output);
+        if (!IsDisposed && _phase == Phase.Sample && _buttons.Controls.Count > 0) _buttons.Controls[0].Focus();
+    }
+
+    /// <summary>The video sample's playback: the real output file plays in the
+    /// panel, with Play/Pause and Open in the bar under it. When this machine
+    /// cannot play the file (a codec the MCI lacks, say), a frame taken from
+    /// the output stands in, the bar keeps only Open, and Open plays the file
+    /// in the default player instead.</summary>
+    async Task SetupVideoSampleAsync(string output)
+    {
+        _sampleBar.Visible = true;
+        _sampleVideo.Visible = true;
+        _playBtn.Visible = true;
+        _playBtn.Text = Loc.T("sample.play", "&Play");
+        var player = new SamplePlayer(_sampleVideo);
+        _player = player;
+        if (player.TryOpen(output) && player.Play())
+        {
+            _playBtn.Text = Loc.T("sample.pause", "&Pause");
+            _playTimer.Start();
+            return;
+        }
+        // No playback on this machine: back to a still picture of the result.
+        _player = null;
+        player.Dispose();
+        _playTimer.Stop();
+        _playBtn.Visible = false;
+        _sampleVideo.Visible = false;
+        if (_tools.Ffmpeg is not { } exe) return;
+        var tmp = ImageOps.TempFile(".png");
+        try
+        {
+            await Ffmpeg.RunAsync(exe, FfArgs.Still(output, tmp, 0), null, default);
+            if (IsDisposed || _phase != Phase.Sample) return;
+            _samplePic.Image = ImageOps.LoadGdi(tmp);
+            _samplePic.Visible = true;
+        }
+        catch (Exception ex) { Log.Error("The sample frame could not be shown", ex); }
+        finally { ImageOps.TryDelete(tmp); }
+    }
+
+    void TogglePlay()
+    {
+        if (_player is not { } player) return;
+        if (player.IsPlaying)
+        {
+            player.Pause();
+            _playBtn.Text = Loc.T("sample.play", "&Play");
+        }
+        else if (player.Play())
+            _playBtn.Text = Loc.T("sample.pause", "&Pause");
+    }
+
+    void OnPlayTick()
+    {
+        if (_player is { } player && player.SyncEnded())
+            _playBtn.Text = Loc.T("sample.play", "&Play");
+    }
+
+    void OpenSample()
+    {
+        if (_sampleOutput is not { } output) return;
+        try { ShellOps.OpenFile(output); }
+        catch (Exception ex) { Log.Error("The sample output could not be opened", ex); }
     }
 
     /// <summary>"Run the rest": the remaining targets follow through the same
@@ -736,6 +835,12 @@ internal sealed class MenuForm : Form
 
     void ClearSample()
     {
+        _playTimer.Stop();
+        _player?.Dispose();
+        _player = null;
+        _sampleOutput = null;
+        _sampleVideo.Visible = false;
+        _sampleBar.Visible = false;
         _samplePic.Image?.Dispose();
         _samplePic.Image = null;
         _sampleAction = null;
@@ -1306,6 +1411,8 @@ internal sealed class MenuForm : Form
         if (disposing)
         {
             _cts?.Dispose();
+            _playTimer.Dispose();
+            _player?.Dispose();
             _samplePic.Image?.Dispose();
             _tip.Dispose();
             _fTitle?.Dispose(); _fBody?.Dispose(); _fSmall?.Dispose(); _fSmallBold?.Dispose();
@@ -1354,6 +1461,10 @@ internal sealed class MenuForm : Form
         _hint.Font = _fSmall;
         _list.Font = _fBody;
         _sampleFacts.Font = _fBody;
+        _playBtn.Font = _fSmall;
+        _openBtn.Font = _fSmall;
+        _playBtn.Margin = _openBtn.Margin = new Padding(S(4), S(4), S(4), S(4));
+        _playBtn.Padding = _openBtn.Padding = new Padding(S(6), 0, S(6), 0);
         StyleFooterButtons();
         SetListItems(_list.Items.Cast<object>().ToList()); // re-measure row heights
     }
@@ -1381,6 +1492,7 @@ internal sealed class MenuForm : Form
         _samplePanel.Visible = _phase == Phase.Sample;
         _sampleFacts.Height = S(42);
         _sampleFacts.Padding = new Padding(S(14), S(6), S(14), S(4));
+        _sampleBar.Padding = new Padding(S(10), S(2), S(10), S(2));
         int contentH = _phase == Phase.Sample ? S(300) : listH;
         var area = Screen.FromPoint(_anchor?.Location ?? _launchCursor).WorkingArea;
         int chrome = headerH + (_bar.Visible ? _bar.Height : 0) + _footer.Height + Padding.Vertical;

@@ -3,6 +3,12 @@
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
 The release workflow copies the section matching the tag into the GitHub release notes.
 
+## [Unreleased]
+
+- **Sample previews now play**: a Trim sample plays the real trimmed file in the window before the rest run. Play and Pause buttons sit under the picture. The facts line shows the result's duration, dimensions, and file size.
+- **The GIF actions join the sample step**: Make GIF, Make small GIF, and Make GIF… can run one file first. The sample shows the real GIF in motion. The facts line shows its dimensions and file size.
+- **A video that cannot play in the window still shows its result**: a frame from the output stands in for the picture. An Open button plays the file in the default player.
+
 ## [0.20.2] - 2026-12-09
 
 - **The Settings window opens at once**: the FFmpeg check no longer runs while the window opens. The check runs after the window shows. Later opens use the result of the last check.

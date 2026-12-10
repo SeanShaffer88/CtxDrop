@@ -1,10 +1,11 @@
 namespace CtxDrop.Tests;
 
 /// <summary>
-/// The sample step: resize, shrink to a set size, and trim can run one file
-/// first in the picker and show the result before the rest follow. The offer
-/// decision and the facts line are Core; the menu wiring is pinned by a source
-/// contract, the same way the other menu features are pinned.
+/// The sample step: resize, shrink to a set size, trim, and the GIF makers can
+/// run one file first in the picker and show the result — a picture, a GIF in
+/// motion, or a playing video — before the rest follow. The offer decision,
+/// the preview-kind decision and the facts line are Core; the menu wiring is
+/// pinned by a source contract, the same way the other menu features are pinned.
 /// </summary>
 public class SampleFlowTests
 {
@@ -41,12 +42,25 @@ public class SampleFlowTests
     }
 
     [Fact]
-    public void Exactly_the_three_actions_carry_the_flag()
+    public void Exactly_the_six_actions_carry_the_flag()
     {
         var flagged = ActionRegistry.Create(new Settings())
             .Where(a => a.SampleCapable).Select(a => a.Id).OrderBy(id => id).ToList();
-        Assert.Equal(["image.fit", "image.resize", "video.trim"], flagged);
+        Assert.Equal(
+            ["image.fit", "image.resize", "video.gif", "video.gif.custom", "video.gif.small", "video.trim"],
+            flagged);
     }
+
+    [Theory]
+    [InlineData(FileKind.Image, "photo_small.jpg", SampleFlow.Kind.Picture)]
+    [InlineData(FileKind.Image, "photo.webp", SampleFlow.Kind.Picture)]
+    [InlineData(FileKind.Image, "anim_small.gif", SampleFlow.Kind.Gif)]
+    [InlineData(FileKind.Video, "clip.gif", SampleFlow.Kind.Gif)]
+    [InlineData(FileKind.Video, "clip.GIF", SampleFlow.Kind.Gif)]
+    [InlineData(FileKind.Video, "clip_trim.mp4", SampleFlow.Kind.Video)]
+    [InlineData(FileKind.Video, "clip_trim.mkv", SampleFlow.Kind.Video)]
+    public void The_output_decides_how_the_sample_shows(FileKind input, string output, SampleFlow.Kind kind) =>
+        Assert.Equal(kind, SampleFlow.KindFor(input, output));
 
     [Fact]
     public void Image_facts_name_both_files_and_both_sizes()
@@ -102,5 +116,15 @@ public class SampleFlowTests
         Assert.Contains("sample.stopped", menu);
         // The picture comes from the same GDI loader the handlers use.
         Assert.Contains("ImageOps.LoadGdi", menu);
+        // A GIF result loads with its frames intact, so it shows in motion.
+        Assert.Contains("ImageOps.LoadAnimated", menu);
+        // A video result plays in the panel; the bar carries Play/Pause and Open.
+        Assert.Contains("SamplePlayer", menu);
+        Assert.Contains("sample.play", menu);
+        Assert.Contains("sample.pause", menu);
+        Assert.Contains("sample.open", menu);
+        // Playback rides on the platform MCI, not on a package.
+        var native = File.ReadAllText(Path.Combine(SourceDir, "Platform", "Native.cs"));
+        Assert.Contains("winmm.dll", native);
     }
 }

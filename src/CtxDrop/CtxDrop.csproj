@@ -37,4 +37,10 @@
     <EmbeddedResource Include="..\..\docs\AI.md" LogicalName="CtxDrop.AI.md" Link="AI.md" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
+    <!-- Its MIT license must ship beside the exe (portable, installer and MCP bundle). -->
+    <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
 </Project>

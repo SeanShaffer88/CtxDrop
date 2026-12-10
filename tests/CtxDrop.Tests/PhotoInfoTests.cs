@@ -303,7 +303,23 @@ public class PhotoInfoTests
         Assert.Equal("iPhone", Text(props[Model]));
         Assert.Equal("2025:03:04 12:13:14", Text(props[Taken]));
         Assert.Equal("iPhone back camera", Text(props[0xA434]));
+        Assert.Equal("+00:00", Text(props[0x9011])); // OffsetTimeOriginal: the "Z"
         Assert.DoesNotContain(GpsLatitude, props.Keys);
         Assert.DoesNotContain(BodySerial, props.Keys);
     }
+
+    /// <summary>The clock time is kept as written whatever this computer's time zone; the zone goes in its own tag.</summary>
+    [Theory]
+    [InlineData("2025-03-04T12:13:14Z", "2025:03:04 12:13:14", "+00:00")]
+    [InlineData("2025-03-04T07:13:14-0500", "2025:03:04 07:13:14", "-05:00")]
+    [InlineData("2025-03-04T21:13:14+09:00", "2025:03:04 21:13:14", "+09:00")]
+    [InlineData("2025-03-04 12:13:14", "2025:03:04 12:13:14", null)]
+    [InlineData("2025:03:04 12:13:14", "2025:03:04 12:13:14", null)]
+    public void Dates_keep_their_clock_time_and_zone(string value, string date, string? offset)
+    {
+        Assert.Equal((date, offset), PhotoInfo.ToExifDate(value));
+    }
+
+    [Fact]
+    public void Garbage_dates_are_left_out() => Assert.Null(PhotoInfo.ToExifDate("not a date"));
 }

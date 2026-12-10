@@ -16,6 +16,8 @@ The release workflow copies the section matching the tag into the GitHub release
 - **Manage gains a Recent runs tab**: the short run history sits beside Chains, Watch folders, and Undo backups. A picked run can open its outputs. Its failed files can run again with the same action and the same settings.
 - **Resume keeps unfinished files pending**: a partial resume no longer drops the files you did not run. They stay in the saved run until you retry them or discard them.
 - **A changed unfinished file waits for your choice**: plain Resume no longer reruns a file with no recorded result, even when the file changed. The prompt still names the change.
+- **HEIC and AVIF dates stay as taken**: the date read through ffprobe keeps its clock time. It is no longer moved into this computer's time zone. The zone goes in the EXIF offset tag when the file names one.
+- **The test suite never prints**: the run-every-tool test used the real printer and clipboard. It now uses a stand-in. The stand-in is held per test, so tests that run side by side cannot reach the real printer either.
 
 ## [0.20.2] - 2026-12-09
 

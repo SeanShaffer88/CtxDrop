@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using CtxDrop.Core;
+using CtxDrop.Platform;
 
 namespace CtxDrop.Tests;
 
@@ -242,9 +243,21 @@ public class ExcellenceTests
         Assert.True(problems.Count == 0, string.Join("\n", problems));
     }
 
+    /// <summary>Stands in for the OS so the sweep never prints a page or replaces the clipboard.</summary>
+    sealed class QuietPlatform : IPlatformServices
+    {
+        readonly IPlatformServices _real = new WindowsPlatformServices();
+        public void PrintFile(string path) { }
+        public void CopyText(string text) { }
+        public void RevealInFileManager(string path) { }
+        public string GetUserDataDirectory() => _real.GetUserDataDirectory();
+        public char PathSeparator => _real.PathSeparator;
+    }
+
     [Fact]
     public async Task Every_builtin_tool_runs_with_zero_choices_made()
     {
+        PlatformServices.SetForTests(new QuietPlatform()); // this test's flow only
         using var d = new TestDir();
         var inputs = new[]
         {

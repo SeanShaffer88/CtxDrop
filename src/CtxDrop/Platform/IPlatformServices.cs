@@ -30,11 +30,13 @@ public static class PlatformServices
         ? new WindowsPlatformServices()
         : throw new PlatformNotSupportedException("CtxDrop runs on Windows today; Linux/macOS are on the roadmap (ROADMAP.md).");
 
-    static IPlatformServices? _standIn;
+    // Per async flow, not per process: tests run in parallel, and one test restoring the real services must not
+    // let another test's run reach the real printer or clipboard.
+    static readonly AsyncLocal<IPlatformServices?> StandIn = new();
 
     /// <summary>The current OS implementation (Windows today).</summary>
-    public static IPlatformServices Current => _standIn ?? Real;
+    public static IPlatformServices Current => StandIn.Value ?? Real;
 
-    /// <summary>Lets a test stand in for the OS services; pass null to restore the real one.</summary>
-    internal static void SetForTests(IPlatformServices? services) => _standIn = services;
+    /// <summary>Lets a test stand in for the OS services in its own flow; pass null to restore the real one.</summary>
+    internal static void SetForTests(IPlatformServices? services) => StandIn.Value = services;
 }

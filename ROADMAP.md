@@ -4,18 +4,9 @@ What's next for CtxDrop, roughly in priority order. Finished work moves to the [
 
 ## Next
 
-The safety foundation shipped in v0.8.0: pre-flight checks before any action
-touches a file, verify-after-write for every output, and undo backed by a backup
-store the user manages. Major-type depth shipped across v0.8.0–v0.12.0. The
-catalog now holds 122 actions.
-
-Work in flight:
-
-- **Multiple watch rules**: the folder watch takes a list of rules instead of
-  one — one folder, action, and preset per rule, each watched on its own.
-- **Action chains**: one drop runs several actions in order.
-- **Shrink image to a set size**: an image action that fits a picture to a
-  size limit the user sets.
+Everything planned so far has shipped. The safety foundation (pre-flight checks, verify-after-write, undo
+backed by a backup store) came in v0.8.0. Multiple watch rules, action chains and shrink-to-a-set-size came in
+v0.18.0. The run journal with safe resume came after v0.20.2.
 
 ## Platform and packs
 
@@ -27,15 +18,19 @@ Work in flight:
   `IPlatformServices` implementation (trash, reveal, shell integration) plus a UI.
   No date is promised.
 
-## Later
-
 ## Still to check by hand
 
-These changes are covered by tests but haven't been tried in these real situations:
+These changes are covered by tests but haven't been tried in these real situations. Each needs something
+the development machine doesn't have:
 
-- Dropping a real OneDrive online-only file (tests set the Offline attribute instead).
-- A LibreOffice conversion that runs into its time limit.
-- **Find duplicates** timing on a large real folder.
+- Dropping a real OneDrive online-only file (tests set the Offline attribute instead). Needs OneDrive set up.
+- A LibreOffice conversion that runs into its time limit (at least 5 minutes). Needs a document that slow.
 - The "This change isn't saved" notice on the drop target, shown on screen (the CLI side was checked).
-- Photo details carried over from real camera and phone JPEGs, checked in Windows' file properties (tests use a generated photo).
-- A full release build since the MCP Registry `server.json` was removed from packaging.
+  Put a typo in a portable copy's `config.json`, then change the theme from the drop target's menu.
+- Photo details carried over from real camera and phone photos, checked in Windows' file properties
+  (tests use a generated photo). Needs a real photo with camera details.
+
+Checked on 2026-12-09:
+
+- A full release build (`package.ps1 -NoStamp`): installer, portable app and `.mcpb`, no `server.json`.
+- **Find duplicates** on a real folder: 7,810 files (1.46 GB, the .NET install) in 3-4 seconds, 717 sets.

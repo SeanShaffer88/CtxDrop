@@ -32,8 +32,16 @@ internal static class Theme
         ("neon", "Neon"), ("industrial", "Industrial"), ("contrast", "High contrast"),
     ];
 
-    public static Palette For(string? id) => id switch
+    public static Palette For(string? id) => For(id, SystemInformation.HighContrast);
+
+    /// <summary>
+    /// The palette for a theme id. With a Windows high-contrast theme on, "system" takes that theme's own
+    /// colors (window, text, highlight), so CtxDrop matches the rest of the desktop instead of painting its
+    /// light or dark look over it. A look the user picked by name stays as picked.
+    /// </summary>
+    internal static Palette For(string? id, bool highContrast) => id switch
     {
+        "system" or null or "" when highContrast => FromSystemColors(),
         "light" => LightP,
         "dark" => DarkP,
         "graphite" => GraphiteP,
@@ -43,6 +51,20 @@ internal static class Theme
         "contrast" => new(true, 0x000000, 0x000000, 0x1F1F1F, 0xFFFFFF, 0xFFFF00, 0xFFFFFF, 0xFF6060, 0x3FF23F, 0xFFFF00, 0x1AEBFF),
         _ => ReadDark() ? DarkP : LightP,
     };
+
+    static int ToRgb(Color c) => (c.R << 16) | (c.G << 8) | c.B;
+
+    /// <summary>The active Windows high-contrast colors as a palette. Status colors keep the built-in high
+    /// contrast set on a dark window and the light set on a light one, so they stay readable on either.</summary>
+    internal static Palette FromSystemColors()
+    {
+        var bg = SystemColors.Window;
+        bool dark = (0.2126 * bg.R + 0.7152 * bg.G + 0.0722 * bg.B) / 255 < 0.5;
+        var status = dark ? For("contrast", false) : LightP;
+        return new(dark, ToRgb(bg), ToRgb(SystemColors.Window), ToRgb(SystemColors.ButtonFace),
+            ToRgb(SystemColors.WindowText), ToRgb(SystemColors.GrayText), ToRgb(SystemColors.WindowText),
+            status.Danger, status.Success, status.Warning, ToRgb(SystemColors.Highlight));
+    }
 
     static Palette _p = For("system");
     static Color? _accentOverride;
@@ -391,7 +413,7 @@ internal sealed class ThemedMenuRenderer() : ToolStripProfessionalRenderer(new C
     }
 }
 
-/// <summary>A thin accent progress line.</summary>
+/// <summary>A thin accent progress line. Screen readers see a progress bar with its percentage.</summary>
 internal sealed class ThinBar : Control
 {
     double _value;
@@ -399,13 +421,37 @@ internal sealed class ThinBar : Control
     public ThinBar()
     {
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        AccessibleRole = AccessibleRole.ProgressBar;
+        AccessibleName = Loc.T("a11y.progress", "Progress");
+        TabStop = false;
     }
 
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public double Value
     {
         get => _value;
-        set { var v = Math.Clamp(value, 0, 1); if (Math.Abs(v - _value) < 0.001) return; _value = v; Invalidate(); }
+        set
+        {
+            var v = Math.Clamp(value, 0, 1);
+            int before = Percent;
+            if (Math.Abs(v - _value) < 0.001) return;
+            _value = v;
+            Invalidate();
+            // Tell screen readers in whole-percent steps, not on every tick.
+            if (Percent != before && IsHandleCreated)
+                AccessibilityNotifyClients(AccessibleEvents.ValueChange, -1);
+        }
+    }
+
+    internal int Percent => (int)Math.Round(_value * 100);
+
+    protected override AccessibleObject CreateAccessibilityInstance() => new BarAccessible(this);
+
+    sealed class BarAccessible(ThinBar bar) : ControlAccessibleObject(bar)
+    {
+        public override AccessibleRole Role => AccessibleRole.ProgressBar;
+        public override string? Value { get => bar.Percent + "%"; set { } }
+        public override AccessibleStates State => bar.Visible ? AccessibleStates.ReadOnly : AccessibleStates.Invisible;
     }
 
     protected override void OnPaint(PaintEventArgs e)

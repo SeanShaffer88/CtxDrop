@@ -1,4 +1,8 @@
 {
+  "a11y.actions": "작업",
+  "a11y.preview": "미리 보기",
+  "a11y.progress": "진행률",
+  "a11y.sample": "샘플 결과",
   "action.archive.7z": "7Z로 압축 (7-Zip)",
   "action.archive.extract": "여기에 압축 풀기",
   "action.archive.extract.detail": "새 폴더에 풀기",

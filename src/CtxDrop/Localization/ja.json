@@ -1,4 +1,8 @@
 {
+  "a11y.actions": "アクション",
+  "a11y.preview": "プレビュー",
+  "a11y.progress": "進行状況",
+  "a11y.sample": "サンプルの結果",
   "action.archive.7z": "7Z に圧縮 (7-Zip)",
   "action.archive.extract": "ここに展開",
   "action.archive.extract.detail": "新しいフォルダーに展開",

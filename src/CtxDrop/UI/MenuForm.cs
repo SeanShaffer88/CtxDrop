@@ -217,6 +217,14 @@ internal sealed class MenuForm : Form
         _footer.Controls.Add(_hint);
         _footer.Controls.Add(_buttons);
 
+        // Spoken names for controls that have no visible label of their own.
+        _filter.AccessibleName = Loc.T("menu.search", "Search actions…").TrimEnd('…', '.');
+        _list.AccessibleName = Loc.T("a11y.actions", "Actions");
+        _samplePic.AccessibleRole = AccessibleRole.Graphic;
+        _samplePic.AccessibleName = Loc.T("a11y.sample", "Sample result");
+        _sampleVideo.AccessibleRole = AccessibleRole.Animation;
+        _sampleVideo.AccessibleName = Loc.T("a11y.sample", "Sample result");
+
         _samplePanel.BackColor = Theme.Bg;
         _samplePic.BackColor = Theme.Bg;
         _sampleFacts.ForeColor = Theme.Text;
@@ -839,7 +847,14 @@ internal sealed class MenuForm : Form
                       (Loc.T("sample.stop", "Stop &here"), StopSample));
         Relayout();
         if (kind == SampleFlow.Kind.Video) await SetupVideoSampleAsync(output);
-        if (!IsDisposed && _phase == Phase.Sample && _buttons.Controls.Count > 0) _buttons.Controls[0].Focus();
+        if (!IsDisposed && _phase == Phase.Sample && _buttons.Controls.Count > 0)
+        {
+            _buttons.Controls[0].Focus();
+            // The facts (sizes before and after) are a plain label the focus never reaches: say them once.
+            if (_sampleFacts.Text.Length > 0 && _sampleFacts.IsHandleCreated)
+                _sampleFacts.AccessibilityObject.RaiseAutomationNotification(System.Windows.Forms.Automation.AutomationNotificationKind.Other,
+                    System.Windows.Forms.Automation.AutomationNotificationProcessing.ImportantMostRecent, _sampleFacts.Text);
+        }
     }
 
     /// <summary>The video sample's playback: the real output file plays in the
@@ -1637,8 +1652,14 @@ internal sealed class MenuForm : Form
 
     void Select(int index)
     {
+        bool changed = _list.SelectedIndex != index;
         _lastSel = index;
         _list.SelectedIndex = index;
+        // The arrows move the selection while the focus stays in the search box, so a screen reader would
+        // hear nothing: say the row's text (the same text Row.ToString gives the list) as it changes.
+        if (changed && index >= 0 && index < _list.Items.Count && !_list.Focused && _filter.IsHandleCreated)
+            _filter.AccessibilityObject.RaiseAutomationNotification(System.Windows.Forms.Automation.AutomationNotificationKind.Other,
+                System.Windows.Forms.Automation.AutomationNotificationProcessing.MostRecent, _list.Items[index].ToString() ?? "");
     }
 
     void MoveSelection(int delta)

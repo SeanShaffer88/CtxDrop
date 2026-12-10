@@ -11,9 +11,10 @@ v0.18.0. The run journal with safe resume came after v0.20.2.
 A short README front page, a CI run in another time zone and language, and a stable contract for AI agents
 are done (see the changelog).
 
-1. **Accessibility pass on the newer windows**: Settings, Manage (Chains, Watch folders, Undo backups, Recent
-   runs), the tile menu and the sample player, walked through with Narrator, keyboard only and the High
-   contrast theme. The action menu was covered in 0.5.0.
+1. **Accessibility pass on the newer windows**: the fixes found by reading the code are in (high contrast,
+   progress, Manage tabs, spoken names and announcements in the menu; see the changelog). Still open: a walk
+   through with Narrator, keyboard only and a Windows high-contrast theme on a real desktop (listed under
+   "Still to check by hand").
 2. **Split the two largest files**: `MenuForm.cs` (1,838 lines) and `Handlers.cs` (1,430) split by area with no
    change in behaviour, so new features stop landing in them.
 3. **A manual "Check for updates"**, off by default: only when clicked, compare the running version with the
@@ -170,6 +171,11 @@ the development machine doesn't have:
   Put a typo in a portable copy's `config.json`, then change the theme from the drop target's menu.
 - Photo details carried over from real camera and phone photos, checked in Windows' file properties
   (tests use a generated photo). Needs a real photo with camera details.
+- The accessibility fixes with Narrator running (Ctrl+Win+Enter): in the action menu, type in the search
+  box and press Down; each action should be read out. Open Manage and press Left/Right; each tab should
+  be read as "tab" and the open one as "selected". Run an action; the progress line should read as a
+  percentage. Then turn on a Windows contrast theme (Settings > Accessibility > Contrast themes), keep
+  CtxDrop's theme on "Same as Windows", and open Settings and Manage: they should use the contrast colors.
 
 Checked on 2026-12-09:
 

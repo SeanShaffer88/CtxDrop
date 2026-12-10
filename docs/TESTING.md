@@ -15,6 +15,14 @@ dotnet test CtxDrop.slnx                            # unit + integration
 dotnet test CtxDrop.slnx --filter Category=E2E     # E2E (needs the tools installed)
 ```
 
+CI also runs the whole suite on a UTC+9 clock under the de-DE, tr-TR and ar-SA cultures (`world-tests` in
+`.github/workflows/tests.yml`). To do the same locally, set the culture before running; the UI language stays
+English:
+
+```powershell
+$env:CTXDROP_TEST_CULTURE = 'tr-TR'; dotnet test CtxDrop.slnx; Remove-Item Env:CTXDROP_TEST_CULTURE
+```
+
 ## Testing breadth (the catalog)
 
 There are ~93 actions; they are not E2E-tested one by one. Instead:

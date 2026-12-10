@@ -69,6 +69,28 @@ public static class ImageOps
         }
     }
 
+    /// <summary>
+    /// Loads an image with its frames intact, so an animated GIF stays animated
+    /// when a control shows it. <see cref="LoadGdi"/> cannot serve here: it draws
+    /// onto a fresh bitmap, which keeps one frame only. The file bytes are read
+    /// first, so the file itself is never locked. The memory stream must outlive
+    /// the image (GDI+ reads from it as frames are shown), so it is deliberately
+    /// left undisposed: a stream over a byte array holds no system resources and
+    /// is collected with the image.
+    /// </summary>
+    public static Image LoadAnimated(string path, string? name = null)
+    {
+        if (TryProbeSize(path) is { } s && (long)s.W * s.H > MaxPixels)
+            throw new ToolException(string.Format(CultureInfo.InvariantCulture, "{0} is too large ({1}×{2} px; the limit is {3}).",
+                name ?? Path.GetFileName(path), s.W, s.H, Megapixels));
+        var bytes = File.ReadAllBytes(path);
+        try { return Image.FromStream(new MemoryStream(bytes), useEmbeddedColorManagement: false, validateImageData: true); }
+        catch (Exception ex) when (ex is ArgumentException or OutOfMemoryException or ExternalException)
+        {
+            throw new ToolException("Couldn't decode this image (unsupported or corrupt).");
+        }
+    }
+
     /// <summary>An image's size from its header alone (no pixel decode); null when it can't be read that way.</summary>
     public static (int W, int H)? TryProbeSize(string path)
     {

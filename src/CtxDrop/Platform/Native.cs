@@ -24,6 +24,24 @@ internal static class Native
     public static void SetCueBanner(IntPtr hWnd, string text) => SendMessage(hWnd, 0x1501, (IntPtr)1, text);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern uint GetLongPathNameW(string shortPath, StringBuilder? longPath, uint bufferLength);
 
+    [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern int MciSendString(string command, StringBuilder? reply, int replyLength, IntPtr callback);
+
+    /// <summary>
+    /// Sends one MCI command string (open, play, pause, close…) to the Windows
+    /// multimedia interface. Zero means the command landed; anything else is an
+    /// MCI error code. The sample step's video playback rides on this — the
+    /// platform API, so no playback package is needed.
+    /// </summary>
+    public static int SendMci(string command) => MciSendString(command, null, 0, IntPtr.Zero);
+
+    /// <summary>Reads one MCI status value (the playback mode, say) as text;
+    /// null when the command fails.</summary>
+    public static string? QueryMci(string command)
+    {
+        var reply = new StringBuilder(128);
+        return MciSendString(command, reply, reply.Capacity, IntPtr.Zero) == 0 ? reply.ToString() : null;
+    }
+
     public static bool IsWindows11 => Environment.OSVersion.Version.Build >= 22000;
 
     /// <summary>Dark title bar (bordered windows) and rounded corners + border color (Windows 11).</summary>

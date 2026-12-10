@@ -131,8 +131,8 @@ public static class ActionRegistry
         var a = new List<DropAction>();
 
         // ── Video ────────────────────────────────────────────────────────────────
-        a.Add(Video("video.gif", "Make GIF", "15 fps · 480 px wide", (c, ct) => Handlers.Gif(c, ct, 15, 480, null, null)));
-        a.Add(Video("video.gif.small", "Make small GIF", "10 fps · 320 px wide", (c, ct) => Handlers.Gif(c, ct, 10, 320, null, null)));
+        a.Add(Video("video.gif", "Make GIF", "15 fps · 480 px wide", (c, ct) => Handlers.Gif(c, ct, 15, 480, null, null), sample: true));
+        a.Add(Video("video.gif.small", "Make small GIF", "10 fps · 320 px wide", (c, ct) => Handlers.Gif(c, ct, 10, 320, null, null), sample: true));
         a.Add(Video("video.gif.custom", "Make GIF…", "Choose fps, width and clip",
             (c, ct) => Handlers.Gif(c, ct, c.Int("fps", 15), c.Int("width", 480), c.Time("start"), c.Time("length")),
             [
@@ -140,7 +140,7 @@ public static class ActionRegistry
                 new("width", "Width in px (0 = original)", ParamKind.Int, "480", 0, 7680),
                 Start,
                 new("length", "Length in seconds", ParamKind.Time, "", Optional: true, Hint: "blank = to the end"),
-            ]));
+            ], sample: true));
         a.Add(Video("video.mp4", "Convert to MP4", "H.264 · plays everywhere", (c, ct) => Handlers.H264(c, ct, 23, 0, null)));
         a.Add(Video("video.compress", "Compress for sharing", "≤ 1280 px · smaller file", (c, ct) => Handlers.H264(c, ct, 28, 1280, "_small")));
         a.Add(Video("video.webm", "Convert to WebM", "VP9 + Opus", Handlers.WebM));

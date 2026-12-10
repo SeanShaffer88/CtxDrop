@@ -105,7 +105,7 @@ public class SampleFlowTests
     [Fact]
     public void The_menu_wires_the_sample_step()
     {
-        var menu = File.ReadAllText(Path.Combine(SourceDir, "UI", "MenuForm.cs"));
+        var menu = SourceText.Read(Path.Combine(SourceDir, "UI", "MenuForm.cs"));
         // The offer is asked after the params dialog, before the plain run.
         Assert.Contains("SampleFlow.ShouldOffer", menu);
         // The sample is a phase of the menu, with its two buttons and the

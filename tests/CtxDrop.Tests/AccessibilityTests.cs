@@ -15,7 +15,7 @@ public class AccessibilityTests
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null && !File.Exists(Path.Combine(dir.FullName, "CtxDrop.slnx"))) dir = dir.Parent;
-        return File.ReadAllText(Path.Combine(dir!.FullName, "src", "CtxDrop", "UI", file));
+        return SourceText.Read(Path.Combine(dir!.FullName, "src", "CtxDrop", "UI", file));
     }
 
     [Fact]

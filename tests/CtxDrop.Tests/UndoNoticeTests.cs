@@ -120,7 +120,7 @@ public class UndoNoticeTests
     [Fact]
     public void The_done_notice_wires_the_button_to_the_shared_restore()
     {
-        var menu = File.ReadAllText(Path.Combine(SourceDir, "UI", "MenuForm.cs"));
+        var menu = SourceText.Read(Path.Combine(SourceDir, "UI", "MenuForm.cs"));
         Assert.Contains("UndoNotice.BatchesForRun", menu);
         Assert.Contains("Loc.T(\"button.undo\"", menu);
         Assert.Contains("BackupStore.Restore", menu); // the one restore path, no second copy

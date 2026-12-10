@@ -174,6 +174,7 @@ public static class McpServer
                 "ctxdrop_run_action" => await Automation.RunAsync(new Automation.RunRequest(
                         (string?)args["action"] ?? throw new AutomationException("bad_arguments", "'action' must have a value.", Automation.ExitUsage),
                         Paths(args, required: true), Params(args), (string?)args["output_dir"]), s, null, ct).ConfigureAwait(false),
+                "ctxdrop_extract_context" => await Automation.ExtractContextAsync(Paths(args, required: true), s, ct).ConfigureAwait(false),
                 "ctxdrop_list_chains" => Automation.ListChains(s),
                 "ctxdrop_run_chain" => await Automation.RunChainAsync(
                         (string?)args["name"] ?? throw new AutomationException("bad_arguments", "'name' must have a value.", Automation.ExitUsage),
@@ -301,6 +302,11 @@ public static class McpServer
                     },
                     ["output_dir"] = new JsonObject { ["type"] = "string", ["description"] = "Optional absolute folder for the outputs (created if missing). Default: beside each input." },
                 }, ["action", "paths"], readOnly: false),
+            Tool("ctxdrop_extract_context", "Extract context objects",
+                "Reads each file into a context object (schema ctxdrop.context/1): the file's SHA-256 id, format and kind, and a list of chunks. " +
+                "Each chunk has a type (heading, paragraph, list, table, code, entry), its text and a location (line range, paragraph, table row, CSV row range or archive path), so an answer can cite it. " +
+                "Supported: text and code files, Markdown, CSV/TSV, Word .docx and ZIP archives. Local parsers only; the same file always gives the same object. Folders are expanded.",
+                new JsonObject { ["paths"] = PathsSchema("Absolute file or folder paths.") }, ["paths"], readOnly: true),
             Tool("ctxdrop_ffmpeg_status", "FFmpeg status",
                 "Reports whether FFmpeg is available (needed for video, audio, WebP and HEIC work) and which build ctxdrop_install_ffmpeg would download.",
                 [], [], readOnly: true),

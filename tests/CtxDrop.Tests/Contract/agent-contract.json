@@ -74,6 +74,16 @@
       "readOnly": true,
       "destructive": false
     },
+    "ctxdrop_extract_context": {
+      "inputs": {
+        "paths": "array"
+      },
+      "required": [
+        "paths"
+      ],
+      "readOnly": true,
+      "destructive": false
+    },
     "ctxdrop_ffmpeg_status": {
       "inputs": {},
       "required": [],
@@ -591,6 +601,14 @@
           ]
         }
       }
+    },
+    "file.context.json": {
+      "batch": false,
+      "params": {}
+    },
+    "file.context.md": {
+      "batch": false,
+      "params": {}
     },
     "file.dupes": {
       "batch": true,

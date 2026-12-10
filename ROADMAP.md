@@ -30,14 +30,13 @@ transform and verify.
 About 20 existing actions already pull out the raw pieces: PDF text, OCR, subtitles, frames, Markdown
 conversion, archive listing and photo details. This track gives them one shape, with citations.
 
-### A. The context object (foundation)
+### A. The context object (foundation): done
 
-- **One schema, `ctxdrop.context/1`.** Each file gets an id (SHA-256), format, kind and metadata, then a
-  list of chunks. Each chunk has a type (heading, paragraph, list, table, code, caption, OCR, transcript),
-  its text, and a location: page, slide, sheet and cell range, timestamp, line range, or a path inside an
-  archive.
-- **Actions** "Extract context (JSON)" and "(Markdown)", and an MCP tool `ctxdrop_extract_context`.
-- **Covered by the contract test** (Next, item 3), so AI tools can depend on the schema.
+The schema `ctxdrop.context/1`, the actions "Extract context (JSON)" and "(Markdown)" and the MCP tool
+`ctxdrop_extract_context` are in (see the changelog and [docs/AI.md](docs/AI.md)). The first extractors are
+text and code (blocks with line ranges), Markdown, CSV/TSV, Word `.docx` and ZIP listings. The agent
+contract test covers the tool. The next step is section B: PDFs, slides, sheets and the media types below,
+each adding its own location fields (page, slide, sheet and cell range, timestamp).
 
 ### B. Extractors by file type (local and deterministic)
 

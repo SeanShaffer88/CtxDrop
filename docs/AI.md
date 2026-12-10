@@ -55,6 +55,7 @@ The drop target's right-click menu has **AI tools**, which copies these snippets
 | `ctxdrop_list_actions` | Lists action ids with their parameters (`type`, `default`, `min`/`max`) and whether they need FFmpeg or LibreOffice. Pass `paths` to list only the actions that apply to those files. |
 | `ctxdrop_detect_files` | Reports each file's kind and format, detected from content (magic bytes). Folders are expanded. |
 | `ctxdrop_run_action` | Runs `action` on `paths` with optional `params` and `output_dir`. Returns every created file in `outputs`. |
+| `ctxdrop_extract_context` | Reads each file in `paths` into a context object (schema `ctxdrop.context/1`, see below). Read-only; folders are expanded. Unsupported files are listed in `problems`. |
 | `ctxdrop_list_chains` | Lists the saved action chains with their steps (action id, title, preset). |
 | `ctxdrop_run_chain` | Runs the saved chain `name` on `paths`: its steps run in order as one job with one undo backup, each step's outputs feeding the next. **Ask the user first.** |
 | `ctxdrop_ffmpeg_status` | Says whether FFmpeg is available. |
@@ -62,6 +63,30 @@ The drop target's right-click menu has **AI tools**, which copies these snippets
 | `ctxdrop_install_ffmpeg` | Downloads the pinned FFmpeg build (~114 MB), checks its SHA-256 and installs it. **Ask the user first.** |
 
 Paths must be absolute. Results come back as JSON in both `structuredContent` and a text block; failures set `isError` and carry `error.code` and `error.message`.
+
+### Context objects (`ctxdrop.context/1`)
+
+`ctxdrop_extract_context` (and the actions `file.context.json` / `file.context.md`) turn a file into parts you can cite:
+
+```json
+{
+  "schema": "ctxdrop.context/1",
+  "file": { "id": "sha256:…", "name": "plan.docx", "format": "word", "kind": "document", "size": 5123 },
+  "extractor": "docx",
+  "tier": "text",
+  "truncated": false,
+  "notes": [],
+  "chunks": [
+    { "id": "c1", "type": "heading", "level": 1, "text": "Release plan", "loc": { "paragraph": 1 } },
+    { "id": "c4", "type": "table", "text": "Owner | Date", "loc": { "table": 1, "row": 1 } }
+  ]
+}
+```
+
+- **Chunk types**: `heading` (with `level`), `paragraph`, `list`, `table`, `code`, `entry` (a file in an archive).
+- **Locations** (`loc`): `line_start`/`line_end` (text, code, Markdown), `paragraph` (Word), `table` + `row` (Word tables), `row_start`/`row_end` (CSV data rows, header not counted), `path` (archive entries).
+- **Extractors**: `text`, `code`, `markdown`, `csv`, `docx`, `zip`. ZIP archives are listed, not opened. At most 20,000 chunks; `truncated` says when the list was cut.
+- The same file always gives the same object. Use the `loc` values to cite your answer ("paragraph 12", "lines 30–41").
 
 ## Command line
 

@@ -1,0 +1,389 @@
+using System.Globalization;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using System.Xml;
+
+namespace CtxDrop.Core;
+
+/// <summary>Where a chunk came from inside its file. Only the fields that apply are set.</summary>
+public sealed record ChunkLocation(int? LineStart = null, int? LineEnd = null, int? Paragraph = null,
+    int? Table = null, int? Row = null, int? RowStart = null, int? RowEnd = null, string? EntryPath = null);
+
+/// <summary>One part of a file: its type, its text and its location. <see cref="Level"/> is set for headings only.</summary>
+public sealed record ContextChunk(string Type, string Text, ChunkLocation Loc, int? Level = null);
+
+/// <summary>
+/// A dropped file as a structured context object (schema <c>ctxdrop.context/1</c>): the file's identity and a list of
+/// chunks, each with a location that points back into the file. The same file always gives the same object.
+/// </summary>
+public sealed record ContextObject(string Sha256, string Name, string Format, string Kind, long Size,
+    string Extractor, IReadOnlyList<ContextChunk> Chunks, bool Truncated, IReadOnlyList<string> Notes);
+
+/// <summary>
+/// Builds context objects with local, deterministic parsers only: plain text and code, Markdown, CSV/TSV,
+/// Word (.docx) and ZIP archives. Nothing goes to a network or to a model. The chunk types are
+/// heading, paragraph, list, table, code and entry; the extractor name says which parser made them.
+/// </summary>
+public static class ContextObjects
+{
+    public const string Schema = "ctxdrop.context/1";
+    public const int MaxChunks = 20_000;
+    const int CsvRowsPerChunk = 50;
+    const long MaxXmlBytes = 64L * 1024 * 1024;
+    const string W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+    static readonly HashSet<string> MarkdownExts = new(StringComparer.OrdinalIgnoreCase) { ".md", ".markdown", ".mdown", ".mkd" };
+    static readonly HashSet<string> CodeExts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".cs", ".py", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".java", ".kt", ".go", ".rs", ".c", ".h", ".cpp", ".hpp", ".rb", ".php",
+        ".swift", ".lua", ".sh", ".ps1", ".psm1", ".bat", ".cmd", ".sql", ".json", ".jsonc", ".yaml", ".yml", ".toml", ".xml",
+        ".ini", ".cfg", ".conf", ".css", ".scss", ".html", ".htm", ".gd", ".gradle",
+    };
+    static readonly HashSet<string> WordExts = new(StringComparer.OrdinalIgnoreCase) { ".docx", ".docm", ".dotx", ".dotm" };
+
+    /// <summary>Whether CtxDrop has an extractor for this file.</summary>
+    public static bool Supports(InputItem i) =>
+        i.Kind == FileKind.Text
+        || (i.Kind == FileKind.Document && WordExts.Contains(i.Ext))
+        || (i.Kind == FileKind.Archive && i.Format == "zip");
+
+    public static async Task<ContextObject> ExtractAsync(InputItem item, CancellationToken ct)
+    {
+        var sha = await HashAsync(item.Path, ct).ConfigureAwait(false);
+        var chunks = new List<ContextChunk>();
+        var notes = new List<string>();
+        string extractor;
+        if (item.Kind == FileKind.Archive && item.Format == "zip") { extractor = "zip"; Zip(item.Path, chunks, notes, ct); }
+        else if (item.Kind == FileKind.Document && WordExts.Contains(item.Ext)) { extractor = "docx"; Docx(item.Path, chunks, notes, ct); }
+        else if (item.Kind == FileKind.Text)
+        {
+            var text = TextOps.Decode(await TextOps.ReadFileAsync(item.Path, ct).ConfigureAwait(false)).Text;
+            if (MarkdownExts.Contains(item.Ext)) { extractor = "markdown"; Markdown(text, chunks); }
+            else if (item.Ext is ".csv" or ".tsv") { extractor = "csv"; Csv(text, item.Ext == ".tsv" ? '\t' : ',', chunks); }
+            else if (CodeExts.Contains(item.Ext)) { extractor = "code"; Blocks(text, "code", chunks); }
+            else { extractor = "text"; Blocks(text, "paragraph", chunks); }
+        }
+        else
+            throw new ToolException($"CtxDrop does not have a context extractor for {item.Name} yet.");
+
+        bool truncated = chunks.Count > MaxChunks;
+        if (truncated)
+        {
+            chunks.RemoveRange(MaxChunks, chunks.Count - MaxChunks);
+            notes.Add($"Only the first {MaxChunks} chunks are kept.");
+        }
+        var format = item.Format.Length > 0 ? item.Format : item.Ext.TrimStart('.');
+        return new ContextObject(sha, item.Name, format, item.Kind.ToString().ToLowerInvariant(), item.Size, extractor, chunks, truncated, notes);
+    }
+
+    static async Task<string> HashAsync(string path, CancellationToken ct)
+    {
+        await using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, useAsync: true);
+        return Convert.ToHexStringLower(await SHA256.HashDataAsync(fs, ct).ConfigureAwait(false));
+    }
+
+    // ── Plain text and code ─────────────────────────────────────────────────────
+
+    static string[] Lines(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+
+    /// <summary>Blocks of lines between blank lines, each with its line range.</summary>
+    internal static void Blocks(string text, string type, List<ContextChunk> chunks)
+    {
+        var lines = Lines(text);
+        int start = -1;
+        for (int i = 0; i <= lines.Length; i++)
+        {
+            bool blank = i == lines.Length || lines[i].Trim().Length == 0;
+            if (!blank && start < 0) start = i;
+            if (blank && start >= 0)
+            {
+                chunks.Add(new ContextChunk(type, string.Join("\n", lines[start..i]).TrimEnd(), new ChunkLocation(LineStart: start + 1, LineEnd: i)));
+                start = -1;
+                if (chunks.Count > MaxChunks) return;
+            }
+        }
+    }
+
+    // ── Markdown ────────────────────────────────────────────────────────────────
+
+    static readonly Regex Heading = new(@"^ {0,3}(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$", RegexOptions.CultureInvariant);
+    static readonly Regex ListItem = new(@"^\s*([-*+]|\d{1,9}[.)])[ \t]+", RegexOptions.CultureInvariant);
+    static readonly Regex Fence = new(@"^ {0,3}(`{3,}|~{3,})", RegexOptions.CultureInvariant);
+    static readonly Regex TableRule = new(@"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$", RegexOptions.CultureInvariant);
+
+    internal static void Markdown(string text, List<ContextChunk> chunks)
+    {
+        var lines = Lines(text);
+        int i = 0;
+        void Add(string type, int from, int to, string body, int? level = null) =>
+            chunks.Add(new ContextChunk(type, body, new ChunkLocation(LineStart: from + 1, LineEnd: to + 1), level));
+
+        while (i < lines.Length && chunks.Count <= MaxChunks)
+        {
+            var line = lines[i];
+            if (line.Trim().Length == 0) { i++; continue; }
+
+            if (Fence.Match(line) is { Success: true } f)
+            {
+                var mark = f.Groups[1].Value;
+                int start = i++;
+                while (i < lines.Length && !lines[i].TrimStart().StartsWith(mark, StringComparison.Ordinal)) i++;
+                int end = Math.Min(i, lines.Length - 1);
+                Add("code", start, end, string.Join("\n", lines[(start + 1)..Math.Min(i, lines.Length)]));
+                i++;
+                continue;
+            }
+            if (Heading.Match(line) is { Success: true } h)
+            {
+                Add("heading", i, i, h.Groups[2].Value, h.Groups[1].Length);
+                i++;
+                continue;
+            }
+            if (line.TrimStart().StartsWith('|') && i + 1 < lines.Length && TableRule.IsMatch(lines[i + 1]))
+            {
+                int start = i;
+                var rows = new List<string> { Cells(line) };
+                i += 2;
+                while (i < lines.Length && lines[i].TrimStart().StartsWith('|')) rows.Add(Cells(lines[i++]));
+                Add("table", start, i - 1, string.Join("\n", rows));
+                continue;
+            }
+            if (ListItem.IsMatch(line))
+            {
+                int start = i++;
+                while (i < lines.Length && lines[i].Trim().Length > 0
+                       && (ListItem.IsMatch(lines[i]) || char.IsWhiteSpace(lines[i][0])) && !Fence.IsMatch(lines[i])) i++;
+                Add("list", start, i - 1, string.Join("\n", lines[start..i].Select(l => l.TrimEnd())));
+                continue;
+            }
+            {
+                int start = i++;
+                while (i < lines.Length && lines[i].Trim().Length > 0 && !Heading.IsMatch(lines[i]) && !Fence.IsMatch(lines[i])
+                       && !ListItem.IsMatch(lines[i]) && !lines[i].TrimStart().StartsWith('|')) i++;
+                Add("paragraph", start, i - 1, string.Join(" ", lines[start..i].Select(l => l.Trim())));
+            }
+        }
+    }
+
+    static string Cells(string row) =>
+        string.Join(" | ", row.Trim().Trim('|').Split('|').Select(c => c.Trim()));
+
+    // ── CSV / TSV ───────────────────────────────────────────────────────────────
+
+    internal static void Csv(string text, char delim, List<ContextChunk> chunks)
+    {
+        var rows = DataOps.ParseCsv(text, delim);
+        if (rows.Count == 0) return;
+        var header = string.Join(" | ", rows[0]);
+        for (int r = 1; r < rows.Count && chunks.Count <= MaxChunks; r += CsvRowsPerChunk)
+        {
+            int end = Math.Min(rows.Count, r + CsvRowsPerChunk);
+            var body = new StringBuilder(header);
+            for (int k = r; k < end; k++) body.Append('\n').Append(string.Join(" | ", rows[k]));
+            chunks.Add(new ContextChunk("table", body.ToString(), new ChunkLocation(RowStart: r, RowEnd: end - 1)));
+        }
+        if (rows.Count == 1) chunks.Add(new ContextChunk("table", header, new ChunkLocation(RowStart: 0, RowEnd: 0)));
+    }
+
+    // ── Word (.docx) ────────────────────────────────────────────────────────────
+
+    internal static void Docx(string path, List<ContextChunk> chunks, List<string> notes, CancellationToken ct)
+    {
+        using var zip = ZipFile.OpenRead(path);
+        var entry = zip.GetEntry("word/document.xml") ?? throw new ToolException("This Word file has no document part.");
+        if (entry.Length > MaxXmlBytes) throw new ToolException("The document text is too large.");
+        using var stream = entry.Open();
+        using var xml = XmlReader.Create(stream, new XmlReaderSettings
+        {
+            DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, IgnoreComments = true, MaxCharactersInDocument = MaxXmlBytes,
+        });
+
+        int paragraph = 0, table = 0, tableDepth = 0, row = 0;
+        var text = new StringBuilder();
+        string? style = null;
+        int? outline = null;
+        bool numbered = false;
+        var cells = new List<string>();
+        var cell = new StringBuilder();
+
+        while (xml.Read())
+        {
+            ct.ThrowIfCancellationRequested();
+            if (xml.NamespaceURI != W) continue;
+            if (xml.NodeType == XmlNodeType.Element)
+            {
+                switch (xml.LocalName)
+                {
+                    case "tbl":
+                        if (++tableDepth == 1) { table++; row = 0; }
+                        break;
+                    case "tr" when tableDepth == 1:
+                        cells.Clear();
+                        break;
+                    case "tc" when tableDepth == 1:
+                        cell.Clear();
+                        break;
+                    case "p":
+                        text.Clear(); style = null; outline = null; numbered = false;
+                        if (xml.IsEmptyElement) EndParagraph();
+                        break;
+                    case "pStyle": style = xml.GetAttribute("val", W); break;
+                    case "outlineLvl": outline = int.TryParse(xml.GetAttribute("val", W), NumberStyles.None, CultureInfo.InvariantCulture, out var o) ? o : null; break;
+                    case "numPr": numbered = true; break;
+                    case "t": text.Append(xml.ReadElementContentAsString()); break;
+                    case "tab": text.Append('\t'); break;
+                    case "br" or "cr": text.Append('\n'); break;
+                }
+            }
+            else if (xml.NodeType == XmlNodeType.EndElement)
+            {
+                switch (xml.LocalName)
+                {
+                    case "p": EndParagraph(); break;
+                    case "tc" when tableDepth == 1: cells.Add(cell.ToString().Trim()); break;
+                    case "tr" when tableDepth == 1:
+                        row++;
+                        if (cells.Any(c => c.Length > 0))
+                            chunks.Add(new ContextChunk("table", string.Join(" | ", cells), new ChunkLocation(Table: table, Row: row)));
+                        break;
+                    case "tbl": tableDepth--; break;
+                }
+            }
+            if (chunks.Count > MaxChunks) return;
+        }
+
+        void EndParagraph()
+        {
+            var t = text.ToString().Trim();
+            text.Clear();
+            if (tableDepth > 0)
+            {
+                if (t.Length > 0) cell.Append(cell.Length > 0 ? " " : "").Append(t);
+                return;
+            }
+            paragraph++;
+            if (t.Length == 0) return;
+            var loc = new ChunkLocation(Paragraph: paragraph);
+            if (HeadingLevel(style, outline) is { } level) chunks.Add(new ContextChunk("heading", t, loc, level));
+            else chunks.Add(new ContextChunk(numbered ? "list" : "paragraph", t, loc));
+        }
+    }
+
+    /// <summary>"Title" → 1, "Heading2" → 2; or the paragraph's outline level (0-based in the file).</summary>
+    internal static int? HeadingLevel(string? style, int? outline)
+    {
+        if (style is not null)
+        {
+            if (style.Equals("Title", StringComparison.OrdinalIgnoreCase)) return 1;
+            if (style.StartsWith("Heading", StringComparison.OrdinalIgnoreCase)
+                && int.TryParse(style.AsSpan(7), NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n is >= 1 and <= 9)
+                return n;
+        }
+        return outline is >= 0 and <= 8 ? outline + 1 : null;
+    }
+
+    // ── ZIP ─────────────────────────────────────────────────────────────────────
+
+    internal static void Zip(string path, List<ContextChunk> chunks, List<string> notes, CancellationToken ct)
+    {
+        using var zip = ZipFile.OpenRead(path);
+        foreach (var e in zip.Entries.OrderBy(e => e.FullName, StringComparer.Ordinal))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (e.FullName.EndsWith('/')) continue;
+            chunks.Add(new ContextChunk("entry",
+                string.Create(CultureInfo.InvariantCulture, $"{e.FullName} ({e.Length} bytes, CRC-32 {e.Crc32:x8})"),
+                new ChunkLocation(EntryPath: e.FullName)));
+            if (chunks.Count > MaxChunks) return;
+        }
+        notes.Add("The files inside the archive are listed, not opened.");
+    }
+
+    // ── Output ──────────────────────────────────────────────────────────────────
+
+    public static JsonObject ToJson(ContextObject o) => new()
+    {
+        ["schema"] = Schema,
+        ["file"] = new JsonObject
+        {
+            ["id"] = "sha256:" + o.Sha256, ["name"] = o.Name, ["format"] = o.Format, ["kind"] = o.Kind, ["size"] = o.Size,
+        },
+        ["extractor"] = o.Extractor,
+        ["tier"] = "text",
+        ["truncated"] = o.Truncated,
+        ["notes"] = new JsonArray([.. o.Notes.Select(n => (JsonNode?)JsonValue.Create(n))]),
+        ["chunks"] = new JsonArray([.. o.Chunks.Select((c, n) => (JsonNode?)ChunkJson(c, n + 1))]),
+    };
+
+    static JsonObject ChunkJson(ContextChunk c, int n)
+    {
+        var j = new JsonObject { ["id"] = "c" + n.ToString(CultureInfo.InvariantCulture), ["type"] = c.Type };
+        if (c.Level is { } level) j["level"] = level;
+        j["text"] = c.Text;
+        var loc = new JsonObject();
+        var l = c.Loc;
+        if (l.LineStart is { } ls) { loc["line_start"] = ls; loc["line_end"] = l.LineEnd ?? ls; }
+        if (l.Paragraph is { } p) loc["paragraph"] = p;
+        if (l.Table is { } t) loc["table"] = t;
+        if (l.Row is { } r) loc["row"] = r;
+        if (l.RowStart is { } rs) { loc["row_start"] = rs; loc["row_end"] = l.RowEnd ?? rs; }
+        if (l.EntryPath is { } e) loc["path"] = e;
+        j["loc"] = loc;
+        return j;
+    }
+
+    /// <summary>A short, readable citation: "lines 3–5", "paragraph 12", "table 2, row 4", "rows 1–50", "a/b.txt".</summary>
+    public static string Cite(ChunkLocation l) => l switch
+    {
+        { LineStart: { } a, LineEnd: { } b } when a != b => $"lines {a}–{b}",
+        { LineStart: { } a } => $"line {a}",
+        { Table: { } t, Row: { } r } => $"table {t}, row {r}",
+        { Paragraph: { } p } => $"paragraph {p}",
+        { RowStart: { } a, RowEnd: { } b } when a != b => $"rows {a}–{b}",
+        { RowStart: { } a } => $"row {a}",
+        { EntryPath: { } e } => e,
+        _ => "",
+    };
+
+    /// <summary>The same object as Markdown: headings stay headings, and every other chunk ends with its citation.</summary>
+    public static string ToMarkdown(ContextObject o)
+    {
+        var sb = new StringBuilder();
+        sb.Append("<!-- ").Append(Schema).Append(" · sha256:").Append(o.Sha256).Append(" · extractor: ").Append(o.Extractor).Append(" -->\n");
+        sb.Append("# ").Append(o.Name).Append("\n\n");
+        foreach (var n in o.Notes) sb.Append("> ").Append(n).Append("\n\n");
+        foreach (var c in o.Chunks)
+        {
+            var cite = Cite(c.Loc);
+            switch (c.Type)
+            {
+                case "heading":
+                    sb.Append(new string('#', Math.Min(6, (c.Level ?? 1) + 1))).Append(' ').Append(c.Text).Append(" <!-- ").Append(cite).Append(" -->\n\n");
+                    break;
+                case "code":
+                    // The fence is longer than any run of backticks inside the code, so the code cannot end it early.
+                    var fence = new string('`', Math.Max(3, LongestRun(c.Text, '`') + 1));
+                    sb.Append(fence).Append('\n').Append(c.Text).Append('\n').Append(fence).Append("\n*(").Append(cite).Append(")*\n\n");
+                    break;
+                case "list" when !ListItem.IsMatch(c.Text):
+                    // A Word list item is one paragraph with no marker in its text.
+                    sb.Append("- ").Append(c.Text).Append("\n*(").Append(cite).Append(")*\n\n");
+                    break;
+                default:
+                    sb.Append(c.Text).Append("\n*(").Append(cite).Append(")*\n\n");
+                    break;
+            }
+        }
+        return sb.ToString().TrimEnd() + "\n";
+    }
+
+    static int LongestRun(string s, char ch)
+    {
+        int best = 0, run = 0;
+        foreach (var c in s) { run = c == ch ? run + 1 : 0; best = Math.Max(best, run); }
+        return best;
+    }
+}

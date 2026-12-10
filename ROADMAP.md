@@ -9,10 +9,8 @@ backed by a backup store) came in v0.8.0. Multiple watch rules, action chains an
 v0.18.0. The run journal with safe resume came after v0.20.2.
 
 A short README front page, a CI run in another time zone and language, a stable contract for AI agents, an
-accessibility pass on the newer windows, and splitting the two largest files are done (see the changelog).
-
-1. **A manual "Check for updates"**, off by default: only when clicked, compare the running version with the
-   latest GitHub release and offer the download page. No background checks, no automatic updates.
+accessibility pass on the newer windows, splitting the two largest files, and a manual "Check for updates" are
+done (see the changelog). The next pick comes from the tracks below.
 
 ## Context objects (a larger track)
 

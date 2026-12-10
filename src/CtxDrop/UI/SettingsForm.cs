@@ -73,7 +73,7 @@ internal sealed class SettingsForm : Form
     // The sections stack and the panel that scrolls it. Fields, not
     // constructor locals: the scroll range is restated as the content
     // settles (RefreshScrollRange), long after the constructor returns.
-    readonly TableLayoutPanel _sections = new() { AutoSize = true, ColumnCount = 1, RowCount = 3 };
+    readonly TableLayoutPanel _sections = new() { AutoSize = true, ColumnCount = 1, RowCount = 4 };
     readonly Panel _scroll = new() { Dock = DockStyle.Fill, AutoScroll = true };
 
     static readonly int[] Opacities = [100, 85, 70, 50, 35];
@@ -400,6 +400,26 @@ internal sealed class SettingsForm : Form
         logsRow.Controls.Add(settingsFile);
         var logsBox = Section(Loc.T("settings.logs", "Logs and files"), logsRow);
 
+        // ── Updates ─────────────────────────────────────────────────────────
+        // The only network request CtxDrop makes on its own account, and only on this click.
+        var version = new Label
+        {
+            Text = Loc.F("update.version", "Version {0}", UpdateCheck.CurrentVersion.ToString(3)),
+            AutoSize = true, Padding = new Padding(0, 6, 8, 0),
+        };
+        var check = new Button { Text = Loc.T("update.check", "Chec&k for updates"), AutoSize = true };
+        check.Click += async (_, _) => await CheckForUpdatesAsync(check);
+        var updateNote = new Label
+        {
+            Text = Loc.T("update.note", "Checks only when you click. Nothing is downloaded or installed."),
+            AutoSize = true, Padding = new Padding(0, 6, 0, 0),
+        };
+        var updatesRow = new FlowLayoutPanel { AutoSize = true };
+        updatesRow.Controls.Add(version);
+        updatesRow.Controls.Add(check);
+        updatesRow.Controls.Add(updateNote);
+        var updatesBox = Section(Loc.T("settings.updates", "Updates"), updatesRow);
+
         // ── Root ────────────────────────────────────────────────────────────
         var close = new Button
         {
@@ -415,10 +435,11 @@ internal sealed class SettingsForm : Form
         buttons.Controls.Add(close);
 
         _sections.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        for (int r = 0; r < 3; r++) _sections.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (int r = 0; r < 4; r++) _sections.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         _sections.Controls.Add(appearanceBox, 0, 0);
         _sections.Controls.Add(integrationsBox, 0, 1);
         _sections.Controls.Add(logsBox, 0, 2);
+        _sections.Controls.Add(updatesBox, 0, 3);
 
         // The sections scroll; the button row does not. On a small or scaled
         // screen — or under a language with long words — the content can be
@@ -709,6 +730,68 @@ internal sealed class SettingsForm : Form
         catch (System.Runtime.InteropServices.ExternalException ex)
         {
             Log.Error("Copy", ex);
+        }
+    }
+
+    /// <summary>
+    /// Asks GitHub for the latest release and says what it found. A newer version is offered with a button
+    /// for its download page; nothing is downloaded, and nothing is asked again unless the person clicks again.
+    /// </summary>
+    async Task CheckForUpdatesAsync(Button button)
+    {
+        var label = button.Text;
+        button.Enabled = false;
+        button.Text = Loc.T("update.checking", "Checking…");
+        UpdateResult result;
+        try
+        {
+            result = await UpdateCheck.CheckAsync(UpdateCheck.CurrentVersion, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            Log.Error("Checking for updates", ex);
+            result = new UpdateResult(UpdateStatus.Offline, UpdateCheck.CurrentVersion);
+        }
+        finally
+        {
+            if (!button.IsDisposed) { button.Text = label; button.Enabled = true; }
+        }
+        Log.Info($"Checked for updates: {result.Status} (running {result.Current.ToString(3)}, latest {result.Latest?.ToString(3) ?? "?"})");
+        if (IsDisposed) return;
+
+        var have = result.Current.ToString(3);
+        var page = new TaskDialogPage { Caption = "CtxDrop", Buttons = { TaskDialogButton.Close } };
+        var open = new TaskDialogButton(Loc.T("update.open", "Open the download page"));
+        switch (result.Status)
+        {
+            case UpdateStatus.Available:
+                page.Icon = TaskDialogIcon.Information;
+                page.Heading = Loc.F("update.available", "CtxDrop {0} is available", result.Latest!.ToString(3));
+                page.Text = Loc.F("update.youHave", "You have {0}.", have)
+                    + (result.Notes is { } notes ? "\n\n" + Loc.T("update.whatsNew", "What's new:") + "\n" + notes : "");
+                page.Buttons.Insert(0, open);
+                page.DefaultButton = open;
+                break;
+            case UpdateStatus.UpToDate:
+                page.Icon = TaskDialogIcon.ShieldSuccessGreenBar;
+                page.Heading = Loc.T("update.upToDate", "CtxDrop is up to date");
+                page.Text = Loc.F("update.upToDateText", "You have the latest version, {0}.", have);
+                break;
+            default:
+                page.Icon = TaskDialogIcon.Warning;
+                page.Heading = Loc.T("update.failed", "Couldn't check for updates");
+                page.Text = result.Status switch
+                {
+                    UpdateStatus.HttpError => Loc.F("update.httpError", "GitHub answered with an error (HTTP {0}). Try again later.", result.HttpCode),
+                    UpdateStatus.BadResponse => Loc.T("update.badResponse", "GitHub's answer couldn't be read. Try again later."),
+                    _ => Loc.T("update.offline", "Couldn't reach GitHub. Check the internet connection and try again."),
+                };
+                break;
+        }
+        if (TaskDialog.ShowDialog(this, page) == open && result.Url is { } url)
+        {
+            try { ShellOps.OpenUrl(url); }
+            catch (System.ComponentModel.Win32Exception ex) { Log.Error("Opening the download page", ex); }
         }
     }
 

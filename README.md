@@ -182,6 +182,8 @@ Outputs never overwrite existing files, and the same action ids, parameters and 
 
 Custom commands get an argv array (`{input} {output} {inputDir} {name} {stem} {ext}`). No shell is involved, so a filename can't inject commands. `{output}` is the temp path; CtxDrop renames it after the command exits successfully.
 
+**Check for updates** (Settings → Updates) asks GitHub for the latest release, only when you click it, and offers its download page if it's newer. Nothing runs in the background and nothing is downloaded or installed. The request sends only `CtxDrop/<version>` as its User-Agent. Apart from this and the FFmpeg download, CtxDrop makes no network requests.
+
 ## Limits
 
 - Explorer passes dropped files on one command line, capped at 32,767 characters. With hundreds of long paths, Windows refuses to launch. Drop the folder instead, or use the floating target, which has no such limit.

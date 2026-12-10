@@ -9,7 +9,11 @@ For each language (the language is set through the app's own settings file,
 the supported route — no test hooks in the app):
   1. The app starts and its drop box window appears.
   2. The Settings window opens from the drop box's own menu (a right-click
-     on the tile, then the Settings item).
+     on the tile, then the Settings item). Opening it is layered — legacy
+     default action, then a hovered mouse click, then the keyboard —
+     because a modal dialog hangs or swallows some activation routes;
+     the first route that opens the window wins, and a total failure
+     dumps the desktop state into the log before the run fails.
   3. Forced to 682x400 pixels, the window's Close button stays fully inside
      the window, enabled, and on screen.
   4. The tile size's width and height fields expose their own distinct
@@ -56,6 +60,7 @@ using System.Runtime.InteropServices;
 public static class LayoutNative {
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, IntPtr extra);
 }
@@ -92,6 +97,28 @@ function FindTopWindow([int]$procId, [string]$name) {
     return $null
 }
 
+# The Settings window search is more tolerant than an exact top-level title
+# match: a top window whose name merely contains the title counts, and so
+# does a window element nested under one of the process's top windows (the
+# same descendant search the field checks below rely on). A modal dialog is
+# normally a top-level window, but the search must not be the reason a slow
+# or oddly-parented window is missed.
+function FindSettingsWindow([int]$procId, [string]$name) {
+    $exact = FindTopWindow $procId $name
+    if ($exact) { return $exact }
+    foreach ($w in TopWindows $procId) {
+        try {
+            if ($w.Current.Name -and $w.Current.Name.Contains($name)) { return $w }
+        } catch { }
+        foreach ($hit in (FindByName $w $name)) {
+            try {
+                if ($hit.Current.ControlType -eq [System.Windows.Automation.ControlType]::Window) { return $hit }
+            } catch { }
+        }
+    }
+    return $null
+}
+
 function FindByName($scope, [string]$name) {
     $cond = New-Object System.Windows.Automation.PropertyCondition($UI::NameProperty, $name)
     return $scope.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
@@ -109,28 +136,172 @@ function ClickElement($el) {
     [LayoutNative]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero) # left up
 }
 
-function OpenSettings([int]$procId, [hashtable]$text) {
-    $tile = WaitFor { FindTopWindow $procId 'CtxDrop' } 30
-    if (-not $tile) { throw 'the drop box window never appeared' }
-    # The drop box's own route to its menu: a right-click on the tile (the
-    # same menu Shift+F10 opens for keyboard users).
+function GetRuntimeKey($el) {
+    try { return ($el.GetRuntimeId() -join ',') } catch { return '' }
+}
+
+# Finds the drop box's Settings menu item across the process's top-level
+# windows (the open context menu is one of them). Also reports the item's
+# 1-based place among the menu's items — the keyboard route below needs
+# it — and its rectangle as text, which the failure dump reuses after the
+# element itself has gone stale.
+function FindMenuItem([int]$procId, [string]$itemName) {
+    foreach ($w in TopWindows $procId) {
+        $hit = FindByName $w $itemName
+        if ($hit.Count -eq 0) { continue }
+        $item = $hit[0]
+        $ordinal = 0
+        $key = GetRuntimeKey $item
+        $all = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition)
+        $n = 0
+        foreach ($el in $all) {
+            try {
+                if ($el.Current.ControlType -eq [System.Windows.Automation.ControlType]::MenuItem) {
+                    $n++
+                    if ($key -and (GetRuntimeKey $el) -eq $key) { $ordinal = $n }
+                }
+            } catch { }
+        }
+        $rectText = ''
+        try {
+            $r = $item.Current.BoundingRectangle
+            $rectText = "X=$([int]$r.X) Y=$([int]$r.Y) W=$([int]$r.Width) H=$([int]$r.Height)"
+        } catch { }
+        return @{ Item = $item; Ordinal = $ordinal; Rect = $rectText }
+    }
+    return $null
+}
+
+# The drop box's own route to its menu: a right-click on the tile (the
+# same menu Shift+F10 opens for keyboard users).
+function OpenTileMenu([int]$procId, $tile, [hashtable]$text) {
     $r = $tile.Current.BoundingRectangle
     [LayoutNative]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
     [LayoutNative]::mouse_event(0x0008, 0, 0, 0, [IntPtr]::Zero) # right down
     [LayoutNative]::mouse_event(0x0010, 0, 0, 0, [IntPtr]::Zero) # right up
-    $item = WaitFor {
-        foreach ($w in TopWindows $procId) {
-            $hit = FindByName $w $text.SettingsItem
-            if ($hit.Count -gt 0) { return $hit[0] }
+    return WaitFor { FindMenuItem $procId $text.SettingsItem } 10
+}
+
+# The menu item if the menu is still open; a fresh menu if an earlier
+# attempt closed it without opening Settings.
+function EnsureMenuItem([int]$procId, $tile, [hashtable]$text) {
+    $info = FindMenuItem $procId $text.SettingsItem
+    if ($info) { return $info }
+    return OpenTileMenu $procId $tile $text
+}
+
+function PollSettings([int]$procId, [string]$title, [int]$seconds) {
+    return WaitFor { FindSettingsWindow $procId $title } $seconds
+}
+
+# A failed activation must explain itself: what windows exist, whether
+# the menu is still open, where the item sat, and what has focus.
+function DumpDiagnostics([int]$procId, [hashtable]$text, [string]$itemRect) {
+    Write-Host '  DIAG  activation failed; dumping the desktop state'
+    Write-Host "  DIAG  Settings item rectangle: $itemRect"
+    $menuOpen = $false
+    try {
+        $roots = $UI::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children,
+            [System.Windows.Automation.Condition]::TrueCondition)
+        Write-Host "  DIAG  top-level windows ($($roots.Count)):"
+        foreach ($w in $roots) {
+            try {
+                Write-Host "  DIAG    pid=$($w.Current.ProcessId) class='$($w.Current.ClassName)' name='$($w.Current.Name)'"
+                if ($w.Current.ClassName -eq '#32768') { $menuOpen = $true }
+            } catch { Write-Host '  DIAG    (a window went away while listing)' }
         }
-        return $null
-    } 10
-    if (-not $item) { throw 'the Settings menu item never appeared' }
+    } catch { Write-Host "  DIAG  could not list top-level windows: $($_.Exception.Message)" }
+    if (FindMenuItem $procId $text.SettingsItem) { $menuOpen = $true }
+    Write-Host "  DIAG  context menu still open: $menuOpen"
+    try {
+        $fg = [LayoutNative]::GetForegroundWindow()
+        $fgEl = [System.Windows.Automation.AutomationElement]::FromHandle($fg)
+        Write-Host "  DIAG  foreground window: '$($fgEl.Current.Name)' (class '$($fgEl.Current.ClassName)')"
+    } catch { Write-Host "  DIAG  foreground window: unknown ($($_.Exception.Message))" }
+}
+
+function OpenSettings([int]$procId, [hashtable]$text) {
+    $tile = WaitFor { FindTopWindow $procId 'CtxDrop' } 30
+    if (-not $tile) { throw 'the drop box window never appeared' }
+    $info = OpenTileMenu $procId $tile $text
+    if (-not $info) { throw 'the Settings menu item never appeared' }
     $script:step = 'click the Settings menu item'
-    ClickElement $item
-    $win = WaitFor { FindTopWindow $procId $text.SettingsTitle } 15
-    if (-not $win) { throw 'the Settings window never appeared' }
-    return $win
+    $itemRect = $info.Rect
+
+    # Activation is layered, cheapest and least intrusive first, with a
+    # short appearance check after each route; the first route that opens
+    # Settings wins. InvokePattern is not among them — it blocks on the
+    # modal handler (see ClickElement).
+    # Route 1: the legacy default action. It posts the action and returns
+    # at once, so the modal dialog cannot hang it.
+    try {
+        $legacy = $null
+        if ($info.Item.TryGetCurrentPattern(
+                [System.Windows.Automation.LegacyIAccessiblePattern]::Pattern, [ref]$legacy) -and $legacy) {
+            Write-Host '  TRY   activate the menu item through its legacy default action'
+            $legacy.DoDefaultAction()
+            $win = PollSettings $procId $text.SettingsTitle 3
+            if ($win) { return $win }
+        } else {
+            Write-Host '  TRY   the menu item exposes no legacy default action; skipping that route'
+        }
+    } catch {
+        Write-Host "  TRY   the legacy default action failed: $($_.Exception.Message)"
+    }
+
+    # Route 2: the mouse, with real menu behavior — hover long enough for
+    # the item's hot state, then click; if the menu is still open and no
+    # window appeared, click once more.
+    $info = EnsureMenuItem $procId $tile $text
+    if ($info) {
+        $itemRect = $info.Rect
+        Write-Host '  TRY   activate the menu item with the mouse (hover, then click)'
+        try {
+            $r = $info.Item.Current.BoundingRectangle
+            [LayoutNative]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
+            Start-Sleep -Milliseconds 500
+            [LayoutNative]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero) # left down
+            Start-Sleep -Milliseconds 60
+            [LayoutNative]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero) # left up
+        } catch {
+            Write-Host "  TRY   the mouse click failed: $($_.Exception.Message)"
+        }
+        $win = PollSettings $procId $text.SettingsTitle 3
+        if ($win) { return $win }
+        $again = FindMenuItem $procId $text.SettingsItem
+        if ($again) {
+            Write-Host '  TRY   the menu is still open; clicking the item once more'
+            ClickElement $again.Item
+            $win = PollSettings $procId $text.SettingsTitle 3
+            if ($win) { return $win }
+        }
+    }
+
+    # Route 3: the keyboard. A fresh menu resets the highlight; Down
+    # moves it one item at a time from the top, so the item's place in
+    # the menu is the number of Downs it takes. Language-neutral.
+    $info = OpenTileMenu $procId $tile $text
+    if ($info -and $info.Ordinal -gt 0) {
+        Write-Host "  TRY   activate the menu item from the keyboard ($($info.Ordinal) Down, then Enter)"
+        for ($i = 0; $i -lt $info.Ordinal; $i++) {
+            [System.Windows.Forms.SendKeys]::SendWait('{DOWN}')
+            Start-Sleep -Milliseconds 100
+        }
+        [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+        $win = PollSettings $procId $text.SettingsTitle 3
+        if ($win) { return $win }
+    } elseif ($info) {
+        Write-Host '  TRY   keyboard route skipped: the item place in the menu is unknown'
+    }
+
+    # A cold published exe on a shared runner starts slowly: one last
+    # patient wait before the failure is declared.
+    Write-Host '  WAIT  one last patient wait for the Settings window'
+    $win = PollSettings $procId $text.SettingsTitle 20
+    if ($win) { return $win }
+    DumpDiagnostics $procId $text $itemRect
+    throw 'the Settings window never appeared'
 }
 
 function TestLanguage([string]$code, [hashtable]$text) {
@@ -212,7 +383,7 @@ function TestLanguage([string]$code, [hashtable]$text) {
 
         $script:step = 'close the Settings window'
         if ($close.Count -eq 1) { ClickElement $close[0] }
-        $gone = WaitFor { if (FindTopWindow $proc.Id $text.SettingsTitle) { $null } else { $true } } 10
+        $gone = WaitFor { if (FindSettingsWindow $proc.Id $text.SettingsTitle) { $null } else { $true } } 10
         Check ($null -ne $gone) 'Close closes the Settings window'
     }
     finally {

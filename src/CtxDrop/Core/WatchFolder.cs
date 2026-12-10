@@ -180,7 +180,8 @@ public static class WatchFiles
             bool collision = false;
             if (plan is not null && action!.PlannedOutput!(item, resolved!) is { } planned)
             {
-                outputName = plan.Plan(item.Dir, planned);
+                // The row carries the output NAME; the plan speaks in full paths.
+                outputName = Path.GetFileName(plan.Plan(item.Dir, planned));
                 collision = !string.Equals(outputName,
                     OutputPlanner.SafeStem(planned.Stem) + planned.Ext, StringComparison.OrdinalIgnoreCase);
             }

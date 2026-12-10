@@ -200,7 +200,7 @@ public class WatchFolderTests
         foreach (var path in new[] { aPng, aBmp })
         {
             var item = Make.Item(path, dir.Path);
-            planned.Add(plan.Plan(item.Dir, PlannedName.FromSuffix(item, "_small", ".jpg")));
+            planned.Add(Path.GetFileName(plan.Plan(item.Dir, PlannedName.FromSuffix(item, "_small", ".jpg"))));
         }
 
         // Then the run's own naming path, one context per file as the runner makes them.

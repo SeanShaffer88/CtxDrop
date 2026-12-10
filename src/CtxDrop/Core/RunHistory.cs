@@ -1,0 +1,262 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace CtxDrop.Core;
+
+/// <summary>The recorded end state of one file in a run. Done means the job's own
+/// verify-after-write pipeline proved the result; Failed means the job ended with a
+/// failure; Uncertain means the job started but no final verified result was ever
+/// recorded — the app closed, or the run was canceled, before the answer landed.</summary>
+public enum RunFileState { Uncertain, Done, Failed }
+
+/// <summary>A cheap identity for an input file: its size and last-write time, taken
+/// when a job starts. A later read that differs means the file changed since.</summary>
+public readonly record struct InputFingerprint(long Size, DateTime WriteUtc)
+{
+    /// <summary>The fingerprint of the file as it stands now; a missing or unreadable
+    /// file gets a sentinel that matches nothing recorded from a real file.</summary>
+    public static InputFingerprint Take(string path)
+    {
+        try
+        {
+            var f = new FileInfo(path);
+            return f.Exists ? new InputFingerprint(f.Length, f.LastWriteTimeUtc) : new InputFingerprint(-1, DateTime.MinValue);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new InputFingerprint(-1, DateTime.MinValue);
+        }
+    }
+
+    public bool Matches(InputFingerprint other) => Size == other.Size && WriteUtc == other.WriteUtc;
+}
+
+/// <summary>One input file's place in a run: what it looked like when the job
+/// started, what the job produced, and how the job ended for it.</summary>
+public sealed class RunFileRecord
+{
+    public string InputPath { get; set; } = "";
+    public long InputSize { get; set; }
+    public DateTime InputWriteUtc { get; set; }
+    public List<string> Outputs { get; set; } = [];
+    public RunFileState State { get; set; } = RunFileState.Uncertain;
+
+    public InputFingerprint Fingerprint => new(InputSize, InputWriteUtc);
+}
+
+/// <summary>One run through the job pipeline: the action and parameters it ran
+/// with, where its outputs went, and one record per input file. A run groups the
+/// jobs started by one caller (one menu run, one Automation call); the menu's
+/// runs carry the pending run's id, so a later resume finds its own record.</summary>
+public sealed class RunRecord
+{
+    public string Id { get; set; } = "";
+    public string ActionId { get; set; } = "";
+    public string ActionTitle { get; set; } = "";
+    public Dictionary<string, string> Parameters { get; set; } = [];
+    public string? OutputDir { get; set; }
+    public DateTime StartedUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? FinishedUtc { get; set; }
+    public List<RunFileRecord> Files { get; set; } = [];
+}
+
+/// <summary>
+/// The run journal: an atomic JSON file in the PendingRuns pattern, capped at the
+/// newest <see cref="MaxRuns"/> runs. The job pipeline writes to it as jobs start
+/// and as each job's verified result lands, so a crash mid-run leaves an accurate
+/// record behind. Recording never fails a run — every write logs and moves on.
+/// </summary>
+public static class RunHistory
+{
+    public const int MaxRuns = 20;
+
+    static readonly object Gate = new();
+    static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+    };
+
+    /// <summary>All recorded runs, newest first. The file holds runs in the order
+    /// they started, so newest is last in the file; start times can tie, the
+    /// file order cannot.</summary>
+    public static IReadOnlyList<RunRecord> Load(string? path = null)
+    {
+        path ??= AppPaths.HistoryFile;
+        lock (Gate)
+        {
+            try { return Read(path).AsEnumerable().Reverse().ToList(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                Log.Error("Reading the run history failed", ex);
+                return [];
+            }
+        }
+    }
+
+    /// <summary>
+    /// A job starts: its run record exists from here on, and each input enters as
+    /// Uncertain with the fingerprint it has right now. An input the run already
+    /// recorded keeps nothing from the earlier attempt — a fresh start clears its
+    /// outputs and its verdict until the new result lands.
+    /// </summary>
+    public static void JobStarted(string runId, DropAction action, IReadOnlyDictionary<string, string> parameters,
+        string? outputDir, IReadOnlyList<InputItem> items, string? path = null)
+    {
+        path ??= AppPaths.HistoryFile;
+        lock (Gate)
+        {
+            try
+            {
+                var runs = Read(path);
+                var run = runs.FirstOrDefault(r => r.Id == runId);
+                if (run is null)
+                {
+                    run = new RunRecord
+                    {
+                        Id = runId,
+                        ActionId = action.Id,
+                        ActionTitle = action.Title,
+                        Parameters = new Dictionary<string, string>(parameters),
+                        OutputDir = outputDir,
+                        StartedUtc = DateTime.UtcNow,
+                    };
+                    runs.Add(run);
+                }
+                foreach (var item in items)
+                {
+                    var fp = InputFingerprint.Take(item.Path);
+                    var entry = run.Files.FirstOrDefault(
+                        f => f.InputPath.Equals(item.Path, StringComparison.OrdinalIgnoreCase));
+                    if (entry is null)
+                    {
+                        entry = new RunFileRecord { InputPath = item.Path };
+                        run.Files.Add(entry);
+                    }
+                    entry.InputSize = fp.Size;
+                    entry.InputWriteUtc = fp.WriteUtc;
+                    entry.State = RunFileState.Uncertain;
+                    entry.Outputs = [];
+                }
+                Write(runs, path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                Log.Error("Recording a started job failed", ex);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A job ends: its inputs take the state its verified result proves. Done and
+    /// Skipped are final answers and settle as Done, with the outputs the job
+    /// produced; Failed settles as Failed; anything else (a cancel above all)
+    /// leaves the entries Uncertain — started, with no verified result recorded.
+    /// </summary>
+    public static void JobFinished(string runId, IReadOnlyList<InputItem> items, JobResult result, string? path = null)
+    {
+        path ??= AppPaths.HistoryFile;
+        lock (Gate)
+        {
+            try
+            {
+                var runs = Read(path);
+                var run = runs.FirstOrDefault(r => r.Id == runId);
+                if (run is null) return;
+                var state = result.Status switch
+                {
+                    JobStatus.Done or JobStatus.Skipped => RunFileState.Done,
+                    JobStatus.Failed => RunFileState.Failed,
+                    _ => (RunFileState?)null,
+                };
+                if (state is { } settled)
+                {
+                    foreach (var item in items)
+                    {
+                        var entry = run.Files.FirstOrDefault(
+                            f => f.InputPath.Equals(item.Path, StringComparison.OrdinalIgnoreCase));
+                        if (entry is null) continue;
+                        entry.State = settled;
+                        entry.Outputs = settled == RunFileState.Done ? [.. result.Outputs] : [];
+                    }
+                }
+                run.FinishedUtc = DateTime.UtcNow;
+                Write(runs, path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                Log.Error("Recording a finished job failed", ex);
+            }
+        }
+    }
+
+    static List<RunRecord> Read(string path)
+    {
+        if (!File.Exists(path)) return [];
+        var runs = JsonSerializer.Deserialize<List<RunRecord>>(File.ReadAllText(path), Json) ?? [];
+        return runs.Where(r => r is not null && !string.IsNullOrWhiteSpace(r.Id)
+            && !string.IsNullOrWhiteSpace(r.ActionId) && r.Files is { Count: > 0 }).ToList();
+    }
+
+    static void Write(List<RunRecord> runs, string path)
+    {
+        // The cap prunes the oldest runs first (the list is in start order);
+        // the journal stays a short history.
+        if (runs.Count > MaxRuns) runs = runs.TakeLast(MaxRuns).ToList();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tmp = path + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(runs, Json));
+        File.Move(tmp, path, overwrite: true);
+    }
+}
+
+/// <summary>What a resume should do with each file of an interrupted run, decided
+/// from the run's journal record. Pure logic: the caller supplies the fingerprint
+/// probe, so tests decide what "changed" means without touching a disk.</summary>
+public sealed record ResumePlan(
+    IReadOnlyList<string> ToRun, IReadOnlyList<string> Skipped,
+    IReadOnlyList<string> Changed, IReadOnlyList<string> Uncertain);
+
+public static class ResumePlanner
+{
+    public static ResumePlan Plan(IEnumerable<string> paths, RunRecord? record) =>
+        Plan(paths, record, InputFingerprint.Take);
+
+    /// <summary>
+    /// Done with the same fingerprint is skipped — never re-run. Done with a
+    /// changed fingerprint runs again, and the change is flagged. Failed runs
+    /// again. Uncertain with the same fingerprint is held back for the user to
+    /// decide; uncertain with a changed fingerprint runs, because the change
+    /// settles the question the missing result left open. A file with no journal
+    /// entry runs, as resumes always have.
+    /// </summary>
+    public static ResumePlan Plan(IEnumerable<string> paths, RunRecord? record, Func<string, InputFingerprint> probe)
+    {
+        var toRun = new List<string>();
+        var skipped = new List<string>();
+        var changed = new List<string>();
+        var uncertain = new List<string>();
+        foreach (var path in paths)
+        {
+            var entry = record?.Files.FirstOrDefault(
+                f => f.InputPath.Equals(path, StringComparison.OrdinalIgnoreCase));
+            if (entry is null) { toRun.Add(path); continue; }
+            bool differs = !probe(path).Matches(entry.Fingerprint);
+            if (differs) changed.Add(path);
+            switch (entry.State)
+            {
+                case RunFileState.Done when !differs:
+                    skipped.Add(path);
+                    break;
+                case RunFileState.Uncertain when !differs:
+                    uncertain.Add(path);
+                    break;
+                default:
+                    toRun.Add(path);
+                    break;
+            }
+        }
+        return new ResumePlan(toRun, skipped, changed, uncertain);
+    }
+}

@@ -137,20 +137,34 @@ public sealed class JobRunner(int maxParallel)
     public async Task<JobResult> RunAsync(DropAction action, IReadOnlyList<InputItem> items,
         IReadOnlyDictionary<string, string> parameters, Settings settings, Tools tools,
         IProgress<double> progress, CancellationToken ct,
-        IProgress<(int Completed, int Total, string? Current)>? batchProgress = null)
+        IProgress<(int Completed, int Total, string? Current)>? batchProgress = null,
+        string? runId = null)
     {
         try { await _gate.WaitAsync(ct).ConfigureAwait(false); }
         catch (OperationCanceledException) { return JobResult.Canceled; }
 
+        // The journal: this job's place in its run's record. This method is the one
+        // choke point every surface runs through (menu, watch, CLI, MCP), so the
+        // record covers them all. Each input enters as uncertain and settles when
+        // the job's verified result is known, so a crash mid-run leaves an accurate
+        // record behind. Recording never fails a run: the store logs and moves on.
+        var journalId = runId ?? Guid.NewGuid().ToString("N");
+        RunHistory.JobStarted(journalId, action, parameters, OutputDirFor(settings), items);
+        JobResult Finish(JobResult result)
+        {
+            RunHistory.JobFinished(journalId, items, result);
+            return result;
+        }
+
         if (settings.LowMemoryMode
             && new PerformanceGuard(PerformanceLimits.FromSettings(settings)).CheckItems(items) is { } warning)
-            return new JobResult(JobStatus.Failed, [], warning, null);
+            return Finish(new JobResult(JobStatus.Failed, [], warning, null));
 
         var planner = new OutputPlanner(settings);
 
         // Pre-flight: nothing has touched a file yet, and a failed check keeps it that way.
         if (Preflight.Check(action, items, settings, tools, planner) is { } refusal)
-            return new JobResult(JobStatus.Failed, [], refusal, null);
+            return Finish(new JobResult(JobStatus.Failed, [], refusal, null));
 
         // The job starts here, from every surface (menu, CLI and MCP all run through
         // this method), so it counts as a recent action. Recording never fails a run.
@@ -194,8 +208,8 @@ public sealed class JobRunner(int maxParallel)
                     batch.Note = problem;
                     BackupStore.Save(batch);
                     Log.Error($"{action.Id} output rejected for {items[0].Path}: {problem} (kept at {kept})");
-                    return new JobResult(JobStatus.Failed, [],
-                        $"The result didn't check out: {problem} It was set aside in the backup folder; your original is untouched.", null);
+                    return Finish(new JobResult(JobStatus.Failed, [],
+                        $"The result didn't check out: {problem} It was set aside in the backup folder; your original is untouched.", null));
                 }
             }
 
@@ -214,14 +228,16 @@ public sealed class JobRunner(int maxParallel)
                 BackupStore.Prune(settings);
                 // The saved batch is a completed restore target; its id rides the result
                 // so the done notice can offer to undo this exact run.
-                return new JobResult(status, outputs, msg, ctx.ClipboardText, BackupBatchId: batch.Id);
+                return Finish(new JobResult(status, outputs, msg, ctx.ClipboardText, BackupBatchId: batch.Id));
             }
-            return new JobResult(status, outputs, msg, ctx.ClipboardText);
+            return Finish(new JobResult(status, outputs, msg, ctx.ClipboardText));
         }
         catch (Exception) when (ct.IsCancellationRequested)
         {
             if (inputsBackedUp) { batch.Status = "failed"; batch.Note = "Canceled"; BackupStore.Save(batch); }
-            return JobResult.Canceled;
+            // A canceled job records no verdict: its journal entries stay uncertain,
+            // so a later resume asks before it retries them.
+            return Finish(JobResult.Canceled);
         }
         catch (Exception ex)
         {
@@ -230,7 +246,7 @@ public sealed class JobRunner(int maxParallel)
             if (inputsBackedUp) { batch.Status = "failed"; batch.Note = Friendly(ex); BackupStore.Save(batch); }
             Log.Error($"{action.Id} failed on {items[0].Path}", ex);
             var failure = JobFailure.FromException(ex);
-            return new JobResult(JobStatus.Failed, [], failure.Message, null, failure);
+            return Finish(new JobResult(JobStatus.Failed, [], failure.Message, null, failure));
         }
         finally
         {
@@ -244,6 +260,14 @@ public sealed class JobRunner(int maxParallel)
     }
 
     static string Join(string? a, string b) => string.IsNullOrEmpty(a) ? b : $"{a} · {b}";
+
+    /// <summary>The one output folder a run writes to, when it has one: the fixed
+    /// folder the settings name (watch runs set it for their output subfolder).
+    /// Beside-the-input runs have none; their outputs name their own folders.</summary>
+    static string? OutputDirFor(Settings settings) =>
+        settings.OutputLocation == "folder" && !string.IsNullOrWhiteSpace(settings.OutputFolder)
+            ? Environment.ExpandEnvironmentVariables(settings.OutputFolder)
+            : null;
 
     public static string Friendly(Exception ex) => JobFailure.FromException(ex).Message;
 }

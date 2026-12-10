@@ -1,11 +1,11 @@
 namespace CtxDrop.UI;
 
 /// <summary>Which page the Manage window opens on.</summary>
-internal enum ManagePage { Chains, Watches, History }
+internal enum ManagePage { Chains, Watches, History, Recent }
 
 /// <summary>
-/// One window for the three editors: chains, watch rules, and run history
-/// (the undo backups). A tab strip at the top picks the page; the picked tab
+/// One window for the four editors: chains, watch rules, run history
+/// (the undo backups), and the recent runs. A tab strip at the top picks the page; the picked tab
 /// wears the accent, like a selected row in a list. Each page is the editor
 /// form itself, hosted in the panel under the tabs (top level off, no
 /// border, docked to fill). The editors keep their own save flows — a save
@@ -20,10 +20,12 @@ internal sealed class ManageForm : Form
     readonly Button _tabChains = new() { AutoSize = true, TabIndex = 0 };
     readonly Button _tabWatches = new() { AutoSize = true, TabIndex = 1 };
     readonly Button _tabHistory = new() { AutoSize = true, TabIndex = 2 };
+    readonly Button _tabRecent = new() { AutoSize = true, TabIndex = 3 };
     readonly Panel _pageHost = new() { Dock = DockStyle.Fill };
     ChainsForm? _chainsPage;
     WatchForm? _watchPage;
     BackupsForm? _historyPage;
+    RecentRunsForm? _recentPage;
     Form? _currentPage;
     ManagePage? _activePage;
 
@@ -31,6 +33,11 @@ internal sealed class ManageForm : Form
     /// The picker reads it after the window closes and reloads its rows,
     /// because a save can add, rename or remove the chains it shows.</summary>
     public bool ChainsChanged { get; private set; }
+
+    /// <summary>The pending run the Recent runs page asked to start (a retry of
+    /// a run's failed files), set when this window closes for it. Whoever opened
+    /// this window reads it after the close and opens the run.</summary>
+    public PendingRun? RetrySeed { get; private set; }
 
     public ManageForm(AppHost host, ManagePage page)
     {
@@ -51,9 +58,11 @@ internal sealed class ManageForm : Form
         _tabChains.Text = Loc.T("chains.title", "Chains");
         _tabWatches.Text = Loc.T("manage.watch", "Watch folders");
         _tabHistory.Text = Loc.T("backups.title", "Undo backups");
+        _tabRecent.Text = Loc.T("manage.recent", "Recent runs");
         _tabChains.Click += (_, _) => ShowPage(ManagePage.Chains);
         _tabWatches.Click += (_, _) => ShowPage(ManagePage.Watches);
         _tabHistory.Click += (_, _) => ShowPage(ManagePage.History);
+        _tabRecent.Click += (_, _) => ShowPage(ManagePage.Recent);
         var tabs = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill, AutoSize = true, TabIndex = 0,
@@ -62,6 +71,7 @@ internal sealed class ManageForm : Form
         tabs.Controls.Add(_tabChains);
         tabs.Controls.Add(_tabWatches);
         tabs.Controls.Add(_tabHistory);
+        tabs.Controls.Add(_tabRecent);
 
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, TabIndex = 0 };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -89,6 +99,7 @@ internal sealed class ManageForm : Form
         {
             ManagePage.Chains => _chainsPage ??= CreateChainsPage(),
             ManagePage.Watches => _watchPage ??= CreateWatchPage(),
+            ManagePage.Recent => _recentPage ??= CreateRecentPage(),
             _ => _historyPage ??= CreateHistoryPage(),
         };
         if (_currentPage is not null && _currentPage != form) _currentPage.Hide();
@@ -105,6 +116,7 @@ internal sealed class ManageForm : Form
         foreach (var (button, page) in new[]
         {
             (_tabChains, ManagePage.Chains), (_tabWatches, ManagePage.Watches), (_tabHistory, ManagePage.History),
+            (_tabRecent, ManagePage.Recent),
         })
         {
             bool active = _activePage == page;
@@ -124,7 +136,10 @@ internal sealed class ManageForm : Form
     {
         page.Hide();
         if (_currentPage == page) _currentPage = null;
-        var tab = page == _chainsPage ? _tabChains : page == _watchPage ? _tabWatches : _tabHistory;
+        var tab = page == _chainsPage ? _tabChains
+            : page == _watchPage ? _tabWatches
+            : page == _recentPage ? _tabRecent
+            : _tabHistory;
         _activePage = null; // so picking the same tab again reopens its page
         RefreshTabs();
         tab.Focus();
@@ -162,11 +177,22 @@ internal sealed class ManageForm : Form
         return Embed(form);
     }
 
+    RecentRunsForm CreateRecentPage()
+    {
+        var form = new RecentRunsForm { Embedded = true };
+        form.Finished += () => HidePage(form);
+        // A retry leaves this window: the run needs the menu, and the menu
+        // cannot open over a modal dialog. The seed rides out on RetrySeed;
+        // whoever opened this window starts the run once it has closed.
+        form.RetryRequested += seed => { RetrySeed = seed; Close(); };
+        return Embed(form);
+    }
+
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         // Close the pages properly (not just dispose), so the watch page
         // unsubscribes from the watch services it listens to.
-        foreach (var page in new Form?[] { _chainsPage, _watchPage, _historyPage })
+        foreach (var page in new Form?[] { _chainsPage, _watchPage, _historyPage, _recentPage })
             if (page is { IsDisposed: false }) page.Close();
         base.OnFormClosed(e);
     }

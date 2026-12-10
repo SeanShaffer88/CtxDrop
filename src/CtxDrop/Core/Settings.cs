@@ -291,6 +291,7 @@ public static class AppPaths
     public static string ToolsDir => Path.Combine(LocalDir, "tools");
     public static string LogFile => Path.Combine(LocalDir, "run.log");
     public static string QueueFile => Path.Combine(LocalDir, "queue.json");
+    public static string HistoryFile => Path.Combine(LocalDir, "runs.json");
     public static string TempDir => Path.Combine(Path.GetTempPath(), "CtxDrop");
 }
 

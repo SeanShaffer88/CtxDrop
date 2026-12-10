@@ -69,6 +69,9 @@ public class KeyboardAccessTests
         [ // the Backups window buttons
             ["backups.restore"], ["backups.delete"], ["backups.close"],
         ],
+        [ // the Recent runs page buttons in the Manage window
+            ["recent.open"], ["recent.retry"], ["recent.close"],
+        ],
         [ // the action row's right-click menu in the menu window
             ["menu.addFavorite", "menu.removeFavorite"], ["menu.hide", "menu.unhide"], ["menu.showHidden"],
         ],
@@ -223,12 +226,45 @@ public class KeyboardAccessTests
     public void Manage_window_uses_top_tabs()
     {
         var form = UiSource("ManageForm.cs");
-        // Three tabs across the top — chains, watch folders, undo backups —
-        // and no page list on the left any more.
+        // Four tabs across the top — chains, watch folders, undo backups,
+        // recent runs — and no page list on the left any more.
         Assert.Contains("chains.title", form);
         Assert.Contains("manage.watch", form);
         Assert.Contains("backups.title", form);
+        Assert.Contains("manage.recent", form);
         Assert.DoesNotContain("ListBox", form);
+    }
+
+    [Fact]
+    public void Recent_runs_page_reads_the_journal_and_offers_a_retry()
+    {
+        var form = UiSource("RecentRunsForm.cs");
+        // The page is a history view over the run journal: it lists the
+        // recorded runs, opens a run's outputs, and hands a retry of the
+        // failed files to its host as a ready-made pending run.
+        Assert.Contains("RunHistory.Load", form);
+        Assert.Contains("PaintTree", form);
+        Assert.Contains("OwnerDrawList", form);
+        Assert.Contains("RetryRequested", form);
+        Assert.Contains("RunFileState.Failed", form);
+        var manage = UiSource("ManageForm.cs");
+        Assert.Contains("RecentRunsForm", manage);
+        Assert.Contains("RetrySeed", manage);
+    }
+
+    [Fact]
+    public void The_job_pipeline_journals_every_run_and_resume_reads_it()
+    {
+        // Every surface runs through the one JobRunner, so the journal hooks
+        // live there: a job records its start and its verified result.
+        var jobs = File.ReadAllText(Path.Combine(SourceDir, "Core", "Jobs.cs"));
+        Assert.Contains("RunHistory.JobStarted", jobs);
+        Assert.Contains("RunHistory.JobFinished", jobs);
+        // The resume prompt decides from the journal: done files skip,
+        // changed files are named, uncertain files wait for a yes.
+        var menu = UiSource("MenuForm.cs");
+        Assert.Contains("ResumePlanner.Plan", menu);
+        Assert.Contains("resume.resumeRetry", menu);
     }
 
     [Fact]

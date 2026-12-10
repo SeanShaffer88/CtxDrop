@@ -160,6 +160,25 @@ public static partial class Subtitles
         if (cur.Count > 0) yield return cur;
     }
 
+    /// <summary>One subtitle cue: its start and end in milliseconds and its text, with formatting tags removed.</summary>
+    public sealed record Cue(long StartMs, long EndMs, string Text);
+
+    /// <summary>The cues of an SRT or WebVTT file, in file order. Blocks with no readable times, and empty cues, are left out.</summary>
+    public static IEnumerable<Cue> Cues(string text)
+    {
+        foreach (var block in Blocks(text))
+        {
+            var lines = block.ToList();
+            int t = lines.FindIndex(l => l.Contains("-->", StringComparison.Ordinal));
+            if (t < 0 || !TryStampPair(lines[t], out var start, out var end, out _)) continue;
+            var body = string.Join("\n", lines.Skip(t + 1).Select(l => CueTag().Replace(StripVttTags(l), "").Trim()).Where(l => l.Length > 0));
+            if (body.Length > 0) yield return new Cue(start, Math.Max(start, end), body);
+        }
+    }
+
+    // SRT and WebVTT style tags (<i>, <b>, <u>, <font …>) and ASS override blocks ({\an8}) that ffmpeg keeps.
+    [GeneratedRegex(@"</?(i|b|u|font)( [^>]*)?>|\{\\[^}]*\}")]
+    private static partial Regex CueTag();
     /// <summary>The result of a timing shift: the rewritten file, and how many cues
     /// survived or fell before zero and were dropped.</summary>
     public sealed record ShiftResult(string Text, int Kept, int Dropped);

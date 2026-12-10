@@ -11,7 +11,8 @@ namespace CtxDrop.Core;
 /// <summary>Where a chunk came from inside its file. Only the fields that apply are set.</summary>
 public sealed record ChunkLocation(int? LineStart = null, int? LineEnd = null, int? Paragraph = null,
     int? Table = null, int? Row = null, int? RowStart = null, int? RowEnd = null, string? EntryPath = null,
-    int? Page = null, int? Slide = null, string? Sheet = null, string? Range = null, PixelBox? Box = null);
+    int? Page = null, int? Slide = null, string? Sheet = null, string? Range = null, PixelBox? Box = null,
+    long? StartMs = null, long? EndMs = null, int? Track = null);
 
 /// <summary>A rectangle in image pixels: left, top, width, height.</summary>
 public sealed record PixelBox(int X, int Y, int W, int H);
@@ -56,7 +57,8 @@ public static partial class ContextObjects
         i.Kind == FileKind.Text
         || (i.Kind == FileKind.Document && (WordExts.Contains(i.Ext) || IsOdf(i.Ext) || SlideExts.Contains(i.Ext) || SheetExts.Contains(i.Ext) || i.Format == "pdf"))
         || (i.Kind == FileKind.Archive && i.Format == "zip") || IsListedArchive(i)
-        || (i.Kind == FileKind.Image && OcrImageExts.Contains(i.Ext));
+        || (i.Kind == FileKind.Image && OcrImageExts.Contains(i.Ext))
+        || IsMedia(i);
 
     public static async Task<ContextObject> ExtractAsync(InputItem item, Settings settings, CancellationToken ct)
     {
@@ -72,10 +74,12 @@ public static partial class ContextObjects
         else if (item.Kind == FileKind.Document && SheetExts.Contains(item.Ext)) { extractor = "xlsx"; Xlsx(item.Path, chunks, notes, ct); }
         else if (item.Kind == FileKind.Document && item.Format == "pdf") { extractor = "pdf"; await PdfAsync(item.Path, settings, chunks, notes, ct).ConfigureAwait(false); }
         else if (item.Kind == FileKind.Image && OcrImageExts.Contains(item.Ext)) { extractor = "image"; await ImageAsync(item.Path, settings, chunks, notes, ct).ConfigureAwait(false); }
+        else if (IsMedia(item)) { extractor = "media"; await MediaAsync(item, settings, chunks, notes, ct).ConfigureAwait(false); }
         else if (item.Kind == FileKind.Text)
         {
             var text = TextOps.Decode(await TextOps.ReadFileAsync(item.Path, ct).ConfigureAwait(false)).Text;
             if (MarkdownExts.Contains(item.Ext)) { extractor = "markdown"; Markdown(text, chunks); }
+            else if (SubtitleExts.Contains(item.Ext)) { extractor = "subtitles"; SubtitleCues(text, null, chunks); }
             else if (item.Ext is ".csv" or ".tsv") { extractor = "csv"; Csv(text, item.Ext == ".tsv" ? '\t' : ',', chunks); }
             else if (CodeExts.Contains(item.Ext)) { extractor = "code"; Blocks(text, "code", chunks); }
             else { extractor = "text"; Blocks(text, "paragraph", chunks); }
@@ -419,6 +423,8 @@ public static partial class ContextObjects
         if (l.Slide is { } sl) loc["slide"] = sl;
         if (l.Sheet is { } sh) loc["sheet"] = sh;
         if (l.Range is { } rg) loc["range"] = rg;
+        if (l.Track is { } tr) loc["track"] = tr;
+        if (l.StartMs is { } ms) { loc["time_start"] = ms / 1000.0; loc["time_end"] = (l.EndMs ?? ms) / 1000.0; }
         if (l.Box is { } bx) loc["box"] = new JsonObject { ["x"] = bx.X, ["y"] = bx.Y, ["w"] = bx.W, ["h"] = bx.H };
         j["loc"] = loc;
         return j;
@@ -427,6 +433,8 @@ public static partial class ContextObjects
     /// <summary>A short, readable citation: "lines 3–5", "paragraph 12", "table 2, row 4", "rows 1–50", "a/b.txt".</summary>
     public static string Cite(ChunkLocation l) => l switch
     {
+        { StartMs: { } s, Track: { } tr } => $"subtitle track {tr}, {Clock(s)}–{Clock(l.EndMs ?? s)}",
+        { StartMs: { } s } => $"{Clock(s)}–{Clock(l.EndMs ?? s)}",
         { LineStart: { } a, LineEnd: { } b } when a != b => $"lines {a}–{b}",
         { LineStart: { } a } => $"line {a}",
         { Slide: { } s, Row: { } r } => $"slide {s}, table row {r}",

@@ -411,7 +411,7 @@ internal sealed class SettingsForm : Form
         check.Click += async (_, _) => await CheckForUpdatesAsync(check);
         var updateNote = new Label
         {
-            Text = Loc.T("update.note", "Checks only when you click. Nothing is downloaded or installed."),
+            Text = Loc.T("update.note", "CtxDrop checks only when you click this button. It does not download or install a file."),
             AutoSize = true, Padding = new Padding(0, 6, 0, 0),
         };
         var updatesRow = new FlowLayoutPanel { AutoSize = true };
@@ -741,7 +741,7 @@ internal sealed class SettingsForm : Form
     {
         var label = button.Text;
         button.Enabled = false;
-        button.Text = Loc.T("update.checking", "Checking…");
+        button.Text = Loc.T("update.checking", "Check in progress…");
         UpdateResult result;
         try
         {
@@ -767,24 +767,24 @@ internal sealed class SettingsForm : Form
             case UpdateStatus.Available:
                 page.Icon = TaskDialogIcon.Information;
                 page.Heading = Loc.F("update.available", "CtxDrop {0} is available", result.Latest!.ToString(3));
-                page.Text = Loc.F("update.youHave", "You have {0}.", have)
-                    + (result.Notes is { } notes ? "\n\n" + Loc.T("update.whatsNew", "What's new:") + "\n" + notes : "");
+                page.Text = Loc.F("update.youHave", "Your version is {0}.", have)
+                    + (result.Notes is { } notes ? "\n\n" + Loc.T("update.whatsNew", "Changes:") + "\n" + notes : "");
                 page.Buttons.Insert(0, open);
                 page.DefaultButton = open;
                 break;
             case UpdateStatus.UpToDate:
                 page.Icon = TaskDialogIcon.ShieldSuccessGreenBar;
-                page.Heading = Loc.T("update.upToDate", "CtxDrop is up to date");
-                page.Text = Loc.F("update.upToDateText", "You have the latest version, {0}.", have);
+                page.Heading = Loc.T("update.upToDate", "You have the latest version of CtxDrop");
+                page.Text = Loc.F("update.upToDateText", "Your version is {0}.", have);
                 break;
             default:
                 page.Icon = TaskDialogIcon.Warning;
-                page.Heading = Loc.T("update.failed", "Couldn't check for updates");
+                page.Heading = Loc.T("update.failed", "The check for updates did not complete");
                 page.Text = result.Status switch
                 {
-                    UpdateStatus.HttpError => Loc.F("update.httpError", "GitHub answered with an error (HTTP {0}). Try again later.", result.HttpCode),
-                    UpdateStatus.BadResponse => Loc.T("update.badResponse", "GitHub's answer couldn't be read. Try again later."),
-                    _ => Loc.T("update.offline", "Couldn't reach GitHub. Check the internet connection and try again."),
+                    UpdateStatus.HttpError => Loc.F("update.httpError", "GitHub sent an error (HTTP {0}). Do the check again later.", result.HttpCode),
+                    UpdateStatus.BadResponse => Loc.T("update.badResponse", "CtxDrop cannot read the data from GitHub. Do the check again later."),
+                    _ => Loc.T("update.offline", "CtxDrop cannot connect to GitHub. Make sure that the computer has an internet connection. Then do the check again."),
                 };
                 break;
         }

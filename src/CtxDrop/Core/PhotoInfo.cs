@@ -19,7 +19,7 @@ namespace CtxDrop.Core;
 /// The per-format split follows the rule editors like PhotoDemon use: a format only ever gets the metadata
 /// form it can actually hold, and a detail that doesn't fit the target is left out rather than mangled.
 /// </summary>
-public static class PhotoInfo
+public static partial class PhotoInfo
 {
     public static readonly IReadOnlySet<int> Kept = new HashSet<int>
     {
@@ -202,7 +202,9 @@ public static class PhotoInfo
         foreach (var key in new[] { "date_time_original", "creation_time", "com.apple.quicktime.creationdate", "date_time", "date" })
             if (values.TryGetValue(key, out var date) && ToExifDate(date) is { } exif)
             {
-                AddAscii(result, key == "date_time" ? 0x0132 : 0x9003, exif);
+                bool modified = key == "date_time";
+                AddAscii(result, modified ? 0x0132 : 0x9003, exif.Date);
+                if (exif.Offset is { } offset) AddAscii(result, modified ? 0x9010 : 0x9011, offset);
                 break;
             }
         return result;
@@ -220,12 +222,25 @@ public static class PhotoInfo
         items.Add(value);
     }
 
-    static string? ToExifDate(string value)
+    /// <summary>
+    /// An EXIF date ("2025:03:04 12:13:14") and, when the value names its time zone, the EXIF offset ("+00:00").
+    /// The clock time is kept exactly as written, never converted to this computer's time zone: EXIF dates are
+    /// the time where the photo was taken, and the offset tag says which zone that was.
+    /// </summary>
+    internal static (string Date, string? Offset)? ToExifDate(string value)
     {
-        if (DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date))
-            return date.ToString("yyyy:MM:dd HH:mm:ss", CultureInfo.InvariantCulture);
-        return value.Length >= 19 && value[4] == ':' && value[7] == ':' ? value[..19] : null;
+        value = value.Trim();
+        if (value.Length >= 19 && value[4] == ':' && value[7] == ':') return (value[..19], null); // already EXIF
+        if (!DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date))
+            return null;
+        var text = date.ToString("yyyy:MM:dd HH:mm:ss", CultureInfo.InvariantCulture); // the clock time as written
+        bool zoned = ZoneSuffix().IsMatch(value);
+        var offset = date.Offset;
+        return (text, zoned ? $"{(offset < TimeSpan.Zero ? '-' : '+')}{offset:hh\\:mm}" : null);
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?:Z|[+-]\d{2}:?\d{2})$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex ZoneSuffix();
 
     /// <summary>Puts the details on an image about to be saved; the JPEG and TIFF encoders write them out.</summary>
     public static void Apply(Image img, IReadOnlyList<PropertyItem>? items)

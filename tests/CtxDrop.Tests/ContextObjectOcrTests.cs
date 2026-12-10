@@ -112,4 +112,11 @@ public class ContextObjectOcrTests
         var o = new ContextObject("ab", "scan.pdf", "pdf", "document", 1, "pdf", chunks, false, notes);
         Assert.Equal("text+ocr", (string)ContextObjects.ToJson(o)["tier"]!);
     }
+
+    [Theory]
+    [InlineData(true, true, "Tesseract and Poppler's pdftoppm. They are")]
+    [InlineData(true, false, "Tesseract. Tesseract is")]
+    [InlineData(false, true, "Poppler's pdftoppm. It is")]
+    public void The_missing_tool_note_names_what_is_missing(bool noTesseract, bool noPdftoppm, string expected) =>
+        Assert.Contains("CtxDrop needs " + expected + " not on this computer.", ContextObjects.MissingOcrToolsNote(noTesseract, noPdftoppm));
 }

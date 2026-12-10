@@ -91,7 +91,7 @@ public static partial class ContextObjects
 
     internal static string NoTextLayerNote(List<int> pages) =>
         (pages.Count == 1 ? $"Page {pages[0]} has" : $"Pages {Ranges(pages)} have")
-        + " no text layer. To read these pages with OCR, CtxDrop needs Tesseract. Tesseract is not on this computer.";
+        + " no text layer.";
 
     /// <summary>The index of the first and the last non-empty line of a page.</summary>
     static IEnumerable<int> Edges(List<string> page)

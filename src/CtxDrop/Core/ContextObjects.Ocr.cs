@@ -113,9 +113,21 @@ public static partial class ContextObjects
     {
         var tesseract = ToolResolver.Resolve(Capability.Tesseract, settings);
         var pdftoppm = ToolResolver.ResolveSibling(Capability.Poppler, settings, "pdftoppm.exe");
-        if (tesseract is null || pdftoppm is null) return;   // the note from PdfPages says what is missing
+        if (tesseract is null || pdftoppm is null)
+        {
+            notes.Add(MissingOcrToolsNote(tesseract is null, pdftoppm is null));
+            return;
+        }
         await OcrPdfPagesAsync(path, empty, tesseract, pdftoppm, chunks, notes, ct).ConfigureAwait(false);
     }
+
+    internal static string MissingOcrToolsNote(bool noTesseract, bool noPdftoppm) =>
+        (noTesseract, noPdftoppm) switch
+        {
+            (true, true) => "To read these pages with OCR, CtxDrop needs Tesseract and Poppler's pdftoppm. They are not on this computer.",
+            (true, _) => "To read these pages with OCR, CtxDrop needs Tesseract. Tesseract is not on this computer.",
+            _ => "To read these pages with OCR, CtxDrop needs Poppler's pdftoppm. It is not on this computer.",
+        } + " Run 'CtxDrop.exe deps' for details.";
 
     internal static async Task OcrPdfPagesAsync(string path, List<int> empty, string tesseract, string pdftoppm,
         List<ContextChunk> chunks, List<string> notes, CancellationToken ct)

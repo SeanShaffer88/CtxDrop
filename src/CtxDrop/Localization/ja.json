@@ -73,6 +73,8 @@
   "action.doc.pdf.pages": "ページを抽出…",
   "action.doc.pdf.pages.detail": "ページ範囲を新しい PDF に · Ghostscript が必要",
   "action.doc.pdf.split": "PDF をページに分割 (Poppler)",
+  "action.doc.pdf.annotations": "PDFのコメントとハイライトをエクスポート",
+  "action.doc.pdf.annotations.detail": "ページ番号付きのJSONファイル",
   "action.doc.pdftotext": "PDF をテキストに変換 (Poppler)",
   "action.doc.pptx": "PowerPoint に変換 (.pptx)",
   "action.doc.print": "印刷…",

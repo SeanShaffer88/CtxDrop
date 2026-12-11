@@ -561,6 +561,13 @@ public static class ActionRegistry
         });
         a.Add(new DropAction
         {
+            Id = "doc.pdf.annotations", Title = "Export PDF comments and highlights", Detail = "One JSON file with page numbers", Section = Sections.Document,
+            Run = Handlers.ExportPdfAnnotations,
+            Accepts = i => Usable(i) && IsDoc(i, "pdf"),
+            PlannedOutput = (i, _) => PlannedName.FromSuffix(i, "_annotations", ".json"),
+        });
+        a.Add(new DropAction
+        {
             Id = "doc.pdf.ocr", Title = "OCR PDF…", Detail = "One text file, pages in order · needs Poppler and Tesseract", Section = Sections.Document,
             RequiredCapability = Capability.Poppler, Run = Handlers.OcrPdf,
             Accepts = i => Usable(i) && IsDoc(i, "pdf"),

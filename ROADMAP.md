@@ -155,10 +155,8 @@ included in CtxDrop and never a cloud service.
   (Platform and packs, below): CtxDrop can write `.contract` files in place of a Windows "Send to" entry.
   Use only the file format, not its code, because of the GPL.
 - **[pdfannots](https://github.com/0xabu/pdfannots)** (MIT, Python with pdfminer): exports the comments and
-  highlights of a PDF with page numbers and the section of each one, as Markdown or JSON. A native action,
-  **"Export comments and highlights"**, is a good idea. Make it again in .NET (for example with PdfPig,
-  Apache-2.0), and do not include Python. It also agrees with the context-object track: each note becomes a
-  chunk with a page citation.
+  highlights of a PDF with page numbers. CtxDrop now has a separate **Export PDF comments and highlights**
+  action with JSON output. It uses PdfPig, not Python. It does not add comments to the PDF text sent to AI.
 
 **Decisions that are necessary**: a PDF editing library for page and password work (PDFsharp, MIT, or qpdf
 as an optional tool); a PDF reading library for annotations (PdfPig); ZXing.Net as a new dependency; which

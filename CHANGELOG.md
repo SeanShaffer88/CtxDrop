@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Export PDF comments and highlights to a JSON file with page numbers. The PDF does not change.
+
 - **Context for audio, video and subtitle files**: "Extract context" and `ctxdrop_extract_context` now read `.srt` and `.vtt` files (one part for each cue) and audio and video files. A media file gives its length, streams and the tags that describe the work (never location or device tags), its chapters, and the cues of its text subtitle tracks. Each chapter and cue has its time in the file (`time_start` and `time_end` in seconds, for example "0:12–0:15"), so an answer can cite the time. Audio and video need FFmpeg with ffprobe. There is no transcript of speech yet.
 - **Tracked changes in OpenDocument text files**: "Extract context" now reads the tracked changes in `.odt`, `.ott` and `.fodt` files, as it does for Word. Each insertion and deletion is a "change" part with the author, for example `Ana inserted: "January"`, at the paragraph where the change is. Before, CtxDrop ignored these changes and gave a note.
 - **Context for more archive types**: "Extract context" and `ctxdrop_extract_context` now list the files in 7z, RAR, TAR, .tar.gz, .tar.bz2 and .tar.xz archives, with their sizes and CRC-32 values where the format has them. CtxDrop reads only the file list, and does not need 7-Zip for this. A password-protected archive gives a clear message. This uses SharpCompress (MIT license), the first library that CtxDrop includes; its license is in `THIRD-PARTY-NOTICES.txt` beside `CtxDrop.exe`.

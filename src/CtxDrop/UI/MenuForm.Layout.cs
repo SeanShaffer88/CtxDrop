@@ -240,14 +240,19 @@ internal sealed partial class MenuForm
             case Row row:
             {
                 var inner = Rectangle.Inflate(r, -S(6), -S(1));
-                if (selected) Theme.FillRounded(g, inner, Theme.Selection, S(6));
-                var textColor = row.FfmpegMissing || row.OfficeMissing || row.Hidden ? Theme.SubText : Theme.Text;
+                if (selected) Theme.PaintSelection(g, inner, S(6), DeviceDpi / 96.0);
+                var backdrop = selected ? Theme.Selection : Theme.Bg;
+                var hint = Theme.ReadableForeground(Theme.SubText, backdrop);
+                var textColor = row.FfmpegMissing || row.OfficeMissing || row.Hidden
+                    ? hint : Theme.ReadableForeground(Theme.Text, backdrop);
 
                 if (row.Shortcut > 0)
                 {
                     var badge = new Rectangle(r.X + pad - S(2), r.Y + (r.Height - S(20)) / 2, S(20), S(20));
-                    Theme.FillRounded(g, badge, selected ? Theme.Blend(Theme.Selection, Theme.Text, 0.12) : Theme.Surface, S(4));
-                    TextRenderer.DrawText(g, row.Shortcut.ToString(CultureInfo.InvariantCulture), _fSmall, badge, Theme.SubText,
+                    var badgeFill = selected ? Theme.Blend(Theme.Selection, Theme.Text, 0.12) : Theme.Surface;
+                    Theme.FillRounded(g, badge, badgeFill, S(4));
+                    TextRenderer.DrawText(g, row.Shortcut.ToString(CultureInfo.InvariantCulture), _fSmall, badge,
+                        Theme.ReadableForeground(Theme.SubText, badgeFill),
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 }
 
@@ -263,12 +268,14 @@ internal sealed partial class MenuForm
                 if (row.Action != null && Loc.ActionDetail(row.Action) is { } detail && titleRect.Right + S(12) < right)
                 {
                     var detailRect = new Rectangle(titleRect.Right + S(10), r.Y, right - titleRect.Right - S(10), r.Height);
-                    TextRenderer.DrawText(g, detail, _fSmall, detailRect, Theme.SubText, OneLine | TextFormatFlags.NoPadding);
+                    TextRenderer.DrawText(g, detail, _fSmall, detailRect, hint, OneLine | TextFormatFlags.NoPadding);
                 }
                 if (tag.Length > 0)
                 {
                     var tagRect = new Rectangle(r.Right - pad - tagW, r.Y, tagW, r.Height);
-                    TextRenderer.DrawText(g, tag, _fSmall, tagRect, row.FfmpegMissing || row.OfficeMissing ? Theme.Warning : Theme.SubText,
+                    var tagColor = row.FfmpegMissing || row.OfficeMissing
+                        ? Theme.ReadableForeground(Theme.Warning, backdrop) : hint;
+                    TextRenderer.DrawText(g, tag, _fSmall, tagRect, tagColor,
                         OneLine | TextFormatFlags.Right | TextFormatFlags.NoPadding);
                 }
                 break;

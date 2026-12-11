@@ -18,6 +18,12 @@ Try the compact expanding-label pattern on an **optional** strip for Choose file
 
 Prototype and compare it with the current menu before enabling it by default.
 
+## First-drop experience (planned)
+
+- Show up to three useful, available actions for the first drop. Keep **More actions** and Search in reach. Do not start an action until the user chooses it.
+- Reuse the existing output planner to show what will be written, where it will go, and whether the original will change. Do not guess at filenames.
+- Verify the same flow without a mouse: choose files, move focus to an action, check the output, and run or cancel. Verify that Narrator announces the selected file or file count, the action, and the result without repeating every progress tick.
+
 ## Context objects (a larger track)
 
 CtxDrop will make a **structured context object** from each dropped file, not one block of text. The object has the parts of the file, and each part has a citation that shows where it came from. Thus each file type becomes useful to AI tools, which can extract, search, change and verify it.

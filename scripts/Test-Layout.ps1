@@ -37,12 +37,9 @@ ScrollPattern, when some element does offer one, is a bonus route for
 the same move — never the gate.
 
 What it does not check:
-High contrast: CtxDrop paints every window from its own palette
-(Theme.PaintTree) and never reads the system theme colors, so the Windows
-high-contrast switch changes nothing the app draws — there is no rendering
-effect to assert. Contrast lives in the app's own themes. The installer and
-the portable package ship this same published exe (see the release and CI
-workflows), so the proof runs against the publish output directly.
+It does not switch Windows high contrast or run Narrator. Same as Windows
+can use system high-contrast colors, but this proof checks the names and
+layout without changing the machine's theme.
 
 UI Automation needs an STA thread: started any other way, the script
 relaunches itself once in Windows PowerShell 5.1 with -STA (the same
@@ -461,6 +458,12 @@ function TestLanguage([string]$code, [hashtable]$text) {
         $hwnd = [IntPtr]$win.Current.NativeWindowHandle
         [LayoutNative]::SetForegroundWindow($hwnd) | Out-Null
 
+        $script:step = 'check the theme names'
+        foreach ($name in $text.ThemeNames) {
+            $themeItems = FindByName $win $name
+            Check ($themeItems.Count -ge 1) "a theme option exposes the name '$name'"
+        }
+
         $script:step = 'shrink the window and check the Close button'
         # Shrink the window to the small-screen case and let it settle.
         [LayoutNative]::SetWindowPos($hwnd, [IntPtr]::Zero, 40, 40, 682, 400, 0x0004) | Out-Null
@@ -564,10 +567,12 @@ $languages = @(
     @{ Code = 'en'; Text = @{
         SettingsItem = 'Settings…'; SettingsTitle = 'Settings'; Close = 'Close'
         Width = 'Width'; Height = 'Height'; LogsSection = 'Logs and files'
+        ThemeNames = @('Skeuomorphism', 'Flat Design', 'Neumorphism', 'Material Design', 'Polymorphism', 'Neubrutalism')
     } }
     @{ Code = 'de'; Text = @{
         SettingsItem = 'Einstellungen…'; SettingsTitle = 'Einstellungen'; Close = 'Schließen'
         Width = 'Breite'; Height = 'Höhe'; LogsSection = 'Protokolle und Dateien'
+        ThemeNames = @('Skeuomorphismus', 'Flaches Design', 'Neumorphismus', 'Material Design', 'Polymorphismus', 'Neubrutalismus')
     } }
 )
 foreach ($lang in $languages) {

@@ -70,3 +70,9 @@ committed file with the output of the generator, and fails if they are different
 
 - A PR must not decrease the project coverage by more than 1% (refer to `codecov.yml`).
 - New public types must have unit tests.
+
+## Appearance themes
+
+The Drop-Box and its Settings preview share `TileFace.Paint`. Put new surface effects in `SurfacePainter`, not in the window's sizing or drag handlers. The popup action selection uses the same effects. Keep the old saved theme IDs as aliases; the picker shows their closest design without rewriting the user's colors. Windows theme following is separate from the six designs.
+
+Use `dotnet test CtxDrop.slnx -c Release` for the palette and compatibility tests. They render six distinct surfaces with identical colors at 100%, 150%, and 200% scale, and check the stated label contrast. The hosted Layout proof checks accessible theme names and small-window controls in English and German. It does not test physical monitor changes or run Narrator.

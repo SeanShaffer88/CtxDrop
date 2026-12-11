@@ -41,7 +41,7 @@ internal sealed class DropTargetForm : Form
     // (physical pixels from the area's top or left; null = centered).
     string _edge = "right";
     int? _edgeOffset;
-    bool _showLabel = true;
+    bool _showLabel;
     int _logicalW = DropBoxStyle.DefaultSize, _logicalH = DropBoxStyle.DefaultSize;
     double _baseOpacity = 1.0;
 
@@ -349,6 +349,7 @@ internal sealed class DropTargetForm : Form
             ? Loc.T("target.tipAdmin", "CtxDrop runs as administrator, so Windows stops drops from Explorer.\nStart CtxDrop again without administrator rights, or right-click → Choose files…")
             : Loc.T("target.tip", "Drop files or folders here\nRight-click for options") + (_locked ? Loc.T("target.tipLocked", " · position locked") : Loc.T("target.tipMove", " · drag to move"));
         _tip.SetToolTip(this, text);
+        AccessibleDescription = text.Replace("\n", " ");
     }
 
     void RefreshMenu()
@@ -583,7 +584,7 @@ internal sealed class DropTargetForm : Form
 
     /// <summary>The tile theme ids: graphite, plus the app themes. Anything else is graphite.</summary>
     static string NormalizeTileThemeId(string? id) =>
-        id == "graphite" || Theme.Names.Any(n => n.Id == id) ? id! : "graphite";
+        Settings.NormalizeTileTheme(id);
 
     /// <summary>
     /// Sets the custom accent ("" = none, each theme keeps its own). The override
@@ -789,7 +790,7 @@ internal sealed class DropTargetForm : Form
     void EnsureFonts()
     {
         // Font sizes scale with the smaller side, so a resized box keeps its proportions;
-        // at the classic 92-unit size they come out as the long-standing 28/12/11 px.
+        // at the classic 92-unit size they come out as the long-standing 28/14/11 px.
         int basis = Math.Min(Width, Height);
         if (_fontDpi == DeviceDpi && _fontBasis == basis && _glyphFont != null) return;
         _fontDpi = DeviceDpi;
@@ -797,7 +798,7 @@ internal sealed class DropTargetForm : Form
         _glyphFont?.Dispose(); _labelFont?.Dispose(); _smallGlyphFont?.Dispose();
         _glyphFont = new Font(Theme.IconFont, Math.Max(8, (int)Math.Round(basis * 0.30)), GraphicsUnit.Pixel);
         _smallGlyphFont = new Font(Theme.IconFont, Math.Max(6, (int)Math.Round(basis * 0.12)), GraphicsUnit.Pixel);
-        _labelFont = new Font("Segoe UI Semibold", Math.Max(7, (int)Math.Round(basis * 0.13)), GraphicsUnit.Pixel);
+        _labelFont = new Font("Segoe UI Semibold", Math.Max(9, (int)Math.Round(basis * 0.15)), GraphicsUnit.Pixel);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -813,7 +814,7 @@ internal sealed class DropTargetForm : Form
         bool labelOk = DropBoxStyle.ShowsLabel(_style, _showLabel)
             && !(_style == DropBoxStyle.Edge && DropBoxStyle.EdgeIsVertical(_edge));
         var label = labelOk
-            ? (_dragOver ? Loc.T("target.release", "Release") : Loc.T("target.dropHere", "Drop here"))
+            ? (_dragOver ? Loc.T("target.release", "Release") : Loc.T("target.dropHere", "DROP"))
             : null;
         bool sideBySide = _style == DropBoxStyle.Edge && !DropBoxStyle.EdgeIsVertical(_edge) && label != null;
         var palette = Theme.For(_tileTheme);
@@ -835,18 +836,18 @@ internal sealed class DropTargetForm : Form
     internal static TileFaceColors FaceColorsFor(string style, Theme.Palette palette, Color accent, TileState state, bool elevated)
     {
         var bg = Theme.RgbOf(palette.Bg);
-        if (style == DropBoxStyle.Tile && state != TileState.Ready)
-        {
-            var restFill = state == TileState.Hover ? Theme.Blend(bg, accent, 0.10) : bg;
-            return new TileFaceColors(restFill, Theme.RgbOf(palette.Border),
-                elevated ? Theme.RgbOf(palette.Warning) : Theme.RgbOf(palette.Text), Theme.RgbOf(palette.SubText));
-        }
-        var fill = state == TileState.Ready ? Theme.Blend(bg, accent, 0.35)
+        // On light themes a heavy ready tint muddies the background. The outline and "Release"
+        // still communicate readiness. Keep the dark themes' more visible tint.
+        var readyTint = palette.IsDark ? 0.35 : palette.Design == SurfaceDesign.Neubrutalist ? 0.12 : 0.22;
+        var fill = state == TileState.Ready ? Theme.Blend(bg, accent, readyTint)
             : state == TileState.Hover ? Theme.Blend(bg, accent, 0.10)
             : bg;
-        var glyph = elevated ? Theme.RgbOf(palette.Warning) : state == TileState.Idle ? Theme.RgbOf(palette.Text) : accent;
+        var text = Theme.RgbOf(palette.Text);
+        var preferredGlyph = elevated ? Theme.RgbOf(palette.Warning)
+            : (style == DropBoxStyle.Tile && state != TileState.Ready) || state == TileState.Idle ? text : accent;
+        var glyph = Theme.ReadableForeground(preferredGlyph, fill, 3);
         return new TileFaceColors(fill, Theme.RgbOf(palette.Border), glyph,
-            state == TileState.Ready ? Theme.RgbOf(palette.Text) : Theme.RgbOf(palette.SubText));
+            Theme.ReadableForeground(text, fill), palette.Design);
     }
 
     protected override void Dispose(bool disposing)

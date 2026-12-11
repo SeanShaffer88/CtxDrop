@@ -73,6 +73,8 @@
   "action.doc.pdf.pages": "페이지 추출…",
   "action.doc.pdf.pages.detail": "페이지 범위를 새 PDF로 · Ghostscript 필요",
   "action.doc.pdf.split": "PDF를 페이지로 분할 (Poppler)",
+  "action.doc.pdf.annotations": "PDF 주석 및 강조 표시 내보내기",
+  "action.doc.pdf.annotations.detail": "페이지 번호가 포함된 JSON 파일",
   "action.doc.pdftotext": "PDF를 텍스트로 변환 (Poppler)",
   "action.doc.pptx": "PowerPoint로 변환 (.pptx)",
   "action.doc.print": "인쇄…",

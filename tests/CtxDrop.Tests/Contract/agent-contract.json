@@ -454,6 +454,10 @@
       "batch": false,
       "params": {}
     },
+    "doc.pdf.annotations": {
+      "batch": false,
+      "params": {}
+    },
     "doc.pdf.compress": {
       "batch": false,
       "params": {

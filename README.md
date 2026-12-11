@@ -6,9 +6,28 @@ Drop a file to see what you can do with it: convert images, make GIFs, extract a
 
 ## Start here
 
-Select the Windows x64 installer or the portable version. Drop a file, select an action, and make sure that you know where CtxDrop will save the result. Some actions need other tools.
+[**Download for Windows 10 or 11 (x64)**](https://github.com/SeanShaffer88/CtxDrop/releases/latest). Choose **Setup** to install CtxDrop or **PortableApps** to keep it in a folder you can move.
 
-[Downloads](https://github.com/SeanShaffer88/CtxDrop/releases)
+Open CtxDrop and drop a file onto the floating box. Choose an action and check where it will save the result. Video and audio actions need FFmpeg. Some document actions need [LibreOffice](#libreoffice).
+
+## Screenshots
+
+![CtxDrop shows actions for a sample PNG, such as resize and convert](docs/images/ctxdrop-0.22.0-windows.png)
+
+CtxDrop 0.22.0 on Windows, with a sample image.
+
+<details>
+<summary>Earlier screenshots</summary>
+
+![CtxDrop actions for a dropped document](docs/images/menu-documents.png)
+
+![CtxDrop: compare images](docs/images/compare-images.png)
+
+![CtxDrop: compare text dark](docs/images/compare-text-dark.png)
+
+![CtxDrop: compare text light](docs/images/compare-text-light.png)
+
+</details>
 
 ## Install
 
@@ -30,21 +49,6 @@ Silent install: `CtxDrop-v<version>-x64-Setup.exe --install --silent --lang de -
 5. Video, audio, WebP and HEIC actions need FFmpeg. The first time that you choose one of these actions, CtxDrop offers a one-click download. Refer to [FFmpeg](#ffmpeg).
 
 The first time that you run the download, Windows SmartScreen can show a warning. Select **More info → Run anyway**.
-
-## Screenshots
-
-![CtxDrop actions for a dropped document](docs/images/menu-documents.png)
-
-<details>
-<summary>More screenshots</summary>
-
-![CtxDrop: compare images](docs/images/compare-images.png)
-
-![CtxDrop: compare text dark](docs/images/compare-text-dark.png)
-
-![CtxDrop: compare text light](docs/images/compare-text-light.png)
-
-</details>
 
 ## Help and reference
 
@@ -68,7 +72,7 @@ project, read [CONTRIBUTING.md](CONTRIBUTING.md).
 > platform services do not depend on one operating system. A Linux or macOS version needs
 > one new platform layer and a new UI. Refer to [ROADMAP.md](ROADMAP.md).
 
-## Latest: 0.22.0
+## Release 0.22.0
 
 Two new actions, "Extract context (JSON)" and "Extract context (Markdown)", put a file into parts that an AI tool can cite. Each part has its location: a page, a slide, a cell range, a line range or a paragraph. They read text, Markdown, CSV, Word, PowerPoint, Excel, OpenDocument, PDF, images and ZIP files. With Tesseract, they also read the text in images and in scanned PDF pages. AI tools get the same parts through the new MCP tool `ctxdrop_extract_context`. Settings has a Check for updates button. All program text and docs now use Simplified Technical English.
 The [changelog](CHANGELOG.md) lists all changes in each release. The [roadmap](ROADMAP.md) shows the plans.

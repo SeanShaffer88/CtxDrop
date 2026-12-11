@@ -5,6 +5,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **Six design themes**: Choose Skeuomorphism, Flat Design, Neumorphism, Material Design, Polymorphism, or Neubrutalism. Set the menus and Drop-Box separately. Your saved colors, size, and position stay the same.
 - Export PDF comments and highlights to a JSON file with page numbers. The PDF does not change.
 - Settings and the command line show when FFprobe is missing. Setup offers to repair FFmpeg when either program is missing. Setup does not download again if both programs are present.
 - **Context for audio, video and subtitle files**: "Extract context" and `ctxdrop_extract_context` now read `.srt` and `.vtt` files (one part for each cue) and audio and video files. A media file gives its length, streams and the tags that describe the work (never location or device tags), its chapters, and the cues of its text subtitle tracks. Each chapter and cue has its time in the file (`time_start` and `time_end` in seconds, for example "0:12–0:15"), so an answer can cite the time. Audio and video need FFmpeg with ffprobe. There is no transcript of speech yet.

@@ -105,27 +105,24 @@ internal sealed class SettingsForm : Form
         // ── Appearance ──────────────────────────────────────────────────────
         // The pickers are radio groups, like the menus they replace: the &
         // in the names is a working mnemonic, a hover previews, a check picks.
-        // The tile theme list is graphite first, then the app themes.
-        var tileThemes = new List<(string Id, string English)> { ("graphite", "Graphite") };
-        tileThemes.AddRange(Theme.Names);
+        // Both lists offer the six designs and the system option. Saved color-only themes
+        // remain compatible, with their nearest design selected in the picker.
         var tileThemePanel = RadioGrid();
         int at = 0;
-        foreach (var (id, english) in tileThemes)
+        foreach (var (id, english) in Theme.Names)
         {
             var themeId = id;
-            // The graphite label uses a literal key: the localization tests
-            // derive theme keys from Theme.Names, and graphite is not in it.
-            var radio = new RadioButton { Text = id == "graphite" ? Loc.T("theme.graphite", "Graphite") : Loc.T("theme." + id, english), AutoSize = true };
+            var radio = new RadioButton { Text = Loc.T("theme." + id, english), AutoSize = true };
             radio.MouseEnter += (_, _) => { _target.PreviewTileTheme(themeId); _hoverTileTheme = themeId; RefreshPreview(); };
             radio.MouseLeave += (_, _) => { _hoverTileTheme = null; RefreshPreview(); };
             radio.CheckedChanged += (_, _) =>
             {
                 if (!radio.Checked) return;
-                _selTileTheme = themeId;
+                _selTileTheme = _loading ? _target.SavedTileThemeId : themeId;
                 if (!_loading) _target.SetTileTheme(themeId);
                 RefreshPreview();
             };
-            if (id == _target.SavedTileThemeId) radio.Checked = true;
+            if (id == Theme.PickerId(_target.SavedTileThemeId)) radio.Checked = true;
             tileThemePanel.Controls.Add(radio, at % 2, at / 2);
             at++;
         }
@@ -144,7 +141,7 @@ internal sealed class SettingsForm : Form
             {
                 if (!_loading && radio.Checked) { _target.SetTheme(themeId); PaintSelf(Theme.For(themeId)); }
             };
-            if (id == Theme.Current) radio.Checked = true;
+            if (id == Theme.PickerId(Theme.Current)) radio.Checked = true;
             popupThemePanel.Controls.Add(radio, at % 2, at / 2);
             at++;
         }

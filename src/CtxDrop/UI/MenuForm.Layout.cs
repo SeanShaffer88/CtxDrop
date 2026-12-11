@@ -240,7 +240,7 @@ internal sealed partial class MenuForm
             case Row row:
             {
                 var inner = Rectangle.Inflate(r, -S(6), -S(1));
-                if (selected) Theme.FillRounded(g, inner, Theme.Selection, S(6));
+                if (selected) Theme.PaintSelection(g, inner, S(6), DeviceDpi / 96.0);
                 var textColor = row.FfmpegMissing || row.OfficeMissing || row.Hidden ? Theme.SubText : Theme.Text;
 
                 if (row.Shortcut > 0)

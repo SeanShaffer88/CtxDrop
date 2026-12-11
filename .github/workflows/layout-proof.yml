@@ -1,13 +1,9 @@
 name: Layout proof
 
-# Drives the real Settings window through UI Automation at a small size, in
-# English and in German: the sections scroll, Close stays on screen, Tab
-# reaches it, and the tile size's width and height fields carry distinct
-# spoken names. See scripts/Test-Layout.ps1 for what it checks — and what it
-# honestly cannot (high contrast: the app paints its own palette and never
-# reads the system theme colors). The installer and the portable package
-# ship the same published exe this proof runs.
-
+# Checks the real Settings window at a small size through UI Automation,
+# in English and German. The six style choices expose their names, the
+# page scrolls, and Tab reaches Close. This does not run Narrator or change
+# Windows high contrast. Both packages use the app executable tested here.
 on:
   workflow_dispatch:
   pull_request:

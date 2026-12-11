@@ -12,7 +12,7 @@ namespace CtxDrop.UI;
 internal static class Theme
 {
     public sealed record Palette(bool IsDark, int Bg, int Surface, int Hover, int Text, int SubText, int Border,
-        int Danger, int Success, int Warning, int? Accent);
+        int Danger, int Success, int Warning, int? Accent, SurfaceDesign Design = SurfaceDesign.Flat);
 
     static readonly Palette LightP = new(false, 0xF9F9F9, 0xFFFFFF, 0xEDEDED, 0x1B1B1B, 0x5F5F5F, 0xD2D2D2, 0xC42B1C, 0x0F7B0F, 0x9D5D00, null);
     static readonly Palette DarkP = new(true, 0x202020, 0x2C2C2C, 0x383838, 0xF3F3F3, 0xA6A6A6, 0x454545, 0xFF7A7A, 0x6CCB5F, 0xF2C14E, null);
@@ -20,17 +20,29 @@ internal static class Theme
     /// <summary>
     /// The graphite palette: dark neutral grays with near-white text. The drop
     /// target's default palette — the tile wears it until another tile theme is
-    /// picked in the Settings window. Not in Names, so the popup theme picker
-    /// never offers it; the tile theme picker adds it on its own.
+    /// picked in Settings. Its saved id still works and is shown as Skeuomorphism in the picker.
     /// </summary>
-    static readonly Palette GraphiteP = new(true, 0x2B2B2D, 0x353537, 0x3F3F42, 0xF2F2F2, 0xA8A8AD, 0x4A4A4E, 0xFF7A7A, 0x6CCB5F, 0xF2C14E, null);
+    static readonly Palette GraphiteP = new(true, 0x2B2B2D, 0x353537, 0x3F3F42, 0xF2F2F2, 0xA8A8AD, 0x4A4A4E, 0xFF7A7A, 0x6CCB5F, 0xF2C14E, null, SurfaceDesign.Skeuomorphic);
 
     /// <summary>Theme ids in menu order; "system" first.</summary>
     public static readonly IReadOnlyList<(string Id, string English)> Names =
     [
-        ("system", "Same as Windows"), ("light", "Light"), ("dark", "Dark"), ("amoled", "AMOLED black"),
-        ("neon", "Neon"), ("industrial", "Industrial"), ("contrast", "High contrast"),
+        ("system", "Same as Windows"),
+        ("skeuomorphism", "Skeuomorphism"), ("flat", "Flat Design"), ("neumorphism", "Neumorphism"),
+        ("material", "Material Design"), ("polymorphism", "Polymorphism"), ("neubrutalism", "Neubrutalism"),
     ];
+
+    /// <summary>Maps a saved color-only theme to its style in the picker without rewriting the saved id.</summary>
+    internal static string PickerId(string? id) => id switch
+    {
+        "graphite" or "industrial" => "skeuomorphism",
+        "light" or "contrast" => "flat",
+        "dark" => "material",
+        "amoled" or "neon" => "polymorphism",
+        _ => Names.Any(n => n.Id == id) ? id! : "system",
+    };
+
+    static bool IsLegacy(string? id) => id is "light" or "dark" or "amoled" or "neon" or "industrial" or "contrast";
 
     public static Palette For(string? id) => For(id, SystemInformation.HighContrast);
 
@@ -42,12 +54,18 @@ internal static class Theme
     internal static Palette For(string? id, bool highContrast) => id switch
     {
         "system" or null or "" when highContrast => FromSystemColors(),
+        "skeuomorphism" => new(true, 0x282B30, 0x3D4249, 0x454E55, 0xF0F3F8, 0xCBD6DA, 0x829092, 0xFF9E91, 0xA1DAB3, 0xF5CF78, 0x8FCDC9, SurfaceDesign.Skeuomorphic),
+        "flat" => new(false, 0xF3F6FA, 0xFFFFFF, 0xE5ECF6, 0x182632, 0x425770, 0x94A5BC, 0xA32020, 0x146638, 0x795400, 0x2563C5),
+        "neumorphism" => new(false, 0xE7EAEE, 0xE7EAEE, 0xD4DCE5, 0x22303A, 0x435367, 0x8390A5, 0xA32020, 0x146638, 0x795400, 0x424F90, SurfaceDesign.Neumorphic),
+        "material" => new(false, 0xEBE5F6, 0xF9F5FF, 0xE4DBF5, 0x292439, 0x504460, 0x88779E, 0xA32133, 0x176331, 0x775500, 0x6745A4, SurfaceDesign.Material),
+        "polymorphism" => new(true, 0x101F2A, 0x1B3445, 0x244653, 0xECF7FC, 0xB6D2DE, 0x6A94A7, 0xFF9B92, 0x9CDDB0, 0xF7D682, 0x74DDCF, SurfaceDesign.Polymorphic),
+        "neubrutalism" => new(false, 0xF7CA63, 0xFFF2B7, 0xEAC66E, 0x22221A, 0x4E3F26, 0x242219, 0x831E20, 0x14502D, 0x633700, 0x2D2820, SurfaceDesign.Neubrutalist),
         "light" => LightP,
-        "dark" => DarkP,
+        "dark" => DarkP with { Design = SurfaceDesign.Material },
         "graphite" => GraphiteP,
-        "amoled" => new(true, 0x000000, 0x0A0A0A, 0x1A1A1A, 0xEDEDED, 0x8C8C8C, 0x262626, 0xFF6B6B, 0x5BD16A, 0xF5C451, 0x4DA3FF),
-        "neon" => new(true, 0x0B0A16, 0x15132A, 0x221E40, 0xEAF6FF, 0x9A93C9, 0x3B2F6B, 0xFF4D7A, 0x39FF9E, 0xFFE24D, 0xFF2BD6),
-        "industrial" => new(true, 0x26282A, 0x313437, 0x3C4044, 0xE6E2D8, 0xA29E94, 0x4E5257, 0xE5533C, 0x8DBE5A, 0xF2B33D, 0xFF8C1A),
+        "amoled" => new(true, 0x000000, 0x0A0A0A, 0x1A1A1A, 0xEDEDED, 0x8C8C8C, 0x262626, 0xFF6B6B, 0x5BD16A, 0xF5C451, 0x4DA3FF, SurfaceDesign.Polymorphic),
+        "neon" => new(true, 0x0B0A16, 0x15132A, 0x221E40, 0xEAF6FF, 0x9A93C9, 0x3B2F6B, 0xFF4D7A, 0x39FF9E, 0xFFE24D, 0xFF2BD6, SurfaceDesign.Polymorphic),
+        "industrial" => new(true, 0x26282A, 0x313437, 0x3C4044, 0xE6E2D8, 0xA29E94, 0x4E5257, 0xE5533C, 0x8DBE5A, 0xF2B33D, 0xFF8C1A, SurfaceDesign.Skeuomorphic),
         "contrast" => new(true, 0x000000, 0x000000, 0x1F1F1F, 0xFFFFFF, 0xFFFF00, 0xFFFFFF, 0xFF6060, 0x3FF23F, 0xFFFF00, 0x1AEBFF),
         _ => ReadDark() ? DarkP : LightP,
     };
@@ -75,7 +93,7 @@ internal static class Theme
     /// <summary>Applies a theme id (unknown ids fall back to "system"). New windows pick it up; open ones repaint on their own.</summary>
     public static void Apply(string? id)
     {
-        Current = Names.Any(n => n.Id == id) ? id! : "system";
+        Current = IsLegacy(id) || Names.Any(n => n.Id == id) ? id! : "system";
         _p = For(Current);
     }
 
@@ -129,8 +147,31 @@ internal static class Theme
     public static Color OnAccentFor(Palette p)
     {
         var a = AccentFor(p);
-        double luminance = (0.299 * a.R + 0.587 * a.G + 0.114 * a.B) / 255.0;
-        return luminance > 0.6 ? Color.FromArgb(0x1B, 0x1B, 0x1B) : Color.White;
+        return Contrast(Color.White, a) >= Contrast(Color.Black, a) ? Color.White : Color.Black;
+    }
+
+    internal static double Contrast(Color foreground, Color background)
+    {
+        static double Channel(byte v)
+        {
+            double s = v / 255.0;
+            return s <= 0.04045 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+        }
+        static double Luminance(Color c) => 0.2126 * Channel(c.R) + 0.7152 * Channel(c.G) + 0.0722 * Channel(c.B);
+        var (a, b) = (Luminance(foreground), Luminance(background));
+        return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+    }
+
+    internal static void PaintSelection(Graphics g, Rectangle r, int radius, double scale)
+    {
+        if (_p.Design == SurfaceDesign.Flat)
+        {
+            FillRounded(g, r, Selection, radius);
+            return;
+        }
+        using var path = Rounded(r, _p.Design == SurfaceDesign.Neubrutalist ? 0 : radius);
+        var edge = _p.Design == SurfaceDesign.Neubrutalist ? Border : Blend(Selection, Text, 0.27);
+        SurfacePainter.Paint(g, path, r, _p.Design, Selection, edge, Accent, scale);
     }
 
     /// <summary>Paints a control tree with the applied palette (see <see cref="PaintTree(Control, Palette)"/>).</summary>
@@ -202,6 +243,7 @@ internal static class Theme
                 case Button b:
                     b.FlatStyle = FlatStyle.Flat;
                     b.UseVisualStyleBackColor = false;
+                    b.FlatAppearance.BorderSize = palette.Design == SurfaceDesign.Neubrutalist || b.Focused ? 2 : 1;
                     if ((b.Tag as string)?.Contains("primary") == true)
                     {
                         b.BackColor = accent;
@@ -355,7 +397,7 @@ internal static class Theme
         // A flat button's own focus cue is easy to miss, so keyboard focus also gets a
         // thicker accent border; mouse hover keeps the plain border.
         b.GotFocus += (_, _) => { b.FlatAppearance.BorderColor = Accent; b.FlatAppearance.BorderSize = 2; };
-        b.LostFocus += (_, _) => { b.FlatAppearance.BorderColor = Border; b.FlatAppearance.BorderSize = 1; };
+        b.LostFocus += (_, _) => { b.FlatAppearance.BorderColor = Border; b.FlatAppearance.BorderSize = _p.Design == SurfaceDesign.Neubrutalist ? 2 : 1; };
         b.Click += onClick;
         return b;
     }
@@ -394,8 +436,7 @@ internal sealed class ThemedMenuRenderer() : ToolStripProfessionalRenderer(new C
     {
         if (!e.Item.IsOnDropDown || !e.Item.Selected || !e.Item.Enabled) { base.OnRenderMenuItemBackground(e); return; }
         var r = new Rectangle(2, 0, e.Item.Width - 3, e.Item.Height);
-        using var b = new SolidBrush(Theme.Selection);
-        e.Graphics.FillRectangle(b, r);
+        Theme.PaintSelection(e.Graphics, r, 3, e.Graphics.DpiX / 96.0);
     }
 
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)

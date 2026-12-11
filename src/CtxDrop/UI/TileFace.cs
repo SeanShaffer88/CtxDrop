@@ -6,7 +6,7 @@ namespace CtxDrop.UI;
 internal enum TileState { Idle, Hover, Ready }
 
 /// <summary>The colors one tile face is painted with, resolved by the caller from the theme (or the graphite palette).</summary>
-internal readonly record struct TileFaceColors(Color Fill, Color Border, Color Glyph, Color Label);
+internal readonly record struct TileFaceColors(Color Fill, Color Border, Color Glyph, Color Label, SurfaceDesign Design = SurfaceDesign.Flat);
 
 /// <summary>
 /// Paints the drop tile's face: the solid fill, the border ring, the glyph, the
@@ -64,12 +64,16 @@ internal static class TileFace
         var (tl, tr, br, bl) = design == DropBoxStyle.Edge
             ? DropBoxStyle.EdgeFreeCorners(edge)
             : (true, true, true, true);
-        using var path = CornerPath(zone, radius, tl, tr, br, bl);
-        var border = state == TileState.Ready ? accent
-            : state == TileState.Hover ? Theme.Blend(colors.Border, accent, 0.5)
-            : colors.Border;
-        using var pen = new Pen(border, state == TileState.Ready ? S(3) : S(1.5));
-        g.DrawPath(pen, path);
+        if (colors.Design == SurfaceDesign.Neubrutalist) radius = 0;
+        if (zone.Width > 1 && zone.Height > 1)
+        {
+            radius = Math.Min(radius, Math.Min(zone.Width, zone.Height) / 2f);
+            using var path = CornerPath(zone, radius, tl, tr, br, bl);
+            var border = state == TileState.Ready && Theme.Contrast(accent, colors.Fill) >= 2 ? accent
+                : state == TileState.Hover ? Theme.Blend(colors.Border, accent, 0.5)
+                : colors.Border;
+            SurfacePainter.Paint(g, path, zone, colors.Design, colors.Fill, border, accent, dpiScale, state == TileState.Ready);
+        }
 
         const TextFormatFlags centered = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding;
         if (sideBySide && label != null)

@@ -583,7 +583,7 @@ internal sealed class DropTargetForm : Form
 
     /// <summary>The tile theme ids: graphite, plus the app themes. Anything else is graphite.</summary>
     static string NormalizeTileThemeId(string? id) =>
-        id == "graphite" || Theme.Names.Any(n => n.Id == id) ? id! : "graphite";
+        Settings.NormalizeTileTheme(id);
 
     /// <summary>
     /// Sets the custom accent ("" = none, each theme keeps its own). The override
@@ -839,14 +839,16 @@ internal sealed class DropTargetForm : Form
         {
             var restFill = state == TileState.Hover ? Theme.Blend(bg, accent, 0.10) : bg;
             return new TileFaceColors(restFill, Theme.RgbOf(palette.Border),
-                elevated ? Theme.RgbOf(palette.Warning) : Theme.RgbOf(palette.Text), Theme.RgbOf(palette.SubText));
+                elevated ? Theme.RgbOf(palette.Warning) : Theme.RgbOf(palette.Text), Theme.RgbOf(palette.SubText), palette.Design);
         }
         var fill = state == TileState.Ready ? Theme.Blend(bg, accent, 0.35)
             : state == TileState.Hover ? Theme.Blend(bg, accent, 0.10)
             : bg;
-        var glyph = elevated ? Theme.RgbOf(palette.Warning) : state == TileState.Idle ? Theme.RgbOf(palette.Text) : accent;
+        var text = Theme.RgbOf(palette.Text);
+        var glyph = elevated ? Theme.RgbOf(palette.Warning) : state == TileState.Idle || Theme.Contrast(accent, fill) < 3 ? text : accent;
+        var subText = Theme.RgbOf(palette.SubText);
         return new TileFaceColors(fill, Theme.RgbOf(palette.Border), glyph,
-            state == TileState.Ready ? Theme.RgbOf(palette.Text) : Theme.RgbOf(palette.SubText));
+            state == TileState.Ready || Theme.Contrast(subText, fill) < 4.5 ? text : subText, palette.Design);
     }
 
     protected override void Dispose(bool disposing)

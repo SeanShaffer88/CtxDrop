@@ -35,8 +35,8 @@ internal sealed class DropTargetForm : Form
     string _savedStyle = DropBoxStyle.Tile;
     // The tile's own theme, apart from the popup theme in _savedTheme: the face
     // paints from this palette, never from the applied (popup) one.
-    string _tileTheme = "graphite";
-    string _savedTileTheme = "graphite";
+    string _tileTheme = "system";
+    string _savedTileTheme = "system";
     // The Edge Tab's dock: the edge it hugs, and its saved spot along that edge
     // (physical pixels from the area's top or left; null = centered).
     string _edge = "right";
@@ -583,7 +583,7 @@ internal sealed class DropTargetForm : Form
 
     /// <summary>The tile theme ids: graphite, plus the app themes. Anything else is graphite.</summary>
     static string NormalizeTileThemeId(string? id) =>
-        id == "graphite" || Theme.Names.Any(n => n.Id == id) ? id! : "graphite";
+        id == "graphite" || Theme.Names.Any(n => n.Id == id) ? id! : "system";
 
     /// <summary>
     /// Sets the custom accent ("" = none, each theme keeps its own). The override

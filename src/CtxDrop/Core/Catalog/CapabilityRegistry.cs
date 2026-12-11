@@ -30,6 +30,7 @@ public static class ToolResolver
     /// </summary>
     public static string? ResolveSibling(Capability capability, Settings settings, string exeName)
     {
+        if (!OperatingSystem.IsWindows() && exeName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) exeName = exeName[..^4];
         if (Resolve(capability, settings) is { } main && Path.GetDirectoryName(main) is { } dir)
         {
             var beside = Path.Combine(dir, exeName);

@@ -12,7 +12,7 @@ public static class PathIngest
     {
         var items = new List<InputItem>();
         var problems = new List<string>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         bool truncated = false;
 
         foreach (var raw in rawPaths)

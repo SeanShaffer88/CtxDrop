@@ -5,6 +5,12 @@ public static class FfmpegLocator
     /// <summary>Configured path, then beside the exe, then the tools cache, then PATH and common package-manager spots.</summary>
     public static string? Find(Settings s)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            string? configured = string.IsNullOrWhiteSpace(s.FfmpegPath) ? null : Environment.ExpandEnvironmentVariables(s.FfmpegPath);
+            return new[] { configured, Path.Combine(AppPaths.ExeDir, "ffmpeg"), Path.Combine(AppPaths.ToolsDir, "ffmpeg"), ExeResolver.FromPath("ffmpeg") }
+                .FirstOrDefault(p => p is not null && File.Exists(p));
+        }
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         string?[] candidates =
@@ -29,6 +35,9 @@ public static class FfmpegLocator
     public static string? FindProbe(Settings s, string? ffmpeg = null)
     {
         ffmpeg ??= Find(s);
+        if (!OperatingSystem.IsWindows())
+            return new[] { ffmpeg is null ? null : Path.Combine(Path.GetDirectoryName(ffmpeg)!, "ffprobe"), Path.Combine(AppPaths.ToolsDir, "ffprobe"), ExeResolver.FromPath("ffprobe") }
+                .FirstOrDefault(p => p is not null && File.Exists(p));
         string?[] candidates =
         [
             ffmpeg is null ? null : Path.Combine(Path.GetDirectoryName(ffmpeg) ?? "", "ffprobe.exe"),

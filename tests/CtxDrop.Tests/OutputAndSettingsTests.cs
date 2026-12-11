@@ -142,10 +142,10 @@ public class SettingsTests
     [Fact]
     public void TileTheme_Normalize()
     {
-        // Unset settles on graphite, the tile's default look.
+        // Unset follows the current system theme and colors.
         var s = new Settings();
         s.Normalize();
-        Assert.Equal("graphite", s.TileTheme);
+        Assert.Equal("system", s.TileTheme);
 
         // Known ids are kept (trimmed, lowercased): graphite and the app themes.
         foreach (var id in new[] { "graphite", "system", "light", "dark", "amoled", "neon", "industrial", "contrast" })
@@ -155,12 +155,12 @@ public class SettingsTests
             Assert.Equal(id, s.TileTheme);
         }
 
-        // Anything else settles on graphite, never on a guess.
+        // Unknown values return to the system default.
         foreach (var bad in new[] { "plaid", "", "  ", "graphites" })
         {
             s = new Settings { TileTheme = bad };
             s.Normalize();
-            Assert.Equal("graphite", s.TileTheme);
+            Assert.Equal("system", s.TileTheme);
         }
     }
 

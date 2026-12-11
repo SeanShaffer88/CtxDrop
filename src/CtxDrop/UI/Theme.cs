@@ -19,7 +19,7 @@ internal static class Theme
 
     /// <summary>
     /// The graphite palette: dark neutral grays with near-white text. The drop
-    /// target's default palette — the tile wears it until another tile theme is
+    /// target's optional graphite palette, preserved when explicitly saved or
     /// picked in the Settings window. Not in Names, so the popup theme picker
     /// never offers it; the tile theme picker adds it on its own.
     /// </summary>

@@ -12,17 +12,17 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (150 actions with the default settings)
+## Packs (165 actions with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
-| Core (any file) | `core` | 18 | - |
+| Core (any file) | `core` | 19 | - |
 | Media (video & audio) | `media` | 50 | FFmpeg (some actions) |
 | Image | `image` | 25 | FFmpeg (some actions) |
 | Documents | `docs` | 20 | LibreOffice (some actions) |
-| Text & data | `text` | 18 | - |
+| Text & data | `text` | 31 | - |
 | Archives | `archives` | 4 | - |
-| Optional tools | `optional` | 15 | ImageMagick, 7-Zip, Pandoc, Tesseract OCR, ExifTool, Poppler (pdftotext/pdftoppm), Calibre (ebook tools), Ghostscript |
+| Optional tools | `optional` | 16 | ImageMagick, 7-Zip, Pandoc, Tesseract OCR, ExifTool, Poppler (pdftotext/pdftoppm), Calibre (ebook tools), Ghostscript |
 
 External packs from the pack folder, custom actions and saved chains add their own actions to
 these counts. The counts come from the registry (`ActionCatalog.BuildAll`). The menu, the CLI
@@ -38,6 +38,7 @@ computer, run `CtxDrop.exe deps`.
 | `archive.list` | Copy list of contents | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
 | `comic.extract` | Extract comic pages | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
 | `checksum.verify` | Verify checksums | core | - | * |
+| `context.bundle` | Extract a context bundle… | core | - | * |
 | `file.checksum` | Checksum… | core | - | * |
 | `file.context.json` | Extract context (JSON) | core | - | * |
 | `file.context.md` | Extract context (Markdown) | core | - | * |
@@ -164,6 +165,7 @@ computer, run `CtxDrop.exe deps`.
 | `image.svg.png` | SVG to PNG (ImageMagick) | optional | ImageMagick | .svg |
 | `text.html.md` | HTML to Markdown (Pandoc) | optional | Pandoc | .html .htm |
 | `text.md.docx` | Markdown to DOCX (Pandoc) | optional | Pandoc | .md .markdown |
+| `text.md.epub` | Markdown to EPUB (Pandoc) | optional | Pandoc | .md .markdown |
 | `text.md.html` | Markdown to HTML (Pandoc) | optional | Pandoc | .md .markdown |
 | `playlist.build` | Make playlist (.m3u8) | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `playlist.copy` | Copy playlist files | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
@@ -172,17 +174,30 @@ computer, run `CtxDrop.exe deps`.
 | `text.crlf` | Line endings: CRLF (Windows) | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.csv2json` | Convert CSV to JSON | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.extract` | Extract… | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.format` | Format text… | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.json.min` | Minify JSON | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.json.pretty` | Format JSON | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.json2csv` | Convert JSON to CSV | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.lf` | Line endings: LF (Unix) | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.lines` | Sort and clean lines… | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.lines.filter` | Keep or remove lines… | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.lines.length` | Sort lines by length… | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.links` | List links | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.md.toc` | List Markdown headings | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.notepad` | Open in Notepad | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.privacy.redact` | Hide personal details… | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.regex.replace` | Find and replace with regex… | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.srt` | Convert to SubRip (.srt) | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.stats` | Count words and lines | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.striphtml` | Strip HTML tags | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.stripmarkdown` | Strip Markdown | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.table.markdown` | Convert to Markdown table | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.utf8` | Convert to UTF-8 | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.vtt` | Convert to WebVTT (.vtt) | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.xml.min` | Minify XML | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.xml.pretty` | Format XML | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.yaml.min` | Minify YAML | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.yaml.pretty` | Format YAML | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 
 ## Tools
 

@@ -123,6 +123,13 @@ can do the same jobs.
 | Privacy | strip metadata | hide emails, phone numbers and numbers that look like card numbers in text (rules, not a model) |
 | Codes | — | QR code and barcode reader and generator (ZXing.Net, a managed library) |
 
+Implemented locally for the next release: the remaining line operations, white-space normalization,
+paragraph wrap/unwrap, line prefix/suffix, common Markdown stripping, regex replacement, reading-time
+and frequent-word counts, XML formatting/minification, and CSV/JSON to Markdown tables. These transforms
+use the existing job pipeline and preserve the original files. YAML formatting, privacy redaction,
+Markdown headings and links, and offline Markdown-to-EPUB through optional Pandoc are also implemented.
+See [the text utility guide](docs/TEXT-UTILITIES.md) for precise limits and format support.
+
 ### Tier 2: FFmpeg presets (one binary, many actions)
 
 | Area | Already there | To add |

@@ -33,7 +33,7 @@ internal sealed class SettingsForm : Form
 
     // The Appearance section's live state: what is picked, and what is only
     // hovered. The preview strip paints the hovered value while there is one.
-    string _selTileTheme = "graphite";
+    string _selTileTheme = "system";
     string _selStyle = DropBoxStyle.Tile;
     string? _hoverTileTheme;
     string? _hoverStyle;

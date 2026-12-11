@@ -160,7 +160,8 @@ public static partial class ContextObjects
     static async Task<string?> RunForTextAsync(string exe, string[] args, CancellationToken ct)
     {
         var sb = new StringBuilder();
-        var result = await ProcessRunner.RunAsync(exe, args, line => { lock (sb) sb.Append(line).Append('\n'); }, null, MediaToolStall, ct).ConfigureAwait(false);
+        var result = await ProcessRunner.RunAsync(exe, args, line => { lock (sb) sb.Append(line).Append('\n'); }, null, MediaToolStall, ct,
+            limits: new(TimeSpan.FromMinutes(10), MaxLineCharacters: 1024 * 1024)).ConfigureAwait(false);
         if (result.ExitCode != 0) return null;
         lock (sb) return sb.ToString();
     }

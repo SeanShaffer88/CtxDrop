@@ -4,6 +4,9 @@ namespace CtxDrop.Core;
 
 public sealed record ProcessResult(int ExitCode, IReadOnlyList<string> StderrTail, bool Stalled);
 
+/// <summary>Optional hard wall and decoded-output limits. These limits do not sandbox the child process.</summary>
+public sealed record ProcessLimits(TimeSpan WallTimeout, long MaxOutputCharacters = 8 * 1024 * 1024, int MaxLineCharacters = 64 * 1024);
+
 /// <summary>
 /// Runs a child process with an argv array (no shell, so filenames can't inject commands),
 /// streams its output, kills it on cancel or stall, and ties its lifetime to ours.
@@ -13,8 +16,11 @@ public static class ProcessRunner
     public static async Task<ProcessResult> RunAsync(
         string exe, IEnumerable<string> args,
         Action<string>? onStdout, Action<string>? onStderr,
-        TimeSpan? stallTimeout, CancellationToken ct, string? workingDir = null)
+        TimeSpan? stallTimeout, CancellationToken ct, string? workingDir = null, ProcessLimits? limits = null)
     {
+        if (limits is not null && (limits.WallTimeout <= TimeSpan.Zero || limits.WallTimeout > TimeSpan.FromDays(1)
+            || limits.MaxOutputCharacters is < 1 or > 256L * 1024 * 1024 || limits.MaxLineCharacters is < 1 or > 1024 * 1024))
+            throw new ArgumentOutOfRangeException(nameof(limits));
         var psi = new ProcessStartInfo(exe)
         {
             UseShellExecute = false,
@@ -39,6 +45,16 @@ public static class ProcessRunner
 
         var tail = new Queue<string>();
         int stalled = 0;
+        int deadline = 0;
+        long outputCharacters = 0;
+        Exception? outputFailure = null;
+        using var pumpStop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using var wall = new System.Threading.Timer(_ =>
+        {
+            Interlocked.Exchange(ref deadline, 1);
+            Kill(p);
+            try { pumpStop.Cancel(); } catch (ObjectDisposedException) { }
+        }, null, limits?.WallTimeout ?? Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
         // Stall detection without polling: a one-shot timer that every line of output pushes back.
         // It only fires if the process stays silent for the whole limit.
@@ -52,12 +68,44 @@ public static class ProcessRunner
 
         async Task Pump(StreamReader r, Action<string>? cb, bool keep)
         {
-            string? line;
-            while ((line = await r.ReadLineAsync().ConfigureAwait(false)) != null)
+            var line = new StringBuilder();
+            var buffer = new char[4096];
+            void Emit()
             {
                 if (limitMs != Timeout.Infinite) watchdog.Change(limitMs, Timeout.Infinite);
-                try { cb?.Invoke(line); } catch (Exception ex) { Log.Error("Output callback failed", ex); }
-                if (keep) lock (tail) { tail.Enqueue(line); if (tail.Count > 40) tail.Dequeue(); }
+                var value = line.ToString().TrimEnd('\r');
+                line.Clear();
+                try { cb?.Invoke(value); }
+                catch (ToolException) { throw; }
+                catch (Exception ex) { Log.Error("Output callback failed", ex); }
+                if (keep) lock (tail) { tail.Enqueue(value); if (tail.Count > 40) tail.Dequeue(); }
+            }
+            try
+            {
+                int read;
+                while ((read = await r.ReadAsync(buffer.AsMemory(), pumpStop.Token).ConfigureAwait(false)) > 0)
+                {
+                    long total = Interlocked.Add(ref outputCharacters, read);
+                    if (limits is not null && total > limits.MaxOutputCharacters)
+                        throw new ToolException("The external tool exceeded the output limit.");
+                    for (int i = 0; i < read; i++)
+                    {
+                        if (buffer[i] == '\n') Emit();
+                        else
+                        {
+                            if (limits is not null && line.Length >= limits.MaxLineCharacters)
+                                throw new ToolException("The external tool exceeded the line length limit.");
+                            line.Append(buffer[i]);
+                        }
+                    }
+                }
+                if (line.Length > 0) Emit();
+            }
+            catch (Exception ex)
+            {
+                Interlocked.CompareExchange(ref outputFailure, ex, null);
+                Kill(p);
+                pumpStop.Cancel();
             }
         }
 
@@ -68,8 +116,11 @@ public static class ProcessRunner
         await p.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
         await Task.WhenAll(outTask, errTask).ConfigureAwait(false);
         watchdog.Change(Timeout.Infinite, Timeout.Infinite);
+        wall.Change(Timeout.Infinite, Timeout.Infinite);
 
         ct.ThrowIfCancellationRequested();
+        if (Volatile.Read(ref deadline) != 0) throw new ToolException("The external tool reached its time limit.");
+        if (outputFailure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(outputFailure).Throw();
         string[] t;
         lock (tail) t = tail.ToArray();
         return new ProcessResult(p.ExitCode, t, Volatile.Read(ref stalled) == 1);

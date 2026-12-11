@@ -21,7 +21,8 @@ public sealed record PixelBox(int X, int Y, int W, int H);
 /// One part of a file: its type, its text and its location. <see cref="Level"/> is set for headings only.
 /// <see cref="Tier"/> is "ocr" when the text was read from pixels; null means the file's own text.
 /// </summary>
-public sealed record ContextChunk(string Type, string Text, ChunkLocation Loc, int? Level = null, string? Tier = null);
+public sealed record ContextChunk(string Type, string Text, ChunkLocation Loc, int? Level = null, string? Tier = null,
+    IReadOnlyList<IReadOnlyList<string>>? Cells = null);
 
 /// <summary>
 /// A dropped file as a structured context object (schema <c>ctxdrop.context/1</c>): the file's identity and a list of
@@ -58,35 +59,69 @@ public static partial class ContextObjects
         || (i.Kind == FileKind.Document && (WordExts.Contains(i.Ext) || IsOdf(i.Ext) || SlideExts.Contains(i.Ext) || SheetExts.Contains(i.Ext) || i.Format == "pdf"))
         || (i.Kind == FileKind.Archive && i.Format == "zip") || IsListedArchive(i)
         || (i.Kind == FileKind.Image && OcrImageExts.Contains(i.Ext))
-        || IsMedia(i);
+        || IsMedia(i) || i.Ext is ".parquet" or ".rtf" or ".html" or ".htm";
 
-    public static async Task<ContextObject> ExtractAsync(InputItem item, Settings settings, CancellationToken ct)
+    public static Task<ContextObject> ExtractAsync(InputItem item, Settings settings, CancellationToken ct) => ExtractCoreAsync(item, settings, null, ct);
+
+    static async Task<ContextObject> ExtractCoreAsync(InputItem item, Settings settings, ContextExtractionOptions? options, CancellationToken ct)
     {
         var sha = await HashAsync(item.Path, ct).ConfigureAwait(false);
         var chunks = new List<ContextChunk>();
         var notes = new List<string>();
+        var cellCapture = options?.AnalyzeData == true ? new CellCaptureBudget() : null;
         string extractor;
         if (item.Kind == FileKind.Archive && item.Format == "zip") { extractor = "zip"; Zip(item.Path, chunks, notes, ct); }
         else if (IsListedArchive(item)) { extractor = "archive"; Archive(item.Path, chunks, notes, ct); }
         else if (item.Kind == FileKind.Document && WordExts.Contains(item.Ext)) { extractor = "docx"; Docx(item.Path, chunks, notes, ct); }
-        else if (item.Kind == FileKind.Document && IsOdf(item.Ext)) { extractor = OdsExts.Contains(item.Ext) ? "ods" : OdpExts.Contains(item.Ext) ? "odp" : "odt"; Odf(item.Path, item.Ext, chunks, notes, ct); }
+        else if (item.Kind == FileKind.Document && IsOdf(item.Ext)) { extractor = OdsExts.Contains(item.Ext) ? "ods" : OdpExts.Contains(item.Ext) ? "odp" : "odt"; Odf(item.Path, item.Ext, chunks, notes, ct, cellCapture); }
         else if (item.Kind == FileKind.Document && SlideExts.Contains(item.Ext)) { extractor = "pptx"; Pptx(item.Path, chunks, ct); }
-        else if (item.Kind == FileKind.Document && SheetExts.Contains(item.Ext)) { extractor = "xlsx"; Xlsx(item.Path, chunks, notes, ct); }
-        else if (item.Kind == FileKind.Document && item.Format == "pdf") { extractor = "pdf"; await PdfAsync(item.Path, settings, chunks, notes, ct).ConfigureAwait(false); }
+        else if (item.Kind == FileKind.Document && SheetExts.Contains(item.Ext)) { extractor = "xlsx"; Xlsx(item.Path, chunks, notes, ct, cellCapture); }
+        else if (item.Kind == FileKind.Document && item.Format == "pdf")
+        {
+            extractor = "pdf";
+            if (options is null) await PdfAsync(item.Path, settings, chunks, notes, ct).ConfigureAwait(false);
+            else
+            {
+                var emptyPages = PdfLayout(item.Path, chunks, notes, ct);
+                if (emptyPages.Count > 0) await OcrPdfPagesAsync(item.Path, emptyPages, settings, chunks, notes, ct).ConfigureAwait(false);
+            }
+        }
         else if (item.Kind == FileKind.Image && OcrImageExts.Contains(item.Ext)) { extractor = "image"; await ImageAsync(item.Path, settings, chunks, notes, ct).ConfigureAwait(false); }
-        else if (IsMedia(item)) { extractor = "media"; await MediaAsync(item, settings, chunks, notes, ct).ConfigureAwait(false); }
+        else if (IsMedia(item))
+        {
+            extractor = "media";
+            await MediaAsync(item, settings, chunks, notes, ct).ConfigureAwait(false);
+            if (options?.Speech == true) notes.RemoveAll(n => n.StartsWith("There is no transcript of the speech.", StringComparison.Ordinal));
+            if (options?.Speech == true || options?.Silence == true) await SpeechAsync(item, settings, options, chunks, notes, ct).ConfigureAwait(false);
+            if (options?.VideoFrames == true && item.Kind == FileKind.Video) await VideoFramesAsync(item, settings, options, chunks, notes, ct).ConfigureAwait(false);
+        }
+        else if (item.Ext == ".parquet") { extractor = "parquet"; await ParquetDataAsync(item.Path, chunks, notes, ct).ConfigureAwait(false); }
+        else if (item.Ext == ".rtf" || options is not null && item.Ext is ".html" or ".htm")
+        { extractor = "rich-document"; await RichDocumentAsync(item, settings, chunks, notes, ct).ConfigureAwait(false); }
         else if (item.Kind == FileKind.Text)
         {
             var text = TextOps.Decode(await TextOps.ReadFileAsync(item.Path, ct).ConfigureAwait(false)).Text;
             if (MarkdownExts.Contains(item.Ext)) { extractor = "markdown"; Markdown(text, chunks); }
             else if (SubtitleExts.Contains(item.Ext)) { extractor = "subtitles"; SubtitleCues(text, null, chunks); }
-            else if (item.Ext is ".csv" or ".tsv") { extractor = "csv"; Csv(text, item.Ext == ".tsv" ? '\t' : ',', chunks); }
-            else if (CodeExts.Contains(item.Ext)) { extractor = "code"; Blocks(text, "code", chunks); }
+            else if (item.Ext is ".csv" or ".tsv")
+            {
+                extractor = "csv"; Csv(text, item.Ext == ".tsv" ? '\t' : ',', chunks);
+                if (options?.AnalyzeData == true) DataProfile(DataOps.ParseCsv(text, item.Ext == ".tsv" ? '\t' : ',').Select(r => r.ToArray()).ToArray(), chunks, notes, ct);
+            }
+            else if (item.Ext == ".json" && options?.AnalyzeData == true) { extractor = "json"; JsonData(text, chunks, notes, ct); }
+            else if (CodeExts.Contains(item.Ext))
+            {
+                extractor = "code"; Blocks(text, "code", chunks);
+                if (options?.AnalyzeCode == true) CodeSummary(text, item.Ext, chunks, notes, ct);
+            }
             else { extractor = "text"; Blocks(text, "paragraph", chunks); }
         }
         else
             throw new ToolException($"CtxDrop does not have a context extractor for {item.Name} yet.");
 
+        if (options?.AnalyzeData == true && item.Kind == FileKind.Document && (SheetExts.Contains(item.Ext) || OdsExts.Contains(item.Ext)))
+            SheetProfiles(chunks, notes, ct);
+        if (cellCapture?.Truncated == true) notes.Add("Sheet profiles reached the 2 million cell, 256 column or 100000 row capture limit. Raw cited rows remain available.");
         bool truncated = chunks.Count > MaxChunks;
         if (truncated)
         {
@@ -399,11 +434,19 @@ public static partial class ContextObjects
             ["id"] = "sha256:" + o.Sha256, ["name"] = o.Name, ["format"] = o.Format, ["kind"] = o.Kind, ["size"] = o.Size,
         },
         ["extractor"] = o.Extractor,
-        ["tier"] = o.Chunks.Any(c => c.Tier == "ocr") ? (o.Chunks.Any(c => c.Tier is null && c.Type != "details") ? "text+ocr" : "ocr") : "text",
+        ["tier"] = ContextTier(o),
         ["truncated"] = o.Truncated,
         ["notes"] = new JsonArray([.. o.Notes.Select(n => (JsonNode?)JsonValue.Create(n))]),
         ["chunks"] = new JsonArray([.. o.Chunks.Select((c, n) => (JsonNode?)ChunkJson(c, n + 1))]),
     };
+
+    static string ContextTier(ContextObject context)
+    {
+        if (context.Chunks.Any(c => c.Tier is not (null or "ocr")))
+            return string.Join('+', context.Chunks.Select(c => c.Tier ?? "text").Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        return context.Chunks.Any(c => c.Tier == "ocr")
+            ? context.Chunks.Any(c => c.Tier is null && c.Type != "details") ? "text+ocr" : "ocr" : "text";
+    }
 
     static JsonObject ChunkJson(ContextChunk c, int n)
     {
@@ -411,6 +454,7 @@ public static partial class ContextObjects
         if (c.Level is { } level) j["level"] = level;
         if (c.Tier is { } tier) j["tier"] = tier;
         j["text"] = c.Text;
+        if (c.Cells is not null) j["cells"] = new JsonArray([.. c.Cells.Select(row => (JsonNode)new JsonArray([.. row.Select(cell => (JsonNode?)JsonValue.Create(cell))]))]);
         var loc = new JsonObject();
         var l = c.Loc;
         if (l.LineStart is { } ls) { loc["line_start"] = ls; loc["line_end"] = l.LineEnd ?? ls; }

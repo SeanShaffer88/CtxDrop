@@ -41,8 +41,10 @@ public static class ExeResolver
 
     public static string? FromPath(string name)
     {
-        var names = Path.HasExtension(name) ? [name] : new[] { name + ".exe", name };
-        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+        var names = OperatingSystem.IsWindows()
+            ? (Path.HasExtension(name) ? [name] : new[] { name + ".exe", name })
+            : new[] { name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name };
+        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
             var d = dir.Trim().Trim('"');
             if (!Path.IsPathFullyQualified(d)) continue;

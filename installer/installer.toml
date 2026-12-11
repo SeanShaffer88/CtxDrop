@@ -41,14 +41,15 @@ wait = true
 
 # Optional: FFmpeg for the video/audio actions. CtxDrop downloads the
 # pinned, SHA-256-checked build itself (the installer has no network code).
-# Hidden behind "already installed" when any of these exists.
+# Hidden behind "already installed" when any of these exists. The checks look for ffprobe.exe,
+# so an older install that has only ffmpeg.exe gets the download again (some actions need ffprobe).
 [[post_install]]
 run = "CtxDrop.exe"
 args = "ffmpeg install --gui --language {lang}"
 default = true
 wait = true
-detect_paths = "%LOCALAPPDATA%\\CtxDrop\\tools\\ffmpeg.exe;%LOCALAPPDATA%\\CtxDrop\\tools\\bin\\ffmpeg.exe;%LOCALAPPDATA%\\Microsoft\\WinGet\\Links\\ffmpeg.exe;C:\\ProgramData\\chocolatey\\bin\\ffmpeg.exe;%USERPROFILE%\\scoop\\shims\\ffmpeg.exe"
-detect_on_path = "ffmpeg.exe"
+detect_paths = "%LOCALAPPDATA%\\CtxDrop\\tools\\ffprobe.exe;%LOCALAPPDATA%\\CtxDrop\\tools\\bin\\ffprobe.exe;%LOCALAPPDATA%\\Microsoft\\WinGet\\Links\\ffprobe.exe;C:\\ProgramData\\chocolatey\\bin\\ffprobe.exe;%USERPROFILE%\\scoop\\shims\\ffprobe.exe"
+detect_on_path = "ffprobe.exe"
 label = "Download FFmpeg for video and audio (~114 MB)"
 label.es = "Descargar FFmpeg para vídeo y audio (~114 MB)"
 label.fr = "Télécharger FFmpeg pour la vidéo et l'audio (~114 Mo)"

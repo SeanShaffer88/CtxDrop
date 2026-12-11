@@ -253,6 +253,10 @@ internal static class ToolHandlers
         var inv = CultureInfo.InvariantCulture;
         c.ClipboardText = string.Format(inv, "{0}: {1:N0} lines, {2:N0} words, {3:N0} characters ({4:N0} without spaces)",
             c.Item.Name, s.Lines, s.Words, s.Chars, s.CharsNoSpaces);
+        if (c.Item.Size <= TextUtilities.MaxInputChars)
+            c.ClipboardText += "\n" + TextUtilities.ReadingReport(TextOps.Decode(await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false)).Text, ct);
+        else
+            c.ClipboardText += string.Format(inv, "\nReading time: {0} min at 200 words/minute. Top words are available for files up to 4 MB.", (int)Math.Ceiling(s.Words / 200.0));
         c.Message = string.Format(inv, "{0:N0} words · {1:N0} lines", s.Words, s.Lines);
     }
 

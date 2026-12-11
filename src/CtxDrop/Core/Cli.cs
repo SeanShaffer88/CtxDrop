@@ -8,7 +8,7 @@ namespace CtxDrop.Core;
 /// </summary>
 public static class Cli
 {
-    static readonly string[] Commands = ["help", "version", "actions", "detect", "run", "chains", "run-chain", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo"];
+    static readonly string[] Commands = ["help", "version", "actions", "detect", "run", "chains", "run-chain", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo", "context", "bundle", "search", "schema"];
 
     /// <summary>
     /// True when argv is a command rather than files to open. Explorer, Send To and drops always pass
@@ -70,6 +70,8 @@ public static class Cli
                                 ["found"] = caps.IsAvailable(cap), ["path"] = caps.PathFor(cap),
                                 ["winget"] = dep.WingetId,
                             });
+                            if (cap == Capability.Ffmpeg && caps.PathFor(cap) is { } ff)
+                                tools[^1]!["ffprobe"] = FfmpegLocator.FindProbe(settings, ff);
                         }
                         var external = new JsonArray();
                         var load = PackLoader.Load(settings);
@@ -98,6 +100,11 @@ public static class Cli
                             var cap = Enum.GetValues<Capability>().First(c => ToolCatalog.For(c)?.Id == dep.Id);
                             var path = caps.PathFor(cap);
                             stdout.WriteLine($"  {dep.Id,-14} {(path is not null ? "OK      " : "MISSING ")}{(path is not null ? path : dep.WingetId is not null ? "install: winget install " + dep.WingetId : "not installed")}");
+                            if (cap == Capability.Ffmpeg && path is not null)
+                            {
+                                var probe = FfmpegLocator.FindProbe(settings, path);
+                                stdout.WriteLine($"  {"ffprobe",-14} {(probe is not null ? "OK      " + probe : "MISSING install: CtxDrop.exe ffmpeg install")}");
+                            }
                         }
                         var load = PackLoader.Load(settings);
                         if (load.Packs.Count > 0 || load.Diagnostics.Count > 0)
@@ -182,20 +189,42 @@ public static class Cli
                     return r["ok"]!.GetValue<bool>() ? Automation.ExitOk : Automation.ExitFailed;
                 }
 
+                case "context" or "bundle":
+                {
+                    var r = await ContextBundleOperations.CreateAsync(opts.Rest, settings, ContextRequests.Options(opts.Params), ct).ConfigureAwait(false);
+                    Write(stdout, r);
+                    return (bool?)r["ok"] == true ? Automation.ExitOk : Automation.ExitFailed;
+                }
+                case "search":
+                    if (opts.Rest.Count != 2) throw new AutomationException("usage", "Usage: CtxDrop.exe search <absolute-bundle.json> <query>", Automation.ExitUsage);
+                    Write(stdout, await ContextRequests.SearchAsync(opts.Rest[0], opts.Rest[1], 20, ct).ConfigureAwait(false));
+                    return Automation.ExitOk;
+                case "schema":
+                    if (opts.Rest.Count is < 1 or > 2) throw new AutomationException("usage", "Usage: CtxDrop.exe schema <name> [absolute-bundle.json]", Automation.ExitUsage);
+                    Write(stdout, await ContextRequests.SchemaAsync(opts.Rest[0], opts.Rest.Count == 2 ? opts.Rest[1] : null, ct).ConfigureAwait(false));
+                    return Automation.ExitOk;
+
                 case "ffmpeg":
                 {
+                    const string FfprobeMissingText = "ffprobe is not installed. Some actions need it: chapters, audiobooks, and context from audio and video. To install it, run: CtxDrop.exe ffmpeg install";
                     var sub = opts.Rest.Count > 0 ? opts.Rest[0].ToLowerInvariant() : "status";
                     if (sub == "status")
                     {
                         var r = Automation.FfmpegStatus(settings);
                         if (json) Write(stdout, r);
-                        else stdout.WriteLine(r["found"]!.GetValue<bool>() ? $"FFmpeg: {r["path"]}" : "FFmpeg is not installed. To install it, run: CtxDrop.exe ffmpeg install");
+                        else if (!r["found"]!.GetValue<bool>()) stdout.WriteLine("FFmpeg is not installed. To install it, run: CtxDrop.exe ffmpeg install");
+                        else
+                        {
+                            stdout.WriteLine($"FFmpeg: {r["path"]}");
+                            stdout.WriteLine(r["ffprobe"] is { } probe ? $"ffprobe: {probe}" : FfprobeMissingText);
+                        }
                         return r["found"]!.GetValue<bool>() ? Automation.ExitOk : Automation.ExitNeedsFfmpeg;
                     }
                     if (sub == "install")
                     {
                         var existing = FfmpegLocator.Find(settings);
-                        if (existing != null && !opts.Force)
+                        // An install with no ffprobe is incomplete: download again to add it.
+                        if (existing != null && FfmpegLocator.FindProbe(settings, existing) != null && !opts.Force)
                         {
                             if (json) Write(stdout, new JsonObject { ["ok"] = true, ["path"] = existing, ["downloaded"] = false });
                             else stdout.WriteLine($"FFmpeg is already installed: {existing}");
@@ -446,6 +475,9 @@ public static class Cli
                                                        the original files and deletes the files that the run made
           CtxDrop.exe mcp                               Model Context Protocol server on stdin/stdout
           CtxDrop.exe guide                             full guide for AI agents (Markdown)
+          CtxDrop.exe context [--set key=value] <files> create a cited context bundle (JSON); optional speech and frames are off
+          CtxDrop.exe search <absolute-bundle> <query>   search local bundle chunks using literal terms
+          CtxDrop.exe schema <name> [absolute-bundle]    get Contacts, Action items, Line items or Risks JSON Schema, or fill literal values
           CtxDrop.exe version | help
 
         CtxDrop never writes over a file. If a name is in use, CtxDrop adds _2, _3… A failed job leaves no files.

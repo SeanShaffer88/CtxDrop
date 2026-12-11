@@ -128,7 +128,7 @@ public static class Sections
     }
 }
 
-public static class ActionRegistry
+public static partial class ActionRegistry
 {
     static bool Usable(InputItem i) => i.Readable && i.Size > 0;
     static bool IsVideo(InputItem i) => Usable(i) && i.Kind == FileKind.Video;
@@ -326,7 +326,7 @@ public static class ActionRegistry
                 };
                 return PlannedName.FromSuffix(i, "_fitted", fmt == i.Format ? i.Ext : ImageOps.ExtFor(fmt));
             }));
-        a.Add(Image("image.strip", "Strip metadata", "Removes EXIF/GPS · lossless for JPG/PNG", Handlers.StripMetadata, i => i.GdiDecodable, ffmpeg: _ => false,
+        a.Add(Image("image.strip", "Strip metadata", "Removes EXIF/GPS · lossless for JPG/PNG", Handlers.StripMetadata, ImageOps.CanStripMetadata, ffmpeg: _ => ImageOps.RequiresExternalCodec,
             planned: (i, _) => i.Format == "png" || (i.Format == "jpeg" && ImageOps.ReadOrientation(i.Path) <= 1)
                 ? PlannedName.FromSuffix(i, "_clean", i.Ext)
                 : PlannedName.FromSuffix(i, "_clean", ImageOps.KeepExt(i))));
@@ -597,6 +597,8 @@ public static class ActionRegistry
         a.Add(Text("text.crlf", "Line endings: CRLF (Windows)", null, (c, ct) => Handlers.LineEndings(c, ct, "\r\n", "_crlf"), i => i.Readable && i.Kind == FileKind.Text && i.Size > 0,
             planned: (i, _) => PlannedName.FromSuffix(i, "_crlf", i.Ext)));
         bool AnyText(InputItem i) => Usable(i) && i.Kind == FileKind.Text;
+        AddTextUtilities(a, AnyText);
+        AddContextUtilities(a);
         a.Add(Text("text.lines", "Sort and clean lines…", "Sort, remove duplicates, trim, number…", ToolHandlers.Lines, AnyText,
             [new("lines", "Operation", ParamKind.Choice, "sort", Choices: TextTools.LineOps, ChoiceLabels:
                 ["Sort A → Z", "Sort Z → A", "Remove duplicate lines", "Reverse order", "Shuffle", "Trim spaces", "Remove empty lines", "Number lines"])],

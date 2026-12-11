@@ -8,7 +8,7 @@ namespace CtxDrop.Core;
 /// Image work through GDI+ (built into Windows, no extra binaries). Formats GDI+ can't read
 /// (WebP, HEIC, AVIF) are decoded by FFmpeg to a temp PNG first, so every operation works on them.
 /// </summary>
-public static class ImageOps
+public static partial class ImageOps
 {
     const int OrientationTag = 0x0112;
 
@@ -197,18 +197,6 @@ public static class ImageOps
         _ => RotateFlipType.RotateNoneFlipNone,
     };
 
-    /// <summary>Fits (w,h) inside (maxW,maxH) keeping aspect; never upscales. 0 means unbounded.</summary>
-    public static (int W, int H) FitWithin(int w, int h, int maxW, int maxH)
-    {
-        double s = 1;
-        if (maxW > 0) s = Math.Min(s, (double)maxW / w);
-        if (maxH > 0) s = Math.Min(s, (double)maxH / h);
-        return (Math.Max(1, (int)Math.Round(w * s)), Math.Max(1, (int)Math.Round(h * s)));
-    }
-
-    public static (int W, int H) ScalePercent(int w, int h, double percent) =>
-        (Math.Max(1, (int)Math.Round(w * percent / 100)), Math.Max(1, (int)Math.Round(h * percent / 100)));
-
     public static Bitmap Resize(Bitmap src, int w, int h)
     {
         var dst = NewBitmap(w, h);
@@ -234,18 +222,6 @@ public static class ImageOps
         g.DrawImage(src, new Rectangle(0, 0, src.Width, src.Height));
         return dst;
     }
-
-    /// <summary>The format "keep format" operations write: the input's own when GDI+ can encode it, otherwise PNG.</summary>
-    public static string KeepFormat(InputItem i) => i.Format is "png" or "jpeg" or "bmp" or "gif" or "tiff" ? i.Format : "png";
-
-    public static string KeepExt(InputItem i) => KeepFormat(i) == i.Format ? i.Ext : ".png";
-
-    public static string ExtFor(string fmt) => fmt switch
-    {
-        "png" => ".png", "jpeg" => ".jpg", "webp" => ".webp", "bmp" => ".bmp",
-        "gif" => ".gif", "tiff" => ".tif", "ico" => ".ico",
-        _ => throw new ArgumentException($"Unknown image format {fmt}"),
-    };
 
     /// <param name="info">Photo details to write (see <see cref="PhotoInfo"/>): JPEG and TIFF through their
     /// encoders, PNG as an eXIf chunk. WebP takes its EXIF chunk in <see cref="SaveAsync"/>, after FFmpeg.</param>

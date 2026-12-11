@@ -39,7 +39,9 @@
     "/?",
     "actions",
     "backups",
+    "bundle",
     "chains",
+    "context",
     "deps",
     "detect",
     "ffmpeg",
@@ -50,10 +52,34 @@
     "mcp",
     "run",
     "run-chain",
+    "schema",
+    "search",
     "undo",
     "version"
   ],
   "mcp_tools": {
+    "ctxdrop_bundle_context": {
+      "inputs": {
+        "params": "object",
+        "paths": "array"
+      },
+      "required": [
+        "paths"
+      ],
+      "readOnly": true,
+      "destructive": false
+    },
+    "ctxdrop_context_schema": {
+      "inputs": {
+        "bundle_path": "string",
+        "name": "string"
+      },
+      "required": [
+        "name"
+      ],
+      "readOnly": true,
+      "destructive": false
+    },
     "ctxdrop_delete_backup": {
       "inputs": {
         "id": "string"
@@ -148,6 +174,18 @@
       ],
       "readOnly": false,
       "destructive": true
+    },
+    "ctxdrop_search_context": {
+      "inputs": {
+        "bundle_path": "string",
+        "query": "string"
+      },
+      "required": [
+        "bundle_path",
+        "query"
+      ],
+      "readOnly": true,
+      "destructive": false
     },
     "ctxdrop_undo_backup": {
       "inputs": {
@@ -396,6 +434,39 @@
     "comic.extract": {
       "batch": false,
       "params": {}
+    },
+    "context.bundle": {
+      "batch": true,
+      "params": {
+        "recurse_archives": {
+          "type": "boolean",
+          "default": "false"
+        },
+        "speech": {
+          "type": "boolean",
+          "default": "false"
+        },
+        "model": {
+          "type": "choice",
+          "default": ""
+        },
+        "language": {
+          "type": "choice",
+          "default": "en"
+        },
+        "silence": {
+          "type": "boolean",
+          "default": "false"
+        },
+        "video_frames": {
+          "type": "boolean",
+          "default": "false"
+        },
+        "frame_ocr": {
+          "type": "boolean",
+          "default": "false"
+        }
+      }
     },
     "doc.compare": {
       "batch": true,
@@ -957,6 +1028,33 @@
         }
       }
     },
+    "text.format": {
+      "batch": false,
+      "params": {
+        "format": {
+          "type": "choice",
+          "default": "space",
+          "choices": [
+            "space",
+            "wrap",
+            "unwrap",
+            "affix"
+          ]
+        },
+        "width": {
+          "type": "integer",
+          "default": "80"
+        },
+        "prefix": {
+          "type": "choice",
+          "default": ""
+        },
+        "suffix": {
+          "type": "choice",
+          "default": ""
+        }
+      }
+    },
     "text.html.md": {
       "batch": false,
       "params": {}
@@ -996,13 +1094,97 @@
         }
       }
     },
+    "text.lines.filter": {
+      "batch": false,
+      "params": {
+        "find": {
+          "type": "choice",
+          "default": "TODO"
+        },
+        "match": {
+          "type": "choice",
+          "default": "literal",
+          "choices": [
+            "literal",
+            "regex"
+          ]
+        },
+        "result": {
+          "type": "choice",
+          "default": "remove",
+          "choices": [
+            "keep",
+            "remove"
+          ]
+        },
+        "ignorecase": {
+          "type": "boolean",
+          "default": "false"
+        }
+      }
+    },
+    "text.lines.length": {
+      "batch": false,
+      "params": {
+        "descending": {
+          "type": "boolean",
+          "default": "false"
+        }
+      }
+    },
+    "text.links": {
+      "batch": false,
+      "params": {}
+    },
     "text.md.docx": {
+      "batch": false,
+      "params": {}
+    },
+    "text.md.epub": {
       "batch": false,
       "params": {}
     },
     "text.md.html": {
       "batch": false,
       "params": {}
+    },
+    "text.md.toc": {
+      "batch": false,
+      "params": {}
+    },
+    "text.privacy.redact": {
+      "batch": false,
+      "params": {
+        "emails": {
+          "type": "boolean",
+          "default": "true"
+        },
+        "phones": {
+          "type": "boolean",
+          "default": "true"
+        },
+        "cards": {
+          "type": "boolean",
+          "default": "true"
+        }
+      }
+    },
+    "text.regex.replace": {
+      "batch": false,
+      "params": {
+        "find": {
+          "type": "choice",
+          "default": "[ \\t]\u002B$"
+        },
+        "replace": {
+          "type": "choice",
+          "default": ""
+        },
+        "ignorecase": {
+          "type": "boolean",
+          "default": "false"
+        }
+      }
     },
     "text.srt": {
       "batch": false,
@@ -1016,11 +1198,35 @@
       "batch": false,
       "params": {}
     },
+    "text.stripmarkdown": {
+      "batch": false,
+      "params": {}
+    },
+    "text.table.markdown": {
+      "batch": false,
+      "params": {}
+    },
     "text.utf8": {
       "batch": false,
       "params": {}
     },
     "text.vtt": {
+      "batch": false,
+      "params": {}
+    },
+    "text.xml.min": {
+      "batch": false,
+      "params": {}
+    },
+    "text.xml.pretty": {
+      "batch": false,
+      "params": {}
+    },
+    "text.yaml.min": {
+      "batch": false,
+      "params": {}
+    },
+    "text.yaml.pretty": {
       "batch": false,
       "params": {}
     },

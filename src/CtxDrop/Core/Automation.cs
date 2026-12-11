@@ -72,10 +72,13 @@ public static class Automation
     public static JsonObject FfmpegStatus(Settings s)
     {
         var path = FfmpegLocator.Find(s);
+        var probe = path is null ? null : FfmpegLocator.FindProbe(s, path);
         return new JsonObject
         {
             ["found"] = path != null,
             ["path"] = path,
+            ["ffprobe"] = probe,
+            ["complete"] = path != null && probe != null,
             ["install_dir"] = AppPaths.ToolsDir,
             ["download"] = new JsonObject
             {

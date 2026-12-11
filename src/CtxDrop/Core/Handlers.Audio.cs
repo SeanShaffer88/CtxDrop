@@ -39,8 +39,8 @@ internal static partial class Handlers
     /// </summary>
     public static async Task SplitChapters(JobContext c, CancellationToken ct)
     {
-        var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, c.Settings, "ffprobe.exe")
-            ?? throw new ToolException("'Split into chapters' needs ffprobe, which is part of FFmpeg. Run 'CtxDrop.exe deps' for the guided install.");
+        var ffprobe = FfmpegLocator.FindProbe(c.Settings)
+            ?? throw new ToolException("'Split into chapters' needs ffprobe, which is part of FFmpeg. To install it, run: CtxDrop.exe ffmpeg install");
         var chapters = AudiobookChapters.ParseChapters(await ProbeBookAsync(ffprobe, c.Item, ct).ConfigureAwait(false), c.Item.Name);
         if (chapters.Count == 0) { c.Skip($"'{c.Item.Name}' has no chapters to split by."); return; }
         var copy = FfArgs.AudioExts.Contains(c.Item.Ext) || c.Item.Ext == ".m4b";
@@ -150,7 +150,7 @@ internal static partial class Handlers
     /// </summary>
     static async Task<double> ProbeDurationAsync(JobContext c, CancellationToken ct)
     {
-        var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, c.Settings, "ffprobe.exe");
+        var ffprobe = FfmpegLocator.FindProbe(c.Settings);
         if (ffprobe is null) return 0;
         var lines = new List<string>();
         var result = await ProcessRunner.RunAsync(ffprobe,
@@ -247,8 +247,8 @@ internal static partial class Handlers
     /// </summary>
     public static async Task MergeAudiobook(JobContext c, CancellationToken ct)
     {
-        var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, c.Settings, "ffprobe.exe")
-            ?? throw new ToolException("'Merge into audiobook' needs ffprobe, which is part of FFmpeg. Run 'CtxDrop.exe deps' for the guided install.");
+        var ffprobe = FfmpegLocator.FindProbe(c.Settings)
+            ?? throw new ToolException("'Merge into audiobook' needs ffprobe, which is part of FFmpeg. To install it, run: CtxDrop.exe ffmpeg install");
         var parts = new List<(string Title, double Duration)>();
         foreach (var item in c.Items)
         {

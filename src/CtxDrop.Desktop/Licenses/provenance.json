@@ -1,0 +1,170 @@
+[
+  {
+    "Package": "Avalonia/12.2.1",
+    "License": "MIT",
+    "Repository": "https://github.com/AvaloniaUI/Avalonia/",
+    "Commit": "f82550b9cd828c89a362de308cf57e433b6f147f",
+    "Notice": ""
+  },
+  {
+    "Package": "Avalonia.Angle.Windows.Natives/2.1.27548.20260419",
+    "License": "LICENSE",
+    "Repository": "https://github.com/AvaloniaUI/angle/",
+    "Commit": "1c89805903c1482166356d3b950d474973180e61",
+    "Notice": "LICENSE"
+  },
+  {
+    "Package": "Avalonia.Desktop/12.2.1",
+    "License": "MIT",
+    "Repository": "https://github.com/AvaloniaUI/Avalonia/",
+    "Commit": "f82550b9cd828c89a362de308cf57e433b6f147f",
+    "Notice": ""
+  },
+  {
+    "Package": "Avalonia.FreeDesktop/12.2.1",
+    "License": "MIT",
+    "Repository": "https://github.com/AvaloniaUI/Avalonia/",
+    "Commit": "f82550b9cd828c89a362de308cf57e433b6f147f",
+    "Notice": ""
+  },
+  {
+    "Package": "Avalonia.FreeDesktop.AtSpi/12.2.1",
+    "License": "MIT",
+    "Repository": "https://github.com/AvaloniaUI/Avalonia/",
+    "Commit": "f82550b9cd828c89a362de308cf57e433b6f147f",
+    "Notice": ""
+  },
+  {
+    "Package": "Avalonia.HarfBuzz/12.2.1",
+    "License": "MIT",
+    "Repository": "https://github.com/AvaloniaUI/Avalonia/",
+    "Commit": "f82550b9cd828c89a362de308cf57e433b6f147f",
+    "Notice": ""
+  },
+  {
+    "Package": "Avalonia.Native/12.2.1",
+    "License": "MIT",
+    "Repository": "https://github.com/AvaloniaUI/Avalonia/",
+    "Commit": "f82550b9cd828c89a362de308cf57e433b6f147f",
+    "Notice": ""
+  },
+  {
+    "Package": "Avalonia.Remote.Protocol/12.2.1",
+    "License": "MIT",
+    "Repository": "https://github.com/AvaloniaUI/Avalonia/",
+    "Commit": "f82550b9cd828c89a362de308cf57e433b6f147f",
+    "Notice": ""
+  },
+  {
+    "Package": "Avalonia.Skia/12.2.1",
+    "License": "MIT",
+    "Repository": "https://github.com/AvaloniaUI/Avalonia/",
+    "Commit": "f82550b9cd828c89a362de308cf57e433b6f147f",
+    "Notice": ""
+  },
+  {
+    "Package": "Avalonia.Themes.Fluent/12.2.1",
+    "License": "MIT",
+    "Repository": "https://github.com/AvaloniaUI/Avalonia/",
+    "Commit": "f82550b9cd828c89a362de308cf57e433b6f147f",
+    "Notice": ""
+  },
+  {
+    "Package": "Avalonia.Win32/12.2.1",
+    "License": "MIT",
+    "Repository": "https://github.com/AvaloniaUI/Avalonia/",
+    "Commit": "f82550b9cd828c89a362de308cf57e433b6f147f",
+    "Notice": ""
+  },
+  {
+    "Package": "Avalonia.X11/12.2.1",
+    "License": "MIT",
+    "Repository": "https://github.com/AvaloniaUI/Avalonia/",
+    "Commit": "f82550b9cd828c89a362de308cf57e433b6f147f",
+    "Notice": ""
+  },
+  {
+    "Package": "HarfBuzzSharp/8.3.1.3",
+    "License": "MIT",
+    "Repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "Commit": "2888c737ad016d584c74525e2d35db5097ea8576",
+    "Notice": "LICENSE.txt"
+  },
+  {
+    "Package": "HarfBuzzSharp.NativeAssets.Linux/8.3.1.3",
+    "License": "MIT",
+    "Repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "Commit": "2888c737ad016d584c74525e2d35db5097ea8576",
+    "Notice": "LICENSE.txt,THIRD-PARTY-NOTICES.txt"
+  },
+  {
+    "Package": "HarfBuzzSharp.NativeAssets.macOS/8.3.1.3",
+    "License": "MIT",
+    "Repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "Commit": "2888c737ad016d584c74525e2d35db5097ea8576",
+    "Notice": "LICENSE.txt,THIRD-PARTY-NOTICES.txt"
+  },
+  {
+    "Package": "HarfBuzzSharp.NativeAssets.WebAssembly/8.3.1.3",
+    "License": "MIT",
+    "Repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "Commit": "2888c737ad016d584c74525e2d35db5097ea8576",
+    "Notice": "LICENSE.txt,THIRD-PARTY-NOTICES.txt"
+  },
+  {
+    "Package": "HarfBuzzSharp.NativeAssets.Win32/8.3.1.3",
+    "License": "MIT",
+    "Repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "Commit": "2888c737ad016d584c74525e2d35db5097ea8576",
+    "Notice": "LICENSE.txt,THIRD-PARTY-NOTICES.txt"
+  },
+  {
+    "Package": "MicroCom.Runtime/0.11.7",
+    "License": "MIT",
+    "Repository": "https://github.com/kekekeks/MicroCom",
+    "Commit": "cd2fa3c89525fbe7b46bd13f9ec8c77bd829e815",
+    "Notice": ""
+  },
+  {
+    "Package": "SkiaSharp/3.119.4",
+    "License": "MIT",
+    "Repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "Commit": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5",
+    "Notice": "LICENSE.txt"
+  },
+  {
+    "Package": "SkiaSharp.NativeAssets.Linux/3.119.4",
+    "License": "MIT",
+    "Repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "Commit": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5",
+    "Notice": "LICENSE.txt,THIRD-PARTY-NOTICES.txt"
+  },
+  {
+    "Package": "SkiaSharp.NativeAssets.macOS/3.119.4",
+    "License": "MIT",
+    "Repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "Commit": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5",
+    "Notice": "LICENSE.txt,THIRD-PARTY-NOTICES.txt"
+  },
+  {
+    "Package": "SkiaSharp.NativeAssets.WebAssembly/3.119.4",
+    "License": "MIT",
+    "Repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "Commit": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5",
+    "Notice": "LICENSE.txt,THIRD-PARTY-NOTICES.txt"
+  },
+  {
+    "Package": "SkiaSharp.NativeAssets.Win32/3.119.4",
+    "License": "MIT",
+    "Repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "Commit": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5",
+    "Notice": "LICENSE.txt,THIRD-PARTY-NOTICES.txt"
+  },
+  {
+    "Package": "Tmds.DBus.Protocol/0.94.1",
+    "License": "MIT",
+    "Repository": "https://github.com/tmds/Tmds.DBus.git",
+    "Commit": "b4a7fed0b878f74cb54f7cca84d2889af4e596ba",
+    "Notice": ""
+  }
+]

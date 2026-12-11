@@ -171,7 +171,7 @@ public class AutomationTests
         Assert.Equal(McpServer.SupportedProtocolVersions[0], (string)unknown["protocolVersion"]!);
 
         var tools = (await McpServer.HandleAsync("tools/list", [], new Settings(), CancellationToken.None))["tools"]!.AsArray();
-        Assert.Equal(["ctxdrop_list_actions", "ctxdrop_detect_files", "ctxdrop_run_action", "ctxdrop_extract_context", "ctxdrop_ffmpeg_status", "ctxdrop_libreoffice_status", "ctxdrop_list_backups", "ctxdrop_undo_backup", "ctxdrop_delete_backup", "ctxdrop_install_ffmpeg", "ctxdrop_list_chains", "ctxdrop_run_chain"],
+        Assert.Equal(["ctxdrop_list_actions", "ctxdrop_detect_files", "ctxdrop_run_action", "ctxdrop_extract_context", "ctxdrop_bundle_context", "ctxdrop_search_context", "ctxdrop_context_schema", "ctxdrop_ffmpeg_status", "ctxdrop_libreoffice_status", "ctxdrop_list_backups", "ctxdrop_undo_backup", "ctxdrop_delete_backup", "ctxdrop_install_ffmpeg", "ctxdrop_list_chains", "ctxdrop_run_chain"],
             tools.Select(t => (string)t!["name"]!));
     }
 

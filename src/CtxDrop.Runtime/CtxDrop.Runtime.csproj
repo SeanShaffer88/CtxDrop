@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>CtxDrop</AssemblyName><PackageId>CtxDrop.Runtime</PackageId>
+    <DefineConstants>$(DefineConstants);CTXDROP_PORTABLE</DefineConstants>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild><PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Temporary source sharing keeps one canonical implementation while the Windows host migrates. -->
+    <Compile Include="../CtxDrop/Core/**/*.cs" Exclude="../CtxDrop/Core/ImageOps.cs;../CtxDrop/Core/Handlers.Image.cs;../CtxDrop/Core/PhotoInfo.cs" Link="Core/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../CtxDrop/Platform/IPlatformServices.cs" Link="Platform/IPlatformServices.cs" />
+    <Compile Include="../CtxDrop/GlobalUsings.cs" Link="GlobalUsings.cs" />
+    <None Include="../../THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="contentFiles/any/any" PackageCopyToOutput="true" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="README.md" Pack="true" PackagePath="/" /><None Include="LICENSE" Pack="true" PackagePath="/" />
+    <ProjectReference Include="../CtxDrop.Domain/CtxDrop.Domain.csproj" />
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <PackageReference Include="Parquet.Net" Version="6.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.1" />
+    <EmbeddedResource Include="../CtxDrop/Localization/*.json" LogicalName="CtxDrop.Localization.%(Filename).json" />
+    <EmbeddedResource Include="../../docs/AI.md" LogicalName="CtxDrop.AI.md" />
+  </ItemGroup>
+</Project>

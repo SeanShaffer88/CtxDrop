@@ -23,8 +23,8 @@ public sealed class Settings
     public string Language { get; set; } = "auto";
     /// <summary>UI look for the windows and menus: system, light, dark, amoled, neon, industrial or contrast.</summary>
     public string Theme { get; set; } = "system";
-    /// <summary>UI look for the drop target only: graphite (the default) or any of the app themes.
-    /// Empty = unset; Normalize settles an unset or unknown value on graphite.</summary>
+    /// <summary>UI look for the drop target only: system (the default), graphite or any of the app themes.
+    /// Empty = unset; Normalize settles an unset or unknown value on system.</summary>
     public string TileTheme { get; set; } = "";
     /// <summary>Custom accent color as "#RRGGBB"; empty = no custom accent, so each theme
     /// paints with its own accent (the Windows accent where a theme carries none).</summary>
@@ -148,11 +148,11 @@ public sealed class Settings
     static readonly HashSet<string> TileThemeIds = new(StringComparer.Ordinal)
         { "graphite", "system", "light", "dark", "amoled", "neon", "industrial", "contrast" };
 
-    /// <summary>Settles a saved tile theme: an unset or unknown value becomes graphite, the tile's default look.</summary>
+    /// <summary>Settles a saved tile theme: an unset or unknown value follows the system theme and colors.</summary>
     static string NormalizeTileTheme(string? id)
     {
         var v = id?.Trim().ToLowerInvariant() ?? "";
-        return TileThemeIds.Contains(v) ? v : "graphite";
+        return TileThemeIds.Contains(v) ? v : "system";
     }
 
     /// <summary>Settles a saved accent: "#RRGGBB", uppercased — or empty for no custom accent.</summary>
@@ -283,18 +283,28 @@ public static class AppPaths
     /// and running inside a PortableApps package is portable too (state in its Data folder).</summary>
     public static bool Portable => PortableAppsDataDir is not null || File.Exists(Path.Combine(ExeDir, "CtxDrop.portable"));
 
-    public static string ConfigDir => PortableAppsDataDir ?? (Portable ? ExeDir
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CtxDrop"));
+    public static string ConfigDir => PortableAppsDataDir ?? (Portable ? ExeDir : UserDirectory(config: true));
 
-    public static string LocalDir => PortableAppsDataDir ?? (Portable ? ExeDir
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CtxDrop"));
+    public static string LocalDir => PortableAppsDataDir ?? (Portable ? ExeDir : UserDirectory(config: false));
+
+    static string UserDirectory(bool config)
+    {
+        if (OperatingSystem.IsWindows())
+            return Path.Combine(Environment.GetFolderPath(config ? Environment.SpecialFolder.ApplicationData : Environment.SpecialFolder.LocalApplicationData), "CtxDrop");
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (OperatingSystem.IsMacOS()) return Path.Combine(profile, "Library", "Application Support", "CtxDrop");
+        var xdg = Environment.GetEnvironmentVariable(config ? "XDG_CONFIG_HOME" : "XDG_DATA_HOME");
+        var root = !string.IsNullOrWhiteSpace(xdg) && Path.IsPathFullyQualified(xdg)
+            ? xdg : Path.Combine(profile, config ? ".config" : ".local/share");
+        return Path.Combine(root, "CtxDrop");
+    }
 
     public static string ConfigFile => Path.Combine(ConfigDir, "config.json");
     public static string ToolsDir => Path.Combine(LocalDir, "tools");
     public static string LogFile => Path.Combine(LocalDir, "run.log");
     public static string QueueFile => Path.Combine(LocalDir, "queue.json");
     public static string HistoryFile => Path.Combine(LocalDir, "runs.json");
-    public static string TempDir => Path.Combine(Path.GetTempPath(), "CtxDrop");
+    public static string TempDir => Portable ? Path.Combine(LocalDir, "temp") : Path.Combine(Path.GetTempPath(), "CtxDrop");
 }
 
 public static class SettingsStore

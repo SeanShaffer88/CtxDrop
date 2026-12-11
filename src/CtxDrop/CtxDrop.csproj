@@ -40,6 +40,8 @@
   <ItemGroup>
     <PackageReference Include="SharpCompress" Version="0.50.12" />
     <PackageReference Include="PdfPig" Version="0.1.16" />
+    <PackageReference Include="Parquet.Net" Version="6.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.1" />
     <!-- Its MIT license must ship beside the exe (portable, installer and MCP bundle). -->
     <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>

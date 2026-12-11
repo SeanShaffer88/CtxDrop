@@ -1,5 +1,7 @@
+#if !CTXDROP_PORTABLE
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+#endif
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -281,6 +283,7 @@ col.n{width:3.5em}
 }
 
 /// <summary>Pixel comparison of two images.</summary>
+#if !CTXDROP_PORTABLE
 public static class ImageDiff
 {
     /// <param name="Slight">Pixels that differ, but only within the tolerance (not counted in <paramref name="Differing"/>).</param>
@@ -391,6 +394,7 @@ public static class ImageDiff
 }
 
 /// <summary>Handlers for image, text and document comparison.</summary>
+#endif
 internal static class CompareHandlers
 {
     static readonly UTF8Encoding Utf8NoBom = new(false);
@@ -416,6 +420,9 @@ internal static class CompareHandlers
 
     static string Stem(JobContext c) => $"{c.Items[0].Stem} vs {c.Items[1].Stem}";
 
+#if CTXDROP_PORTABLE
+    public static Task Images(JobContext c, CancellationToken ct) => PortableImages.CompareAsync(c, ct);
+#else
     public static async Task Images(JobContext c, CancellationToken ct)
     {
         if (ExactlyTwo(c.Items) is { } why) throw new ToolException("Compare " + why + ".");
@@ -447,6 +454,7 @@ internal static class CompareHandlers
         }
     }
 
+#endif
     public static async Task Texts(JobContext c, CancellationToken ct)
     {
         if (ExactlyTwo(c.Items) is { } why) throw new ToolException("Compare " + why + ".");

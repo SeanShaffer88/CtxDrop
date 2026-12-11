@@ -32,9 +32,13 @@ public sealed class InputItem
     public string RelativePath => System.IO.Path.GetRelativePath(BaseDir, Path);
 
     /// <summary>Whether GDI+ (System.Drawing) can decode this file without FFmpeg.</summary>
+#if CTXDROP_PORTABLE
+    public bool GdiDecodable => false;
+#else
     public bool GdiDecodable =>
         Kind == FileKind.Image && (Format is "png" or "jpeg" or "gif" or "bmp" or "tiff" or "ico");
 
+#endif
     public override string ToString() => $"{Name} [{Kind}/{Format}]";
 }
 

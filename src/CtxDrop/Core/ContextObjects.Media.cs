@@ -117,8 +117,8 @@ public static partial class ContextObjects
 
     static async Task MediaAsync(InputItem item, Settings settings, List<ContextChunk> chunks, List<string> notes, CancellationToken ct)
     {
-        var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, settings, "ffprobe.exe")
-            ?? throw new ToolException("Audio and video files need ffprobe, which is part of FFmpeg. Run 'CtxDrop.exe deps' for the guided install.");
+        var ffprobe = FfmpegLocator.FindProbe(settings)
+            ?? throw new ToolException("Audio and video files need ffprobe, which is part of FFmpeg. To install it, run: CtxDrop.exe ffmpeg install");
         await MediaAsync(item, ffprobe, ToolResolver.Resolve(Capability.Ffmpeg, settings), chunks, notes, ct).ConfigureAwait(false);
     }
 
@@ -160,7 +160,8 @@ public static partial class ContextObjects
     static async Task<string?> RunForTextAsync(string exe, string[] args, CancellationToken ct)
     {
         var sb = new StringBuilder();
-        var result = await ProcessRunner.RunAsync(exe, args, line => { lock (sb) sb.Append(line).Append('\n'); }, null, MediaToolStall, ct).ConfigureAwait(false);
+        var result = await ProcessRunner.RunAsync(exe, args, line => { lock (sb) sb.Append(line).Append('\n'); }, null, MediaToolStall, ct,
+            limits: new(TimeSpan.FromMinutes(10), MaxLineCharacters: 1024 * 1024)).ConfigureAwait(false);
         if (result.ExitCode != 0) return null;
         lock (sb) return sb.ToString();
     }

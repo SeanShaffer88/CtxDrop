@@ -116,9 +116,8 @@ public static partial class PhotoInfo
     {
         try
         {
-            var probe = Path.Combine(Path.GetDirectoryName(ffmpegPath) ?? "", "ffprobe.exe");
-            if (!File.Exists(probe)) probe = ExeResolver.FromPath("ffprobe.exe") ?? "";
-            if (probe.Length == 0) return [];
+            var probe = FfmpegLocator.FindProbe(new Settings(), ffmpegPath);
+            if (probe is null) return [];
             var psi = new ProcessStartInfo(probe)
             {
                 UseShellExecute = false, CreateNoWindow = true,

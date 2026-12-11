@@ -5,6 +5,12 @@ public static class FfmpegLocator
     /// <summary>Configured path, then beside the exe, then the tools cache, then PATH and common package-manager spots.</summary>
     public static string? Find(Settings s)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            string? configured = string.IsNullOrWhiteSpace(s.FfmpegPath) ? null : Environment.ExpandEnvironmentVariables(s.FfmpegPath);
+            return new[] { configured, Path.Combine(AppPaths.ExeDir, "ffmpeg"), Path.Combine(AppPaths.ToolsDir, "ffmpeg"), ExeResolver.FromPath("ffmpeg") }
+                .FirstOrDefault(p => p is not null && File.Exists(p));
+        }
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         string?[] candidates =
@@ -18,6 +24,26 @@ public static class FfmpegLocator
             Path.Combine(local, "Microsoft", "WinGet", "Links", "ffmpeg.exe"),
             @"C:\ProgramData\chocolatey\bin\ffmpeg.exe",
             Path.Combine(profile, "scoop", "shims", "ffmpeg.exe"),
+        ];
+        return candidates.FirstOrDefault(p => !string.IsNullOrEmpty(p) && File.Exists(p));
+    }
+
+    /// <summary>
+    /// ffprobe.exe, which some actions need (chapters, audiobooks, audio and video context): beside the FFmpeg in use,
+    /// then in the tools folder where "ffmpeg install" puts it, then on PATH. Null when it is not installed.
+    /// </summary>
+    public static string? FindProbe(Settings s, string? ffmpeg = null)
+    {
+        ffmpeg ??= Find(s);
+        if (!OperatingSystem.IsWindows())
+            return new[] { ffmpeg is null ? null : Path.Combine(Path.GetDirectoryName(ffmpeg)!, "ffprobe"), Path.Combine(AppPaths.ToolsDir, "ffprobe"), ExeResolver.FromPath("ffprobe") }
+                .FirstOrDefault(p => p is not null && File.Exists(p));
+        string?[] candidates =
+        [
+            ffmpeg is null ? null : Path.Combine(Path.GetDirectoryName(ffmpeg) ?? "", "ffprobe.exe"),
+            Path.Combine(AppPaths.ToolsDir, "ffprobe.exe"),
+            Path.Combine(AppPaths.ToolsDir, "bin", "ffprobe.exe"),
+            ExeResolver.FromPath("ffprobe.exe"),
         ];
         return candidates.FirstOrDefault(p => !string.IsNullOrEmpty(p) && File.Exists(p));
     }

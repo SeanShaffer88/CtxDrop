@@ -16,6 +16,8 @@ public class TextDocumentsTests
     {
         const string md = "# Title\n## Same\n## Same\n```\n# hidden\n```\nOther\n---\n";
         Assert.Equal("- [Title](#title)\n  - [Same](#same)\n  - [Same](#same-1)\n  - [Other](#other)\n", TextDocuments.TableOfContents(md));
+        Assert.Equal("- [C#](#c)\n- [Closing](#closing)\n- [Same](#same)\n- [Same](#same-1)\n- [Same-1](#same-1-1)\n",
+            TextDocuments.TableOfContents("# C#\n# Closing ###\n# Same\n# Same\n# Same-1\n"));
     }
 
     [Fact]

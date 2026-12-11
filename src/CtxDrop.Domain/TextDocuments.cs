@@ -56,7 +56,7 @@ public static class TextDocuments
     {
         Guard(text, ct);
         var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-        var anchors = new Dictionary<string, int>(StringComparer.Ordinal);
+        var anchors = new HashSet<string>(StringComparer.Ordinal);
         var output = new StringBuilder();
         bool fenced = false; char fence = '\0'; int fenceLength = 0;
         for (int i = 0; i < lines.Length; i++)
@@ -72,7 +72,8 @@ public static class TextDocuments
             }
             if (fenced) continue;
             int level = line.TakeWhile(c => c == '#').Count();
-            string? title = level is >= 1 and <= 6 && line.Length > level && char.IsWhiteSpace(line[level]) ? line[level..].Trim().TrimEnd('#').TrimEnd() : null;
+            string? title = level is >= 1 and <= 6 && line.Length > level && char.IsWhiteSpace(line[level])
+                ? R(@"[ \t]+#+[ \t]*$").Replace(line[level..], "").Trim() : null;
             if (title is null && i + 1 < lines.Length && line.Length > 0)
             {
                 var next = lines[i + 1].Trim();
@@ -82,10 +83,11 @@ public static class TextDocuments
             title = TextUtilities.StripMarkdown(title, ct);
             string anchor = string.Concat(title.ToLowerInvariant().Where(c => char.IsLetterOrDigit(c) || c is '_' or '-' || char.IsWhiteSpace(c)))
                 .Replace(' ', '-').Replace('\t', '-');
-            int previous = anchors.GetValueOrDefault(anchor); anchors[anchor] = previous + 1;
-            string suffix = previous > 0 ? "-" + previous.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+            string destination = anchor;
+            for (int suffix = 1; !anchors.Add(destination); suffix++)
+                destination = anchor + "-" + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
             output.Append(' ', (level - 1) * 2).Append("- [").Append(title.Replace("[", "\\[").Replace("]", "\\]"))
-                .Append("](#").Append(anchor).Append(suffix).Append(")\n");
+                .Append("](#").Append(destination).Append(")\n");
             if (output.Length > TextUtilities.MaxOutputChars) throw new ArgumentException("The table of contents is too large.");
         }
         return output.ToString();

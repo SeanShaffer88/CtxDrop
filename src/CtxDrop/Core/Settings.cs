@@ -197,7 +197,7 @@ public sealed class DropTargetSettings
     public int Width { get; set; } = DropBoxStyle.DefaultSize;
     /// <summary>Box height in logical (96-DPI) pixels.</summary>
     public int Height { get; set; } = DropBoxStyle.DefaultSize;
-    /// <summary>Whether the box paints its "DROP" label; the Minimal design never does.</summary>
+    /// <summary>Whether the box paints its "Drop" label; the Minimal design never does.</summary>
     public bool ShowLabel { get; set; }
     /// <summary>The screen edge an Edge Tab docks to: left, right, top or bottom.</summary>
     public string Edge { get; set; } = "right";

@@ -661,7 +661,7 @@
   "target.chooseTitle": "Elegir archivos para CtxDrop",
   "target.copied": "Copiado al portapapeles",
   "target.desktop": "Cre&ar acceso directo en el escritorio",
-  "target.dropHere": "SOLTAR",
+  "target.dropHere": "Soltar",
   "target.exit": "&Salir",
   "target.ffmpegChecking": "Buscando FFmpeg…",
   "target.ffmpegFound": "&FFmpeg encontrado ✓  (buscar otro…)",

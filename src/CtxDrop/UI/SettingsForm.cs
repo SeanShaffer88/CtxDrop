@@ -557,7 +557,7 @@ internal sealed class SettingsForm : Form
         bool labelOk = DropBoxStyle.ShowsLabel(styleId, _showLabel.Checked)
             && !(styleId == DropBoxStyle.Edge && DropBoxStyle.EdgeIsVertical(_target.EdgeId));
         PaintSwatch(_swatchIdle, styleId, palette, accent, TileState.Idle,
-            labelOk ? Loc.T("target.dropHere", "DROP") : null);
+            labelOk ? Loc.T("target.dropHere", "Drop") : null);
         PaintSwatch(_swatchReady, styleId, palette, accent, TileState.Ready,
             labelOk ? Loc.T("target.release", "Release") : null);
     }

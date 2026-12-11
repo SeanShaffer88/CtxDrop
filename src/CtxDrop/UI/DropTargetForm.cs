@@ -814,7 +814,7 @@ internal sealed class DropTargetForm : Form
         bool labelOk = DropBoxStyle.ShowsLabel(_style, _showLabel)
             && !(_style == DropBoxStyle.Edge && DropBoxStyle.EdgeIsVertical(_edge));
         var label = labelOk
-            ? (_dragOver ? Loc.T("target.release", "Release") : Loc.T("target.dropHere", "DROP"))
+            ? (_dragOver ? Loc.T("target.release", "Release") : Loc.T("target.dropHere", "Drop"))
             : null;
         bool sideBySide = _style == DropBoxStyle.Edge && !DropBoxStyle.EdgeIsVertical(_edge) && label != null;
         var palette = Theme.For(_tileTheme);

@@ -685,7 +685,7 @@
   "target.chooseTitle": "Выбор файлов для CtxDrop",
   "target.copied": "Скопировано в буфер обмена",
   "target.desktop": "Создать &ярлык на рабочем столе",
-  "target.dropHere": "ПЕРЕТАЩИТЕ",
+  "target.dropHere": "Перетащите",
   "target.exit": "В&ыход",
   "target.ffmpegChecking": "Поиск FFmpeg…",
   "target.ffmpegFound": "FFmpeg найден ✓  (&указать другой…)",

@@ -181,6 +181,19 @@ internal static partial class Handlers
         }
     }
 
+    /// <summary>Writes annotations as a separate file; the existing job runner commits the result.</summary>
+    public static async Task ExportPdfAnnotations(JobContext c, CancellationToken ct)
+    {
+        var entries = PdfAnnotations.Read(c.Item.Path, ct);
+        if (entries.Count == 0) { c.Skip("This PDF has no comments or highlights to export."); return; }
+        var output = c.NewSuffixed("_annotations", ".json");
+        await using var stream = new FileStream(output.TempPath, FileMode.CreateNew, FileAccess.Write);
+        await System.Text.Json.JsonSerializer.SerializeAsync(stream,
+            new { schema = "ctxdrop.pdf-annotations/1", annotations = entries },
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web) { WriteIndented = true }, ct).ConfigureAwait(false);
+        c.Message = Fmt.Plural(entries.Count, "review note");
+    }
+
     /// <summary>
     /// Reads the text in a PDF into one text file: Poppler's pdftoppm renders each
     /// page to an image and Tesseract reads each image, in page order. Two tools in

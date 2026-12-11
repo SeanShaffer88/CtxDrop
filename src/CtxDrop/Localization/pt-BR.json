@@ -73,6 +73,8 @@
   "action.doc.pdf.pages": "Extrair páginas…",
   "action.doc.pdf.pages.detail": "Um intervalo de páginas como novo PDF · requer Ghostscript",
   "action.doc.pdf.split": "Dividir PDF em páginas (Poppler)",
+  "action.doc.pdf.annotations": "Exportar comentários e destaques do PDF",
+  "action.doc.pdf.annotations.detail": "Um arquivo JSON com números de página",
   "action.doc.pdftotext": "PDF para texto (Poppler)",
   "action.doc.pptx": "Converter para PowerPoint (.pptx)",
   "action.doc.print": "Imprimir…",

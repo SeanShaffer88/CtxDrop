@@ -73,6 +73,8 @@
   "action.doc.pdf.pages": "提取页面…",
   "action.doc.pdf.pages.detail": "将页面范围提取为新 PDF · 需要 Ghostscript",
   "action.doc.pdf.split": "将 PDF 拆分为页面 (Poppler)",
+  "action.doc.pdf.annotations": "导出 PDF 批注和高亮",
+  "action.doc.pdf.annotations.detail": "一个带页码的 JSON 文件",
   "action.doc.pdftotext": "PDF 转文本 (Poppler)",
   "action.doc.pptx": "转换为 PowerPoint (.pptx)",
   "action.doc.print": "打印…",

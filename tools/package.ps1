@@ -127,13 +127,23 @@ if (-not $ci) {
     if ($info.program_name -ne 'CtxDrop' -or $info.version -ne $Version -or $info.exe_name -ne 'CtxDrop.exe') {
         throw "Installer config is wrong: $($r.Out)"
     }
-    if ($files.Count -ne 1 -or $files[0].path -ne 'CtxDrop.exe' -or $files[0].size -ne (Get-Item $exe).Length) {
-        throw "Installer payload is wrong: $($files | ConvertTo-Json -Compress)"
+    # The notice is a payload file, not just a publish-side document.
+    $installerFiles = 'CtxDrop.exe', 'THIRD-PARTY-NOTICES.txt'
+    if ($files.Count -ne $installerFiles.Count) { throw 'Installer payload file count is wrong.' }
+    foreach ($name in $installerFiles) {
+        $entries = @($files | Where-Object { $_.path -ceq $name })
+        $source = Join-Path $payload $name
+        if ($entries.Count -ne 1 -or $entries[0].size -ne (Get-Item -LiteralPath $source).Length) {
+            throw "Installer payload is missing or has the wrong size: $name"
+        }
     }
     $check = Join-Path $stage 'verify-setup'
     $r = Invoke-Tool $ci @('extract', $setup, '--to', $check, '--json')
-    if ($r.Code -or (Get-FileHash (Join-Path $check 'CtxDrop.exe') -Algorithm SHA256).Hash -ne $expected) {
-        throw 'Installer payload round-trip mismatch.'
+    if ($r.Code) { throw "Installer extraction failed ($($r.Code)): $($r.Err)" }
+    foreach ($name in $installerFiles) {
+        $source = (Get-FileHash -LiteralPath (Join-Path $payload $name) -Algorithm SHA256).Hash
+        $extracted = (Get-FileHash -LiteralPath (Join-Path $check $name) -Algorithm SHA256).Hash
+        if ($extracted -ne $source) { throw "Installer payload round-trip mismatch: $name" }
     }
 }
 
@@ -148,7 +158,7 @@ $section
 ### Download
 
 **Installer** (``CtxDrop-v$Version-x64-Setup.exe``): installs for your account (no admin needed), asks for your
-language (10 languages) and offers to download FFmpeg for video and audio when it isn't already on the PC.
+language (10 languages) and offers to set up FFmpeg for video and audio. It downloads the tools only if needed.
 
 **Portable** (``CtxDropPortable_$Version.paf.exe``): a PortableApps.com package. Run it and pick a folder;
 CtxDrop unpacks there and keeps its settings in the package's ``Data`` folder, which upgrades preserve.

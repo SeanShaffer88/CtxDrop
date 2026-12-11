@@ -150,6 +150,12 @@ internal static class Theme
         return Contrast(Color.White, a) >= Contrast(Color.Black, a) ? Color.White : Color.Black;
     }
 
+    internal static Color ReadableForeground(Color preferred, Color background, double minimum = 4.5)
+    {
+        if (Contrast(preferred, background) >= minimum) return preferred;
+        return Contrast(Color.White, background) >= Contrast(Color.Black, background) ? Color.White : Color.Black;
+    }
+
     internal static double Contrast(Color foreground, Color background)
     {
         static double Channel(byte v)

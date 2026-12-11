@@ -45,7 +45,7 @@ internal sealed class SettingsForm : Form
     readonly TileSwatch _swatchIdle = new() { Size = new Size(120, 120), Anchor = AnchorStyles.None };
     readonly TileSwatch _swatchReady = new() { Size = new Size(120, 120), Anchor = AnchorStyles.None };
     readonly Font _swatchGlyphFont = new(Theme.IconFont, 34, GraphicsUnit.Pixel);
-    readonly Font _swatchLabelFont = new("Segoe UI Semibold", 12, GraphicsUnit.Pixel);
+    readonly Font _swatchLabelFont = new("Segoe UI Semibold", 14, GraphicsUnit.Pixel);
     readonly Font _swatchLockFont = new(Theme.IconFont, 12, GraphicsUnit.Pixel);
     readonly Font _sectionFont;
 
@@ -262,7 +262,7 @@ internal sealed class SettingsForm : Form
         _snap.Text = Loc.T("target.snap", "&Snap to screen edges");
         _snap.Checked = _target.SnapOn;
         _snap.CheckedChanged += (_, _) => { if (!_loading) _target.SetSnap(_snap.Checked); };
-        _showLabel.Text = Loc.T("target.showLabel", "Show the Drop &here label");
+        _showLabel.Text = Loc.T("target.showLabel", "S&how label");
         _showLabel.Checked = _target.ShowLabelOn;
         _showLabel.CheckedChanged += (_, _) =>
         {
@@ -557,7 +557,7 @@ internal sealed class SettingsForm : Form
         bool labelOk = DropBoxStyle.ShowsLabel(styleId, _showLabel.Checked)
             && !(styleId == DropBoxStyle.Edge && DropBoxStyle.EdgeIsVertical(_target.EdgeId));
         PaintSwatch(_swatchIdle, styleId, palette, accent, TileState.Idle,
-            labelOk ? Loc.T("target.dropHere", "Drop here") : null);
+            labelOk ? Loc.T("target.dropHere", "DROP") : null);
         PaintSwatch(_swatchReady, styleId, palette, accent, TileState.Ready,
             labelOk ? Loc.T("target.release", "Release") : null);
     }

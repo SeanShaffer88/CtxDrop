@@ -76,4 +76,31 @@ public sealed class ThemeDesignTests
         }
         Assert.Equal(6, appearances.Count);
     }
+    [Fact]
+    public void Labels_are_off_for_new_settings_without_resetting_saved_choices()
+    {
+        Assert.False(new Settings().DropTarget.ShowLabel);
+        var saved = System.Text.Json.JsonSerializer.Deserialize<Settings>(
+            """{"DropTarget":{"ShowLabel":true}}""")!;
+        saved.Normalize();
+        Assert.True(saved.DropTarget.ShowLabel);
+    }
+
+    [Fact]
+    public void Idle_and_ready_labels_stay_readable_with_very_light_or_dark_custom_accents()
+    {
+        foreach (var (id, _) in Theme.Names.Skip(1))
+        {
+            var palette = Theme.For(id, highContrast: false);
+            var accents = new[] { Theme.RgbOf(palette.Accent!.Value), Color.White, Color.Black, Color.Gray };
+            foreach (var accent in accents)
+            foreach (var state in Enum.GetValues<TileState>())
+            {
+                var colors = DropTargetForm.FaceColorsFor(DropBoxStyle.Tile, palette, accent, state, elevated: false);
+                Assert.True(Theme.Contrast(colors.Label, colors.Fill) >= 4.5, $"{id} {state} label");
+                Assert.True(Theme.Contrast(colors.Glyph, colors.Fill) >= 3, $"{id} {state} glyph");
+            }
+        }
+    }
+
 }

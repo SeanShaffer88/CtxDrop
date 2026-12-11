@@ -117,8 +117,8 @@ public static partial class ContextObjects
 
     static async Task MediaAsync(InputItem item, Settings settings, List<ContextChunk> chunks, List<string> notes, CancellationToken ct)
     {
-        var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, settings, "ffprobe.exe")
-            ?? throw new ToolException("Audio and video files need ffprobe, which is part of FFmpeg. Run 'CtxDrop.exe deps' for the guided install.");
+        var ffprobe = FfmpegLocator.FindProbe(settings)
+            ?? throw new ToolException("Audio and video files need ffprobe, which is part of FFmpeg. To install it, run: CtxDrop.exe ffmpeg install");
         await MediaAsync(item, ffprobe, ToolResolver.Resolve(Capability.Ffmpeg, settings), chunks, notes, ct).ConfigureAwait(false);
     }
 

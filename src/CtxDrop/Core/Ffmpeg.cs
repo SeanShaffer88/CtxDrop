@@ -22,6 +22,23 @@ public static class FfmpegLocator
         return candidates.FirstOrDefault(p => !string.IsNullOrEmpty(p) && File.Exists(p));
     }
 
+    /// <summary>
+    /// ffprobe.exe, which some actions need (chapters, audiobooks, audio and video context): beside the FFmpeg in use,
+    /// then in the tools folder where "ffmpeg install" puts it, then on PATH. Null when it is not installed.
+    /// </summary>
+    public static string? FindProbe(Settings s, string? ffmpeg = null)
+    {
+        ffmpeg ??= Find(s);
+        string?[] candidates =
+        [
+            ffmpeg is null ? null : Path.Combine(Path.GetDirectoryName(ffmpeg) ?? "", "ffprobe.exe"),
+            Path.Combine(AppPaths.ToolsDir, "ffprobe.exe"),
+            Path.Combine(AppPaths.ToolsDir, "bin", "ffprobe.exe"),
+            ExeResolver.FromPath("ffprobe.exe"),
+        ];
+        return candidates.FirstOrDefault(p => !string.IsNullOrEmpty(p) && File.Exists(p));
+    }
+
     /// <summary>True when the file runs and identifies itself as FFmpeg.</summary>
     public static bool Validate(string path)
     {

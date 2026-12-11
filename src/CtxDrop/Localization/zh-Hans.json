@@ -642,6 +642,7 @@
   "target.ffmpegChecking": "正在查找 FFmpeg…",
   "target.ffmpegFound": "已找到 FFmpeg ✓（指定其他…） (&F)",
   "target.ffmpegMissing": "未找到 FFmpeg — 设置… (&F)",
+  "target.ffprobeMissing": "FFmpeg 缺少 ffprobe — 修复… (&F)",
   "target.hotkey": "快捷键 (&H)",
   "target.hotkeyInUse": "该快捷键已被其他应用占用",
   "target.hotkeyOff": "关闭 (&F)",

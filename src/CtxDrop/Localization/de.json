@@ -666,6 +666,7 @@
   "target.ffmpegChecking": "FFmpeg wird gesucht…",
   "target.ffmpegFound": "FFmpeg gefu&nden ✓  (anderes wählen…)",
   "target.ffmpegMissing": "FFmpeg &nicht gefunden — einrichten…",
+  "target.ffprobeMissing": "FFmpeg ohne ffprobe — &neu einrichten…",
   "target.hotkey": "&Hotkey",
   "target.hotkeyInUse": "Diese Tastenkombination wird von einer anderen App verwendet",
   "target.hotkeyOff": "&Aus",

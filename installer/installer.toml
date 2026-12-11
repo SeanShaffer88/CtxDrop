@@ -41,31 +41,20 @@ wait = true
 
 # Optional: FFmpeg for the video/audio actions. CtxDrop downloads the
 # pinned, SHA-256-checked build itself (the installer has no network code).
-# Hidden behind "already installed" when any of these exists.
+# Let CtxDrop check for both ffmpeg.exe and ffprobe.exe. The installer checks
+# for either file alone, which can hide repair when one program is missing.
 [[post_install]]
 run = "CtxDrop.exe"
 args = "ffmpeg install --gui --language {lang}"
 default = true
 wait = true
-detect_paths = "%LOCALAPPDATA%\\CtxDrop\\tools\\ffmpeg.exe;%LOCALAPPDATA%\\CtxDrop\\tools\\bin\\ffmpeg.exe;%LOCALAPPDATA%\\Microsoft\\WinGet\\Links\\ffmpeg.exe;C:\\ProgramData\\chocolatey\\bin\\ffmpeg.exe;%USERPROFILE%\\scoop\\shims\\ffmpeg.exe"
-detect_on_path = "ffmpeg.exe"
-label = "Download FFmpeg for video and audio (~114 MB)"
-label.es = "Descargar FFmpeg para vídeo y audio (~114 MB)"
-label.fr = "Télécharger FFmpeg pour la vidéo et l'audio (~114 Mo)"
-label.de = "FFmpeg für Video und Audio herunterladen (~114 MB)"
-label.it = "Scarica FFmpeg per video e audio (~114 MB)"
-label.pt-BR = "Baixar o FFmpeg para vídeo e áudio (~114 MB)"
-label.ru = "Скачать FFmpeg для видео и аудио (~114 МБ)"
-label.ja = "動画・音声用に FFmpeg をダウンロード (約 114 MB)"
-label.ko = "동영상·오디오용 FFmpeg 다운로드 (약 114MB)"
-label.zh-Hans = "下载用于视频和音频的 FFmpeg（约 114 MB）"
-found_label = "FFmpeg found: video and audio actions are ready"
-found_label.es = "FFmpeg encontrado: las acciones de vídeo y audio están listas"
-found_label.fr = "FFmpeg trouvé : les actions vidéo et audio sont prêtes"
-found_label.de = "FFmpeg gefunden: Video- und Audioaktionen sind bereit"
-found_label.it = "FFmpeg trovato: le azioni video e audio sono pronte"
-found_label.pt-BR = "FFmpeg encontrado: as ações de vídeo e áudio estão prontas"
-found_label.ru = "FFmpeg найден: действия с видео и аудио доступны"
-found_label.ja = "FFmpeg が見つかりました: 動画・音声の操作を使えます"
-found_label.ko = "FFmpeg 있음: 동영상·오디오 작업을 사용할 수 있습니다"
-found_label.zh-Hans = "已找到 FFmpeg：视频和音频操作可用"
+label = "Set up FFmpeg if needed (~114 MB)"
+label.es = "Instalar FFmpeg si es necesario (~114 MB)"
+label.fr = "Installer FFmpeg si nécessaire (~114 Mo)"
+label.de = "FFmpeg bei Bedarf installieren (~114 MB)"
+label.it = "Installa FFmpeg se necessario (~114 MB)"
+label.pt-BR = "Instalar o FFmpeg se necessário (~114 MB)"
+label.ru = "Установить FFmpeg при необходимости (~114 МБ)"
+label.ja = "必要に応じて FFmpeg をインストール (約 114 MB)"
+label.ko = "필요한 경우 FFmpeg 설치 (약 114MB)"
+label.zh-Hans = "按需安装 FFmpeg（约 114 MB）"

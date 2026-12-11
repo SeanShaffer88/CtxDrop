@@ -666,6 +666,7 @@
   "target.ffmpegChecking": "Procurando FFmpeg…",
   "target.ffmpegFound": "FFmpeg encontrado ✓  (&localizar outro…)",
   "target.ffmpegMissing": "FFmpeg &não encontrado — configurar…",
+  "target.ffprobeMissing": "FFmpeg sem ffprobe — &nova instalação…",
   "target.hotkey": "Tecla de atalh&o",
   "target.hotkeyInUse": "Esse atalho é usado por outro aplicativo",
   "target.hotkeyOff": "&Desativado",

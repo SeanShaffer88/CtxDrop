@@ -642,6 +642,7 @@
   "target.ffmpegChecking": "FFmpeg を探しています…",
   "target.ffmpegFound": "FFmpeg あり ✓  (別のものを指定…) (&F)",
   "target.ffmpegMissing": "FFmpeg が見つかりません — セットアップ… (&F)",
+  "target.ffprobeMissing": "FFmpeg に ffprobe がありません — 修復… (&F)",
   "target.hotkey": "ホットキー (&H)",
   "target.hotkeyInUse": "このショートカットは別のアプリが使用しています",
   "target.hotkeyOff": "オフ (&F)",

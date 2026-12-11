@@ -203,7 +203,7 @@ public static class McpServer
 
     static async Task<JsonObject> InstallFfmpeg(Settings s, CancellationToken ct)
     {
-        if (FfmpegLocator.Find(s) is { } existing)
+        if (FfmpegLocator.Find(s) is { } existing && FfmpegLocator.FindProbe(s, existing) is not null)
             return new JsonObject { ["ok"] = true, ["path"] = existing, ["downloaded"] = false };
         var path = await FfmpegInstaller.InstallAsync(FfmpegInstaller.Pinned, null, ct).ConfigureAwait(false);
         return new JsonObject { ["ok"] = true, ["path"] = path, ["downloaded"] = true, ["version"] = FfmpegInstaller.Pinned.Version };

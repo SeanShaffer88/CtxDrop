@@ -86,7 +86,7 @@ internal static partial class Handlers
     /// </summary>
     static async Task<int> ProbeFirstRealVideoAsync(JobContext c, CancellationToken ct)
     {
-        var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, c.Settings, "ffprobe.exe");
+        var ffprobe = FfmpegLocator.FindProbe(c.Settings);
         if (ffprobe is null) return 0;
         var lines = new List<string>();
         var result = await ProcessRunner.RunAsync(ffprobe,
@@ -155,7 +155,7 @@ internal static partial class Handlers
     /// <summary>The file's subtitle streams, probed with the ffprobe that ships with FFmpeg.</summary>
     static async Task<IReadOnlyList<SubStream>> ProbeSubtitleStreamsAsync(JobContext c, CancellationToken ct)
     {
-        var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, c.Settings, "ffprobe.exe");
+        var ffprobe = FfmpegLocator.FindProbe(c.Settings);
         if (ffprobe is null)
             throw new ToolException("ffprobe is not available, so CtxDrop cannot read the subtitle tracks.");
         var lines = new List<string>();
@@ -192,8 +192,8 @@ internal static partial class Handlers
     /// </summary>
     public static async Task JoinVideos(JobContext c, CancellationToken ct)
     {
-        var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, c.Settings, "ffprobe.exe")
-            ?? throw new ToolException("'Join video files' needs ffprobe, which is part of FFmpeg. Run 'CtxDrop.exe deps' for the guided install.");
+        var ffprobe = FfmpegLocator.FindProbe(c.Settings)
+            ?? throw new ToolException("'Join video files' needs ffprobe, which is part of FFmpeg. To install it, run: CtxDrop.exe ffmpeg install");
         var probes = new List<ProbeInfo>();
         foreach (var item in c.Items)
             probes.Add(await ProbeAsync(ffprobe, item, ct).ConfigureAwait(false));
@@ -252,8 +252,8 @@ internal static partial class Handlers
     public static async Task FitVideo(JobContext c, CancellationToken ct)
     {
         long limit = (long)(c.Num("maxmb", 25) * 1024 * 1024);
-        var ffprobe = ToolResolver.ResolveSibling(Capability.Ffmpeg, c.Settings, "ffprobe.exe")
-            ?? throw new ToolException("'Shrink to a set size' needs ffprobe, which is part of FFmpeg. Run 'CtxDrop.exe deps' for the guided install.");
+        var ffprobe = FfmpegLocator.FindProbe(c.Settings)
+            ?? throw new ToolException("'Shrink to a set size' needs ffprobe, which is part of FFmpeg. To install it, run: CtxDrop.exe ffmpeg install");
         var probe = await ProbeAsync(ffprobe, c.Item, ct).ConfigureAwait(false);
         if (probe.Duration <= 0)
             throw new ToolException($"CtxDrop cannot find the length of '{c.Item.Name}', so it cannot make a copy under the size limit.");

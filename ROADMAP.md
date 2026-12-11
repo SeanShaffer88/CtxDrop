@@ -8,6 +8,16 @@ All the work that was planned before is released. The safety base (pre-flight ch
 
 These items are also complete (refer to the changelog): a short README front page, a CI run in a different time zone and language, a stable contract for AI agents, an accessibility check of the newer windows, a split of the two largest files, and a manual "Check for updates". The next item comes from the tracks below.
 
+## Quick Actions strip (prototype)
+
+Try the compact expanding-label pattern on an **optional** strip for Choose files, Paste, Recent runs, and Settings. Reuse the existing actions. Reveal the focused or hovered label in reserved space; keep every button and the drop hit area in place. Use CtxDrop's own themes and a restrained raised-tile look, not the sample's glow.
+
+- Do not open or animate the strip during a file drag. Keep the normal drop, tray, and right-click paths unchanged.
+- Show the same label on keyboard focus; keep accessible names and a visible focus outline. Provide a labels-always-visible option and respect reduced motion.
+- Check the compact layout at 100%, 150%, and 200% display scale and with a long translated label. If labels do not fit, keep them legible in the existing menu instead of moving controls.
+
+Prototype and compare it with the current menu before enabling it by default.
+
 ## Context objects (a larger track)
 
 CtxDrop will make a **structured context object** from each dropped file, not one block of text. The object has the parts of the file, and each part has a citation that shows where it came from. Thus each file type becomes useful to AI tools, which can extract, search, change and verify it.

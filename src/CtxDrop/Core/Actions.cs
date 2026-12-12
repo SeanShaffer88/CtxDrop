@@ -334,8 +334,12 @@ public static class ActionRegistry
             planned: (i, _) => PlannedName.FromSuffix(i, "_rotated", ImageOps.KeepExt(i))));
         a.Add(Image("image.rotccw", "Rotate 90° counter-clockwise", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate270FlipNone, "_rotated"),
             planned: (i, _) => PlannedName.FromSuffix(i, "_rotated", ImageOps.KeepExt(i))));
+        a.Add(Image("image.rot180", "Rotate 180°", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate180FlipNone, "_rotated180"),
+            planned: (i, _) => PlannedName.FromSuffix(i, "_rotated180", ImageOps.KeepExt(i))));
         a.Add(Image("image.flip", "Flip horizontally", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.RotateNoneFlipX, "_flipped"),
             planned: (i, _) => PlannedName.FromSuffix(i, "_flipped", ImageOps.KeepExt(i))));
+        a.Add(Image("image.flipv", "Flip vertically", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.RotateNoneFlipY, "_flipped_vertical"),
+            planned: (i, _) => PlannedName.FromSuffix(i, "_flipped_vertical", ImageOps.KeepExt(i))));
         a.Add(Image("image.watermark", "Add watermark…", "Text at the bottom-right corner", Handlers.Watermark, null,
             [new("text", "Watermark text", ParamKind.Text, "", Optional: true, Hint: "e.g. © 2026 Alex")],
             planned: (i, p) => PStr(p, "text").Trim().Length == 0

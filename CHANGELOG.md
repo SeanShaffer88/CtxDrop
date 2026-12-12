@@ -5,6 +5,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Turn an image 180° or flip it from top to bottom. CtxDrop saves a copy and keeps the original.
 - Keep or remove lines that contain text you enter. CtxDrop saves the result in a new file. If no lines remain, it saves nothing. The original does not change.
 
 - **A shorter action list**: See up to three actions when you drop files. Use **All actions** or Search for more. The menu gives the output preview more room. Enter on a Settings or Manage button now opens that window. It does not run the selected file action.

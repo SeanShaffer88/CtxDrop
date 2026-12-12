@@ -14,7 +14,10 @@ These expanded features target `0.23.0-beta.1`. Check Releases for available bet
 
 ## Install
 
-**Installer** (recommended): download `CtxDrop-v<version>-x64-Setup.exe` from [Releases](https://github.com/SeanShaffer88/CtxDrop/releases/latest) and run it. The installer:
+> [!WARNING]
+> The v0.22.0 and v0.23.0-beta.1 Setup uninstallers can remove files that you added to the install folder. Copy those files out before you uninstall. To try these versions, use a portable download in a new folder.
+
+**Installer**: download `CtxDrop-v<version>-x64-Setup.exe` from [Releases](https://github.com/SeanShaffer88/CtxDrop/releases/latest) and run it. The installer:
 
 - Installs CtxDrop for your account only. It does not need administrator rights.
 - Adds shortcuts and an uninstaller.

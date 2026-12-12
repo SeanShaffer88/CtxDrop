@@ -2,7 +2,9 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
+using Microsoft.Win32.SafeHandles;
 using Xunit.Abstractions;
 
 namespace CtxDrop.Tests;
@@ -12,6 +14,24 @@ public class ProcessLimitsTests
     readonly ITestOutputHelper _output;
     public ProcessLimitsTests(ITestOutputHelper output) => _output = output;
     static string Command => Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe";
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool PeekNamedPipe(SafeFileHandle pipe, [Out] byte[] buffer, uint size,
+        out uint bytesRead, out uint bytesAvailable, out uint bytesLeft);
+
+    static void AssertPipeMarker(Stream stream, string marker)
+    {
+        var pipe = Assert.IsType<FileStream>(stream);
+        var buffer = new byte[256];
+        // The preparation delegate runs before either pump. Borrow the handle without
+        // consuming data or closing it; cancellation need not deliver buffered callbacks.
+        bool success = PeekNamedPipe(pipe.SafeFileHandle, buffer, (uint)buffer.Length, out uint count, out _, out _);
+        int error = Marshal.GetLastPInvokeError();
+        Assert.True(success, "Owned redirected pipe peek failed: " + error.ToString(CultureInfo.InvariantCulture));
+        Assert.InRange(count, 1U, (uint)buffer.Length);
+        Assert.Contains(marker, Encoding.UTF8.GetString(buffer, 0, (int)count).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
+    }
 
     static async Task WaitReadyAsync(WaitHandle ready, CancellationToken ct)
     {
@@ -100,15 +120,11 @@ public class ProcessLimitsTests
         var observations = new ConcurrentQueue<ProcessRunner.Observation>();
         using var whole = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         bool preparedParentExited = false;
-        var stdoutChild = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var stderrChild = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-        static void ChildLine(string line, string prefix, TaskCompletionSource<int> signal)
-        {
-            if (line.StartsWith(prefix, StringComparison.Ordinal) && int.TryParse(line.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int pid) && pid > 0)
-                signal.TrySetResult(pid);
-        }
+        Process? ownedChild = null;
+        var stdoutChild = new ConcurrentQueue<string>();
+        var stderrChild = new ConcurrentQueue<string>();
         var operation = ProcessRunner.RunObservedAsync(fixture, ["parent", token + ".Ready", token + ".Release", childRecord],
-            line => ChildLine(line, "child-ready:", stdoutChild), line => ChildLine(line, "child-error:", stderrChild),
+            stdoutChild.Enqueue, stderrChild.Enqueue,
             whole.Token, new(TimeSpan.FromMilliseconds(300)), observations.Enqueue, directory.Path,
             async (parent, ct) =>
             {
@@ -117,6 +133,11 @@ public class ProcessLimitsTests
                 await WaitReadyAsync(ready, startup.Token);
                 await parent.WaitForExitAsync(startup.Token);
                 Assert.True(parent.HasExited);
+                ownedChild = ExactChild(childRecord, fixture);
+                Assert.NotNull(ownedChild);
+                string childPid = ownedChild.Id.ToString(CultureInfo.InvariantCulture);
+                AssertPipeMarker(parent.StandardOutput.BaseStream, "child-ready:" + childPid);
+                AssertPipeMarker(parent.StandardError.BaseStream, "child-error:" + childPid);
                 preparedParentExited = true;
             });
         try
@@ -130,11 +151,13 @@ public class ProcessLimitsTests
             Assert.True(preparedParentExited && prepared.Timestamp < armed.Timestamp && armed.Timestamp < deadline.Timestamp,
                 "Fixture readiness and parent exit must finish before the unchanged drain deadline is armed.");
             Assert.True(Stopwatch.GetElapsedTime(armed.Timestamp) < TimeSpan.FromSeconds(2), "Pipe drain exceeded the post-arm cleanup bound.");
-            Assert.True(stdoutChild.Task.IsCompletedSuccessfully && stderrChild.Task.IsCompletedSuccessfully);
-            int childPid = await stdoutChild.Task;
-            Assert.Equal(childPid, await stderrChild.Task);
-            using var child = Process.GetProcessById(childPid);
-            Assert.False(child.HasExited);
+            Assert.NotNull(ownedChild);
+            Assert.False(ownedChild.HasExited);
+            string childPid = ownedChild.Id.ToString(CultureInfo.InvariantCulture);
+            foreach (var line in stdoutChild.Where(line => line.StartsWith("child-ready:", StringComparison.Ordinal)))
+                Assert.Equal("child-ready:" + childPid, line);
+            foreach (var line in stderrChild.Where(line => line.StartsWith("child-error:", StringComparison.Ordinal)))
+                Assert.Equal("child-error:" + childPid, line);
             try { using var parent = Process.GetProcessById(prepared.ProcessId); Assert.True(parent.HasExited); }
             catch (ArgumentException) { } // No live process exists for the exited owned parent.
         }
@@ -146,7 +169,7 @@ public class ProcessLimitsTests
                 try { await operation.WaitAsync(TimeSpan.FromSeconds(5)); }
                 catch (Exception ex) when (ex is ToolException or OperationCanceledException) { }
             }
-            finally { release.Set(); Trace(observations); }
+            finally { release.Set(); ownedChild?.Dispose(); Trace(observations); }
         }
     }
 

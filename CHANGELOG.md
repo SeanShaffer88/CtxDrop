@@ -5,6 +5,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- The Extract context actions remind you to review file text before you share it. Use List PDF form fields for names and types without the answers.
 - List the fields in an interactive PDF form. CtxDrop saves the names and types in a new file. It does not save the answers.
 - Turn an image 180° or flip it from top to bottom. CtxDrop saves a copy and keeps the original.
 - Keep or remove lines that contain text you enter. CtxDrop saves the result in a new file. If no lines remain, it saves nothing. The original does not change.

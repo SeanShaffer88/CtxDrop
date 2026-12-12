@@ -22,6 +22,7 @@ public class PdfFormInventoryTests
         Assert.Equal("sample_form_fields.json", Path.GetFileName(result.Outputs.Single()));
         var text = File.ReadAllText(result.Outputs.Single());
         Assert.DoesNotContain("answer-must-not-export", text);
+        Assert.DoesNotContain("page-text-must-not-export", text);
         Assert.DoesNotContain("PasswordField", text);
         Assert.DoesNotContain("HiddenField", text);
         using var json = JsonDocument.Parse(text);
@@ -33,6 +34,14 @@ public class PdfFormInventoryTests
         Assert.True(field.GetProperty("required").GetBoolean());
         Assert.False(field.GetProperty("readOnly").GetBoolean());
         Assert.Equal(original, File.ReadAllBytes(pdf));
+
+        // The same PDF really has page text. The field list must never fall back to page content.
+        using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
+        var chunks = new List<ContextChunk>();
+        ContextObjects.PdfPages(document.GetPage(1).Text, chunks, []);
+        var chunk = Assert.Single(chunks);
+        Assert.Contains("page-text-must-not-export", chunk.Text);
+        Assert.Equal(1, chunk.Loc.Page);
     }
 
     [Fact]
@@ -59,15 +68,18 @@ public class PdfFormInventoryTests
 
     static byte[] Fixture()
     {
+        const string page = "BT /F1 10 Tf 10 100 Td (page-text-must-not-export) Tj ET";
         string[] objects =
         [
             "<< /Type /Catalog /Pages 2 0 R /AcroForm 4 0 R >>",
             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 240 240] /Resources << >> /Annots [5 0 R 6 0 R 7 0 R] >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 240 240] /Resources << /Font << /F1 8 0 R >> >> /Contents 9 0 R /Annots [5 0 R 6 0 R 7 0 R] >>",
             "<< /Fields [5 0 R 6 0 R 7 0 R] >>",
             "<< /Type /Annot /Subtype /Widget /P 3 0 R /FT /Tx /Rect [10 10 80 25] /Ff 2 /T (ContactName) /V (answer-must-not-export-A) >>",
             "<< /Type /Annot /Subtype /Widget /P 3 0 R /FT /Tx /Rect [10 30 80 50] /Ff 8192 /T (PasswordField) /V (answer-must-not-export-B) >>",
             "<< /Type /Annot /Subtype /Widget /P 3 0 R /FT /Tx /Rect [10 55 80 75] /F 2 /T (HiddenField) /V (answer-must-not-export-C) >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            FormattableString.Invariant($"<< /Length {page.Length} >>\nstream\n{page}\nendstream"),
         ];
         var text = new StringBuilder("%PDF-1.4\n");
         var offsets = new List<int>();

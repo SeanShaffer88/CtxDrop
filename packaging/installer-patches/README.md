@@ -1,10 +1,8 @@
 # Installer Build Patch
 
-CtxDrop builds its installer stub from CrimsonInstall 0.10.0, commit
-`d13404bba301a1b98346305e2c88fc702a32764f` (MIT; see
-[LICENSE-CrimsonInstall](LICENSE-CrimsonInstall)). The upstream release source is
-included in the [official portable archive](https://github.com/SeanShaffer88/CrimsonInstall/releases/tag/v0.10.0):
-SHA-256 `651da4e77723fa315b23109daf6f204ab5acf9037ed6594ed43d0772ec74e26b`.
+CtxDrop builds its installer stub from [CrimsonInstall 0.16.1](https://github.com/SeanShaffer88/CrimsonInstall/releases/tag/v0.16.1), commit
+`af577a671975a1a1b7698165e58e0394c63955ee` (MIT; see [LICENSE-CrimsonInstall](LICENSE-CrimsonInstall)).
+This version uses the installed file list during removal instead of sweeping the app folder.
 The checked-in manifest binds every copied original input; text inputs use UTF-8
 without BOM and LF line endings. Additional files in an input checkout are not copied.
 
@@ -19,6 +17,12 @@ The resource-build patch explicitly selects the verified GNU preprocessor and
 fails on resource generation errors rather than quietly producing an installer
 without its icon, manifest or version resources. The original Rust additions and
 tests here are MIT under CtxDrop's root license. No extra Rust dependency is added.
+
+The packaged uninstaller defaults to **No** when it asks whether to remove
+settings and downloads. Enter with no other input keeps the data. Choosing
+**Yes** still removes the app data. The patch does not change any other prompt
+or the quiet uninstall default. The exact patched installer entry point is
+checked before the tool can build and is bound to its provenance receipt.
 
 Provision the pinned portable GNU tools, then use the shared builder from a
 verified original source checkout and explicit Rust toolchain:
@@ -35,7 +39,7 @@ $gnu = ./tools/provision-installer-toolchain.ps1 `
 ```
 
 The destination must be new. The builder copies and verifies original inputs,
-applies the hash-bound patch, runs only its declared comparison/owned-fixture
+applies the hash-bound patch, runs the comparison, upgrade-guard and upstream uninstall ownership
 tests, builds the x64 GNU executable, checks direct and delay imports and required
 resource types, and records compiler, source, patch and output hashes in
 `bin/ctxdrop-installer-tool.json`. Environment overrides apply only to child build
@@ -68,7 +72,7 @@ programs, injects an in-memory registry, and writes only its explicitly selected
 private test directory. It checks beta-to-beta, beta-to-RC and RC-to-stable upgrade
 ordering, downgrade rejection, cancellation before extraction and insufficient
 space before extraction. These tests do not qualify host installation, mid-write
-recovery, registry integration, upgrade UI or uninstall lifecycle.
+recovery, registry integration, upgrade UI or the packaged CtxDrop lifecycle.
 
 `tools/package.ps1` checks the matching receipt before executing the packer;
 `tools/prepare-release.ps1` requires that provenance for Setup. Both CI and the

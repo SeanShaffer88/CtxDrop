@@ -21,11 +21,36 @@ $inputVersion=Field (Field (Field $triggers 'workflow_dispatch') 'inputs') 'vers
 if((Field $inputVersion 'required').Value -cne 'true'){throw 'Release version input must remain required.'}
 if((Field (Field $release 'permissions') 'contents').Value -cne 'read'){throw 'Release root permissions changed.'}
 $jobs=Field $release 'jobs'
-foreach($job in @('resolve_version','windows_legacy','portable_packages','publish')){[void](Field $jobs $job)}
+foreach($job in @('resolve_version','windows_legacy','portable_packages','stage','publish')){[void](Field $jobs $job)}
+$inputs=Field (Field $triggers 'workflow_dispatch') 'inputs'
+if((Field (Field $inputs 'operation') 'default').Value -cne 'stage' -or
+   (Field (Field $inputs 'windows_settings_verified') 'default').Value -cne 'false') {
+    throw 'A dispatch must default to read-only stage with no Settings attestation.'
+}
+foreach($job in @('windows_legacy','portable_packages','stage')){
+    if((Field (Field $jobs $job) 'if').Value -cne "inputs.operation == 'stage'"){throw "$job must not run on promotion."}
+}
+$stage=Field $jobs 'stage'
+$needs=(Field $stage 'needs').Children.Value
+if(@($needs).Count -ne 3 -or @('resolve_version','windows_legacy','portable_packages'|Where-Object{$_ -cnotin $needs}).Count){
+    throw 'Stage must depend on version, Windows package and portable package gates.'
+}
+$stageSteps=(Field $stage 'steps').ToString()
+if((Field (Field $stage 'permissions') 'contents').Value -cne 'read' -or
+   !$stageSteps.Contains('prepare-release.ps1') -or !$stageSteps.Contains('Write-CtxDropStagedReleaseReceipt') -or
+   $stageSteps.Contains('publish-release.ps1')){throw 'Stage must verify, receipt and upload, never publish.'}
 $publish=Field $jobs 'publish'
-$needs=(Field $publish 'needs').Children.Value
-if(@($needs).Count -ne 3 -or @('resolve_version','windows_legacy','portable_packages'|Where-Object{$_ -cnotin $needs}).Count){throw 'Publication must depend on version, Windows package and portable package gates.'}
-if((Field (Field $publish 'permissions') 'contents').Value -cne 'write'){throw 'Publication permission changed.'}
+if((Field $publish 'needs').Value -cne 'resolve_version' -or
+   (Field $publish 'if').Value -cne "inputs.operation == 'promote' && inputs.windows_settings_verified && github.repository == 'SeanShaffer88/CtxDrop' && github.ref == 'refs/heads/main'"){
+    throw 'Publishing must use an explicit main promotion and Settings attestation, with no build dependencies.'
+}
+$publishSteps=(Field $publish 'steps').ToString()
+if((Field (Field $publish 'permissions') 'contents').Value -cne 'write' -or
+   !$publishSteps.Contains('receive-staged-release.ps1') -or
+   $publishSteps.IndexOf('publish-release.ps1') -le $publishSteps.IndexOf('receive-staged-release.ps1') -or
+   $publishSteps.Contains('package.ps1')){
+    throw 'Promotion must verify staged bytes before publication and must not rebuild.'
+}
 $legacySteps=(Field (Field $jobs 'windows_legacy') 'steps').ToString()
 if(!$legacySteps.Contains('provision-installer-toolchain.ps1') -or !$legacySteps.Contains('build-installer-tool.ps1') -or !$legacySteps.Contains('Test-InstallerTool.ps1')){throw 'Release does not use the shared verified installer pipeline.'}
 $ci=Read-Workflow (Join-Path $PSScriptRoot '../.github/workflows/ci.yml')

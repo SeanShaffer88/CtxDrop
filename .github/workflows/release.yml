@@ -6,6 +6,24 @@ on:
       version:
         description: 'Committed stable/beta/rc version; no alpha releases'
         required: true
+      operation:
+        description: 'Stage all files first. Promote only the exact Setup that passed Windows Settings.'
+        type: choice
+        options: [stage, promote]
+        default: stage
+      stage_run_id:
+        description: 'Promote only: successful stage run ID'
+        required: false
+      archive_sha256:
+        description: 'Promote only: staged archive SHA-256, without the sha256: prefix'
+        required: false
+      tested_setup_sha256:
+        description: 'Promote only: SHA-256 of the Setup tested through Windows Settings'
+        required: false
+      windows_settings_verified:
+        description: 'Promote only: the exact Setup passed the Windows 11 Settings uninstall check'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,7 +49,20 @@ jobs:
         shell: pwsh
         env:
           INPUT_VERSION: ${{ inputs.version }}
+          OPERATION: ${{ inputs.operation }}
+          SETTINGS_VERIFIED: ${{ inputs.windows_settings_verified }}
         run: |
+          if ($env:GITHUB_REPOSITORY -cne 'SeanShaffer88/CtxDrop' -or $env:GITHUB_REF -cne 'refs/heads/main' -or
+              (git rev-parse HEAD).Trim() -cne $env:GITHUB_SHA) {
+            throw 'Use the exact main revision of the official CtxDrop repository.'
+          }
+          if ($env:OPERATION -cnotin @('stage', 'promote')) { throw 'Expected stage or promote.' }
+          if ($env:OPERATION -ceq 'stage' -and $env:GITHUB_RUN_ATTEMPT -cne '1') {
+            throw 'Start a new stage run instead of rerunning an existing stage.'
+          }
+          if ($env:OPERATION -ceq 'promote' -and $env:SETTINGS_VERIFIED -cne 'true') {
+            throw 'Promotion requires the Windows 11 Settings check for the exact Setup.'
+          }
           $v = $env:INPUT_VERSION.Trim()
           if ($v.StartsWith('v')) { $v = $v.Substring(1) }
           if ($v -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(beta|rc)(\.\d+)?)?$') { throw 'Only stable, beta or rc semantic releases are allowed; alpha builds are blocked.' }
@@ -42,6 +73,7 @@ jobs:
           "prerelease=$($v.Contains('-').ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
   windows_legacy:
+    if: inputs.operation == 'stage'
     needs: resolve_version
     runs-on: windows-latest
     timeout-minutes: 40
@@ -94,6 +126,7 @@ jobs:
           if-no-files-found: error
 
   portable_packages:
+    if: inputs.operation == 'stage'
     needs: resolve_version
     uses: ./.github/workflows/portable.yml
     with:
@@ -101,29 +134,85 @@ jobs:
     permissions:
       contents: read
 
-  publish:
+  stage:
+    if: inputs.operation == 'stage'
     needs: [resolve_version, windows_legacy, portable_packages]
     runs-on: windows-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           path: release-inputs
-      - name: Verify artifact identities and prepare notes and checksums
+      - name: Verify all artifacts and write the stage receipt
         shell: pwsh
+        id: stage_receipt
         env:
           VERSION: ${{ needs.resolve_version.outputs.version }}
-        run: ./tools/prepare-release.ps1 -Version $env:VERSION -ArtifactsDirectory release-inputs -Destination release-ready -ExpectedRevision $env:GITHUB_SHA
+        run: |
+          ./tools/prepare-release.ps1 -Version $env:VERSION -ArtifactsDirectory release-inputs -Destination release-ready -ExpectedRevision $env:GITHUB_SHA
+          . ./tools/StagedRelease.ps1
+          $setup = Write-CtxDropStagedReleaseReceipt release-ready $env:VERSION $env:GITHUB_SHA $env:GITHUB_RUN_ID
+          "setup_sha256=$setup" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
+        id: upload
         with:
           name: verified-release-${{ needs.resolve_version.outputs.version }}
           path: release-ready/
+          retention-days: 14
           if-no-files-found: error
-      - name: Publish verified Windows assets with safe retry
+      - name: Show the identities to use for the manual Windows check
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.resolve_version.outputs.version }}
+          ARCHIVE_SHA: ${{ steps.upload.outputs.artifact-digest }}
+          SETUP_SHA: ${{ steps.stage_receipt.outputs.setup_sha256 }}
+        run: |
+          $archive = $env:ARCHIVE_SHA -replace '^sha256:', ''
+          if ($archive -cnotmatch '^[a-f0-9]{64}$' -or $env:SETUP_SHA -cnotmatch '^[a-f0-9]{64}$') {
+            throw 'The staged archive or Setup digest is missing.'
+          }
+          @(
+            '## Staged CtxDrop release (not published)',
+            "Version: $env:VERSION",
+            "Stage run ID: $env:GITHUB_RUN_ID",
+            "Source revision: $env:GITHUB_SHA",
+            "Archive SHA-256: $archive",
+            "Setup SHA-256: $env:SETUP_SHA",
+            'Test this exact Setup through Windows 11 Settings before promoting.'
+          ) >> $env:GITHUB_STEP_SUMMARY
+
+  publish:
+    if: inputs.operation == 'promote' && inputs.windows_settings_verified && github.repository == 'SeanShaffer88/CtxDrop' && github.ref == 'refs/heads/main'
+    needs: resolve_version
+    runs-on: windows-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the exact, approved staged archive
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.resolve_version.outputs.version }}
-        run: ./tools/publish-release.ps1 -Version $env:VERSION -ExpectedRevision $env:GITHUB_SHA -Directory release-ready -Repository $env:GITHUB_REPOSITORY
+          STAGE_RUN_ID: ${{ inputs.stage_run_id }}
+          ARCHIVE_SHA: ${{ inputs.archive_sha256 }}
+          TESTED_SETUP_SHA: ${{ inputs.tested_setup_sha256 }}
+        run: |
+          ./tools/receive-staged-release.ps1 -Version $env:VERSION -ExpectedRevision $env:GITHUB_SHA `
+            -StageRunId $env:STAGE_RUN_ID -ArchiveSha256 $env:ARCHIVE_SHA -TestedSetupSha256 $env:TESTED_SETUP_SHA -Destination release-ready
+      - name: Publish the checked bytes with safe retry
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.resolve_version.outputs.version }}
+        run: |
+          $main = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha
+          if ($LASTEXITCODE -or $main -cne $env:GITHUB_SHA) { throw 'Main moved after verification. Stage again.' }
+          ./tools/publish-release.ps1 -Version $env:VERSION -ExpectedRevision $env:GITHUB_SHA -Directory release-ready -Repository $env:GITHUB_REPOSITORY

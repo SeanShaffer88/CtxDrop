@@ -55,6 +55,19 @@ if($originalBuildHash -ne '2096ece9a9b510413fd18d0f45d8a4f5a46bd62cf9579880cdf81
 $patch=Join-Path $patchRoot 'crimsoninstall-0.16.1-semver.patch'
 & git -C $stage apply --check -- $patch;if($LASTEXITCODE){throw 'Pinned source patch preflight failed.'}
 & git -C $stage apply -- $patch;if($LASTEXITCODE){throw 'Pinned source patch failed.'}
+# Git on Windows can apply the same valid patch and write CRLF. Canonicalize the
+# three patched text inputs exactly like the verified upstream files, then check
+# the pinned hashes before Cargo can build or run the new tool.
+$utf8 = [Text.UTF8Encoding]::new($false,$true)
+foreach($sourceFile in @($lib,$build,(Join-Path $stage 'src/install.rs'))){
+    $canonical = $utf8.GetString([IO.File]::ReadAllBytes($sourceFile)).TrimStart([char]0xFEFF).Replace([string]([char]13)+[char]10,[string][char]10)
+    [IO.File]::WriteAllBytes($sourceFile,$utf8.GetBytes($canonical))
+}
+$expected=Get-Content -LiteralPath (Join-Path $patchRoot 'expected-patched-sources.json') -Raw|ConvertFrom-Json
+if((Get-FileHash -LiteralPath $lib).Hash -ne $expected.library -or
+    (Get-FileHash -LiteralPath $build).Hash -ne $expected.build){
+    throw 'Canonical patched sources do not match the pinned hashes.'
+}
 foreach($name in @('ctxdrop_semver.rs','ctxdrop_upgrade_tests.rs')){Copy-Item -LiteralPath (Join-Path $patchRoot $name) -Destination (Join-Path $stage "src/$name")}
 $compatibilityLibrary=$null
 $encodedFlags='-C'+[char]31+'target-feature=+crt-static'

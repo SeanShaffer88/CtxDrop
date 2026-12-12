@@ -66,6 +66,7 @@ jobs:
           ./scripts/Test-PackageVersions.ps1
           ./scripts/Test-ToolchainArchive.ps1
           New-Item -ItemType Directory artifacts -Force | Out-Null
+          ./tools/test-release-source.ps1 -Destination artifacts/release-source-fixture
           $gnu = ./tools/provision-installer-toolchain.ps1 -Destination artifacts/installer-toolchain -SevenZip 'C:/Program Files/7-Zip/7z.exe'
           $rust = Split-Path (Get-Command rustc.exe -CommandType Application | Select-Object -First 1 -ExpandProperty Source)
           ./tools/build-installer-tool.ps1 -SourceDirectory _crimsoninstall -Destination artifacts/installer-tool -RustBinDirectory $rust -GnuBinDirectory $gnu

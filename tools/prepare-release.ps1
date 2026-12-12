@@ -1,12 +1,13 @@
 param([Parameter(Mandatory)][string]$Version,[Parameter(Mandatory)][string]$ArtifactsDirectory,[Parameter(Mandatory)][string]$Destination,[Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{40}$')][string]$ExpectedRevision)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot '../packaging/installer-patches/InstallerTool.ps1')
+. (Join-Path $PSScriptRoot 'ReleaseSource.ps1')
 $repo=[IO.Path]::GetFullPath((Split-Path $PSScriptRoot -Parent))
 $output=[IO.Path]::GetFullPath($Destination)
 if(Test-Path -LiteralPath $output){throw 'Release destination must be new.'}
 if($Version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(beta|rc)(\.\d+)?)?$'){throw 'Only stable, beta or rc semantic releases are supported.'}
 $revision=(& git -C $repo rev-parse HEAD).Trim();if($LASTEXITCODE -or $revision -ne $ExpectedRevision){throw 'Checkout HEAD differs from expected release revision.'}
-$committedProps=(& git -C $repo show "${ExpectedRevision}:Directory.Build.props") -join "`n";if($LASTEXITCODE){throw 'Committed version cannot be read.'}
+$committedProps=Get-CtxDropReleaseSourceText -Repository $repo -Revision $ExpectedRevision -Path 'Directory.Build.props'
 $sourceVersion=([xml]$committedProps).Project.PropertyGroup.Version
 if($sourceVersion -ne $Version){throw 'Requested release differs from the committed source version.'}
 $required=@("CtxDropPortable_$Version.paf.exe","CtxDrop-v$Version-x64-Setup.exe","CtxDrop-$Version-mcp.mcpb",
@@ -84,7 +85,7 @@ foreach($name in $required|Where-Object{$_ -notmatch '\.zip$'}){
     }
 }
 if(@($legacyRecords|Select-Object -ExpandProperty exeSha256 -Unique).Count -ne 1 -or @($legacyRecords|Select-Object -ExpandProperty noticesSha256 -Unique).Count -ne 1){throw 'Legacy artifacts do not share one verified payload.'}
-$changelog=(& git -C $repo show "${ExpectedRevision}:CHANGELOG.md") -join "`n";if($LASTEXITCODE){throw 'Committed changelog cannot be read.'}
+$changelog=Get-CtxDropReleaseSourceText -Repository $repo -Revision $ExpectedRevision -Path 'CHANGELOG.md'
 $section=[regex]::Match($changelog,"(?ms)^## \[$([regex]::Escape($Version))\][^\n]*\n(.*?)(?=^## \[|\z)").Groups[1].Value.Trim()
 if(!$section){throw 'A reviewed changelog section is required before release.'}
 New-Item -ItemType Directory -Path $output|Out-Null

@@ -42,7 +42,7 @@ internal sealed class ParamDialog : Form
         int fieldTab = 0; // Tab visits the fields in row order
         foreach (var p in action.Params)
         {
-            var value = initial.TryGetValue(p.Key, out var v) ? v : p.Default;
+            var value = p.Sensitive ? "" : initial.TryGetValue(p.Key, out var v) ? v : p.Default;
             Control input;
             switch (p.Kind)
             {
@@ -72,7 +72,7 @@ internal sealed class ParamDialog : Form
                     input = combo;
                     break;
                 default:
-                    input = new TextBox { Text = value, Width = 160, PlaceholderText = Loc.ParamHint(p) ?? "", BackColor = Theme.Surface, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle };
+                    input = new TextBox { Text = value, Width = 160, UseSystemPasswordChar = p.Sensitive, PlaceholderText = Loc.ParamHint(p) ?? "", BackColor = Theme.Surface, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle };
                     break;
             }
             // The label is a separate control with no mnemonic, so a screen reader would find
@@ -81,12 +81,28 @@ internal sealed class ParamDialog : Form
             input.TabIndex = fieldTab++;
             var label = new Label { Text = Loc.ParamLabel(p), AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 12, 3), ForeColor = Theme.Text, UseMnemonic = false };
             table.Controls.Add(label);
-            table.Controls.Add(input);
+            if (p.Sensitive && p.Key.EndsWith("_file", StringComparison.Ordinal) && input is TextBox privatePath)
+            {
+                var browse = Theme.MakeButton(Loc.T("param.privateBrowse", "Browse…"), Font, (_, _) =>
+                {
+                    using var picker = new OpenFileDialog { Title = Loc.T("param.privateFile", "Choose private password file"), CheckFileExists = true };
+                    if (picker.ShowDialog(this) == DialogResult.OK) privatePath.Text = picker.FileName;
+                });
+                browse.AccessibleName = Loc.T("param.privateFile", "Choose private password file");
+                var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+                row.Controls.Add(input); row.Controls.Add(browse); table.Controls.Add(row);
+            }
+            else table.Controls.Add(input);
             if (p.Hint != null && p.Kind is ParamKind.Int or ParamKind.Number) new ToolTip().SetToolTip(input, Loc.ParamHint(p));
             _inputs[p.Key] = input;
         }
 
         _error.ForeColor = Theme.Danger;
+        if (SensitiveParameters.HasSensitiveParameters(action))
+        {
+            var privacy = new Label { Text = Loc.T("param.privateNotice", "Private inputs are used for this run only. They are not saved in presets or a resume queue."), AutoSize = true, MaximumSize = new Size(380, 0), UseMnemonic = false };
+            table.Controls.Add(privacy); table.SetColumnSpan(privacy, 2);
+        }
         table.Controls.Add(_error);
         table.SetColumnSpan(_error, 2);
 
@@ -164,6 +180,7 @@ internal sealed class ParamDialog : Form
                 if (v.Length == 0 && !p.Optional) { Fail(Loc.F("param.required", "{0} must have a value.", Loc.ParamLabel(p))); return null; }
                 if (v.Length > 0 && !Ffmpeg.TryParseTime(v, out _)) { Fail(Loc.F("param.badTime", "{0}: use seconds (12.5) or m:ss (1:05).", Loc.ParamLabel(p))); return null; }
             }
+            if (p.Sensitive && !p.Optional && v.Length == 0) { Fail(Loc.F("param.required", "{0} must have a value.", Loc.ParamLabel(p))); return null; }
             values[p.Key] = v;
         }
         _error.Visible = false;
@@ -187,6 +204,7 @@ internal sealed class ParamDialog : Form
         if (values is null) return;
         foreach (var p in _action.Params)
         {
+            if (p.Sensitive) { if (_inputs.TryGetValue(p.Key, out var secret)) secret.Text = ""; continue; }
             if (!values.TryGetValue(p.Key, out var value) || !_inputs.TryGetValue(p.Key, out var control)) continue;
             switch (control)
             {
@@ -209,7 +227,7 @@ internal sealed class ParamDialog : Form
         var presets = _settings.ParameterPresets.TryGetValue(_action.Id, out var existing) ? existing : [];
         var updated = presets.Where(p => !p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
         if (updated.Count >= 20) { Fail(Loc.T("preset.tooMany", "This action already has 20 presets. Delete one first.")); return; }
-        updated.Add(new ParameterPreset { Name = name, Values = values });
+        updated.Add(new ParameterPreset { Name = name, Values = SensitiveParameters.ForPersistence(_action, values) });
         _settings.ParameterPresets[_action.Id] = updated;
         var id = _action.Id;
         _remember(s => s.ParameterPresets[id] = updated);

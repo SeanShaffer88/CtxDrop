@@ -6,6 +6,14 @@ namespace CtxDrop.Tests;
 
 public class ContextEnhancedTests
 {
+    [Fact]
+    public void Bundle_byte_budget_counts_json_escaping_and_structured_values()
+    {
+        var value = new JsonObject { ["text"] = new string('\u0001', 20), ["cells"] = new JsonArray("value") };
+        ContextBundleOperations.ValidateEncodedSize(value, 1024);
+        Assert.Throws<ToolException>(() => ContextBundleOperations.ValidateEncodedSize(value, 100));
+    }
+
     static InputItem Item(string path)
     {
         var item = new InputItem { Path = path, BaseDir = Path.GetDirectoryName(path)!, Size = new FileInfo(path).Length };

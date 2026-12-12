@@ -54,6 +54,8 @@ public sealed class RunRecord
     public string ActionId { get; set; } = "";
     public string ActionTitle { get; set; } = "";
     public Dictionary<string, string> Parameters { get; set; } = [];
+    /// <summary>Private inputs were deliberately omitted; this run must be started again with explicit private input.</summary>
+    public bool RequiresPrivateInput { get; set; }
     public string? OutputDir { get; set; }
     public DateTime StartedUtc { get; set; } = DateTime.UtcNow;
     public DateTime? FinishedUtc { get; set; }
@@ -118,7 +120,8 @@ public static class RunHistory
                         Id = runId,
                         ActionId = action.Id,
                         ActionTitle = action.Title,
-                        Parameters = new Dictionary<string, string>(parameters),
+                        Parameters = SensitiveParameters.ForPersistence(action, parameters),
+                        RequiresPrivateInput = SensitiveParameters.HasSensitiveParameters(action),
                         OutputDir = outputDir,
                         StartedUtc = DateTime.UtcNow,
                     };
@@ -128,7 +131,7 @@ public static class RunHistory
                 {
                     var fp = InputFingerprint.Take(item.Path);
                     var entry = run.Files.FirstOrDefault(
-                        f => f.InputPath.Equals(item.Path, StringComparison.OrdinalIgnoreCase));
+                        f => PathIdentity.Comparer.Equals(f.InputPath, item.Path));
                     if (entry is null)
                     {
                         entry = new RunFileRecord { InputPath = item.Path };
@@ -175,7 +178,7 @@ public static class RunHistory
                     foreach (var item in items)
                     {
                         var entry = run.Files.FirstOrDefault(
-                            f => f.InputPath.Equals(item.Path, StringComparison.OrdinalIgnoreCase));
+                            f => PathIdentity.Comparer.Equals(f.InputPath, item.Path));
                         if (entry is null) continue;
                         entry.State = settled;
                         entry.Outputs = settled == RunFileState.Done ? [.. result.Outputs] : [];
@@ -201,6 +204,7 @@ public static class RunHistory
 
     static void Write(List<RunRecord> runs, string path)
     {
+        foreach (var run in runs) run.Parameters = SensitiveParameters.ForPersistence(run.ActionId, run.Parameters);
         // The cap prunes the oldest runs first (the list is in start order);
         // the journal stays a short history.
         if (runs.Count > MaxRuns) runs = runs.TakeLast(MaxRuns).ToList();
@@ -240,7 +244,7 @@ public static class ResumePlanner
         foreach (var path in paths)
         {
             var entry = record?.Files.FirstOrDefault(
-                f => f.InputPath.Equals(path, StringComparison.OrdinalIgnoreCase));
+                f => PathIdentity.Comparer.Equals(f.InputPath, path));
             if (entry is null) { toRun.Add(path); continue; }
             bool differs = !probe(path).Matches(entry.Fingerprint);
             if (differs) changed.Add(path);
@@ -271,7 +275,7 @@ public static class ResumePlanner
     public static IReadOnlyList<string> Remainder(
         IEnumerable<string> pendingFiles, ResumePlan? plan, IEnumerable<string> chosen)
     {
-        var leaving = chosen.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var leaving = chosen.ToHashSet(PathIdentity.Comparer);
         if (plan is not null) leaving.UnionWith(plan.Skipped);
         return pendingFiles.Where(p => !leaving.Contains(p)).ToList();
     }

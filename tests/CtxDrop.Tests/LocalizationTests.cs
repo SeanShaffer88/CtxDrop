@@ -40,6 +40,7 @@ public partial class LocalizationTests
             foreach (Match m in PluralCall().Matches(text)) plural[m.Groups[1].Value] = Unescape(m.Groups[3].Value);
         }
 
+        foreach (var label in ActionMenuTree.Labels) simple[label.Key] = label.Value;
         foreach (var a in ActionRegistry.Create(new Settings()))
         {
             simple[$"action.{a.Id}"] = a.Title;

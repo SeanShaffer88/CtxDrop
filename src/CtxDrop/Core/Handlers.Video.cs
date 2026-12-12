@@ -198,7 +198,7 @@ internal static partial class Handlers
         foreach (var item in c.Items)
             probes.Add(await ProbeAsync(ffprobe, item, ct).ConfigureAwait(false));
         var target = VideoJoin.TargetFrom(probes[0]);
-        var dir = Path.Combine(Path.GetTempPath(), "CtxDrop", "join-" + Guid.NewGuid().ToString("N"));
+        var dir = Path.Combine(AppPaths.TempDir, "join-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try
         {
@@ -264,7 +264,7 @@ internal static partial class Handlers
             return;
         }
         var o = c.NewSuffixed("_fitted", ".mp4");
-        var dir = Path.Combine(Path.GetTempPath(), "CtxDrop", "fit-" + Guid.NewGuid().ToString("N"));
+        var dir = Path.Combine(AppPaths.TempDir, "fit-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try
         {

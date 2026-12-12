@@ -14,7 +14,7 @@ Console.WriteLine(result.ToJsonString());
 
 `ActionRegistry.Create` lists stable action IDs and typed parameters. `Automation.Inspect` classifies a bounded drop. `Automation.RunAsync` uses normal output reservation, verification and undo. `ContextObjects` and `ContextBundleOperations` create cited context; `CtxDrop.Domain.ContextBundles` searches and projects schemas. `Cli.RunAsync` and `McpServer` expose the automation contracts.
 
-Importing this module does not start processes or background work. Explicit jobs may launch configured local tools. State follows `AppPaths`: Windows per-user folders, Linux XDG paths, macOS Application Support, or a portable package's state boundary. Portable staging uses `Data/temp` or the marker directory's `temp`. Some older actions still create host temporary files; zero host footprint is not claimed. Graceful exit and cancellation stop tracked process trees. Abrupt Unix host termination does not yet guarantee descendant cleanup.
+Importing this module does not start processes or background work. Explicit jobs may launch configured local tools. State follows `AppPaths`: Windows per-user folders, Linux XDG paths, macOS Application Support, or a portable package's state boundary. Portable staging uses `Data/temp` or the marker directory's `temp`. Application-owned portable scratch follows that boundary. External tools and operating-system runtimes can maintain separate caches; zero host footprint is not claimed. Graceful exit and cancellation stop tracked process trees. Abrupt Unix host termination does not yet guarantee descendant cleanup.
 
 ## Transitional source ownership
 
@@ -24,4 +24,4 @@ Portable image actions need FFmpeg/ffprobe, unlike Windows' built-in GDI codecs.
 
 ## Verification
 
-`CtxDrop.Portable.Tests` runs in the Windows/Linux/macOS matrix. `tools/test-portable-consumer.ps1` packs Domain and Runtime, builds an independent consumer and the actual SamplePack source, then exercises the artifacts. Compilation and cross-publishing alone do not prove native desktop or optional engine behavior.
+`CtxDrop.Portable.Tests` runs in Windows CI. Windows is the supported release target; Linux/macOS adapters remain development source. `tools/test-portable-consumer.ps1` packs Domain and Runtime, builds an independent consumer and the actual SamplePack source, then exercises the artifacts, including a tracked context-bundle action with preserved source origins. Compilation and cross-publishing alone do not prove native desktop or optional engine behavior.

@@ -10,22 +10,25 @@ internal sealed partial class MenuForm
         try
         {
             var raw = _raw;
-            var (settings, warning, tools, ingest) = await Task.Run(() =>
+            var inspectionToken = _inspectionCancellation.Token;
+            var (settings, warning, tools, ingest, evidence, capabilities, fileSelection) = await Task.Run(() =>
             {
                 var (s, w) = SettingsStore.Load();
                 var t = new Tools(FfmpegLocator.Find(s), OfficeLocator.Find(s));
                 var ing = PathIngest.Ingest(raw, s.MaxFolderFiles);
-                Parallel.ForEach(ing.Items, new ParallelOptions { MaxDegreeOfParallelism = 4 }, Detector.Classify);
-                return (s, w, t, ing);
-            });
+                Parallel.ForEach(ing.Items, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = inspectionToken }, Detector.Classify);
+                return (s, w, t, ing, MenuContentEvidence.Inspect(ing.Items, inspectionToken), new CapabilityRegistry(s), ing.Items.Count > FileManagement.MaximumFiles ? new FileSelectionSnapshot([], ["File-management selection exceeds 5000 files."]) : FileManagement.Capture(ing.Items.Select(i => i.Path).ToArray(), _filePlatform, inspectionToken));
+            }, inspectionToken);
             if (IsDisposed) return;
             _settings = settings;
             _settingsWarning = warning;
             _tools = tools;
             _ingest = ingest;
             _items = ingest.Items;
+            _menuEvidence = evidence; _menuCapabilities = capabilities; _fileSelection = fileSelection;
             EnterMenu();
         }
+        catch (OperationCanceledException) when (_inspectionCancellation.IsCancellationRequested) { }
         catch (Exception ex)
         {
             Log.Error("Inspecting dropped files failed", ex);
@@ -59,12 +62,10 @@ internal sealed partial class MenuForm
             BeginInvoke(() =>
             {
                 if (IsDisposed || _phase != Phase.Menu) return;
-                Row? FindRow() => _list.Items.OfType<Row>().FirstOrDefault(r => r.Action?.Id == preferred && r.Selectable);
-                var row = FindRow();
-                // The start view is short: an action it leaves out is in the full list,
-                // not a mismatch — swap views and look again before saying so.
-                if (row is null && _startView) { _startView = false; RebuildRows(); row = FindRow(); }
-                if (row != null) Execute(row);
+                var action = _actions.FirstOrDefault(a => a.Id == preferred);
+                var targets = action is null ? [] : ActionMenuTree.Targets(action, _items, _menuEvidence);
+                if (action is not null && targets.Count > 0)
+                    Execute(new Row { Action = action, Count = targets.Count, ExactTargets = targets, Title = PartialTitle(action, targets.Count) });
                 else _sub.Text = Loc.T("menu.mismatch", "The dropped action cannot use those files. Choose an action below.");
             });
     }
@@ -75,14 +76,16 @@ internal sealed partial class MenuForm
         _resumeRun = null;
         var action = _actions.FirstOrDefault(a => a.Id == pending.ActionId);
         var targets = action?.Targets(_items) ?? [];
-        if (action is null || targets.Count == 0)
+        if (action is null || targets.Count == 0 || SensitiveParameters.HasSensitiveParameters(action))
         {
             var discard = new TaskDialogButton(Loc.T("resume.discardRun", "Delete saved run"));
             var page = new TaskDialogPage
             {
                 Caption = "CtxDrop",
                 Heading = Loc.T("resume.cantHeading", "CtxDrop cannot continue a saved run"),
-                Text = Loc.T("resume.cantText", "Its action is not available for these files now. You can delete the saved run. If you do not delete it, it stays in the queue."),
+                Text = action is not null && SensitiveParameters.HasSensitiveParameters(action)
+                    ? Loc.T("param.privateNotice", "Private inputs are used for this run only. They are not saved in presets or a resume queue.")
+                    : Loc.T("resume.cantText", "Its action is not available for these files now. You can delete the saved run. If you do not delete it, it stays in the queue."),
                 Icon = TaskDialogIcon.Warning,
                 Buttons = { discard, TaskDialogButton.Cancel },
             };
@@ -180,7 +183,7 @@ internal sealed partial class MenuForm
         if (_resumeRun is not { } pending || IsDisposed || _phase != Phase.Menu) return;
         var action = _actions.FirstOrDefault(a => a.Id == pending.ActionId);
         var targets = action?.Targets(_items) ?? [];
-        if (action is null || targets.Count == 0) { OfferResume(); return; }
+        if (action is null || targets.Count == 0 || SensitiveParameters.HasSensitiveParameters(action)) { OfferResume(); return; }
         _resumeRun = null;
         RunSeeded(pending, action, targets);
     }
@@ -193,6 +196,7 @@ internal sealed partial class MenuForm
     /// them when the run ends.</summary>
     void RunSeeded(PendingRun pending, DropAction action, List<InputItem> targets, IReadOnlyList<string>? remainder = null)
     {
+        if (SensitiveParameters.HasSensitiveParameters(action)) return;
         var values = action.Params.ToDictionary(p => p.Key, p => p.Default);
         foreach (var (key, value) in pending.Parameters)
             if (values.ContainsKey(key)) values[key] = value;
@@ -223,118 +227,7 @@ internal sealed partial class MenuForm
         _ => Loc.N("count.other", n, "{0} other file", "{0} other files"),
     };
 
-    void RebuildRows()
-    {
-        var words = _filter.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var rows = new List<Row>();
-        if (_settingsWarning != null) rows.Add(new Row { Info = _settingsWarning, Warn = true });
-        if (_items.Count == 0)
-            rows.AddRange(_ingest!.Problems.Take(12).Select(p => new Row { Info = p, Warn = true }));
-
-        int shortcut = 1;
-        var hidden = _settings.HiddenActions.ToHashSet();
-        var usable = _actions
-            .Select(a => (Action: a, Accepted: a.Targets(_items)))
-            .Where(x => x.Accepted.Count > 0 && Matches(x.Action, words) && (_showHidden || !hidden.Contains(x.Action.Id)))
-            .ToList();
-        void AddGroup(string header, int count, IEnumerable<(DropAction Action, List<InputItem> Accepted)> acts)
-        {
-            var list = acts.ToList();
-            if (list.Count == 0) return;
-            rows.Add(new Row { Header = header, Count = count });
-            foreach (var (a, accepted) in list)
-            {
-                rows.Add(new Row
-                {
-                    Action = a,
-                    Count = accepted.Count,
-                    Title = PartialTitle(a, accepted.Count),
-                    SkipDetails = SkipDetailsFor(a, _items, accepted),
-                    Shortcut = shortcut <= 9 ? shortcut++ : 0,
-                    FfmpegMissing = _tools.Ffmpeg is null && accepted.Any(a.NeedsFfmpeg),
-                    OfficeMissing = _tools.Office is null && a.NeedsOffice,
-                    Hidden = hidden.Contains(a.Id),
-                });
-            }
-        }
-
-        // The start view: a short list of pinned and suggested actions, then the row
-        // that opens the full list. SuggestedActions does the picking; the favorites
-        // keep their own header, the rest sit under Suggested.
-        void AddStartRows()
-        {
-            var picked = SuggestedActions.Pick(usable.Select(x => x.Action).ToList(), _items, _settings.PinnedActions);
-            var pinned = _settings.PinnedActions.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var favs = picked.Where(a => pinned.Contains(a.Id)).ToList();
-            var rest = picked.Where(a => !pinned.Contains(a.Id)).ToList();
-            if (favs.Count > 0)
-            {
-                rows.Add(new Row { Header = Loc.T("menu.favorites", "Favorites") });
-                foreach (var a in favs) rows.Add(StartRow(a));
-            }
-            if (rest.Count > 0)
-            {
-                rows.Add(new Row { Header = Loc.T("menu.suggested", "Suggested") });
-                foreach (var a in rest) rows.Add(StartRow(a));
-            }
-            if (picked.Count > 0)
-                rows.Add(new Row { AllActions = true, Title = Loc.T("menu.allActions", "All actions"), Shortcut = shortcut <= 9 ? shortcut++ : 0 });
-
-            Row StartRow(DropAction a)
-            {
-                var accepted = a.Targets(_items);
-                return new Row
-                {
-                    Action = a,
-                    Count = accepted.Count,
-                    Title = PartialTitle(a, accepted.Count),
-                    SkipDetails = SkipDetailsFor(a, _items, accepted),
-                    Shortcut = shortcut <= 9 ? shortcut++ : 0,
-                    FfmpegMissing = _tools.Ffmpeg is null && accepted.Any(x => a.NeedsFfmpeg(x)),
-                    OfficeMissing = _tools.Office is null && a.NeedsOffice,
-                    Hidden = hidden.Contains(a.Id),
-                };
-            }
-        }
-
-        if (_startView && words.Length == 0 && _items.Count > 0)
-        {
-            AddStartRows();
-        }
-        else
-        {
-            // Favorites come first, then the recent actions; neither group is repeated below.
-            // An action can sit in both groups — it ran lately and the user pinned it.
-            var top = new HashSet<string>();
-            var favorites = _settings.PinnedActions.Select(id => usable.FirstOrDefault(x => x.Action.Id == id)).Where(x => x.Action != null).ToList();
-            AddGroup(Loc.T("menu.favorites", "Favorites"), 0, favorites);
-            foreach (var f in favorites) top.Add(f.Action.Id);
-            var recents = _settings.RecentActions.Select(id => usable.FirstOrDefault(x => x.Action.Id == id)).Where(x => x.Action != null).ToList();
-            AddGroup(Loc.T("menu.recent", "Recent"), 0, recents);
-            foreach (var r in recents) top.Add(r.Action.Id);
-
-            // Saved chains follow, under their own header; a chain never repeats in its
-            // section group below (its section is File, like any file action).
-            var chainRows = usable.Where(x => x.Action.Chain != null && !top.Contains(x.Action.Id)).ToList();
-            AddGroup(Loc.T("menu.chains", "Chains"), 0, chainRows);
-            foreach (var c in chainRows) top.Add(c.Action.Id);
-
-            foreach (var section in Sections.Ordered(_items))
-            {
-                var kind = Sections.KindOf(section);
-                AddGroup(Loc.Section(section), kind is { } k ? _items.Count(i => i.Kind == k) : 0,
-                    usable.Where(x => x.Action.Section == section && x.Action.Chain is null && !top.Contains(x.Action.Id)));
-            }
-        }
-        if (_items.Count > 0 && !rows.Any(r => r.Selectable))
-            rows.Add(new Row { Info = words.Length > 0 ? Loc.F("menu.noMatch", "No actions match “{0}”", _filter.Text.Trim()) : Loc.T("menu.noActions", "No actions for these files") });
-
-        SetListItems(rows);
-        var first = rows.FindIndex(r => r.Selectable);
-        if (first >= 0) Select(first);
-        UpdateEffectLine();
-        if (IsHandleCreated && _phase == Phase.Menu) Relayout();
-    }
+    void RebuildRows() => RebuildMenuTree();
 
     /// <summary>A long file name for the header: the middle goes, the start and the
     /// extension stay, so the name is still recognizable at a glance.</summary>
@@ -370,6 +263,8 @@ internal sealed partial class MenuForm
 
     string? OutputPreviewFor(DropAction action)
     {
+        // Private inputs are entered only in the run dialog; preview must not resolve or replay them.
+        if (SensitiveParameters.HasSensitiveParameters(action)) return null;
         if (action.PlannedOutput is null) return null;
         var targets = action.Targets(_items);
         if (targets.Count == 0) return null;

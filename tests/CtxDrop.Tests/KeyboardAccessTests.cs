@@ -381,16 +381,43 @@ public class KeyboardAccessTests
     }
 
     [Fact]
-    public void Favorites_and_recent_sections_are_wired()
+    public async Task Favorite_and_recent_marks_remain_on_the_original_category_leaves()
     {
-        var form = UiSource("MenuForm.cs");
-        // Favorites lead the list under their own header; recents follow; dead ids prune at load.
-        Assert.Contains("Loc.T(\"menu.favorites\"", form);
-        Assert.Contains("_settings.RecentActions", form);
-        Assert.Contains("ActionLists.Prune", form);
-        // Every job run records itself as recent in the one runner all surfaces share.
-        var jobs = File.ReadAllText(Path.Combine(SourceDir, "Core", "Jobs.cs"));
-        Assert.Contains("ActionLists.RecordRun", jobs);
+        using var directory = new TestDir();
+        var input = Make.Item(directory.File("notes.txt", "alpha\nbeta\n"), directory.Path);
+        var settings = Make.Settings(); settings.PinnedActions = ["file.hash"]; settings.RecentActions = ["text.lines", "file.hash"];
+        var tree = ActionMenuTree.Build(ActionRegistry.Create(settings), [input], MenuContentEvidence.Inspect([input]));
+        Assert.DoesNotContain(tree, node => node is ActionMenuLeaf);
+        Assert.Equal("file", Assert.IsType<ActionMenuBranch>(tree[^1]).Id);
+        IEnumerable<ActionMenuLeaf> Leaves(IEnumerable<ActionMenuNode> nodes) => nodes.SelectMany(node => node is ActionMenuLeaf leaf ? [leaf] : node is ActionMenuBranch branch ? Leaves(branch.Children) : []);
+        var hash = Assert.Single(Leaves(tree), leaf => leaf.Action.Id == "file.hash");
+        var lines = Assert.Single(Leaves(tree), leaf => leaf.Action.Id == "text.lines");
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var type = typeof(Settings).Assembly.GetType("CtxDrop.UI.MenuForm", true)!;
+                const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+                using var form = (Form)Activator.CreateInstance(type, flags, null, [null, new[] { input.Path }, null, null, null, false, null], null)!;
+                type.GetField("_settings", flags)!.SetValue(form, settings);
+                type.GetField("_items", flags)!.SetValue(form, new List<InputItem> { input });
+                var create = type.GetMethod("TreeItem", flags)!;
+                using var favorite = (ToolStripMenuItem)create.Invoke(form, [hash, false])!;
+                using var recent = (ToolStripMenuItem)create.Invoke(form, [lines, false])!;
+                Assert.Contains("★", favorite.Text); Assert.Contains("2", favorite.Text);
+                Assert.Contains(Loc.T("menu.favoriteBadge", "Favorite"), favorite.AccessibleName);
+                Assert.Contains(Loc.F("menu.recentBadge", "Recent {0}", 2), favorite.AccessibleName);
+                Assert.Contains(Loc.F("menu.recentBadge", "Recent {0}", 2), favorite.ToolTipText);
+                Assert.DoesNotContain("★", recent.Text); Assert.Contains("1", recent.Text);
+                Assert.Equal(hash, favorite.Tag); Assert.Equal(lines, recent.Tag);
+                completion.SetResult();
+            }
+            catch (Exception error) { completion.SetException(error); }
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA); thread.Start();
+        await completion.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(thread.Join(1000));
     }
 
     [Fact]

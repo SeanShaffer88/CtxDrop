@@ -1,14 +1,16 @@
 # CtxDrop
 
-Drop a file to see what you can do with it: convert images, make GIFs, extract audio, or pack files on Windows.
+Drop a file to see relevant tools in cascading menus: convert images, edit PDFs, process media, and extract cited context on Windows.
 
 **On this page:** [Start here](#start-here) · [Screenshots](#screenshots) · [Guide](#help-and-reference) · [Changelog](CHANGELOG.md)
 
 ## Start here
 
-Select the Windows x64 installer or the portable version. Drop a file, select an action, and make sure that you know where CtxDrop will save the result. Some actions need other tools.
+Select the Windows x64 installer, PortableApps package, or standalone Windows archive. Drop a file, open a category, and choose an action. Some actions need separately installed local tools. The expanded interface and tool library are in beta.
 
 [Downloads](https://github.com/SeanShaffer88/CtxDrop/releases)
+
+These expanded features target `0.23.0-beta.1`. Select that version on the Downloads page for beta testing. Links to the latest stable release below can point to an earlier version.
 
 ## Install
 
@@ -31,9 +33,13 @@ Silent install: `CtxDrop-v<version>-x64-Setup.exe --install --silent --lang de -
 
 The first time that you run the download, Windows SmartScreen can show a warning. Select **More info → Run anyway**.
 
+**Standalone Windows archive**: extract `CtxDrop-<version>-win-x64.zip` and run `CtxDrop.exe`. The archive includes the CLI, required .NET runtime, notices, and a portable-state marker. Configuration and owned operation scratch stay within the documented portable boundary. External tools and native runtimes can maintain their own caches. Remove the marker before first launch to use normal per-user state instead.
+
+The separate `CtxDrop-BackgroundRemoval-<version>-win-x64.zip` archive is optional. Extract it into its own folder and configure its executable path; keep its dependencies separate from the main application's files. The Windows archive includes the standard .NET runtime. The original managed evaluator supports the documented U2netp model profile and needs separately configured FFmpeg and a local model with its expected SHA-256. It ships no model, native ONNX Runtime or VC140 redistributable DLLs. See [optional engines](docs/OPTIONAL-ENGINES.md). Linux and macOS releases are not produced.
+
 ## Screenshots
 
-![CtxDrop actions for a dropped document](docs/images/menu-documents.png)
+![CtxDrop cascading actions and file toolbar for a dropped PDF](docs/images/menu-context-pdf.jpg)
 
 <details>
 <summary>More screenshots</summary>
@@ -56,7 +62,7 @@ The first time that you run the download, Windows SmartScreen can show a warning
 
 Drop files on CtxDrop. It shows a menu of quick actions for those files: make a GIF from a video, convert or compress images, extract audio, make a hash, make a zip file, and more.
 
-Windows 10/11 x64 · installer or PortableApps portable · 10 languages · AI tools can use it (MCP + CLI) · current version **0.22.0** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · self-contained archive, installer and PortableApps package · MCP + CLI · current version **0.23.0-beta.1** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -64,13 +70,11 @@ Windows 10/11 x64 · installer or PortableApps portable · 10 languages · AI to
 [Known Issues](docs/KNOWN_ISSUES.md) before you open an issue. To help with the
 project, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
-> **Platform support:** CtxDrop operates on Windows 10/11 x64. The action catalog and the
-> platform services do not depend on one operating system. A Linux or macOS version needs
-> one new platform layer and a new UI. Refer to [ROADMAP.md](ROADMAP.md).
+> **Platform support:** Windows only. The native Windows host is the released interface. Shared runtime and experimental portable-host source remain available for development; their presence does not establish another supported release platform. Screen-reader use, physical display transitions and installer lifecycle retain separately documented qualification limits.
 
-## Latest: 0.22.0
+## Latest: 0.23.0-beta.1
 
-Two new actions, "Extract context (JSON)" and "Extract context (Markdown)", put a file into parts that an AI tool can cite. Each part has its location: a page, a slide, a cell range, a line range or a paragraph. They read text, Markdown, CSV, Word, PowerPoint, Excel, OpenDocument, PDF, images and ZIP files. With Tesseract, they also read the text in images and in scanned PDF pages. AI tools get the same parts through the new MCP tool `ctxdrop_extract_context`. Settings has a Check for updates button. All program text and docs now use Simplified Technical English.
+The beta expands text, image, PDF, barcode and media utilities and adds cited context bundles, local search and named schema projections. Optional local engines provide speech/subtitles, alternate OCR/layout, upscaling, background removal, grammar reports and stem separation. Menus keep action variants in submenus, inspect file-type evidence, and separate universal utilities. Appearance follows Windows theme/accent by default, with saved overrides. See [context bundles](docs/CONTEXT-BUNDLES.md), [utility behavior](docs/IMAGE-PDF-MEDIA.md), and [optional engines](docs/OPTIONAL-ENGINES.md).
 The [changelog](CHANGELOG.md) lists all changes in each release. The [roadmap](ROADMAP.md) shows the plans.
 
 ## How to start CtxDrop
@@ -95,24 +99,25 @@ Only one CtxDrop process runs in each user session. When you start CtxDrop again
 - **Themes**: Same as Windows, Light, Dark, AMOLED black, Neon, Industrial, High contrast.
 - When you drag the drop target near a screen edge or corner, it moves to that edge or corner. To put it in a different position, hold Shift.
 - When the drop target is locked, you cannot drag it (a padlock shows). Drops, clicks and right-clicks continue to operate.
+- Hold **Ctrl** and use the wheel over the tile to resize it. CtxDrop preserves its proportions, clamps it to the working area, and remembers logical dimensions. Locking also prevents resizing; Edge and Minimal styles keep their own sizes.
 - When you drag files over the drop target, it changes color and shows "Release". To move the window, CtxDrop uses the mouse and not drag-and-drop, so a move never shows this color.
 - Exit closes all windows. If a menu is converting files, CtxDrop asks before it stops.
 
 ### The menu
 
-The menu has one section for each file type. The type with the most dropped files is first, then Custom, then the File actions.
+The menu shows applicable categories for the inspected file type. Convert, Resize, Rotate and other variants open cascading submenus. Mixed drops retain typed branches and exact eligible file counts. Universal utilities stay in the bottom File branch; file-management shortcuts use the separate icon toolbar.
 
-- Keys: ↑↓ and Enter, number keys 1–9. Type to filter the list. Esc closes the menu, or clears the filter.
+- Keys: arrows navigate categories and submenus; Enter selects an action. Type to filter while preserving category paths. Escape closes the current submenu before the menu.
 - An action that ends with `…` opens an options dialog. The dialog keeps your last values. You can save sets of values that you use frequently as named presets.
 - To run an action on new files, drop the files directly on the row of that action.
-- The **Recent** section shows the last action that you ran first.
-- Right-click an action to **Pin to top** or **Hide** it. To show the hidden actions again, right-click and select **Show hidden actions**.
+- Pins and recent usage never promote variants into a flat top-level list. Hidden actions can be restored through management.
+- The icon toolbar offers Copy files, Move, Rename, Properties and Delete. Tooltips and accessible names identify each icon. Move preflights destinations; Delete uses the platform trash with confirmation and has no permanent-delete fallback. These operations act on the current displayed file snapshot.
 - For a large batch, the menu shows the file that CtxDrop works on and the number of completed files. To cancel, push Esc.
 - After the run: push **O** to open the folder, or **C** to copy the output paths.
 
 If a restart stops a run, CtxDrop saves the run on the computer. The next time that CtxDrop starts, it asks if you want to continue or delete each saved run. When a run continues, CtxDrop can do again some work that it completed just before the app closed.
 
-<img src="docs/images/menu-documents.png" width="330" alt="The CtxDrop menu for two Word documents: convert to PDF, OpenDocument, RTF, plain text or HTML, Compare documents, then file actions such as hashes, checksums and compress to zip">
+<img src="docs/images/menu-context-pdf.png" width="330" alt="PDF action categories in cascading menus, with universal file utilities separated at the bottom">
 
 | Type | Actions |
 |---|---|

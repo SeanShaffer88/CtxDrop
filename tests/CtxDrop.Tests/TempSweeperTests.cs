@@ -51,6 +51,34 @@ public class TempSweeperTests
     }
 
     [Fact]
+    public void Portable_default_cleans_only_owned_scratch_without_querying_host_temp()
+    {
+        using var d = new TestDir();
+        var appTemp = Path.Combine(d.Path, "portable", "temp"); var tools = Path.Combine(d.Path, "portable", "tools");
+        var scratch = d.File(@"portable\temp\operation\private-copy.txt", "owned fixture");
+        var sentinel = d.File(@"host\CtxDrop\keep.txt", "host fixture sentinel");
+        var legacy = d.File(@"host\ctxdrop-office-old\keep.txt", "legacy fixture sentinel");
+        var download = d.File(@"portable\tools\ffmpeg-fixture.download", "unfinished");
+        foreach (var path in new[] { Path.GetDirectoryName(scratch)!, sentinel, Path.GetDirectoryName(legacy)!, download }) Age(path, TimeSpan.FromDays(2));
+        int hostQueries = 0;
+        Assert.Equal(2, TempSweeper.SweepForBoundary(Now, true, appTemp, tools, null, () => { hostQueries++; return Path.Combine(d.Path, "host"); }));
+        Assert.Equal(0, hostQueries); Assert.False(File.Exists(scratch)); Assert.False(File.Exists(download));
+        Assert.True(File.Exists(sentinel)); Assert.True(File.Exists(legacy));
+    }
+
+    [Fact]
+    public void Explicit_temp_root_keeps_legacy_semantics_even_for_portable_state()
+    {
+        using var d = new TestDir();
+        var host = Path.Combine(d.Path, "explicit"); var appTemp = Path.Combine(d.Path, "portable", "temp");
+        var selected = d.File(@"explicit\CtxDrop\old.txt", "selected");
+        var portable = d.File(@"portable\temp\keep.txt", "unselected");
+        Age(selected, TimeSpan.FromDays(2)); Age(portable, TimeSpan.FromDays(2));
+        Assert.Equal(1, TempSweeper.SweepForBoundary(Now, true, appTemp, Path.Combine(d.Path, "tools"), host, () => throw new Exception("Explicit root must not query host temp.")));
+        Assert.False(File.Exists(selected)); Assert.True(File.Exists(portable));
+    }
+
+    [Fact]
     public void Links_are_never_followed()
     {
         using var d = new TestDir();

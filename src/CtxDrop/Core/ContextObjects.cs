@@ -22,7 +22,13 @@ public sealed record PixelBox(int X, int Y, int W, int H);
 /// <see cref="Tier"/> is "ocr" when the text was read from pixels; null means the file's own text.
 /// </summary>
 public sealed record ContextChunk(string Type, string Text, ChunkLocation Loc, int? Level = null, string? Tier = null,
-    IReadOnlyList<IReadOnlyList<string>>? Cells = null);
+    IReadOnlyList<IReadOnlyList<string>>? Cells = null)
+{
+    /// <summary>Retains the original five-argument binary constructor for context consumers.</summary>
+    public ContextChunk(string type, string text, ChunkLocation loc, int? level, string? tier) : this(type, text, loc, level, tier, null) { }
+    public void Deconstruct(out string type, out string text, out ChunkLocation loc, out int? level, out string? tier)
+    { type = Type; text = Text; loc = Loc; level = Level; tier = Tier; }
+}
 
 /// <summary>
 /// A dropped file as a structured context object (schema <c>ctxdrop.context/1</c>): the file's identity and a list of

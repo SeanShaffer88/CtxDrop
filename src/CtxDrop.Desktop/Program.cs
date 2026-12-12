@@ -11,6 +11,19 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if(args is ["--install-desktop-entry"] or ["--remove-desktop-entry"])
+        {
+            if(!OperatingSystem.IsLinux()){Console.Error.WriteLine("Desktop entry integration is available on Linux.");return 2;}
+            try
+            {
+                string executable=Environment.ProcessPath??throw new IOException("The executable path is unavailable.");
+                if(Path.GetFileNameWithoutExtension(executable)=="dotnet")throw new IOException("Publish the desktop host before installing desktop integration.");
+                if(args[0]=="--install-desktop-entry")Console.WriteLine("Installed: "+LinuxDesktopIntegration.Install(executable,LinuxDesktopIntegration.ApplicationsDirectory()));
+                else Console.WriteLine(LinuxDesktopIntegration.Remove(executable,LinuxDesktopIntegration.ApplicationsDirectory())?"Desktop entry removed.":"No matching desktop entry exists.");
+                return 0;
+            }
+            catch(Exception e)when(e is IOException or UnauthorizedAccessException or ArgumentException){Console.Error.WriteLine(e.Message);return 1;}
+        }
         if(Cli.IsCommand(args)) return Cli.RunAsync(args,Console.Out,Console.Error).GetAwaiter().GetResult();
         using var instance=new DesktopInstance();Instance=instance;
         if(!instance.IsPrimary)
@@ -29,6 +42,7 @@ public sealed class DesktopApp : Application
     {
         Styles.Add(new FluentTheme());
         var (settings,_)=SettingsStore.Load();
+        Loc.Apply(settings.Language);
         DesktopAppearance.Apply(this,settings);
     }
     public override void OnFrameworkInitializationCompleted()

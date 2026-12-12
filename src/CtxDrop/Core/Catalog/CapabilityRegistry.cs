@@ -14,6 +14,7 @@ public static class ToolResolver
             case Capability.None: return "";
             case Capability.Ffmpeg: return FfmpegLocator.Find(settings);
             case Capability.LibreOffice: return OfficeLocator.Find(settings);
+            case Capability.UmiOcr: return LocalUmiClient.Configured(settings);
         }
         var dep = ToolCatalog.For(capability);
         if (dep is null) return null;

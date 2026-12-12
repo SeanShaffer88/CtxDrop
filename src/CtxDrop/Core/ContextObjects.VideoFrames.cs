@@ -22,7 +22,7 @@ public static partial class ContextObjects
             int axis = FrameAxis(options.MaxFrames);
             var filter = $"select='eq(n,0)+gt(scene,{threshold})',showinfo,scale=w='min({axis},iw)':h='min({axis},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2";
             var result = await ProcessRunner.RunAsync(ffmpeg,
-                ["-hide_banner", "-nostdin", "-i", item.Path, "-an", "-vf", filter, "-fps_mode", "vfr", "-frames:v", options.MaxFrames.ToString(CultureInfo.InvariantCulture), Path.Combine(dir, "frame-%03d.png")],
+                ["-hide_banner", "-nostdin", "-protocol_whitelist", "file,pipe", "-i", item.Path, "-an", "-vf", filter, "-fps_mode", "vfr", "-frames:v", options.MaxFrames.ToString(CultureInfo.InvariantCulture), Path.Combine(dir, "frame-%03d.png")],
                 null, line =>
                 {
                     if (FrameTime.Match(line) is { Success: true } match && double.TryParse(match.Groups["time"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)

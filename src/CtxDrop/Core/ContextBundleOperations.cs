@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.Json;
 using CtxDrop.Domain;
 using SharpCompress.Archives;
 
@@ -28,9 +29,11 @@ public static class ContextBundleOperations
                 var logical = item.Root is null ? item.Name : Path.GetFileName(item.Root) + "/" + item.RelativePath.Replace('\\', '/');
                 await AddFile(item.Path, logical, 0).ConfigureAwait(false);
             }
-            return new JsonObject { ["ok"] = files.Any(f => f?["context"] is not null), ["schema"] = ContextBundles.Schema,
+            var result = new JsonObject { ["ok"] = files.Any(f => f?["context"] is not null), ["schema"] = ContextBundles.Schema,
                 ["files"] = files, ["problems"] = new JsonArray([.. problems.Select(p => (JsonNode?)JsonValue.Create(p))]),
                 ["truncated"] = budget.Truncated, ["budgeted_bytes"] = budget.Bytes };
+            ValidateEncodedSize(result, 64L * 1024 * 1024);
+            return result;
         }
         finally { ContextObjects.DeleteContextStaging(root); }
 
@@ -123,4 +126,25 @@ public static class ContextBundleOperations
 
     internal static bool SafeEntry(string key) => key.Length is > 0 and <= 1000 && !key.StartsWith('/') && !key.Contains(':') && !key.Contains('\0')
         && key.Split('/').All(segment => segment.Length > 0 && segment is not ("." or "..") && !segment.Any(char.IsControl));
+
+    // Count encoded bytes without allocating another full JSON string. Escaping and structured cells can exceed raw text size.
+    internal static void ValidateEncodedSize(JsonNode node, long maximum)
+    {
+        using var sink = new BoundedJsonSink(maximum);
+        using var writer = new Utf8JsonWriter(sink, new JsonWriterOptions { Indented = true });
+        node.WriteTo(writer); writer.Flush();
+    }
+    sealed class BoundedJsonSink(long maximum) : Stream
+    {
+        long written;
+        public override bool CanRead => false; public override bool CanSeek => false; public override bool CanWrite => true;
+        public override long Length => written; public override long Position { get => written; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+        public override void Write(ReadOnlySpan<byte> buffer)
+        { if (buffer.Length > maximum - written) throw new ToolException("The encoded context bundle exceeds 64 MiB. Select fewer or smaller files."); written += buffer.Length; }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+    }
 }

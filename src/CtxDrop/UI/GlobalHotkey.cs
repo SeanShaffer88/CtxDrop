@@ -59,6 +59,6 @@ internal sealed class GlobalHotkey : NativeWindow, IDisposable
             Native.UnregisterHotKey(Handle, HotkeyId);
             _registered = false;
         }
-        ReleaseHandle();
+        DestroyHandle();
     }
 }

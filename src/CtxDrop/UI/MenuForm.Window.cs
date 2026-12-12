@@ -9,7 +9,7 @@ internal sealed partial class MenuForm
     protected override void OnDeactivate(EventArgs e)
     {
         base.OnDeactivate(e);
-        if (_modal || !_activatedOnce || !_settings.CloseOnFocusLoss) return;
+        if (_modal || _treeOpenCount > 0 || !_activatedOnce || !_settings.CloseOnFocusLoss) return;
         if (_phase is Phase.Menu or Phase.Done)
             BeginInvoke(() => { if (!_modal && !IsDisposed && !ContainsFocus && Form.ActiveForm != this) Close(); });
     }
@@ -40,27 +40,7 @@ internal sealed partial class MenuForm
         switch (_phase)
         {
             case Phase.Menu:
-                switch (keyData)
-                {
-                    case Keys.Up: MoveSelection(-1); return true;
-                    case Keys.Down: MoveSelection(1); return true;
-                    case Keys.PageUp: MoveSelection(-6); return true;
-                    case Keys.PageDown: MoveSelection(6); return true;
-                    case Keys.Enter:
-                        if (_list.SelectedItem is Row r) Execute(r);
-                        return true;
-                    case Keys.Escape:
-                        if (_filter.TextLength > 0) _filter.Clear();
-                        else if (!_startView) { _startView = true; RebuildRows(); }
-                        else Close();
-                        return true;
-                }
-                if (_filter.TextLength == 0 && ShortcutDigit(keyData) is int n)
-                {
-                    var row = _list.Items.OfType<Row>().FirstOrDefault(x => x.Shortcut == n);
-                    if (row != null) Execute(row);
-                    return true;
-                }
+                if (TreeKey(keyData)) return true;
                 break;
             case Phase.Running:
                 if (keyData == Keys.Escape) { RequestCancel(); return true; }
@@ -89,6 +69,15 @@ internal sealed partial class MenuForm
         >= Keys.NumPad1 and <= Keys.NumPad9 => k - Keys.NumPad0,
         _ => null,
     };
+
+    protected override void OnKeyPress(KeyPressEventArgs e)
+    {
+        if (_phase == Phase.Menu && !_modal && _treeOpenCount == 0 && !_filter.Focused && !char.IsControl(e.KeyChar))
+        {
+            _filter.Focus(); _filter.SelectedText = e.KeyChar.ToString(); e.Handled = true;
+        }
+        base.OnKeyPress(e);
+    }
 
     protected override void OnDpiChanged(DpiChangedEventArgs e)
     {

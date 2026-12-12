@@ -38,7 +38,13 @@ if(run["ok"]?.GetValue<bool>()!=true||await File.ReadAllTextAsync(Path.Combine(A
 var bundle=await ContextBundleOperations.CreateAsync([source],settings,new ContextExtractionOptions(),CancellationToken.None);
 if(ContextBundles.Search(bundle,"long")["matches"]!.AsArray().Count!=1)throw new Exception("Packed context search failed.");
 if(ContextBundles.OutputSchema("Contacts")["type"]?.ToString()!="object")throw new Exception("Packed schema contract failed.");
-Console.WriteLine("PASS: packed Domain, Runtime, actual SamplePack, action execution and cited context search.");
+string bundlePath=Path.Combine(AppContext.BaseDirectory,"context-bundle.json");await File.WriteAllTextAsync(bundlePath,bundle.ToJsonString());
+var tracked=await Automation.RunTrackedAsync(new("context.bundle.search",[bundlePath],new Dictionary<string,string>{{"query","long"}},null)
+    {Origins=new Dictionary<string,InputOrigin>{{bundlePath,new(AppContext.BaseDirectory,null)}}},settings,null,Guid.NewGuid().ToString("N"),CancellationToken.None);
+if(tracked["ok"]?.GetValue<bool>()!=true)throw new Exception("Packed tracked bundle search failed: "+tracked);
+var search=System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory,"context-bundle_search.json")));
+if(search?["schema"]?.ToString()!="ctxdrop.search/1"||search["matches"]!.AsArray().Count!=1)throw new Exception("Packed tracked bundle citation output failed.");
+Console.WriteLine("PASS: packed Domain, Runtime, actual SamplePack, action execution, cited context search and tracked bundle UI action/origin contract.");
 '@|Set-Content (Join-Path $consumer 'Program.cs')
 foreach($project in @((Join-Path $pack 'SamplePack.csproj'),(Join-Path $consumer 'Consumer.csproj'))){
     dotnet build $project -c Release -nologo

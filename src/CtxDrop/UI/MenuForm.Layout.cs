@@ -7,7 +7,7 @@ internal sealed partial class MenuForm
     void SetFooter(string hint, params (string Text, Action OnClick)[] buttons)
     {
         _hint.Text = hint;
-        foreach (Control c in _buttons.Controls) c.Dispose();
+        foreach (Control c in _buttons.Controls.Cast<Control>().ToArray()) c.Dispose();
         _buttons.Controls.Clear();
         foreach (var (text, onClick) in buttons)
         {
@@ -64,22 +64,25 @@ internal sealed partial class MenuForm
         _filterWrap.SetBounds(S(12), S(64), w - S(24), S(30));
         _filter.SetBounds(S(10), (S(30) - _filter.PreferredHeight) / 2, _filterWrap.Width - S(20), _filter.PreferredHeight);
         _bar.Height = S(3);
-        _footer.Height = S(62);
+        LayoutFileFooter(w);
         _hint.Padding = new Padding(S(14), 0, 0, 0);
 
         int listH = S(6);
         foreach (var item in _list.Items) listH += RowHeight(item);
         // The sample step swaps the list for its panel at a fixed content height.
-        _list.Visible = _phase != Phase.Sample;
+        _list.Visible = _phase is not (Phase.Sample or Phase.Menu);
+        _treeMenu.Visible = _phase == Phase.Menu;
+        SizeTreeItems();
         _samplePanel.Visible = _phase == Phase.Sample;
         _sampleFacts.Height = S(42);
         _sampleFacts.Padding = new Padding(S(14), S(6), S(14), S(4));
         _sampleBar.Padding = new Padding(S(10), S(2), S(10), S(2));
-        int contentH = _phase == Phase.Sample ? S(300) : listH;
+        int contentH = _phase == Phase.Sample ? S(300) : _phase == Phase.Menu ? TreeContentHeight() : listH;
         var area = Screen.FromPoint(_anchor?.Location ?? _launchCursor).WorkingArea;
         int chrome = headerH + (_bar.Visible ? _bar.Height : 0) + _footer.Height + Padding.Vertical;
         int maxH = Math.Min(S(640), (int)(area.Height * 0.85));
         ClientSize = new Size(w + Padding.Horizontal, Math.Clamp(chrome + contentH, chrome + S(44), Math.Max(maxH, chrome + S(44))));
+        SizeTreeItems();
         PlaceWindow();
         Invalidate();
     }

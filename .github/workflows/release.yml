@@ -1,59 +1,34 @@
 name: Release
 
-# Push a tag like v0.2.0 (or run manually with a version) to build, test and publish
-# a GitHub release with the portable CtxDropPortable_<version>.paf.exe (PortableApps.com
-# format), the MCP bundle, and the installer CtxDrop-v<version>-x64-Setup.exe, packed
-# with CrimsonInstall.
 on:
   push:
     tags: ['v*.*.*']
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to release, e.g. 0.2.0 (creates tag v<version> at this commit)'
+        description: 'Committed stable/beta/rc version; no alpha releases'
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 env:
-  # CrimsonInstall release that builds the installer (needs v0.10.0+: close_running, data_dirs, uninstall_remove).
   CRIMSONINSTALL_REF: v0.10.0
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release:
+  resolve_version:
     runs-on: windows-latest
-    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-
-      - name: Check out CrimsonInstall
-        uses: actions/checkout@v4
-        with:
-          repository: SeanShaffer88/CrimsonInstall
-          ref: ${{ env.CRIMSONINSTALL_REF }}
-          path: _crimsoninstall
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-gnu
-
-      - name: Build CrimsonInstall
-        shell: pwsh
-        run: |
-          cargo build --release --target x86_64-pc-windows-gnu --manifest-path _crimsoninstall/Cargo.toml
-          if ($LASTEXITCODE) { throw 'CrimsonInstall build failed' }
-          "CRIMSONINSTALL_EXE=$(Resolve-Path _crimsoninstall/target/x86_64-pc-windows-gnu/release/crimsoninstall.exe)" >> $env:GITHUB_ENV
-
-      - name: Resolve version
+      - name: Resolve and validate committed release version
         id: version
         shell: pwsh
         env:
@@ -61,41 +36,87 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
           INPUT_VERSION: ${{ inputs.version }}
         run: |
-          $v = if ($env:EVENT -eq 'push') { $env:REF_NAME.TrimStart('v') } else { $env:INPUT_VERSION.Trim().TrimStart('v') }
-          if ($v -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Not a semantic version: '$v'" }
+          $v = if ($env:EVENT -eq 'push') { $env:REF_NAME } else { $env:INPUT_VERSION.Trim() }
+          if ($v.StartsWith('v')) { $v = $v.Substring(1) }
+          if ($v -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(beta|rc)(\.\d+)?)?$') { throw 'Only stable, beta or rc semantic releases are allowed; alpha builds are blocked.' }
+          $source = ([xml]((& git show "${env:GITHUB_SHA}:Directory.Build.props") -join "`n")).Project.PropertyGroup.Version
+          if ($v -ne $source) { throw "Release '$v' differs from committed source '$source'." }
+          if (!(((& git show "${env:GITHUB_SHA}:CHANGELOG.md") -join "`n") -match "(?m)^## \[$([regex]::Escape($v))\]")) { throw 'Commit reviewed release notes before releasing.' }
           "version=$v" >> $env:GITHUB_OUTPUT
+          "prerelease=$($v.Contains('-').ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
-      # The portable build's shared preflight is a Python script
-      # (DevTools check-package.py; tools/package.ps1 reaches it through
-      # packaging/make-portable.ps1, which fetches the shared tools at
-      # the DevTools commit pinned in packaging/portableapps.json).
+  windows_legacy:
+    needs: resolve_version
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Check out pinned CrimsonInstall source
+        uses: actions/checkout@v4
+        with:
+          repository: SeanShaffer88/CrimsonInstall
+          ref: ${{ env.CRIMSONINSTALL_REF }}
+          path: _crimsoninstall
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - name: Build CrimsonInstall GNU installer packer
+        shell: pwsh
+        run: |
+          cargo build --release --target x86_64-pc-windows-gnu --manifest-path _crimsoninstall/Cargo.toml
+          if ($LASTEXITCODE) { throw 'CrimsonInstall build failed' }
+          "CRIMSONINSTALL_EXE=$(Resolve-Path _crimsoninstall/target/x86_64-pc-windows-gnu/release/crimsoninstall.exe)" >> $env:GITHUB_ENV
       - uses: actions/setup-python@v5
-
-      - name: Test and package
+      - name: Test and package Windows installer, PortableApps and MCP
         shell: pwsh
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.resolve_version.outputs.version }}
         run: ./tools/package.ps1 -Version $env:VERSION -RequireInstaller
-
-      - name: Keep build artifacts
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: CtxDrop-${{ steps.version.outputs.version }}
+          name: windows-legacy-${{ needs.resolve_version.outputs.version }}
           path: |
             dist/*.paf.exe
             dist/*-Setup.exe
             dist/*.mcpb
+            dist/release-notes.md
+            dist/legacy-artifacts.json
           if-no-files-found: error
 
-      - name: Publish GitHub release
+  portable_packages:
+    needs: resolve_version
+    uses: ./.github/workflows/portable.yml
+    with:
+      version: ${{ needs.resolve_version.outputs.version }}
+    permissions:
+      contents: read
+
+  publish:
+    needs: [resolve_version, windows_legacy, portable_packages]
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-inputs
+      - name: Verify artifact identities and prepare notes and checksums
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.resolve_version.outputs.version }}
+        run: ./tools/prepare-release.ps1 -Version $env:VERSION -ArtifactsDirectory release-inputs -Destination release-ready -ExpectedRevision $env:GITHUB_SHA
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-release-${{ needs.resolve_version.outputs.version }}
+          path: release-ready/
+          if-no-files-found: error
+      - name: Publish verified Windows assets with safe retry
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          $tag = "v$env:VERSION"
-          $ghArgs = @($tag, (Get-ChildItem dist/*-Setup.exe).FullName, (Get-ChildItem dist/*.paf.exe).FullName, (Get-ChildItem dist/*.mcpb).FullName,
-                      '--title', "CtxDrop $env:VERSION", '--notes-file', 'dist/release-notes.md', '--target', $env:GITHUB_SHA)
-          if ($env:VERSION -match '-') { $ghArgs += '--prerelease' }
-          gh release create @ghArgs
-          if ($LASTEXITCODE) { throw 'gh release create failed' }
+          VERSION: ${{ needs.resolve_version.outputs.version }}
+        run: ./tools/publish-release.ps1 -Version $env:VERSION -ExpectedRevision $env:GITHUB_SHA -Directory release-ready -Repository $env:GITHUB_REPOSITORY

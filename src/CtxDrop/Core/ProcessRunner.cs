@@ -13,10 +13,20 @@ public sealed record ProcessLimits(TimeSpan WallTimeout, long MaxOutputCharacter
 /// </summary>
 public static class ProcessRunner
 {
+    // Preserve the previous binary contract for independent module and pack consumers.
+    public static Task<ProcessResult> RunAsync(string exe, IEnumerable<string> args,
+        Action<string>? onStdout, Action<string>? onStderr, TimeSpan? stallTimeout, CancellationToken ct,
+        string? workingDir) => RunAsync(exe, args, onStdout, onStderr, stallTimeout, ct, workingDir, null, null);
+
+    public static Task<ProcessResult> RunAsync(string exe, IEnumerable<string> args,
+        Action<string>? onStdout, Action<string>? onStderr, TimeSpan? stallTimeout, CancellationToken ct,
+        string? workingDir = null, ProcessLimits? limits = null) => RunAsync(exe, args, onStdout, onStderr, stallTimeout, ct, workingDir, limits, null);
+
     public static async Task<ProcessResult> RunAsync(
         string exe, IEnumerable<string> args,
         Action<string>? onStdout, Action<string>? onStderr,
-        TimeSpan? stallTimeout, CancellationToken ct, string? workingDir = null, ProcessLimits? limits = null)
+        TimeSpan? stallTimeout, CancellationToken ct, string? workingDir, ProcessLimits? limits,
+        IReadOnlyDictionary<string, string?>? environment)
     {
         if (limits is not null && (limits.WallTimeout <= TimeSpan.Zero || limits.WallTimeout > TimeSpan.FromDays(1)
             || limits.MaxOutputCharacters is < 1 or > 256L * 1024 * 1024 || limits.MaxLineCharacters is < 1 or > 1024 * 1024))
@@ -32,6 +42,13 @@ public static class ProcessRunner
             StandardErrorEncoding = Encoding.UTF8,
             WorkingDirectory = workingDir ?? Path.GetTempPath(),
         };
+        if (environment is not null)
+            foreach (var (key, value) in environment)
+            {
+                if (key.Length is < 1 or > 200 || key.Contains('=') || key.Contains('\0') || value?.Contains('\0') == true)
+                    throw new ArgumentException("A child environment variable is invalid.", nameof(environment));
+                if (value is null) psi.Environment.Remove(key); else psi.Environment[key] = value;
+            }
         foreach (var a in args) psi.ArgumentList.Add(a);
 
         ct.ThrowIfCancellationRequested();

@@ -74,6 +74,7 @@ public static class Fmt
 public static class Log
 {
     static readonly object Gate = new();
+    internal static readonly AsyncLocal<string?> PathOverrideForTests = new();
 
     public static void Info(string message) => Write("INFO", message);
     public static void Error(string message, Exception? ex = null) => Write("ERROR", ex is null ? message : $"{message}: {ex}");
@@ -84,12 +85,12 @@ public static class Log
         {
             lock (Gate)
             {
-                var file = AppPaths.LogFile;
+                var file = PathOverrideForTests.Value ?? AppPaths.LogFile;
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                 var fi = new FileInfo(file);
                 if (fi.Exists && fi.Length > 1_000_000) File.Move(file, file + ".old", overwrite: true);
                 File.AppendAllText(file,
-                    $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{level}] [{Environment.ProcessId}] {SecretRedactor.Redact(message)}{Environment.NewLine}");
+                    $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{level}] [{Environment.ProcessId}] {SecretRedactor.Redact(SensitiveParameters.Redact(message))}{Environment.NewLine}");
             }
         }
         catch (Exception) { /* Logging must never replace the original operation's result. */ }

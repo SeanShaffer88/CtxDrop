@@ -105,7 +105,7 @@ public static class Office
     public static async Task ConvertAsync(string soffice, string input, OfficeTarget target, string output,
         IProgress<double>? progress, CancellationToken ct)
     {
-        var work = Path.Combine(Path.GetTempPath(), "ctxdrop-office-" + Guid.NewGuid().ToString("N")[..10]);
+        var work = Path.Combine(AppPaths.TempDir, "office-" + Guid.NewGuid().ToString("N"));
         var outDir = Path.Combine(work, "out");
         Directory.CreateDirectory(outDir);
         try

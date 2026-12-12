@@ -9,8 +9,8 @@ namespace CtxDrop.Tests;
 /// <summary>
 /// CtxDrop's own MCP server against the official MCP C# SDK client (test-only dependency). The SDK client prefers
 /// the newest protocol revision it knows (2026-07-28, which has no initialize handshake); these tests prove that it
-/// still negotiates a revision CtxDrop supports and that listing and calling tools work. If a future SDK drops the
-/// handshake revisions, these tests fail first.
+/// speaks the modern per-request revision and retained initialization revisions. These tests prove real SDK
+/// discovery/negotiation, listing and tool calls rather than a simulated client.
 /// </summary>
 public class McpOfficialClientTests
 {
@@ -35,12 +35,13 @@ public class McpOfficialClientTests
 
     [Theory]
     [InlineData(null)]           // the SDK's own preference
+    [InlineData("2026-07-28")]
     [InlineData("2025-11-25")]
     [InlineData("2024-11-05")]
     public async Task The_official_client_negotiates_and_lists_the_same_tools(string? version) =>
         await WithClient(version, async client =>
         {
-            Assert.Contains(client.NegotiatedProtocolVersion, McpServer.SupportedProtocolVersions);
+            Assert.Contains(client.NegotiatedProtocolVersion, McpServer.ModernProtocolVersions.Concat(McpServer.SupportedProtocolVersions));
             Assert.Equal("ctxdrop", client.ServerInfo?.Name);
             var names = (await client.ListToolsAsync()).Select(t => t.Name).ToList();
             Assert.Contains("ctxdrop_extract_context", names);

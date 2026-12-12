@@ -47,6 +47,8 @@ public sealed class Settings
     public string? PluginDirectory { get; set; }
     /// <summary>Configured paths for optional tools, by tool id (see ToolCatalog), e.g. { "pandoc": "C:\\tools\\pandoc.exe" }.</summary>
     public Dictionary<string, string> DependencyPaths { get; set; } = [];
+    public List<MoveLocation> MoveLocations { get; set; } = [];
+    public List<string> HiddenMoveDefaults { get; set; } = [];
     /// <summary>Low-memory mode: one job at a time and lower input limits (see PerformanceLimits).</summary>
     public bool LowMemoryMode { get; set; }
 
@@ -62,11 +64,11 @@ public sealed class Settings
     public List<ChainDef> Chains { get; set; } = [];
     public Dictionary<string, Dictionary<string, string>> LastParams { get; set; } = [];
     public Dictionary<string, List<ParameterPreset>> ParameterPresets { get; set; } = [];
-    /// <summary>Favorite action ids, shown first in the menu in pin order (right-click a row to pin or unpin).</summary>
+    /// <summary>Favorite action ids, marked on their existing menu paths without flat promotion.</summary>
     public List<string> PinnedActions { get; set; } = [];
     /// <summary>Programs pinned to the done notice's Open menu (see <see cref="ProgramPins"/>): a finished run's outputs open in one click.</summary>
     public List<PinnedProgram> PinnedPrograms { get; set; } = [];
-    /// <summary>Action ids the user ran, newest first, capped at <see cref="ActionLists.MaxRecent"/>; shown under Favorites in the menu.</summary>
+    /// <summary>Action ids the user ran, newest first, capped at <see cref="ActionLists.MaxRecent"/>; recorded without changing menu hierarchy.</summary>
     public List<string> RecentActions { get; set; } = [];
     /// <summary>Action ids left out of the menu (right-click → Show hidden actions brings them back).</summary>
     public List<string> HiddenActions { get; set; } = [];
@@ -74,12 +76,16 @@ public sealed class Settings
     public string? LastAction { get; set; }
     /// <summary>Global hotkey that shows or hides the drop box: a <see cref="HotkeyChord"/> id, or "off".</summary>
     public string Hotkey { get; set; } = HotkeyChord.DefaultId;
+    /// <summary>Separate opt-in native Explorer/desktop held-shortcut file click.</summary>
+    public FileClickSettings FileClick { get; set; } = new();
 
     /// <summary>Set when config.json couldn't be parsed: we then never write over the user's file.</summary>
     [JsonIgnore] public bool LoadFailed { get; set; }
 
     public void Normalize()
     {
+        FileClick ??= new();
+        FileClick.Normalize();
         OutputLocation = OutputLocation?.Trim().ToLowerInvariant() is "subfolder" or "folder" ? OutputLocation.Trim().ToLowerInvariant() : "beside";
         if (string.IsNullOrWhiteSpace(SubfolderName)) SubfolderName = "CtxDrop";
         MaxParallelJobs = Math.Clamp(MaxParallelJobs, 1, 16);
@@ -104,6 +110,7 @@ public sealed class Settings
         if (EnabledPacks.Count == 0) EnabledPacks = ["*"];
         DisabledPacks = (DisabledPacks ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim().ToLowerInvariant()).ToList();
         DependencyPaths ??= [];
+        MoveDestinations.Normalize(this);
         CustomActions ??= [];
         Chains ??= [];
         var chainIds = new HashSet<string>(StringComparer.Ordinal);
@@ -333,6 +340,7 @@ public static class SettingsStore
             }
             var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), Options) ?? new Settings();
             s.Normalize();
+            SensitiveParameters.ScrubSettings(s);
             return (s, null);
         }
         catch (JsonException ex)
@@ -360,6 +368,7 @@ public static class SettingsStore
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 var tmp = path + ".tmp";
+                SensitiveParameters.ScrubSettings(s);
                 File.WriteAllText(tmp, JsonSerializer.Serialize(s, Options));
                 File.Move(tmp, path, overwrite: true);
                 return null;

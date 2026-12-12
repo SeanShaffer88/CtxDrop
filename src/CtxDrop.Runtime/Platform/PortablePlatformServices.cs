@@ -48,10 +48,6 @@ internal static class ShellOps
     public static void CopyText(string text) => (PortablePlatformServices.ClipboardWriter
         ?? throw new ToolException("Clipboard access needs the desktop host. CLI results include clipboard text in their JSON output."))(text);
 }
-internal static class Native
-{
-    public static string LongPath(string path) => path;
-}
 /// <summary>Tracks owned subprocesses for graceful host exit. Cancellation also kills trees in ProcessRunner.</summary>
 internal static class ChildProcessGuard
 {
@@ -62,6 +58,7 @@ internal static class ChildProcessGuard
     };
     public static void Track(Process p)
     {
+        if (OperatingSystem.IsWindows()) WindowsChildProcessGuard.Track(p);
         int id = p.Id;
         Children[id] = p;
         p.EnableRaisingEvents = true;

@@ -5,7 +5,7 @@ namespace CtxDrop.UI;
 /// on the floating target — ends in <see cref="Open"/> → <see cref="OpenMenu"/>.
 /// The process exits when its last window closes.
 /// </summary>
-internal sealed class AppHost : ApplicationContext
+internal sealed partial class AppHost : ApplicationContext
 {
     readonly Control _ui = new();
     readonly List<Form> _forms = [];
@@ -17,6 +17,7 @@ internal sealed class AppHost : ApplicationContext
     ToolStripMenuItem? _trayToggleTarget, _trayTopMost, _trayPauseWatches;
     bool _watchesPaused;
     volatile bool _exiting;
+    int _disposeStarted;
 
     public JobRunner Runner { get; }
 
@@ -37,14 +38,17 @@ internal sealed class AppHost : ApplicationContext
     public FolderWatchService? WatchServiceFor(string folder) =>
         _watches.FirstOrDefault(w => w.Folder.Equals(folder, StringComparison.OrdinalIgnoreCase))?.Service;
 
-    public AppHost()
+    public AppHost() : this(null) { }
+
+    internal AppHost(Settings? initialSettings)
     {
         _ui.CreateControl();
         _ = _ui.Handle; // marshaling target for requests from the instance pipe
-        var (settings, _) = SettingsStore.Load();
+        var settings = initialSettings ?? SettingsStore.Load().Settings;
         Runner = new JobRunner(settings.MaxParallelJobs);
         _hotkey.Pressed += ToggleDropTarget;
         _hotkey.Apply(settings.Hotkey);
+        ApplyFileClick(settings.FileClick);
         // The watches start at launch without the startup scan; that scan runs only
         // when the user turns a watch on in the dialog.
         foreach (var rule in EnabledRules(settings)) StartWatch(rule, scanExisting: false);
@@ -89,6 +93,7 @@ internal sealed class AppHost : ApplicationContext
     {
         SettingsStore.Update(s => s.Hotkey = id);
         _hotkey.Apply(id);
+        ApplyFileClick(SettingsStore.Load().Settings.FileClick);
     }
 
     /// <summary>
@@ -121,9 +126,9 @@ internal sealed class AppHost : ApplicationContext
         }
     }
 
-    public void OpenMenu(IReadOnlyList<string> paths, Rectangle? anchor, string? preferredActionId = null, PendingRun? resumeRun = null, bool autoResume = false)
+    public void OpenMenu(IReadOnlyList<string> paths, Rectangle? anchor, string? preferredActionId = null, PendingRun? resumeRun = null, bool autoResume = false, Point? capturedPoint = null)
     {
-        var menu = new MenuForm(this, paths, anchor, preferredActionId, resumeRun, autoResume);
+        var menu = new MenuForm(this, paths, anchor, preferredActionId, resumeRun, autoResume, capturedPoint);
         Track(menu);
         menu.ShowNear();
     }
@@ -498,9 +503,11 @@ internal sealed class AppHost : ApplicationContext
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (disposing && Interlocked.Exchange(ref _disposeStarted, 1) == 0)
         {
+            _exiting = true;
             _hotkey.Dispose();
+            fileClickCancellation.Cancel(); fileClickHook?.Dispose(); fileClickCancellation.Dispose();
             foreach (var runtime in _watches) runtime.Service.Dispose();
             _watches.Clear();
             _ui.Dispose();

@@ -2,11 +2,13 @@
 
 Reusable .NET 10 domain code, licensed under the repository [MIT license](../../LICENSE). The code is original CtxDrop code. It has no external packages, UI, file access, background tasks or network access.
 
-`JobStatusRules` validates job state transitions. `JobFailure` and `SecretRedactor` describe failures without secrets. `TextUtilities` provides bounded, deterministic text transforms.
+`JobStatusRules` validates job state transitions. `JobFailure` and `SecretRedactor` describe failures without secrets. `TextUtilities` provides bounded, deterministic text transforms. `TextDocuments` provides heuristic privacy redaction and Markdown outlines/links. `ColorPalette` computes bounded RGB histograms. `FloatingTargetResize` performs proportional logical-pixel wheel sizing without window or settings access. `ContextBundles` projects typed context into bounded, cited bundles.
 
 ```csharp
 using CtxDrop.Domain;
 
+var size = FloatingTargetResize.Apply(100, 200, 120, 0, enabled: true, minimum: 64, maximum: 1024);
+var palette = ColorPalette.Extract(new byte[] { 255, 0, 0, 255, 0, 0, 0, 0, 255 }, count: 2);
 string sorted = TextUtilities.SortByLength("long\nx\nbb\n", descending: false);
 string errors = TextUtilities.FilterLines(sorted, "error", regex: false,
     keep: true, ignoreCase: true, cancellationToken);

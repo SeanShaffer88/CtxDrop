@@ -2,11 +2,22 @@ namespace CtxDrop.Core;
 
 public enum ParamKind { Int, Number, Time, Bool, Choice, Text }
 
+[method: System.Text.Json.Serialization.JsonConstructor]
 public sealed record ParamDef(
     string Key, string Label, ParamKind Kind, string Default,
     double Min = 0, double Max = 0, string[]? Choices = null, bool Optional = false, string? Hint = null,
-    string[]? ChoiceLabels = null)
+    string[]? ChoiceLabels = null, bool Sensitive = false)
 {
+    /// <summary>Preserves the original binary constructor used by already compiled action packs.</summary>
+    public ParamDef(string Key, string Label, ParamKind Kind, string Default, double Min, double Max,
+        string[]? Choices, bool Optional, string? Hint, string[]? ChoiceLabels)
+        : this(Key, Label, Kind, Default, Min, Max, Choices, Optional, Hint, ChoiceLabels, false) { }
+
+    /// <summary>Preserves the original ten-field deconstruction contract.</summary>
+    public void Deconstruct(out string key, out string label, out ParamKind kind, out string @default,
+        out double min, out double max, out string[]? choices, out bool optional, out string? hint, out string[]? choiceLabels)
+    { key=Key;label=Label;kind=Kind;@default=Default;min=Min;max=Max;choices=Choices;optional=Optional;hint=Hint;choiceLabels=ChoiceLabels; }
+
     /// <summary>English label for a choice value (the value itself when there are no labels).</summary>
     public string ChoiceLabel(string value) =>
         Choices is { } c && ChoiceLabels is { } l && Array.IndexOf(c, value) is var i and >= 0 && i < l.Length ? l[i] : value;
@@ -142,6 +153,8 @@ public sealed class JobRunner(int maxParallel)
     {
         try { await _gate.WaitAsync(ct).ConfigureAwait(false); }
         catch (OperationCanceledException) { return JobResult.Canceled; }
+        using var capacity = new GateLease(_gate);
+        using var privacy = SensitiveParameters.BeginRun(action, parameters);
 
         // The journal: this job's place in its run's record. This method is the one
         // choke point every surface runs through (menu, watch, CLI, MCP), so the
@@ -152,6 +165,7 @@ public sealed class JobRunner(int maxParallel)
         RunHistory.JobStarted(journalId, action, parameters, OutputDirFor(settings), items);
         JobResult Finish(JobResult result)
         {
+            result = SensitiveParameters.SafeResult(result);
             RunHistory.JobFinished(journalId, items, result);
             return result;
         }
@@ -243,7 +257,7 @@ public sealed class JobRunner(int maxParallel)
         {
             // A run that failed after an outside program may have touched the inputs keeps
             // its batch, so the originals can still be restored from it.
-            if (inputsBackedUp) { batch.Status = "failed"; batch.Note = Friendly(ex); BackupStore.Save(batch); }
+            if (inputsBackedUp) { batch.Status = "failed"; batch.Note = SensitiveParameters.Redact(Friendly(ex)); BackupStore.Save(batch); }
             Log.Error($"{action.Id} failed on {items[0].Path}", ex);
             var failure = JobFailure.FromException(ex);
             return Finish(new JobResult(JobStatus.Failed, [], failure.Message, null, failure));
@@ -255,8 +269,13 @@ public sealed class JobRunner(int maxParallel)
                 if (!t.Committed) OutputPlanner.Discard(t);
                 OutputPlanner.Release(t);
             }
-            _gate.Release();
         }
+    }
+
+    // Ownership begins immediately after WaitAsync, including early pre-flight refusals.
+    sealed class GateLease(SemaphoreSlim gate) : IDisposable
+    {
+        public void Dispose() => gate.Release();
     }
 
     static string Join(string? a, string b) => string.IsNullOrEmpty(a) ? b : $"{a} · {b}";

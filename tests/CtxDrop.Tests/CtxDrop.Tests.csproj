@@ -34,5 +34,8 @@
     <Using Include="CtxDrop.Core" />
     <Using Include="CtxDrop.Domain" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../Fixtures/CtxDrop.portable" Link="CtxDrop.portable" TargetPath="CtxDrop.portable" CopyToOutputDirectory="Always" />
+  </ItemGroup>
 
 </Project>

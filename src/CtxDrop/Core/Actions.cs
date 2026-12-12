@@ -31,6 +31,8 @@ public sealed class DropAction
     public required string Section { get; init; }
     /// <summary>English detail line; a format string when <see cref="DetailArgs"/> is set (so translations keep the values).</summary>
     public string? Detail { get; init; }
+    /// <summary>Optional presentation-only category keys; action IDs and execution contracts remain unchanged.</summary>
+    public IReadOnlyList<string>? MenuPath { get; init; }
     public object[]? DetailArgs { get; init; }
     public string? DetailText => Detail is null || DetailArgs is null ? Detail : string.Format(CultureInfo.InvariantCulture, Detail, DetailArgs);
     public Func<InputItem, bool> Accepts { get; init; } = _ => true;
@@ -217,7 +219,7 @@ public static partial class ActionRegistry
             [new("rotate", "Direction", ParamKind.Choice, "cw", Choices: ["cw", "ccw", "180"],
                 ChoiceLabels: ["90° clockwise", "90° counter-clockwise", "180°"])],
             planned: (i, _) => PlannedName.FromSuffix(i, "_rotated", ".mp4")));
-        a.Add(Video("video.normalize", "Normalize loudness", "EBU R128 · −16 LUFS · to MP4", MediaHandlers.NormalizeVideo,
+        a.Add(Video("video.normalize", "Normalize loudness", "EBU R128 · −16 LUFS · to MP4", Handlers.NormalizeMediaVideo, LoudnessParams(),
             planned: (i, _) => PlannedName.FromSuffix(i, "_normalized", ".mp4")));
         a.Add(Video("video.fit", "Shrink to a set size…", "Writes an MP4 copy under the size limit", Handlers.FitVideo,
             [new("maxmb", "Max size (MB)", ParamKind.Number, "25", 1, 10240, Hint: "the copy must be smaller than this size")],
@@ -284,6 +286,8 @@ public static partial class ActionRegistry
         });
 
         // ── Image ────────────────────────────────────────────────────────────────
+        AddMediaUtilities(a);
+        AddImageUtilities(a);
         a.Add(Image("image.png", "Convert to PNG", null, (c, ct) => Handlers.ConvertImage(c, ct, "png"), i => i.Format != "png",
             planned: (i, _) => PlannedName.FromOutput(i, ImageOps.ExtFor("png"), "_converted")));
         a.Add(Image("image.jpg", "Convert to JPG", "Quality {0}", (c, ct) => Handlers.ConvertImage(c, ct, "jpeg"), i => i.Format != "jpeg", detailArgs: [s.JpegQuality],
@@ -404,7 +408,7 @@ public static partial class ActionRegistry
         a.Add(ExternalActions.Create(ExternalActions.ExtraRows[0], FileKind.Audio));
         foreach (var row in ExternalActions.MoreRows.Concat(ExternalActions.DepthRows).Where(r => r.Category == Sections.Audio))
             a.Add(ExternalActions.Create(row, FileKind.Audio));
-        a.Add(Audio("audio.normalize", "Normalize loudness", "EBU R128 · −16 LUFS", Handlers.Normalize,
+        a.Add(Audio("audio.normalize", "Normalize loudness", "EBU R128 · −16 LUFS", Handlers.NormalizeMediaAudio, ps: LoudnessParams(),
             planned: (i, _) => PlannedName.FromSuffix(i, "_normalized", Handlers.SameAudioExt(i))));
         a.Add(new DropAction
         {
@@ -577,6 +581,7 @@ public static partial class ActionRegistry
             PlannedOutput = (i, _) => PlannedName.FromOutput(i, ".txt", "_ocr"),
         });
 
+        AddPdfUtilities(a);
         // ── Text and data ────────────────────────────────────────────────────────
         a.Add(Text("text.vtt", "Convert to WebVTT (.vtt)", "Subtitles for the web", Handlers.SrtToVtt, i => IsText(i, ".srt"),
             planned: (i, _) => PlannedName.FromOutput(i, ".vtt", "_converted")));
@@ -599,6 +604,7 @@ public static partial class ActionRegistry
         bool AnyText(InputItem i) => Usable(i) && i.Kind == FileKind.Text;
         AddTextUtilities(a, AnyText);
         AddContextUtilities(a);
+        AddOptionalEngines(a);
         a.Add(Text("text.lines", "Sort and clean lines…", "Sort, remove duplicates, trim, number…", ToolHandlers.Lines, AnyText,
             [new("lines", "Operation", ParamKind.Choice, "sort", Choices: TextTools.LineOps, ChoiceLabels:
                 ["Sort A → Z", "Sort Z → A", "Remove duplicate lines", "Reverse order", "Shuffle", "Trim spaces", "Remove empty lines", "Number lines"])],
@@ -814,6 +820,7 @@ public static partial class ActionRegistry
         // Saved chains become actions of their own, built from everything above them
         // (a chain's steps can name any plain action, never another chain).
         a.AddRange(ActionChains.Build(s, a));
+        foreach (var action in a) SensitiveParameters.Register(action);
         // Pack filter: every pack is enabled by default; a user can disable one in config.json.
         // Descriptor-driven rows filter by their own pack; hand-written ones by section.
         return a.Where(x => x.Descriptor is { } d

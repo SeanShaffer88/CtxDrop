@@ -10,7 +10,7 @@
 # Output (dist/):
 #   CtxDropPortable_<version>.paf.exe   # PortableApps portable installer (payload in App\CtxDrop)
 #   CtxDrop-<version>-mcp.mcpb          # MCP bundle (manifest.json + server/CtxDrop.exe)
-#   CtxDrop-v<version>-x64-Setup.exe    # installer (CrimsonInstall v0.10.0+)
+#   CtxDrop-v<version>-x64-Setup.exe    # installer (patched CrimsonInstall 0.16.1)
 #   release-notes.md                    # changelog section + SHA-256 checksums
 #
 # The CrimsonInstall exe is both the pack tool and the installer stub. Looked up in order:
@@ -28,10 +28,31 @@ param(
     [switch]$SkipPortable
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '../packaging/installer-patches/InstallerTool.ps1')
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 $proj = Join-Path $root 'src\CtxDrop\CtxDrop.csproj'
 $dist = Join-Path $root 'dist'
 $stage = Join-Path $root 'artifacts\package'
+$revision = (& git -C $root rev-parse HEAD).Trim()
+if ($LASTEXITCODE) { throw 'Cannot determine package source revision.' }
+$sourceDirty = [bool]@(& git -C $root status --porcelain --untracked-files=all | Where-Object { $_ -notmatch '^\?\? _crimsoninstall/' })
+if ($LASTEXITCODE) { throw 'Cannot determine package source state.' }
+# Cleanup is restricted to the two fixed, resolved repository output directories.
+$repositoryRoot = [IO.Path]::GetFullPath($root.Path).TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
+foreach ($candidate in @($stage, $dist)) {
+    $absolute = [IO.Path]::GetFullPath($candidate)
+    if (!$absolute.StartsWith($repositoryRoot, [StringComparison]::OrdinalIgnoreCase) -or
+        (Test-Path -LiteralPath $absolute) -and ((Get-Item -LiteralPath $absolute).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Unsafe package cleanup target: $absolute"
+    }
+    $ancestor = $absolute
+    while ($ancestor.StartsWith($repositoryRoot, [StringComparison]::OrdinalIgnoreCase)) {
+        if ((Test-Path -LiteralPath $ancestor) -and ((Get-Item -LiteralPath $ancestor).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Package cleanup traverses a reparse point: $ancestor"
+        }
+        $ancestor = [IO.Path]::GetDirectoryName($ancestor)
+    }
+}
 
 if (-not $Version) {
     $Version = ([xml](Get-Content (Join-Path $root 'Directory.Build.props'))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
@@ -49,11 +70,15 @@ dotnet publish $proj -c Release -r $Runtime --self-contained true `
 if ($LASTEXITCODE) { throw 'Publish failed.' }
 
 $exe = Join-Path $stage 'CtxDrop.exe'
+
 $fileVersion = (Get-Item $exe).VersionInfo.ProductVersion
-if (-not $fileVersion.StartsWith($Version)) { throw "Built exe reports version '$fileVersion', expected '$Version'." }
+if (($fileVersion -split '\+',2)[0] -ne $Version) { throw "Built exe reports version '$fileVersion', expected '$Version'." }
 
 New-Item -ItemType Directory $dist | Out-Null
 $expected = (Get-FileHash $exe -Algorithm SHA256).Hash
+# These notices apply to the new Setup shell, not the unchanged app runtime.
+$notices = Join-Path $root 'THIRD-PARTY-NOTICES.txt'
+$noticesHash = (Get-FileHash -LiteralPath $notices -Algorithm SHA256).Hash
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 # Portable: a real PortableApps.com .paf.exe (packaging/make-portable.ps1, which stages
@@ -64,12 +89,21 @@ if (-not $SkipPortable) {
     & (Join-Path $root 'packaging\make-portable.ps1') -PayloadDir $stage -Version $Version -OutputDir $dist
     $paf = Join-Path $dist "CtxDropPortable_$Version.paf.exe"
     if (-not (Test-Path $paf)) { throw "make-portable.ps1 did not produce $paf." }
+    $sevenZip = @('C:\Program Files\7-Zip\7z.exe', (Get-Command 7z -ErrorAction SilentlyContinue).Source) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+    if (!$sevenZip) { throw '7-Zip is required for PortableApps payload read-back.' }
+    $pafCheck = Join-Path $stage 'verify-paf'
+    & $sevenZip e $paf '-r' 'CtxDrop.exe' 'appinfo.ini' "-o$pafCheck" '-y' | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'PortableApps payload read-back failed.' }
+    if ((Get-FileHash -LiteralPath (Join-Path $pafCheck 'CtxDrop.exe')).Hash -ne $expected -or
+
+        !(Select-String -LiteralPath (Join-Path $pafCheck 'appinfo.ini') -Pattern "^DisplayVersion=$([regex]::Escape($Version))$" -Quiet)) { throw 'PortableApps payload/version round-trip mismatch.' }
 }
 
 # MCP bundle (.mcpb: a zip with manifest.json + server/CtxDrop.exe) for MCP clients that install bundles.
 $mcpbStage = Join-Path $stage 'mcpb'
 New-Item -ItemType Directory (Join-Path $mcpbStage 'server') -Force | Out-Null
 Copy-Item $exe (Join-Path $mcpbStage 'server\CtxDrop.exe')
+
 $manifest = Get-Content (Join-Path $root 'packaging\mcpb\manifest.json') -Raw | ConvertFrom-Json
 $manifest.version = $Version
 $manifest | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $mcpbStage 'manifest.json') -Encoding utf8NoBOM
@@ -77,6 +111,18 @@ $mcpb = Join-Path $dist "CtxDrop-$Version-mcp.mcpb"
 $mcpbZip = [IO.Path]::ChangeExtension($mcpb, '.zip')
 Compress-Archive -Path (Join-Path $mcpbStage '*') -DestinationPath $mcpbZip -CompressionLevel Optimal
 Move-Item $mcpbZip $mcpb
+$mcpCheck = [IO.Compression.ZipFile]::OpenRead($mcpb)
+try {
+    $entries = @($mcpCheck.Entries | Where-Object FullName -CEQ 'server/CtxDrop.exe')
+    if ($entries.Count -ne 1) { throw 'MCP bundle payload is missing or duplicated.' }
+    $stream = $entries[0].Open()
+    try { $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) } finally { $stream.Dispose() }
+    if ($hash -ne $expected) { throw 'MCP bundle payload round-trip mismatch.' }
+    $entry = $mcpCheck.GetEntry('manifest.json')
+    if (!$entry -or $entry.Length -gt 65536) { throw 'MCP manifest is missing or too large.' }
+    $reader = [IO.StreamReader]::new($entry.Open())
+    try { if (($reader.ReadToEnd() | ConvertFrom-Json).version -ne $Version) { throw 'MCP bundle version mismatch.' } } finally { $reader.Dispose() }
+} finally { $mcpCheck.Dispose() }
 
 # Installer: pack CtxDrop.exe with CrimsonInstall, then verify the result.
 # crimsoninstall.exe is a GUI-subsystem exe, so PowerShell's & neither waits for it reliably nor sets
@@ -100,16 +146,19 @@ $ci = @(
     (Join-Path $root '..\CrimsonInstall\target\release\crimsoninstall.exe')
 ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 $setup = $null
+$installerTool = $null
 if (-not $ci) {
     if ($RequireInstaller) { throw 'CrimsonInstall not found: pass -CrimsonInstall or set CRIMSONINSTALL_EXE.' }
     Write-Warning 'CrimsonInstall not found; skipping the installer.'
 } else {
     $ci = (Resolve-Path $ci).Path
+    $installerTool = Read-CtxDropInstallerTool $ci
     $r = Invoke-Tool $ci @('inspect', $ci, '--json')
     if ($r.Code -or ($r.Out | ConvertFrom-Json).bundle) { throw "$ci can't be used as a stub: $($r.Err)$($r.Out)" }
     $payload = Join-Path $stage 'payload'
     New-Item -ItemType Directory $payload | Out-Null
     Copy-Item $exe $payload
+    Copy-Item -LiteralPath $notices -Destination $payload
     $setup = Join-Path $dist "CtxDrop-v$Version-x64-Setup.exe"
     $packArgs = @('pack', '--manifest', (Join-Path $root 'installer\installer.toml'), '--payload', $payload,
         '--stub', $ci, '--out', $setup, '--version', $Version, '--json')
@@ -124,15 +173,35 @@ if (-not $ci) {
     if ($info.program_name -ne 'CtxDrop' -or $info.version -ne $Version -or $info.exe_name -ne 'CtxDrop.exe') {
         throw "Installer config is wrong: $($r.Out)"
     }
-    if ($files.Count -ne 1 -or $files[0].path -ne 'CtxDrop.exe' -or $files[0].size -ne (Get-Item $exe).Length) {
-        throw "Installer payload is wrong: $($files | ConvertTo-Json -Compress)"
+    # The notice is a payload file, not just a publish-side document.
+    $installerFiles = 'CtxDrop.exe', 'THIRD-PARTY-NOTICES.txt'
+    if ($files.Count -ne $installerFiles.Count) { throw 'Installer payload file count is wrong.' }
+    foreach ($name in $installerFiles) {
+        $entries = @($files | Where-Object { $_.path -ceq $name })
+        $source = Join-Path $payload $name
+        if ($entries.Count -ne 1 -or $entries[0].size -ne (Get-Item -LiteralPath $source).Length) {
+            throw "Installer payload is missing or has the wrong size: $name"
+        }
     }
     $check = Join-Path $stage 'verify-setup'
     $r = Invoke-Tool $ci @('extract', $setup, '--to', $check, '--json')
-    if ($r.Code -or (Get-FileHash (Join-Path $check 'CtxDrop.exe') -Algorithm SHA256).Hash -ne $expected) {
-        throw 'Installer payload round-trip mismatch.'
+    if ($r.Code) { throw "Installer extraction failed ($($r.Code)): $($r.Err)" }
+    foreach ($name in $installerFiles) {
+        $source = (Get-FileHash -LiteralPath (Join-Path $payload $name) -Algorithm SHA256).Hash
+        $extracted = (Get-FileHash -LiteralPath (Join-Path $check $name) -Algorithm SHA256).Hash
+        if ($extracted -ne $source) { throw "Installer payload round-trip mismatch: $name" }
     }
 }
+
+# Producer provenance binds every legacy artifact to the same source and read-back payload.
+$producer = @($paf,$setup,$mcpb | Where-Object { $_ } | ForEach-Object {
+    $artifact = Get-Item -LiteralPath $_
+    [ordered]@{ schema='ctxdrop.legacy-artifact/1'; name=$artifact.Name; revision=$revision; version=$Version; runtime=$Runtime; dirty=$sourceDirty;
+        bytes=$artifact.Length; sha256=(Get-FileHash -LiteralPath $artifact.FullName).Hash.ToLowerInvariant();
+        payloadVerified=$true; payloadVersion=$fileVersion; exeSha256=$expected.ToLowerInvariant(); noticesSha256=$(if ($artifact.Name -ceq "CtxDrop-v$Version-x64-Setup.exe") { $noticesHash.ToLowerInvariant() });
+        installerTool=$(if($artifact.Name -ceq "CtxDrop-v$Version-x64-Setup.exe"){$installerTool}else{$null}) }
+})
+$producer | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $dist 'legacy-artifacts.json') -Encoding utf8NoBOM
 
 # Release notes: this version's CHANGELOG section plus checksums.
 $changelog = Get-Content (Join-Path $root 'CHANGELOG.md') -Raw
@@ -145,7 +214,7 @@ $section
 ### Download
 
 **Installer** (``CtxDrop-v$Version-x64-Setup.exe``): installs for your account (no admin needed), asks for your
-language (10 languages) and offers to download FFmpeg for video and audio when it isn't already on the PC.
+language and can install FFmpeg for video and audio.
 
 **Portable** (``CtxDropPortable_$Version.paf.exe``): a PortableApps.com package. Run it and pick a folder;
 CtxDrop unpacks there and keeps its settings in the package's ``Data`` folder, which upgrades preserve.

@@ -1,9 +1,15 @@
 # Changelog
 
 All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://semver.org).
-The release workflow copies the section matching the tag into the GitHub release notes.
+The release workflow uses the section for the committed version.
 
 ## [Unreleased]
+
+## [0.22.1] - 2026-12-12
+
+- Setup keeps files that CtxDrop did not install. The uninstall prompt keeps settings and downloaded tools unless you select Yes.
+- Update with the new Setup before you remove an older installed copy. This replaces the old uninstaller.
+- The app has no new features. It uses the same settings and actions.
 
 ## [0.22.0] - 2026-12-10
 

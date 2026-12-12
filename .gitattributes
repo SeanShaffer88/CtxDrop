@@ -13,3 +13,8 @@
 *.exe     binary
 *.zip     binary
 *.7z      binary
+
+# Preserve verbatim third-party license text, including upstream trailing spaces.
+packaging/installer-patches/** text eol=lf
+packaging/installer-patches/LICENSE-* whitespace=-blank-at-eol,-blank-at-eof,-space-before-tab
+packaging/installer-patches/LICENSE-CrimsonInstall -text

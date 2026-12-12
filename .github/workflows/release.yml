@@ -1,101 +1,142 @@
 name: Release
 
-# Push a tag like v0.2.0 (or run manually with a version) to build, test and publish
-# a GitHub release with the portable CtxDropPortable_<version>.paf.exe (PortableApps.com
-# format), the MCP bundle, and the installer CtxDrop-v<version>-x64-Setup.exe, packed
-# with CrimsonInstall.
+# Stable installer backport qualification only. This branch never publishes.
 on:
-  push:
-    tags: ['v*.*.*']
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to release, e.g. 0.2.0 (creates tag v<version> at this commit)'
+        description: 'Only the committed CtxDrop 0.22.1 stable safety backport'
         required: true
+        default: '0.22.1'
 
 permissions:
-  contents: write
+  contents: read
 
 env:
-  # CrimsonInstall release that builds the installer (needs v0.10.0+: close_running, data_dirs, uninstall_remove).
-  CRIMSONINSTALL_REF: v0.10.0
+  STABLE_REF: refs/heads/release/0.22.1
+  CRIMSONINSTALL_REF: af577a671975a1a1b7698165e58e0394c63955ee
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: stable-safety-qualification-0221
   cancel-in-progress: false
 
 jobs:
-  release:
+  stage:
+    if: github.repository == 'SeanShaffer88/CtxDrop' && github.ref == 'refs/heads/release/0.22.1'
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the exact stable source and current ref
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:GITHUB_REPOSITORY -cne 'SeanShaffer88/CtxDrop' -or $env:GITHUB_REF -cne $env:STABLE_REF -or
+              $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:INPUT_VERSION -cne '0.22.1') {
+            throw 'Dispatch only a new, read-only 0.22.1 qualification from the exact stable branch.'
+          }
+          $ref = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/heads/release/0.22.1" | ConvertFrom-Json
+          if ($LASTEXITCODE -or $ref.ref -cne $env:STABLE_REF -or $ref.object.type -cne 'commit' -or $ref.object.sha -cne $env:GITHUB_SHA) {
+            throw 'The stable branch moved. Dispatch a new stage from its current revision.'
+          }
+          ./scripts/Test-StableBackportSource.ps1 -ExpectedRevision $env:GITHUB_SHA
+          "VERSION=$env:INPUT_VERSION" >> $env:GITHUB_ENV
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-
-      - name: Check out CrimsonInstall
+      - uses: actions/setup-python@v5
+      - name: Check out pinned CrimsonInstall source
         uses: actions/checkout@v4
         with:
           repository: SeanShaffer88/CrimsonInstall
           ref: ${{ env.CRIMSONINSTALL_REF }}
           path: _crimsoninstall
-
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
+          toolchain: '1.99.1'
           targets: x86_64-pc-windows-gnu
-
-      - name: Build CrimsonInstall
+      - name: Test release guards and build the pinned installer tool
         shell: pwsh
         run: |
-          cargo build --release --target x86_64-pc-windows-gnu --manifest-path _crimsoninstall/Cargo.toml
-          if ($LASTEXITCODE) { throw 'CrimsonInstall build failed' }
-          "CRIMSONINSTALL_EXE=$(Resolve-Path _crimsoninstall/target/x86_64-pc-windows-gnu/release/crimsoninstall.exe)" >> $env:GITHUB_ENV
-
-      - name: Resolve version
-        id: version
+          ./scripts/Test-ToolchainArchive.ps1
+          ./tools/test-release-source.ps1 -Destination artifacts/release-source-fixture
+          ./tools/test-native-utf8.ps1 -Destination artifacts/native-utf8-fixture
+          ./tools/test-release-staging.ps1 -Destination artifacts/stable-stage-fixture
+          ./tools/test-release-publication.ps1 -Destination artifacts/stable-publisher-fixture
+          $gnu = ./tools/provision-installer-toolchain.ps1 -Destination artifacts/installer-toolchain -SevenZip 'C:/Program Files/7-Zip/7z.exe'
+          $rust = Split-Path (Get-Command rustc.exe -CommandType Application | Select-Object -First 1 -ExpandProperty Source)
+          ./tools/build-installer-tool.ps1 -SourceDirectory _crimsoninstall -Destination artifacts/installer-tool -RustBinDirectory $rust -GnuBinDirectory $gnu
+          ./scripts/Test-InstallerTool.ps1 -Executable artifacts/installer-tool/bin/crimsoninstall.exe -Destination artifacts/installer-smoke
+          ./scripts/Test-InstallerToolchain.ps1 -Destination artifacts/toolchain-guards -SevenZip 'C:/Program Files/7-Zip/7z.exe' -PositiveProvisionDirectory artifacts/installer-toolchain
+          ./scripts/Test-InstallerToolGuards.ps1 -Executable artifacts/installer-tool/bin/crimsoninstall.exe -SourceDirectory _crimsoninstall -RustBinDirectory $rust -GnuBinDirectory $gnu -Destination artifacts/installer-guards
+          "CRIMSONINSTALL_EXE=$(Resolve-Path artifacts/installer-tool/bin/crimsoninstall.exe)" >> $env:GITHUB_ENV
+      - name: Run the unchanged stable tests and verify the three packages
         shell: pwsh
-        env:
-          EVENT: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          $v = if ($env:EVENT -eq 'push') { $env:REF_NAME.TrimStart('v') } else { $env:INPUT_VERSION.Trim().TrimStart('v') }
-          if ($v -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Not a semantic version: '$v'" }
-          "version=$v" >> $env:GITHUB_OUTPUT
-
-      # The portable build's shared preflight is a Python script
-      # (DevTools check-package.py; tools/package.ps1 reaches it through
-      # packaging/make-portable.ps1, which fetches the shared tools at
-      # the DevTools commit pinned in packaging/portableapps.json).
-      - uses: actions/setup-python@v5
-
-      - name: Test and package
+          ./tools/package.ps1 -Version $env:VERSION -RequireInstaller
+          ./tools/prepare-release.ps1 -Version $env:VERSION -ArtifactsDirectory dist -Destination release-ready -ExpectedRevision $env:GITHUB_SHA
+      - name: Qualify the exact candidate through registered Windows uninstall commands
         shell: pwsh
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: ./tools/package.ps1 -Version $env:VERSION -RequireInstaller
-
-      - name: Keep build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: CtxDrop-${{ steps.version.outputs.version }}
-          path: |
-            dist/*.paf.exe
-            dist/*-Setup.exe
-            dist/*.mcpb
-          if-no-files-found: error
-
-      - name: Publish GitHub release
+        id: candidate
+        run: |
+          . ./tools/StagedRelease.ps1
+          $setupName = "CtxDrop-v$env:VERSION-x64-Setup.exe"
+          $setupPath = Join-Path 'release-ready' $setupName
+          $setupSha = Get-CtxDropReleaseHash $setupPath
+          $producer = @(Get-Content -Raw -LiteralPath dist/legacy-artifacts.json | ConvertFrom-Json | Where-Object name -CEQ $setupName)
+          if ($producer.Count -ne 1 -or $producer[0].sha256 -cne $setupSha) { throw 'Setup does not match its producer.' }
+          ./scripts/Test-SetupLifecycle.ps1 -Executable $env:CRIMSONINSTALL_EXE -Destination artifacts/stable-lifecycle -Setup $setupPath -SetupSha256 $setupSha -AppSha256 $producer[0].exeSha256
+          $stagedSetup = Write-CtxDropStagedReleaseReceipt release-ready $env:VERSION $env:GITHUB_SHA $env:GITHUB_RUN_ID
+          if ($stagedSetup -cne $setupSha) { throw 'Stage receipt identifies a different Setup.' }
+          "setup_sha256=$setupSha" >> $env:GITHUB_OUTPUT
+      - name: Recheck the ref before handing off the artifacts
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          $tag = "v$env:VERSION"
-          $ghArgs = @($tag, (Get-ChildItem dist/*-Setup.exe).FullName, (Get-ChildItem dist/*.paf.exe).FullName, (Get-ChildItem dist/*.mcpb).FullName,
-                      '--title', "CtxDrop $env:VERSION", '--notes-file', 'dist/release-notes.md', '--target', $env:GITHUB_SHA)
-          if ($env:VERSION -match '-') { $ghArgs += '--prerelease' }
-          gh release create @ghArgs
-          if ($LASTEXITCODE) { throw 'gh release create failed' }
+          $ref = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/heads/release/0.22.1" | ConvertFrom-Json
+          if ($LASTEXITCODE -or $ref.ref -cne $env:STABLE_REF -or $ref.object.type -cne 'commit' -or $ref.object.sha -cne $env:GITHUB_SHA) {
+            throw 'The stable branch moved. The older build is not a valid stage.'
+          }
+      - uses: actions/upload-artifact@v4
+        id: upload
+        with:
+          name: verified-release-0.22.1
+          path: release-ready/
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stable-0.22.1-qualification-evidence
+          path: |
+            dist/legacy-artifacts.json
+            artifacts/stable-lifecycle/evidence.json
+            artifacts/installer-tool/bin/ctxdrop-installer-tool.json
+          retention-days: 14
+          if-no-files-found: error
+      - name: Record the exact archive and Setup for Windows Settings qualification
+        shell: pwsh
+        env:
+          ARCHIVE_SHA: ${{ steps.upload.outputs.artifact-digest }}
+          SETUP_SHA: ${{ steps.candidate.outputs.setup_sha256 }}
+        run: |
+          $archive = $env:ARCHIVE_SHA -replace '^sha256:', ''
+          if ($archive -cnotmatch '^[a-f0-9]{64}$' -or $env:SETUP_SHA -cnotmatch '^[a-f0-9]{64}$') {
+            throw 'Stage archive or Setup digest is missing.'
+          }
+          @(
+            '## CtxDrop 0.22.1 stable candidate (not published)',
+            "Source: $env:GITHUB_SHA",
+            "Run ID: $env:GITHUB_RUN_ID",
+            "Archive SHA-256: $archive",
+            "Setup SHA-256: $env:SETUP_SHA",
+            'The registered uninstaller passed on Windows Server. Test this exact Setup through Windows 11 Settings before authorizing promotion.'
+          ) >> $env:GITHUB_STEP_SUMMARY

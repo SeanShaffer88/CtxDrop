@@ -1,0 +1,172 @@
+[
+  {
+    "path": "Cargo.lock",
+    "normalizeText": true,
+    "sha256": "c1acffc9e974c1302e16d1ee908504e45cc56acffe14a64de46fa429c4be2666"
+  },
+  {
+    "path": "Cargo.toml",
+    "normalizeText": true,
+    "sha256": "48d459b690e3b2665e40a1c815744752819589be9ca458137334c29e30a1044a"
+  },
+  {
+    "path": "LICENSE",
+    "normalizeText": true,
+    "sha256": "5e4bd1e3ce27db9a51911ac76e15fda79f29d309153038950c444432f86dc9c2"
+  },
+  {
+    "path": "assets/icon.ico",
+    "normalizeText": false,
+    "sha256": "b002d7929b3146cc015c381ec9a47ed6fd4cb8ea4bcca18ae75696c2d0950aa0"
+  },
+  {
+    "path": "assets/setup-fonts/Barlow-OFL.txt",
+    "normalizeText": true,
+    "sha256": "186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f"
+  },
+  {
+    "path": "assets/setup-fonts/BarlowSemiCondensed-SemiBold.ttf",
+    "normalizeText": false,
+    "sha256": "bd299f4bc5b44d30be8d42e9bad3a5df7d66af1cd55d0ed72a8b8916360a1424"
+  },
+  {
+    "path": "assets/setup-fonts/README.md",
+    "normalizeText": true,
+    "sha256": "a44ec4814ee8071c6b4ed46e6ac3ee49478303a3d93c94b71d1545410c82f497"
+  },
+  {
+    "path": "assets/setup-fonts/SourceSans3-OFL.md",
+    "normalizeText": true,
+    "sha256": "56af9b9c6715597e458284a474dc118a50a4150e9d547c70f7b4a33c3e6a9328"
+  },
+  {
+    "path": "assets/setup-fonts/SourceSans3-Regular.otf",
+    "normalizeText": false,
+    "sha256": "08df266400933d3178d081a45f94a08814c3e55b4b7dd2e0ff69cb1329f13ab6"
+  },
+  {
+    "path": "assets/setup-fonts/SourceSans3-Semibold.otf",
+    "normalizeText": false,
+    "sha256": "36f1cd2c344aa3109e64429bce41a41e4b2b923beb2db19b8dbf9bb56f05a4f9"
+  },
+  {
+    "path": "build.rs",
+    "normalizeText": true,
+    "sha256": "2096ece9a9b510413fd18d0f45d8a4f5a46bd62cf9579880cdf819efdbbdcbac"
+  },
+  {
+    "path": "installer.toml",
+    "normalizeText": true,
+    "sha256": "c12eced6cc56f280cfbc3920d7903bcb66d79c79ed16bccba780ef578b82c384"
+  },
+  {
+    "path": "license.txt",
+    "normalizeText": true,
+    "sha256": "5e4bd1e3ce27db9a51911ac76e15fda79f29d309153038950c444432f86dc9c2"
+  },
+  {
+    "path": "payload/SampleApp.bat",
+    "normalizeText": true,
+    "sha256": "e7cc9599d359cffd748a63d175861b878dd6881d6b65ac530b73c2ca857ac99c"
+  },
+  {
+    "path": "payload/SampleApp.txt",
+    "normalizeText": true,
+    "sha256": "496f2935d592592c52e4c64b9f012f5ed52c5df235e45c2728c6c9b5284ab179"
+  },
+  {
+    "path": "payload/data/readme.txt",
+    "normalizeText": true,
+    "sha256": "a7cc89c044416e9c7bfa567972607a85e64b2e01231adc04767af054dcc40923"
+  },
+  {
+    "path": "src/bundle.rs",
+    "normalizeText": true,
+    "sha256": "a7883ed6a809c870c81302517725600fae80f86e6825a4424cb48fc0ecccd65e"
+  },
+  {
+    "path": "src/cli.rs",
+    "normalizeText": true,
+    "sha256": "34299d96f4bb98d026428b616e46882ac00c9108c0e22e4a0b76c567b9724c42"
+  },
+  {
+    "path": "src/config.rs",
+    "normalizeText": true,
+    "sha256": "d5c2159a60a0ce9b8b1c8c44372aba8d688e3c2c2c7c80ee0de5c687dcd7ae91"
+  },
+  {
+    "path": "src/deflate.rs",
+    "normalizeText": true,
+    "sha256": "945d71187c4bc3d2553fb3cd3d8a1e9289a157516bf3e11c3da4255ff20aaa19"
+  },
+  {
+    "path": "src/i18n.rs",
+    "normalizeText": true,
+    "sha256": "752552259ddbfe6a534825832a034a016c5e1d1d14079f971c417ad099ba5a80"
+  },
+  {
+    "path": "src/install.rs",
+    "normalizeText": true,
+    "sha256": "059aa0e6d229d361a934da3c6ffeaff26fbbc47e85a818fec388de18e49137c3"
+  },
+  {
+    "path": "src/install_scope.rs",
+    "normalizeText": true,
+    "sha256": "36edb4ea8866f13f44cb07898b05af5ec486f125caf08e3dcaacb91475400aa4"
+  },
+  {
+    "path": "src/lib.rs",
+    "normalizeText": true,
+    "sha256": "bfcf8d272628d2fda455e457471dabf3a1cfdaaf09d3f8623d9a6bebda6fd597"
+  },
+  {
+    "path": "src/main.rs",
+    "normalizeText": true,
+    "sha256": "afcc6e774c1dd75758c17b05a1423659d9558b5fba149e7a1882b3b676c653f7"
+  },
+  {
+    "path": "src/paf.rs",
+    "normalizeText": true,
+    "sha256": "4b584f136abafe70e376ae2a06c47be8c1b41385c677c5e58cb19c8ad33a25e6"
+  },
+  {
+    "path": "src/peres.rs",
+    "normalizeText": true,
+    "sha256": "2f91e0842cb0c6140f25afb5641004fd63293a1fd9df634828bd0d2f0b429ae0"
+  },
+  {
+    "path": "src/setup_fonts.rs",
+    "normalizeText": true,
+    "sha256": "d2decee9c8605fde9d6af62e807ff896cc5130d0310892dcd6bb0e1add0ce073"
+  },
+  {
+    "path": "src/setup_layout.rs",
+    "normalizeText": true,
+    "sha256": "131920d86d078368dc72d5a837020d91a66637c62323ffa8db77a344d48ab332"
+  },
+  {
+    "path": "src/uninstall_files.rs",
+    "normalizeText": true,
+    "sha256": "d3132b8137294606fcf077973e06d71ddc3560e4b203cc8fd61ca10e9a5889b2"
+  },
+  {
+    "path": "src/update.rs",
+    "normalizeText": true,
+    "sha256": "2b552b4afebd138ae3ba1f92a26258f07e2f7c451284d06f3f13c1e866d473f0"
+  },
+  {
+    "path": "src/verify.rs",
+    "normalizeText": true,
+    "sha256": "710ee0c5172ffeb4ee0482cdcbd1b10c87c02968b438533acfdc515660026e18"
+  },
+  {
+    "path": "src/win.rs",
+    "normalizeText": true,
+    "sha256": "294a83ccd9db178aea0370a14859dd2d3bb21e06187deae2295edb53bbe3230c"
+  },
+  {
+    "path": "tests/uninstall_ownership_tests.rs",
+    "normalizeText": true,
+    "sha256": "76f39cdc09b28e8be86d06389809858709481db7af4422ae8c16cb9318db31bf"
+  }
+]

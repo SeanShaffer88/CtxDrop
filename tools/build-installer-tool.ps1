@@ -49,15 +49,15 @@ foreach($entry in $manifest){
     [IO.File]::WriteAllBytes($output,$bytes)
 }
 $lib=Join-Path $stage 'src/lib.rs';$originalHash=(Get-FileHash -LiteralPath $lib).Hash.ToLowerInvariant()
-if($originalHash -ne '6721cbe82e49842136ffa72ae0fbcb1f3b2d4951342cfbf0e94088f569cf8bbd'){throw 'Pinned original library mismatch.'}
+if($originalHash -ne 'bfcf8d272628d2fda455e457471dabf3a1cfdaaf09d3f8623d9a6bebda6fd597'){throw 'Pinned original library mismatch.'}
 $build=Join-Path $stage 'build.rs';$originalBuildHash=(Get-FileHash -LiteralPath $build).Hash.ToLowerInvariant()
-if($originalBuildHash -ne 'c597afc3f279dc35c166219c9a82be8d52d3683354dc765ad3344536175ff2d9'){throw 'Pinned original resource build script mismatch.'}
-$patch=Join-Path $patchRoot 'crimsoninstall-0.10.0-semver.patch'
+if($originalBuildHash -ne '2096ece9a9b510413fd18d0f45d8a4f5a46bd62cf9579880cdf819efdbbdcbac'){throw 'Pinned original resource build script mismatch.'}
+$patch=Join-Path $patchRoot 'crimsoninstall-0.16.1-semver.patch'
 & git -C $stage apply --check -- $patch;if($LASTEXITCODE){throw 'Pinned source patch preflight failed.'}
 & git -C $stage apply -- $patch;if($LASTEXITCODE){throw 'Pinned source patch failed.'}
 foreach($name in @('ctxdrop_semver.rs','ctxdrop_upgrade_tests.rs')){Copy-Item -LiteralPath (Join-Path $patchRoot $name) -Destination (Join-Path $stage "src/$name")}
 $compatibilityLibrary=$null
-$encodedFlags=''
+$encodedFlags='-C'+[char]31+'target-feature=+crt-static'
 $eh=(& (Join-Path $gnu 'gcc.exe') '-print-file-name=libgcc_eh.a') -join "`n"
 if($LASTEXITCODE){throw 'Cannot locate the GNU exception runtime.'}
 if(!(Test-Path -LiteralPath $eh -PathType Leaf)){
@@ -77,7 +77,7 @@ if(!(Test-Path -LiteralPath $eh -PathType Leaf)){
     $archiveHash=(Get-FileHash -LiteralPath $archive).Hash.ToLowerInvariant()
     if((Get-FileHash -LiteralPath $alias).Hash -ne $archiveHash -or (Get-Item -LiteralPath $alias).Length -ne $item.Length){throw 'Static runtime alias copy differs.'}
     $compatibilityLibrary=[ordered]@{reason='Compiler combines exception symbols in libgcc.a; expected libgcc_eh.a is absent';source=$archive;sourceSha256=$archiveHash;alias='libgcc_eh.a';aliasSha256=$archiveHash;bytes=$item.Length}
-    $encodedFlags='-L'+[char]31+'native='+$compat
+    $encodedFlags+=[char]31+'-L'+[char]31+'native='+$compat
 }
 $saved=@{}
 $systemRoot=[IO.Path]::GetFullPath($env:SystemRoot)
@@ -89,6 +89,8 @@ try{
     $cargo=Join-Path $rust 'cargo.exe';$cargoManifest=Join-Path $stage 'Cargo.toml'
     & $cargo test --locked --target x86_64-pc-windows-gnu --manifest-path $cargoManifest --lib ctxdrop_ -- --test-threads=1
     if($LASTEXITCODE){throw 'Patched comparison/owned upgrade tests failed.'}
+    & $cargo test --locked --target x86_64-pc-windows-gnu --manifest-path $cargoManifest --test uninstall_ownership_tests -- --test-threads=1
+    if($LASTEXITCODE){throw 'Installer ownership tests failed.'}
     & $cargo build --locked --release --target x86_64-pc-windows-gnu --manifest-path $cargoManifest
     if($LASTEXITCODE){throw 'Patched installer tool build failed.'}
 }finally{foreach($key in $saved.Keys){[Environment]::SetEnvironmentVariable($key,$saved[$key],'Process')}}
@@ -106,7 +108,7 @@ $resourceVersion=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductVers
 if($resourceVersion -ne '1.0.0'){throw 'Built installer template resource version differs from pinned source.'}
 Invoke-CtxDropInstallerCommand -Executable $exe -Arguments @('--help')|Set-Content -LiteralPath (Join-Path $bin 'help.txt') -Encoding utf8NoBOM
 $record=[ordered]@{
-    schema='ctxdrop.installer-tool/1';upstreamRevision='d13404bba301a1b98346305e2c88fc702a32764f';originalSourceSha256=$originalHash
+    schema='ctxdrop.installer-tool/1';upstreamRevision='af577a671975a1a1b7698165e58e0394c63955ee';originalSourceSha256=$originalHash
     originalBuildSourceSha256=$originalBuildHash;patchedBuildSourceSha256=(Get-FileHash -LiteralPath $build).Hash.ToLowerInvariant()
     patchSha256=(Get-CtxDropInstallerSourceHash $patch);patchedSourceSha256=(Get-FileHash -LiteralPath $lib).Hash.ToLowerInvariant()
     semverSha256=(Get-CtxDropInstallerSourceHash (Join-Path $patchRoot 'ctxdrop_semver.rs'))

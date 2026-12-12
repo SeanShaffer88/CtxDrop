@@ -24,16 +24,16 @@ function Get-CtxDropInstallerSourceHash {
 function Test-CtxDropInstallerToolRecord {
     param([Parameter(Mandatory)]$Record)
     $expected=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'expected-patched-sources.json') -Raw|ConvertFrom-Json
-    if($Record.schema -ne 'ctxdrop.installer-tool/1' -or $Record.upstreamRevision -ne 'd13404bba301a1b98346305e2c88fc702a32764f' -or
-        $Record.originalSourceSha256 -ne '6721cbe82e49842136ffa72ae0fbcb1f3b2d4951342cfbf0e94088f569cf8bbd' -or
-        $Record.patchSha256 -ne (Get-CtxDropInstallerSourceHash (Join-Path $PSScriptRoot 'crimsoninstall-0.10.0-semver.patch')) -or
+    if($Record.schema -ne 'ctxdrop.installer-tool/1' -or $Record.upstreamRevision -ne 'af577a671975a1a1b7698165e58e0394c63955ee' -or
+        $Record.originalSourceSha256 -ne 'bfcf8d272628d2fda455e457471dabf3a1cfdaaf09d3f8623d9a6bebda6fd597' -or
+        $Record.patchSha256 -ne (Get-CtxDropInstallerSourceHash (Join-Path $PSScriptRoot 'crimsoninstall-0.16.1-semver.patch')) -or
         $Record.semverSha256 -ne (Get-CtxDropInstallerSourceHash (Join-Path $PSScriptRoot 'ctxdrop_semver.rs')) -or
         $Record.guardTestsSha256 -ne (Get-CtxDropInstallerSourceHash (Join-Path $PSScriptRoot 'ctxdrop_upgrade_tests.rs')) -or
         $Record.sourceManifestSha256 -ne (Get-CtxDropInstallerSourceHash (Join-Path $PSScriptRoot 'upstream-files.json')) -or
         $Record.expectedSourcesSha256 -ne (Get-CtxDropInstallerSourceHash (Join-Path $PSScriptRoot 'expected-patched-sources.json')) -or
         $Record.builderSha256 -ne (Get-CtxDropInstallerSourceHash (Join-Path $PSScriptRoot '../../tools/build-installer-tool.ps1')) -or
         $Record.validatorSha256 -ne (Get-CtxDropInstallerSourceHash (Join-Path $PSScriptRoot 'InstallerTool.ps1')) -or
-        $Record.originalBuildSourceSha256 -ne 'c597afc3f279dc35c166219c9a82be8d52d3683354dc765ad3344536175ff2d9' -or
+        $Record.originalBuildSourceSha256 -ne '2096ece9a9b510413fd18d0f45d8a4f5a46bd62cf9579880cdf819efdbbdcbac' -or
         $Record.patchedSourceSha256 -ne $expected.library -or $Record.patchedBuildSourceSha256 -ne $expected.build -or
         $Record.cargoLockSha256 -ne $expected.cargoLock -or
         $Record.target -ne 'x86_64-pc-windows-gnu' -or $Record.testsPassed -ne $true -or
@@ -51,8 +51,8 @@ function Test-CtxDropInstallerToolRecord {
         if($compat.sourceSha256 -notmatch '\A[0-9a-f]{64}\z' -or $compat.aliasSha256 -ne $compat.sourceSha256 -or
             $compat.alias -cne 'libgcc_eh.a' -or $compat.bytes -lt 8 -or $compat.bytes -gt 32MB -or
             [IO.Path]::GetFileName($compat.source) -cne 'libgcc.a' -or
-            !$Record.encodedRustFlags.StartsWith('-L'+[char]31+'native=',[StringComparison]::Ordinal)){throw 'Static GCC compatibility archive identity mismatch.'}
-    }elseif($Record.encodedRustFlags){throw 'Unexpected installer tool compiler flags.'}
+            !$Record.encodedRustFlags.StartsWith('-C'+[char]31+'target-feature=+crt-static'+[char]31+'-L'+[char]31+'native=',[StringComparison]::Ordinal)){throw 'Static GCC compatibility archive identity mismatch.'}
+    }elseif($Record.encodedRustFlags -cne ('-C'+[char]31+'target-feature=+crt-static')){throw 'Unexpected installer tool compiler flags.'}
 }
 
 function Get-CtxDropInstallerImports {

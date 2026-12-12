@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: SeanShaffer88/CrimsonInstall
-          ref: d13404bba301a1b98346305e2c88fc702a32764f
+          ref: af577a671975a1a1b7698165e58e0394c63955ee
           path: _crimsoninstall
       - uses: dtolnay/rust-toolchain@stable
         with:

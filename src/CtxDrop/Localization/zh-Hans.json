@@ -741,7 +741,7 @@
   "menu.skippedDetails": "已跳过：{0}",
   "menu.skipUnreadable": "无法读取文件",
   "menu.skipUnsupported": "不支持此格式或文件状态",
-  "preview.output": "保存到：{0} | 示例：{1} | 冲突时添加 _2、_3",
+  "preview.output": "预计文件夹：{0} | 示例：{1} | 实际文件夹或名称可能会变更",
   "target.showTray": "保持显示通知区域图标",
   "tray.hideTarget": "隐藏 Drop-Box",
   "tray.pauseWatches": "暂停所有监视",

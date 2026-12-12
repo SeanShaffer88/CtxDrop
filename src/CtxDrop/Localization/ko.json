@@ -741,7 +741,7 @@
   "menu.skippedDetails": "건너뜀: {0}",
   "menu.skipUnreadable": "파일을 읽을 수 없음",
   "menu.skipUnsupported": "이 형식 또는 파일 상태는 지원되지 않음",
-  "preview.output": "저장 위치: {0} | 예: {1} | 이름 충돌 시 _2, _3 추가",
+  "preview.output": "예상 폴더: {0} | 예: {1} | 실제 폴더나 이름은 달라질 수 있습니다",
   "target.showTray": "알림 영역 아이콘 표시 유지",
   "tray.hideTarget": "Drop-Box 숨기기",
   "tray.pauseWatches": "모든 감시 일시 중지",

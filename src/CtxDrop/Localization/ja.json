@@ -741,7 +741,7 @@
   "menu.skippedDetails": "スキップ: {0}",
   "menu.skipUnreadable": "ファイルを読み取れません",
   "menu.skipUnsupported": "この形式またはファイル状態はサポートされていません",
-  "preview.output": "保存先: {0} | 例: {1} | 競合時は _2、_3 を追加",
+  "preview.output": "保存予定のフォルダー: {0} | 例: {1} | 実際のフォルダーや名前は変わることがあります",
   "target.showTray": "通知領域のアイコンを表示したままにする",
   "tray.hideTarget": "Drop-Boxを隠す",
   "tray.pauseWatches": "すべての監視を一時停止",

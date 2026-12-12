@@ -27,15 +27,22 @@ public sealed class OutputPlanner(Settings settings)
 
     public const long MinFreeBytes = 64L * 1024 * 1024;
 
+    /// <summary>The requested directory, without creating it or checking write access.</summary>
+    internal string ConfiguredDir(string sourceDir) => settings.OutputLocation switch
+    {
+        "subfolder" => Path.Combine(sourceDir, settings.SubfolderName),
+        "folder" when !string.IsNullOrWhiteSpace(settings.OutputFolder) =>
+            Environment.ExpandEnvironmentVariables(settings.OutputFolder),
+        _ => sourceDir,
+    };
+
+    /// <summary>A sample path using the run's naming rules. It reserves and writes nothing.</summary>
+    internal string PreviewPath(string dir, PlannedName name) =>
+        PickFreeName(dir, name.Stem, name.Ext, path => File.Exists(path) || Directory.Exists(path) || IsReserved(path));
+
     public (string Dir, bool Fallback) ResolveDir(string sourceDir)
     {
-        var dir = settings.OutputLocation switch
-        {
-            "subfolder" => Path.Combine(sourceDir, settings.SubfolderName),
-            "folder" when !string.IsNullOrWhiteSpace(settings.OutputFolder) =>
-                Environment.ExpandEnvironmentVariables(settings.OutputFolder),
-            _ => sourceDir,
-        };
+        var dir = ConfiguredDir(sourceDir);
         if (IsWritable(dir)) return (dir, false);
         if (IsWritable(FallbackDir)) return (FallbackDir, true);
         throw new ToolException($"No writable output folder (tried {dir} and {FallbackDir}).");

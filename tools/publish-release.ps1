@@ -5,15 +5,15 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')][string]$Repository
 )
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'NativeUtf8.ps1')
 $root=[IO.Path]::GetFullPath($Directory)
 $tag="v$Version"
 $notes=Get-Content -LiteralPath (Join-Path $root 'release-notes.md') -Raw
 $files=@(Get-ChildItem -LiteralPath $root -File|Where-Object Name -NE 'release-notes.md')
 if($files.Count -ne 6 -or !($files.Name -contains 'SHA256SUMS')){throw 'Expected five verified packages and SHA256SUMS.'}
 function Invoke-GitHub([string[]]$Arguments){
-    $text=(& gh @Arguments) -join "`n"
-    if($LASTEXITCODE){throw "GitHub operation failed: $($Arguments[0])"}
-    return $text
+    $gh=(Get-Command gh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    return Get-CtxDropNativeUtf8Text -Executable $gh -ArgumentList $Arguments -TimeoutSeconds 600 -MaxOutputBytes 4MB -MaxErrorBytes 64KB
 }
 function Verify-RemoteTag {
     $ref=Invoke-GitHub @('api',"repos/$Repository/git/ref/tags/$tag")|ConvertFrom-Json

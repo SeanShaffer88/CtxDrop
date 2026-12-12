@@ -9,6 +9,10 @@ using Xunit.Abstractions;
 
 namespace CtxDrop.Tests;
 
+[CollectionDefinition("Process deadline timing", DisableParallelization = true)]
+public class ProcessDeadlineTimingCollection { }
+
+[Collection("Process deadline timing")]
 public class ProcessLimitsTests
 {
     readonly ITestOutputHelper _output;

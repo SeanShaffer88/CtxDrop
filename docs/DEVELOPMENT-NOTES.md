@@ -14,3 +14,9 @@
 - [Export clarity (#90)](https://github.com/SeanShaffer88/CtxDrop/pull/90) changes the menu hints and MCP tool description, not extraction or machine contracts. The tested [candidate](https://github.com/SeanShaffer88/CtxDrop/commit/ace6b1cb3f48e54270c744c944b1465d668127eb) and merged tree match. All 1,054 local Windows tests and all four hosted gates passed, including UI automation and the portable installer build.
 - Test field contents and ordinary page text with different markers. The real Windows CLI omitted both from the field list and preserved the original SHA-256. The fixture has readable page text; the test checks it is still available for page chunks. This is not a Poppler or OCR redaction test. Text from a flattened answer can legitimately appear in a context export.
 - Keep the broad roadmap branch separate. During reconciliation, keep `text.filterlines`, `image.rot180` and `image.flipv` usable in saved chains and via CLI/MCP. Avoid duplicate actions with the same result. Do not replace the names-only form listing with a value-bearing reader. Run the same marker and first-drop keyboard checks against the final packaged candidate.
+
+## December 12, 2026: release draft visibility
+
+- Promotion [run 49019333271](https://github.com/SeanShaffer88/CtxDrop/actions/runs/49019333271) found the verified stage, then stopped at draft discovery. GitHub accepted the draft before its release list showed it.
+- Make only one create request. Keep its release ID. Wait for the same draft and revision to appear in the list before uploading files. Stop on a conflicting or duplicate result. Rerun the failed job to resume a matching draft. A rerun does not create a draft if GitHub still cannot show it.
+- If GitHub does not return a clear result, check the existing draft before starting a new promotion. Do not delete the draft, move the tag, or rebuild the staged files to fix a listing delay.

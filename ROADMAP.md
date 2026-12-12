@@ -2,6 +2,12 @@
 
 This file shows the next work for CtxDrop, approximately in sequence of priority. When work is complete, it moves to the [changelog](CHANGELOG.md).
 
+## Verified Beta Delivery — December 12, 2026
+
+[CtxDrop 0.23.0-beta.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.23.0-beta.1) is published for Windows x64 from `a51b54bff4d8a62b3e0fdebf8520e78cccb64284`. All 1,312 tests passed; the exact-source [CI](https://github.com/SeanShaffer88/CtxDrop/actions/runs/48996997668), [Windows and alternate-language tests](https://github.com/SeanShaffer88/CtxDrop/actions/runs/48996997691), and [reusable modules/packages](https://github.com/SeanShaffer88/CtxDrop/actions/runs/48996997701) passed. Independent review verified all five packages plus SHA256SUMS after download, the exact tag target and Unicode release notes.
+
+The requested implementation is complete for this Windows beta. Physical held-click/Desktop behavior, other monitor/DPI contexts, Narrator and installer lifecycle remain manual qualification work. The historical pre-publication snapshots below do not override this delivered status; published artifacts and tag remain immutable.
+
 ## Current Requests and Resume Handoff — December 12, 2026
 
 This section is the authoritative current tracker. It incorporates the user's latest changes and supersedes conflicting platform/design plans in the historical roadmap below. **Requested implementation is complete in the verified beta candidate. Final CI, artifact and publication status must be checked against GitHub and the verification report; source review alone is not release qualification.** Keep this tracker current before ending or handing off the task.
@@ -40,7 +46,7 @@ Hold-and-click implementation must be event-driven, opt-in/configurable, bounded
 
 ### Remaining-Roadmap Feature Status
 
-| Track | Local implementation/evidence | Remaining work |
+| Track | Local implementation/evidence | Pre-publication remaining work (historical snapshot) |
 |---|---|---|
 | Text/data utilities | Line-length/filtering, whitespace/wrap/prefix, regex replacement, Markdown helpers, reading time/top words, YAML/XML, Markdown tables, rule-based redaction and offline EPUB are implemented with focused and real Pandoc checks. | Implemented and independently reviewed; integrated solution and affected native UI checks passed. Final release-artifact and publication gates remain. |
 | Images/PDF/barcodes | Crop/effects/adjustments/logo/palette/photo, QR/barcodes, PDF page/password/metadata/watermark/images/forms/annotations implemented. Real FFmpeg/ZXing/PDF/qpdf checks and independent reviews completed. | Implemented and independently reviewed; integrated solution and affected native UI checks passed. Final release-artifact and publication gates remain. |
@@ -61,7 +67,9 @@ Hold-and-click implementation must be event-driven, opt-in/configurable, bounded
 - **Preference conflicts require solutions:** treat the user's preferences as design constraints. Create a scoped mitigation or original implementation when necessary to retain the requested capability; verify the actual behavior, failure modes and tradeoffs. Do not drop a feature merely because the first available implementation conflicts with a preference. Novelty alone is not proof of correctness or a reason to bypass safety, licensing or verification.
 - **Explicit user decision: avoid Microsoft C++ runtime redistribution; create replacement engines when needed.** No such DLLs have been copied or bundled. The implemented design is an original, bounded managed CPU evaluator for the U2-Net ONNX operator subset, preserving the existing model SHA-256, CLI, preprocessing, cancellation and transactional output contracts. Windows.AI.MachineLearning was investigated but not adopted because telemetry control and supported model compatibility were not established. Native ONNX Runtime was used only as a test reference; managed numerical/alpha parity, performance observations, memory, malformed-model and self-contained packaging checks passed. No trained model weights ship, and general ONNX compatibility is not promised.
 
-### Exact Resume State and Gates
+The implementation, exact-source CI, artifact verification and publication gates below are complete for the verified beta delivery above. Their pre-publication release steps are historical, not pending work.
+
+### Pre-publication Resume State and Gates (Historical Snapshot)
 
 - Original checkout: `C:/Users/Sean Shaffer/Repo/CtxDrop`; preserve its unrelated work. Active worktree: `C:/Users/Sean Shaffer/.codex/worktrees/ctxdrop-complete/CtxDrop`, branch `feature/complete-roadmap`.
 - Read current source revision and exact-head gates from [PR #82](https://github.com/SeanShaffer88/CtxDrop/pull/82) before resuming. Main and pull-request CI plus explicit manual dispatch are retained; the temporary feature-branch push trigger was removed to avoid duplicate runs.
@@ -75,7 +83,7 @@ Hold-and-click implementation must be event-driven, opt-in/configurable, bounded
 - Owned Explorer checks resolved exact PDF/TXT files with the same visible base name and rejected blank space despite retained selection. Native hook lifecycle/anchor and Ctrl-wheel bounds/persistence checks passed. Physical held-key click, Desktop behavior and physical monitor/DPI transitions remain unqualified.
 - Test markers isolate current test outputs from normal state. Earlier normal-profile writes are not reconstructed; a later timestamp observation also has unknown attribution. No normal-profile contents were read/reset. Retain this uncertainty in local evidence; do not claim universal footprint isolation.
 - User-facing reports/mockups: `C:/Users/Sean Shaffer/Documents/Codex/2026-12-10/c-users-sean-shaffer-repo-ctxdrop/outputs`; intermediate evidence: adjacent `work/`. These are local evidence locations, not runtime dependencies.
-- Next gates: verify this documentation-only correction and its exact-head checks; refresh main before pushing/merging; finish and audit all five Windows beta assets/notes; merge the passing PR; publish and compare every downloaded asset SHA-256. No Linux/macOS release gate remains.
+- Follow-up manual qualification: physical held-key click and Desktop behavior; physical monitor/DPI transitions; Narrator listening; OneDrive placeholders; unusually slow LibreOffice; real-camera metadata; and installer lifecycle. Existing cross-volume, large-file dialog cancellation, unknown normal-profile attribution and unresolved owned-fixture limits remain unchanged. No Linux/macOS release gate remains.
 - Unperformed real-world checks remain explicit: OneDrive placeholders, unusually slow LibreOffice, real-camera metadata, Narrator listening, physical gesture/display transitions and installer lifecycle are not proven by mocks, screenshots or static checks.
 - Every progress update includes estimated percentage and remaining ETA. Report 100% only after requested work and applicable verification are complete. Recheck actual source/HEAD and tracker on resume.
 

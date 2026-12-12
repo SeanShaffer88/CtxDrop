@@ -773,5 +773,12 @@
   "tray.resetPosition": "Reimposta la posizione di Drop-Box",
   "tray.resumeWatches": "Riprendi tutti i controlli",
   "watch.statePaused": "In pausa",
-  "watch.statusPaused": "Controllo: in pausa"
+  "watch.statusPaused": "Controllo: in pausa",
+  "action.text.filterlines": "Filtra righe…",
+  "action.text.filterlines.detail": "Mantieni o rimuovi le righe che contengono un testo",
+  "param.filtermode": "Operazione",
+  "param.matchcase": "Distingui maiuscole e minuscole",
+  "choice.filtermode.keep": "Mantieni le righe corrispondenti",
+  "choice.filtermode.remove": "Rimuovi le righe corrispondenti",
+  "param.find.hint": "Testo esatto, non un modello"
 }

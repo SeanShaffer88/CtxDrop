@@ -601,6 +601,12 @@ public static class ActionRegistry
             [new("lines", "Operation", ParamKind.Choice, "sort", Choices: TextTools.LineOps, ChoiceLabels:
                 ["Sort A → Z", "Sort Z → A", "Remove duplicate lines", "Reverse order", "Shuffle", "Trim spaces", "Remove empty lines", "Number lines"])],
             planned: (i, p) => PlannedName.FromSuffix(i, "_" + (PStr(p, "lines") is { Length: > 0 } s ? s : "sort"), i.Ext)));
+        a.Add(Text("text.filterlines", "Filter lines…", "Keep or remove lines that contain text", ToolHandlers.FilterLines, AnyText,
+            [new("find", "Text to find", ParamKind.Text, "", Hint: "Literal text, not a pattern"),
+             new("filtermode", "Action", ParamKind.Choice, "keep", Choices: ["keep", "remove"],
+                 ChoiceLabels: ["Keep matching lines", "Remove matching lines"]),
+             new("matchcase", "Match case", ParamKind.Bool, "false")],
+            planned: (i, _) => PlannedName.FromSuffix(i, "_filtered", i.Ext)));
         a.Add(Text("text.case", "Change case…", "UPPER, lower, Title, camelCase, snake_case…", ToolHandlers.Case, AnyText,
             [new("case", "Case", ParamKind.Choice, "lower", Choices: TextTools.CaseOps, ChoiceLabels:
                 ["UPPER CASE", "lower case", "Title Case", "Sentence case", "camelCase", "PascalCase", "snake_case", "kebab-case"])],

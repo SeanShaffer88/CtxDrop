@@ -41,8 +41,12 @@
 
   <Target Name="CopyProcessDeadlineFixture" AfterTargets="Build">
     <ItemGroup>
-      <_ProcessDeadlineFixture Include="$(MSBuildProjectDirectory)/../../tools/ProcessDeadlineFixture/bin/$(Configuration)/net10.0/*" />
+      <_ProcessDeadlineFixture Include="$(MSBuildProjectDirectory)/../../tools/ProcessDeadlineFixture/bin/$(Configuration)/net10.0/CtxDrop.ProcessDeadlineFixture.exe" />
+      <_ProcessDeadlineFixture Include="$(MSBuildProjectDirectory)/../../tools/ProcessDeadlineFixture/bin/$(Configuration)/net10.0/CtxDrop.ProcessDeadlineFixture.dll" />
+      <_ProcessDeadlineFixture Include="$(MSBuildProjectDirectory)/../../tools/ProcessDeadlineFixture/bin/$(Configuration)/net10.0/CtxDrop.ProcessDeadlineFixture.deps.json" />
+      <_ProcessDeadlineFixture Include="$(MSBuildProjectDirectory)/../../tools/ProcessDeadlineFixture/bin/$(Configuration)/net10.0/CtxDrop.ProcessDeadlineFixture.runtimeconfig.json" />
     </ItemGroup>
+    <Error Condition="!Exists('%(_ProcessDeadlineFixture.Identity)')" Text="Required deadline fixture output is missing: %(_ProcessDeadlineFixture.Identity). Build CtxDrop.slnx with the same configuration before running tests with --no-build." />
     <Copy SourceFiles="@(_ProcessDeadlineFixture)" DestinationFolder="$(TargetDir)DeadlineFixture" SkipUnchangedFiles="true" />
   </Target>
 </Project>

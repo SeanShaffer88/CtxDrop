@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 
 // Original owned test fixture. It has no CtxDrop/application dependencies or host-state writes.
-if (!OperatingSystem.IsWindows() || args.Length != 4 || args[0] is not ("parent" or "child")) return 2;
+if (!OperatingSystem.IsWindows() || args.Length != 4 || args[0] is not ("parent" or "parent-hold" or "child")) return 2;
 using var ready = EventWaitHandle.OpenExisting(args[1]);
 using var release = EventWaitHandle.OpenExisting(args[2]);
 if (args[0] == "child")
@@ -26,6 +26,7 @@ foreach (var argument in new[] { "child", args[1], args[2], args[3] }) start.Arg
 using var child = Process.Start(start)!;
 child.StandardInput.Close();
 if (!ready.WaitOne(TimeSpan.FromSeconds(10))) return 4;
+if (args[0] == "parent-hold" && !release.WaitOne(TimeSpan.FromSeconds(10))) return 5;
 Console.Out.WriteLine("parent-exit:" + Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
 Console.Out.Flush();
 return 0;

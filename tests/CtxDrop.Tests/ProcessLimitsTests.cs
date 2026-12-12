@@ -13,6 +13,53 @@ public class ProcessLimitsTests
     public ProcessLimitsTests(ITestOutputHelper output) => _output = output;
     static string Command => Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe";
 
+    static async Task WaitReadyAsync(WaitHandle ready, CancellationToken ct)
+    {
+        var signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cancel = ct.Register(() => signal.TrySetCanceled(ct));
+        var registration = ThreadPool.RegisterWaitForSingleObject(ready,
+            static (state, _) => ((TaskCompletionSource)state!).TrySetResult(), signal, Timeout.Infinite, executeOnlyOnce: true);
+        try { await signal.Task; }
+        finally { registration.Unregister(null); }
+    }
+
+    static Process? ExactChild(string childRecord, string fixture)
+    {
+        if (!File.Exists(childRecord) || new FileInfo(childRecord).Length > 1024) return null;
+        using var record = JsonDocument.Parse(File.ReadAllText(childRecord));
+        int pid = record.RootElement.GetProperty("Pid").GetInt32();
+        long start = record.RootElement.GetProperty("StartTicks").GetInt64();
+        Process? child = null;
+        try
+        {
+            child = Process.GetProcessById(pid);
+            if (!child.HasExited && child.StartTime.ToUniversalTime().Ticks == start && string.Equals(child.MainModule?.FileName, fixture, StringComparison.OrdinalIgnoreCase))
+            {
+                _ = child.Handle; // Retain the exact owned process handle through cleanup.
+                return child;
+            }
+        }
+        catch (ArgumentException) { } // The exact owned child has already exited.
+        catch (System.ComponentModel.Win32Exception) when (child?.HasExited == true) { }
+        child?.Dispose();
+        return null;
+    }
+
+    static async Task CleanupChildAsync(string childRecord, string fixture, EventWaitHandle release)
+    {
+        try
+        {
+            using var child = ExactChild(childRecord, fixture);
+            release.Set();
+            if (child is not null)
+            {
+                try { await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)); }
+                catch (TimeoutException) { child.Kill(entireProcessTree: true); await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)); }
+            }
+        }
+        finally { release.Set(); }
+    }
+
     void Trace(ConcurrentQueue<ProcessRunner.Observation> observations)
     {
         _output.WriteLine($"Runtime {Environment.Version}; {RuntimeInformation.FrameworkDescription}; CPU {Environment.ProcessorCount}");
@@ -51,6 +98,8 @@ public class ProcessLimitsTests
         using var release = new EventWaitHandle(false, EventResetMode.ManualReset, token + ".Release");
         string childRecord = Path.Combine(directory.Path, "child.json");
         var observations = new ConcurrentQueue<ProcessRunner.Observation>();
+        using var whole = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        bool preparedParentExited = false;
         var stdoutChild = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var stderrChild = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         static void ChildLine(string line, string prefix, TaskCompletionSource<int> signal)
@@ -60,51 +109,92 @@ public class ProcessLimitsTests
         }
         var operation = ProcessRunner.RunObservedAsync(fixture, ["parent", token + ".Ready", token + ".Release", childRecord],
             line => ChildLine(line, "child-ready:", stdoutChild), line => ChildLine(line, "child-error:", stderrChild),
-            CancellationToken.None, new(TimeSpan.FromMilliseconds(300)), observations.Enqueue, directory.Path);
+            whole.Token, new(TimeSpan.FromMilliseconds(300)), observations.Enqueue, directory.Path,
+            async (parent, ct) =>
+            {
+                using var startup = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                startup.CancelAfter(TimeSpan.FromSeconds(7));
+                await WaitReadyAsync(ready, startup.Token);
+                await parent.WaitForExitAsync(startup.Token);
+                Assert.True(parent.HasExited);
+                preparedParentExited = true;
+            });
         try
         {
-            var error = await Assert.ThrowsAsync<ToolException>(() => operation.WaitAsync(TimeSpan.FromSeconds(15)));
+            var error = await Assert.ThrowsAsync<ToolException>(() => operation.WaitAsync(whole.Token));
             Assert.Equal("The external tool reached its time limit.", error.Message);
             var phases = observations.ToArray();
             var armed = Assert.Single(phases, p => p.Phase == "wall_armed");
-            var exited = Assert.Single(phases, p => p.Phase == "parent_wait_complete");
+            var prepared = Assert.Single(phases, p => p.Phase == "preparation_complete");
             var deadline = Assert.Single(phases, p => p.Phase == "deadline_entered");
-            Assert.True(exited.Timestamp < deadline.Timestamp, "Fixture parent must exit before the deadline, with its child still holding the writers.");
+            Assert.True(preparedParentExited && prepared.Timestamp < armed.Timestamp && armed.Timestamp < deadline.Timestamp,
+                "Fixture readiness and parent exit must finish before the unchanged drain deadline is armed.");
             Assert.True(Stopwatch.GetElapsedTime(armed.Timestamp) < TimeSpan.FromSeconds(2), "Pipe drain exceeded the post-arm cleanup bound.");
             Assert.True(stdoutChild.Task.IsCompletedSuccessfully && stderrChild.Task.IsCompletedSuccessfully);
             int childPid = await stdoutChild.Task;
             Assert.Equal(childPid, await stderrChild.Task);
             using var child = Process.GetProcessById(childPid);
             Assert.False(child.HasExited);
-            try { using var parent = Process.GetProcessById(exited.ProcessId); Assert.True(parent.HasExited); }
+            try { using var parent = Process.GetProcessById(prepared.ProcessId); Assert.True(parent.HasExited); }
             catch (ArgumentException) { } // No live process exists for the exited owned parent.
         }
         finally
         {
             try
             {
-            if (File.Exists(childRecord) && new FileInfo(childRecord).Length <= 1024)
-            {
-                using var record = JsonDocument.Parse(File.ReadAllText(childRecord));
-                int pid = record.RootElement.GetProperty("Pid").GetInt32();
-                long start = record.RootElement.GetProperty("StartTicks").GetInt64();
-                try
-                {
-                    using var child = Process.GetProcessById(pid);
-                    if (!child.HasExited && child.StartTime.ToUniversalTime().Ticks == start && string.Equals(child.MainModule?.FileName, fixture, StringComparison.OrdinalIgnoreCase))
-                    {
-                        // Verify identity before releasing it, avoiding an exit/MainModule race.
-                        release.Set();
-                        try { await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)); }
-                        catch (TimeoutException) { child.Kill(entireProcessTree: true); await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)); }
-                    }
-                }
-                catch (ArgumentException) { } // The exact owned child has already exited.
-            }
-            release.Set();
-            try { await operation.WaitAsync(TimeSpan.FromSeconds(5)); } catch (ToolException) { }
+                await CleanupChildAsync(childRecord, fixture, release);
+                try { await operation.WaitAsync(TimeSpan.FromSeconds(5)); }
+                catch (Exception ex) when (ex is ToolException or OperationCanceledException) { }
             }
             finally { release.Set(); Trace(observations); }
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Failed_or_canceled_preparation_stops_the_owned_parent_and_child(bool cancel)
+    {
+        using var directory = new TestDir();
+        string fixture = Path.Combine(AppContext.BaseDirectory, "DeadlineFixture", "CtxDrop.ProcessDeadlineFixture.exe");
+        Assert.True(File.Exists(fixture));
+        string token = @"Local\CtxDrop.Prepare." + Guid.NewGuid().ToString("N");
+        using var ready = new EventWaitHandle(false, EventResetMode.ManualReset, token + ".Ready");
+        using var release = new EventWaitHandle(false, EventResetMode.ManualReset, token + ".Release");
+        using var whole = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        string childRecord = Path.Combine(directory.Path, "child.json");
+        var observations = new ConcurrentQueue<ProcessRunner.Observation>();
+        Process? ownedParent = null, ownedChild = null;
+        var operation = ProcessRunner.RunObservedAsync(fixture, ["parent-hold", token + ".Ready", token + ".Release", childRecord],
+            null, null, whole.Token, new(TimeSpan.FromMilliseconds(300)), observations.Enqueue, directory.Path,
+            async (parent, ct) =>
+            {
+                using var startup = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                startup.CancelAfter(TimeSpan.FromSeconds(7));
+                await WaitReadyAsync(ready, startup.Token);
+                Assert.False(parent.HasExited);
+                ownedParent = Process.GetProcessById(parent.Id);
+                _ = ownedParent.Handle;
+                ownedChild = ExactChild(childRecord, fixture);
+                Assert.NotNull(ownedChild);
+                if (cancel) { whole.Cancel(); ct.ThrowIfCancellationRequested(); }
+                throw new ToolException("owned preparation refused");
+            });
+        try
+        {
+            if (cancel) await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation);
+            else Assert.Equal("owned preparation refused", (await Assert.ThrowsAsync<ToolException>(() => operation)).Message);
+            Assert.NotNull(ownedParent); Assert.NotNull(ownedChild);
+            await ownedParent.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2));
+            await ownedChild.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2));
+            Assert.True(ownedParent.HasExited && ownedChild.HasExited);
+            Assert.Contains(observations, p => p.Phase == "preparation_failed");
+            Assert.DoesNotContain(observations, p => p.Phase == "wall_armed");
+        }
+        finally
+        {
+            try { await CleanupChildAsync(childRecord, fixture, release); }
+            finally { ownedParent?.Dispose(); ownedChild?.Dispose(); Trace(observations); }
         }
     }
 }

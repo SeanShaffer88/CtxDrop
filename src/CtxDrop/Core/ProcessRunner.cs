@@ -31,19 +31,20 @@ public static class ProcessRunner
         Action<string>? onStdout, Action<string>? onStderr,
         TimeSpan? stallTimeout, CancellationToken ct, string? workingDir, ProcessLimits? limits,
         IReadOnlyDictionary<string, string?>? environment) =>
-        RunCoreAsync(exe, args, onStdout, onStderr, stallTimeout, ct, workingDir, limits, environment, null);
+        RunCoreAsync(exe, args, onStdout, onStderr, stallTimeout, ct, workingDir, limits, environment, null, null);
 
     internal readonly record struct Observation(string Phase, long Timestamp, int ProcessId);
 
     internal static Task<ProcessResult> RunObservedAsync(string exe, IEnumerable<string> args,
         Action<string>? onStdout, Action<string>? onStderr, CancellationToken ct, ProcessLimits limits,
-        Action<Observation> observer, string? workingDir = null) =>
-        RunCoreAsync(exe, args, onStdout, onStderr, null, ct, workingDir, limits, null, observer);
+        Action<Observation> observer, string? workingDir = null,
+        Func<Process, CancellationToken, Task>? prepare = null) =>
+        RunCoreAsync(exe, args, onStdout, onStderr, null, ct, workingDir, limits, null, observer, prepare);
 
     static async Task<ProcessResult> RunCoreAsync(string exe, IEnumerable<string> args,
         Action<string>? onStdout, Action<string>? onStderr, TimeSpan? stallTimeout, CancellationToken ct,
         string? workingDir, ProcessLimits? limits, IReadOnlyDictionary<string, string?>? environment,
-        Action<Observation>? observer)
+        Action<Observation>? observer, Func<Process, CancellationToken, Task>? prepare)
     {
         int processId = 0;
         void Observe(string phase)
@@ -91,6 +92,25 @@ public static class ProcessRunner
         Observe("priority_set");
         try { p.StandardInput.Close(); } catch (IOException) { }
         Observe("stdin_closed");
+
+        if (prepare is not null)
+        {
+            // Internal test preparation borrows this process; public calls always pass null.
+            // Readiness is separate from the unchanged execution/pipe-drain deadline.
+            Observe("preparation_entered");
+            try
+            {
+                await prepare(p, ct).ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
+            }
+            catch
+            {
+                Kill(p);
+                Observe("preparation_failed");
+                throw;
+            }
+            Observe("preparation_complete");
+        }
 
         var tail = new Queue<string>();
         int stalled = 0;

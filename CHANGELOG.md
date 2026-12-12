@@ -5,6 +5,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- List the fields in an interactive PDF form. CtxDrop saves the names and types in a new file. It does not save the answers.
 - Turn an image 180° or flip it from top to bottom. CtxDrop saves a copy and keeps the original.
 - Keep or remove lines that contain text you enter. CtxDrop saves the result in a new file. If no lines remain, it saves nothing. The original does not change.
 

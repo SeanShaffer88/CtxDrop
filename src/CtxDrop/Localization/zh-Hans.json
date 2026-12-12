@@ -65,6 +65,8 @@
   "action.doc.odt": "转换为 OpenDocument (.odt)",
   "action.doc.pdf": "转换为 PDF",
   "action.doc.pdf.compress": "压缩 PDF (Ghostscript)",
+  "action.doc.pdf.formfields": "列出 PDF 表单字段",
+  "action.doc.pdf.formfields.detail": "只保存字段名称和类型，不保存填写内容",
   "action.doc.pdf.images": "PDF 转图像 (Poppler)",
   "action.doc.pdf.merge": "合并 PDF",
   "action.doc.pdf.merge.detail": "按拖放顺序合并为一个 PDF · 需要 Poppler",

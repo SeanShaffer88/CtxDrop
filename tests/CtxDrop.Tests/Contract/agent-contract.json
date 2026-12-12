@@ -473,6 +473,10 @@
         }
       }
     },
+    "doc.pdf.formfields": {
+      "batch": false,
+      "params": {}
+    },
     "doc.pdf.images": {
       "batch": false,
       "params": {

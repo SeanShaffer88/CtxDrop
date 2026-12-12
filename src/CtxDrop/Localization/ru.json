@@ -65,6 +65,8 @@
   "action.doc.odt": "Преобразовать в OpenDocument (.odt)",
   "action.doc.pdf": "Преобразовать в PDF",
   "action.doc.pdf.compress": "Сжать PDF (Ghostscript)",
+  "action.doc.pdf.formfields": "Список полей PDF-формы",
+  "action.doc.pdf.formfields.detail": "Сохранить имена и типы без ответов",
   "action.doc.pdf.images": "PDF в изображения (Poppler)",
   "action.doc.pdf.merge": "Объединить PDF",
   "action.doc.pdf.merge.detail": "Один PDF, в порядке добавления · нужен Poppler",

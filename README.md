@@ -266,15 +266,15 @@ A custom command gets an argv array (`{input} {output} {inputDir} {name} {stem} 
 
 ## Releasing
 
-1. Commit the version in \`Directory.Build.props\` and reviewed notes in \`CHANGELOG.md\`. Use stable, beta or rc. Use clean \`main\` with passing checks and independent review.
-2. In **Actions → Release → Run workflow**, choose **stage** and enter the committed version. The run checks all five packages and uploads one \`verified-release-<version>\` artifact. It does not tag or publish. Use a new dispatch if a stage fails.
+1. Commit the version in `Directory.Build.props` and reviewed notes in `CHANGELOG.md`. Use stable, beta or rc. Use clean `main` with passing checks and independent review.
+2. In **Actions → Release → Run workflow**, choose **stage** and enter the committed version. The run checks all five packages and uploads one `verified-release-<version>` artifact. It does not tag or publish. Use a new dispatch if a stage fails.
 3. Download Setup from that artifact and compare its SHA-256 with the run summary. Test that Setup on an isolated Windows 11 system. In **Settings → Apps → Installed apps**, remove the updated app. Choose **No** when asked to delete app data. Make sure the settings, downloads and files that Setup did not install are still there.
-4. With \`main\` unchanged, run **Release** again. Choose **promote**, enter the same version, stage run ID, archive SHA-256 and tested Setup SHA-256, and select **Windows Settings verified**. This run checks the whole staged archive before publishing. It does not build new files.
+4. With `main` unchanged, run **Release** again. Choose **promote**, enter the same version, stage run ID, archive SHA-256 and tested Setup SHA-256, and select **Windows Settings verified**. This run checks the whole staged archive before publishing. It does not build new files.
 5. Check the published tag and asset hashes. If main moved, the artifact expired, or a hash differs, stage and test again. Do not replace an existing release asset.
 
-The five binary assets are the Windows Setup installer, PortableApps \`.paf.exe\`, MCP \`.mcpb\`, standalone Windows archive and optional background-removal archive. Releases also contain \`SHA256SUMS\`. Beta and rc are prereleases. Tags alone do not publish.
+The five binary assets are the Windows Setup installer, PortableApps `.paf.exe`, MCP `.mcpb`, standalone Windows archive and optional background-removal archive. Releases also contain `SHA256SUMS`. Beta and rc are prereleases. Tags alone do not publish.
 
-For local build checks, use the pinned installer tool with \`tools/package.ps1\` and use \`tools/package-desktop.ps1 -Runtime win-x64 -IncludeBackgroundRemoval\` for the other Windows archives. Use the hosted stage and promotion steps for releases.
+For local build checks, use the pinned installer tool with `tools/package.ps1` and use `tools/package-desktop.ps1 -Runtime win-x64 -IncludeBackgroundRemoval` for the other Windows archives. Use the hosted stage and promotion steps for releases.
 
 Layout: `Core/` (ingest, detection, actions, jobs, FFmpeg, image operations; no UI), `Platform/` (Win32, single instance, shell), `UI/` (menu, drop target, options dialog, theme). The log is at `%LocalAppData%\CtxDrop\ctxdrop.log`.
 

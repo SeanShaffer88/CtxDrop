@@ -41,6 +41,14 @@ jobs:
           ./scripts/Test-InstallerTool.ps1 -Executable artifacts/installer-tool/bin/crimsoninstall.exe -Destination artifacts/installer-smoke
           ./scripts/Test-InstallerToolchain.ps1 -Destination artifacts/toolchain-guards -SevenZip 'C:/Program Files/7-Zip/7z.exe' -PositiveProvisionDirectory artifacts/installer-toolchain
           ./scripts/Test-InstallerToolGuards.ps1 -Executable artifacts/installer-tool/bin/crimsoninstall.exe -SourceDirectory _crimsoninstall -RustBinDirectory $rust -GnuBinDirectory $gnu -Destination artifacts/installer-guards
+      - name: Verify installed CtxDrop keeps added files and settings
+        shell: pwsh
+        run: ./scripts/Test-SetupLifecycle.ps1 -Executable artifacts/installer-tool/bin/crimsoninstall.exe -Destination artifacts/setup-lifecycle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: setup-lifecycle-proof
+          path: artifacts/setup-lifecycle/evidence.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: installer-tool-proof

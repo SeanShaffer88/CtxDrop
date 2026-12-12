@@ -572,6 +572,13 @@ public static class ActionRegistry
         });
         a.Add(new DropAction
         {
+            Id = "doc.pdf.formfields", Title = "List PDF form fields", Detail = "Save names and types without the answers", Section = Sections.Document,
+            Run = PdfFormInventory.Export,
+            Accepts = i => Usable(i) && IsDoc(i, "pdf"),
+            PlannedOutput = (i, _) => PlannedName.FromSuffix(i, "_form_fields", ".json"),
+        });
+        a.Add(new DropAction
+        {
             Id = "doc.pdf.ocr", Title = "OCR PDF…", Detail = "One text file, pages in order · needs Poppler and Tesseract", Section = Sections.Document,
             RequiredCapability = Capability.Poppler, Run = Handlers.OcrPdf,
             Accepts = i => Usable(i) && IsDoc(i, "pdf"),

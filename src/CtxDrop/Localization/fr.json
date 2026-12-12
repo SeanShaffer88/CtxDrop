@@ -65,6 +65,8 @@
   "action.doc.odt": "Convertir en OpenDocument (.odt)",
   "action.doc.pdf": "Convertir en PDF",
   "action.doc.pdf.compress": "Compresser le PDF (Ghostscript)",
+  "action.doc.pdf.formfields": "Lister les champs de formulaire PDF",
+  "action.doc.pdf.formfields.detail": "Enregistrer les noms et les types sans les réponses",
   "action.doc.pdf.images": "PDF en images (Poppler)",
   "action.doc.pdf.merge": "Fusionner les PDF",
   "action.doc.pdf.merge.detail": "Un seul PDF, dans l'ordre de dépôt · nécessite Poppler",

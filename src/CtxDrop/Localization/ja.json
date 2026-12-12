@@ -65,6 +65,8 @@
   "action.doc.odt": "OpenDocument に変換 (.odt)",
   "action.doc.pdf": "PDF に変換",
   "action.doc.pdf.compress": "PDF を圧縮 (Ghostscript)",
+  "action.doc.pdf.formfields": "PDF フォームの項目を一覧表示",
+  "action.doc.pdf.formfields.detail": "回答を含めずに項目名と種類を保存",
   "action.doc.pdf.images": "PDF を画像に変換 (Poppler)",
   "action.doc.pdf.merge": "PDF を結合",
   "action.doc.pdf.merge.detail": "ドロップした順序で 1 つの PDF に · Poppler が必要",

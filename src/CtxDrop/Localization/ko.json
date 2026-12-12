@@ -65,6 +65,8 @@
   "action.doc.odt": "OpenDocument로 변환 (.odt)",
   "action.doc.pdf": "PDF로 변환",
   "action.doc.pdf.compress": "PDF 압축 (Ghostscript)",
+  "action.doc.pdf.formfields": "PDF 양식 필드 목록",
+  "action.doc.pdf.formfields.detail": "응답 없이 이름과 유형 저장",
   "action.doc.pdf.images": "PDF를 이미지로 (Poppler)",
   "action.doc.pdf.merge": "PDF 병합",
   "action.doc.pdf.merge.detail": "놓은 순서대로 하나의 PDF로 · Poppler 필요",

@@ -54,7 +54,7 @@ and names the pages that have no text layer), PowerPoint `.pptx` (slide titles, 
 (rows that are not empty, in groups of 50, cited as `Sheet!B1:D50`), OpenDocument `.odt`, `.ods` and `.odp` (also flat XML
 and templates), and comments and tracked changes in Word and OpenDocument text files. Images (size, safe photo details, and OCR text with pixel boxes) and OCR
 for PDF pages that have no text layer are also in CtxDrop. Both use Tesseract when it is installed, and OCR chunks have
-`tier: "ocr"`. Work that remains in B: PDF tables and form fields (they need a PDF reading library, PdfPig; see the decisions), audio transcripts (they need whisper.cpp; see the decisions), segments at silence, and key frames of video with OCR. Audio and video files, and `.srt` and `.vtt` files, already give their details, chapters and subtitle cues, cited by time.
+`tier: "ocr"`. Work that remains in B: PDF tables and form fields in context objects. A separate List PDF form fields action already exports form structure through PdfPig, without answers, audio transcripts (they need whisper.cpp; see the decisions), segments at silence, and key frames of video with OCR. Audio and video files, and `.srt` and `.vtt` files, already give their details, chapters and subtitle cues, cited by time.
 
 ### B. Extractors for each file type (local, with the same output each time)
 
@@ -134,7 +134,7 @@ can do the same jobs.
 | Analysis | word/line count, compare two texts, extract emails/URLs/IPs/numbers | reading time and top words in the count, regex find and replace |
 | Encoders and data | Base64, hex, URL encode/decode; JSON pretty/minify; CSV ↔ JSON | YAML and XML pretty/minify; CSV/JSON → Markdown table |
 | Images | resize, fit, square, trim borders, rotate 90°/180°, flip horizontally/vertically, gray, invert, watermark text, JPG/PNG/WEBP/AVIF/ICO, compress, compress to a size, strip metadata | crop to 16:9, 9:16, 4:3; sepia, blur, sharpen; brightness/contrast/saturation; logo watermark; main colors as hex codes; photo details (camera, lens, date) |
-| PDFs | merge, extract pages, split, render to images, to text, OCR, compress, images → PDF | delete, change the sequence of and rotate pages; extract embedded images; flatten forms; add/remove a password; edit title/author; watermark |
+| PDFs | merge, extract pages, split, render to images, to text, OCR, compress, images → PDF, export form layout | delete, change the sequence of and rotate pages; extract embedded images; flatten forms; add/remove a password; edit title/author; watermark |
 | Documents | DOCX ↔ Markdown, Markdown ↔ HTML, conversions through LibreOffice, ebooks | Markdown → EPUB; headings as a table of contents; list all links |
 | Privacy | strip metadata | hide emails, phone numbers and numbers that look like card numbers in text (rules, not a model) |
 | Codes | — | QR code and barcode reader and generator (ZXing.Net, a managed library) |

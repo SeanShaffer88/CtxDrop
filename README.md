@@ -10,26 +10,7 @@ Select the Windows x64 installer, PortableApps package, or standalone Windows ar
 
 Open CtxDrop and drop a file onto the floating box. Choose an action and check where it will save the result. Video and audio actions need FFmpeg. Some document actions need [LibreOffice](#libreoffice).
 
-## Screenshots
-
-![CtxDrop shows actions for a sample PNG, such as resize and convert](docs/images/ctxdrop-0.22.0-windows.png)
-
-CtxDrop 0.22.0 on Windows, with a sample image.
-
-<details>
-<summary>Earlier screenshots</summary>
-
-![CtxDrop actions for a dropped document](docs/images/menu-documents.png)
-
-![CtxDrop: compare images](docs/images/compare-images.png)
-
-![CtxDrop: compare text dark](docs/images/compare-text-dark.png)
-
-![CtxDrop: compare text light](docs/images/compare-text-light.png)
-
-</details>
-
-These expanded features target `0.23.0-beta.1`. Select that version on the Downloads page for beta testing. Links to the latest stable release below can point to an earlier version.
+These expanded features target `0.23.0-beta.1`. Check Releases for available beta builds; links to the latest stable release below may point to an earlier version.
 
 ## Install
 
@@ -60,6 +41,8 @@ The separate `CtxDrop-BackgroundRemoval-<version>-win-x64.zip` archive is option
 
 ![CtxDrop cascading actions and file toolbar for a dropped PDF](docs/images/menu-context-pdf.jpg)
 
+![CtxDrop cascading actions and file toolbar for a dropped PNG](docs/images/menu-context-png.jpg)
+
 <details>
 <summary>More screenshots</summary>
 
@@ -81,7 +64,7 @@ The separate `CtxDrop-BackgroundRemoval-<version>-win-x64.zip` archive is option
 
 Drop files on CtxDrop. It shows a menu of quick actions for those files: make a GIF from a video, convert or compress images, extract audio, make a hash, make a zip file, and more.
 
-Windows 10/11 x64 · self-contained archive, installer and PortableApps package · MCP + CLI · current version **0.23.0-beta.1** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · self-contained archive, installer and PortableApps package · MCP + CLI · beta candidate **0.23.0-beta.1** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -91,7 +74,7 @@ project, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 > **Platform support:** Windows only. The native Windows host is the released interface. Shared runtime and experimental portable-host source remain available for development; their presence does not establish another supported release platform. Screen-reader use, physical display transitions and installer lifecycle retain separately documented qualification limits.
 
-## Latest: 0.23.0-beta.1
+## Beta candidate: 0.23.0-beta.1
 
 The beta expands text, image, PDF, barcode and media utilities and adds cited context bundles, local search and named schema projections. Optional local engines provide speech/subtitles, alternate OCR/layout, upscaling, background removal, grammar reports and stem separation. Menus keep action variants in submenus, inspect file-type evidence, and separate universal utilities. Appearance follows Windows theme/accent by default, with saved overrides. See [context bundles](docs/CONTEXT-BUNDLES.md), [utility behavior](docs/IMAGE-PDF-MEDIA.md), and [optional engines](docs/OPTIONAL-ENGINES.md).
 The [changelog](CHANGELOG.md) lists all changes in each release. The [roadmap](ROADMAP.md) shows the plans.
@@ -268,7 +251,7 @@ If the settings file has errors, CtxDrop never writes over it. CtxDrop uses the 
 
 A custom command gets an argv array (`{input} {output} {inputDir} {name} {stem} {ext}`). CtxDrop does not use a shell, so a file name cannot add commands. `{output}` is the temporary path. CtxDrop renames it when the command stops without an error.
 
-**Check for updates** (Settings → Updates) asks GitHub for the latest release only when you click it. If that release is newer, CtxDrop shows its download page. Nothing runs in the background, and CtxDrop does not download or install anything. The request sends only `CtxDrop/<version>` as its User-Agent. CtxDrop makes no other network requests, except the FFmpeg download.
+**Check for updates** (Settings → Updates) asks GitHub for the latest release only when you click it. If that release is newer, CtxDrop shows its download page. Nothing runs in the background, and CtxDrop does not download or install anything. The request sends only `CtxDrop/<version>` as its User-Agent. Optional Umi-OCR actions also contact the configured loopback HTTP service. External tools have their own network behavior; see [optional engines](docs/OPTIONAL-ENGINES.md).
 
 ## Limits
 

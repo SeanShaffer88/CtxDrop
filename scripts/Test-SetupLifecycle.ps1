@@ -19,10 +19,11 @@ New-Item -ItemType Directory -Path $root | Out-Null
 $manifest = (Resolve-Path (Join-Path $PSScriptRoot '../installer/installer.toml')).Path
 $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CtxDrop'
 $machineReg = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CtxDrop'
-$default = Join-Path $env:LOCALAPPDATA 'CtxDrop'
+$default = Join-Path $env:LOCALAPPDATA 'Programs\CtxDrop'
+$localData = Join-Path $env:LOCALAPPDATA 'CtxDrop'
 $configDir = Join-Path $env:APPDATA 'CtxDrop'
 $config = Join-Path $configDir 'config.json'
-foreach ($path in @($reg, $machineReg, $default, $configDir)) {
+foreach ($path in @($reg, $machineReg, $default, $configDir, $localData)) {
     if (Test-Path -LiteralPath $path) { throw 'The disposable runner already has CtxDrop state.' }
 }
 
@@ -116,9 +117,9 @@ foreach ($case in @(
     $oldUninstaller = Get-Sha $uninstall
 
     $markerDir = Join-Path $dir 'personal files'
-    New-Item -ItemType Directory -Path $markerDir, $configDir -Force | Out-Null
+    New-Item -ItemType Directory -Path $markerDir, $configDir, $localData -Force | Out-Null
     $markers = [ordered]@{}
-    foreach ($file in @((Join-Path $dir 'personal-root.txt'), (Join-Path $markerDir 'personal-nested.txt'), (Join-Path $configDir 'personal-settings-marker.txt'))) {
+    foreach ($file in @((Join-Path $dir 'personal-root.txt'), (Join-Path $markerDir 'personal-nested.txt'), (Join-Path $configDir 'personal-settings-marker.txt'), (Join-Path $localData 'personal-local-marker.txt'))) {
         [IO.File]::WriteAllText($file, [guid]::NewGuid().ToString())
         $markers[$file] = Get-Sha $file
     }

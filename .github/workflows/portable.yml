@@ -35,9 +35,13 @@ jobs:
       - name: Package reusable modules and verify independent consumption
         shell: pwsh
         run: ./tools/test-portable-consumer.ps1
-      - name: Verify release publication retry without network
+      - name: Verify release staging and publication retry without network
         shell: pwsh
-        run: ./tools/test-release-publication.ps1 -Destination artifacts/publication-fixture
+        run: |
+          ./tools/test-release-publication.ps1 -Destination artifacts/publication-fixture
+          ./tools/test-release-staging.ps1 -Destination artifacts/staged-release-fixture
+          $packages = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $HOME '.nuget/packages' }
+          ./scripts/Test-ReleaseWorkflows.ps1 -YamlAssembly (Join-Path $packages 'yamldotnet/18.1.1/lib/netstandard2.0/YamlDotNet.dll')
       - name: Provision test FFmpeg explicitly
         shell: pwsh
         run: |

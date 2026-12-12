@@ -33,6 +33,7 @@ internal sealed partial class SettingsForm
                 if (key.KeyCode == Keys.Escape) { dialog.DialogResult = DialogResult.Cancel; return; }
                 if (CaptureKeyState(0x5B) < 0 || CaptureKeyState(0x5C) < 0) { hint.Text = "Windows-key shortcuts are reserved. Choose Ctrl, Alt or Shift."; return; }
                 uint modifiers = (key.Alt ? 1u : 0) | (key.Control ? 2u : 0) | (key.Shift ? 4u : 0);
+                if (FileClickGesture.Reserved(modifiers, (uint)key.KeyCode)) { hint.Text = "Alt + F4 and F12 are reserved by Windows. Choose another shortcut."; return; }
                 if (!FileClickGesture.Valid(modifiers, (uint)key.KeyCode)) return;
                 var candidate = new FileClickSettings { Enabled = value.Enabled, Modifiers = modifiers, VirtualKey = (uint)key.KeyCode };
                 if (FileClickGesture.Conflicts(candidate, _host.HotkeyChordId)) { hint.Text = "That shortcut already toggles the drop box. Choose another."; return; }

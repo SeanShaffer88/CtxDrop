@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 
 namespace CtxDrop.UI;
 
@@ -6,7 +7,7 @@ namespace CtxDrop.UI;
 internal enum TileState { Idle, Hover, Ready }
 
 /// <summary>The colors one tile face is painted with, resolved by the caller from the theme (or the graphite palette).</summary>
-internal readonly record struct TileFaceColors(Color Fill, Color Border, Color Glyph, Color Label);
+internal readonly record struct TileFaceColors(Color Fill, Color Border, Color Glyph, Color Label, SurfaceDesign Design = SurfaceDesign.Flat);
 
 /// <summary>
 /// Paints the drop tile's face: the solid fill, the border ring, the glyph, the
@@ -64,12 +65,16 @@ internal static class TileFace
         var (tl, tr, br, bl) = design == DropBoxStyle.Edge
             ? DropBoxStyle.EdgeFreeCorners(edge)
             : (true, true, true, true);
-        using var path = CornerPath(zone, radius, tl, tr, br, bl);
-        var border = state == TileState.Ready ? accent
-            : state == TileState.Hover ? Theme.Blend(colors.Border, accent, 0.5)
-            : colors.Border;
-        using var pen = new Pen(border, state == TileState.Ready ? S(3) : S(1.5));
-        g.DrawPath(pen, path);
+        if (colors.Design == SurfaceDesign.Neubrutalist) radius = 0;
+        if (zone.Width > 1 && zone.Height > 1)
+        {
+            radius = Math.Min(radius, Math.Min(zone.Width, zone.Height) / 2f);
+            using var path = CornerPath(zone, radius, tl, tr, br, bl);
+            var border = state == TileState.Ready && Theme.Contrast(accent, colors.Fill) >= 2 ? accent
+                : state == TileState.Hover ? Theme.Blend(colors.Border, accent, 0.5)
+                : colors.Border;
+            SurfacePainter.Paint(g, path, zone, colors.Design, colors.Fill, border, accent, dpiScale, state == TileState.Ready);
+        }
 
         const TextFormatFlags centered = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding;
         if (sideBySide && label != null)
@@ -77,14 +82,14 @@ internal static class TileFace
             var glyphRect = new Rectangle(bounds.X, bounds.Y, bounds.Height, bounds.Height);
             TextRenderer.DrawText(g, glyph, glyphFont, glyphRect, colors.Glyph, centered);
             var labelRect = new Rectangle(bounds.X + bounds.Height, bounds.Y, bounds.Width - bounds.Height, bounds.Height);
-            TextRenderer.DrawText(g, label, labelFont, labelRect, colors.Label, centered);
+            DrawLabel(g, label, labelFont, labelRect, colors.Label, S(3));
         }
         else if (label != null)
         {
             var glyphRect = new Rectangle(bounds.X, bounds.Y + (int)Math.Round(bounds.Height * 0.15), bounds.Width, (int)Math.Round(bounds.Height * 0.43));
             TextRenderer.DrawText(g, glyph, glyphFont, glyphRect, colors.Glyph, centered);
-            var labelRect = new Rectangle(bounds.X, bounds.Y + (int)Math.Round(bounds.Height * 0.61), bounds.Width, (int)Math.Round(bounds.Height * 0.22));
-            TextRenderer.DrawText(g, label, labelFont, labelRect, colors.Label, centered);
+            var labelRect = new Rectangle(bounds.X, bounds.Y + (int)Math.Round(bounds.Height * 0.58), bounds.Width, (int)Math.Round(bounds.Height * 0.27));
+            DrawLabel(g, label, labelFont, labelRect, colors.Label, S(3));
         }
         else
         {
@@ -99,4 +104,28 @@ internal static class TileFace
             TextRenderer.DrawText(g, Theme.GlyphLock, lockFont, lockRect, colors.Label, centered);
         }
     }
+
+    static void DrawLabel(Graphics g, string text, Font font, Rectangle bounds, Color foreground, int margin)
+    {
+        var labelBounds = Rectangle.Inflate(bounds, -margin, 0);
+        if (labelBounds.Width <= 1 || labelBounds.Height <= 1) return;
+        using var format = new StringFormat
+        {
+            Alignment = StringAlignment.Center,
+            LineAlignment = StringAlignment.Center,
+            FormatFlags = StringFormatFlags.NoWrap,
+            Trimming = StringTrimming.EllipsisCharacter,
+        };
+        using var brush = new SolidBrush(foreground);
+        var hint = g.TextRenderingHint;
+        try
+        {
+            // GDI text can leave dark edges when the preview is painted through a bitmap.
+            // Grayscale antialiasing keeps the real tile and its preview clean on tinted faces.
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            g.DrawString(text, font, brush, labelBounds, format);
+        }
+        finally { g.TextRenderingHint = hint; }
+    }
+
 }

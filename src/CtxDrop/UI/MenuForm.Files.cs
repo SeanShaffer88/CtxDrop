@@ -13,9 +13,10 @@ internal sealed class FileIconButton(FileGlyph glyph):Button
     protected override void OnPaint(PaintEventArgs e)
     {
         var g=e.Graphics;g.Clear(SystemInformation.HighContrast?SystemColors.Control:Theme.Surface);g.SmoothingMode=SmoothingMode.AntiAlias;
-        if(hover||pressed){using var fill=new SolidBrush(SystemInformation.HighContrast?SystemColors.Highlight:Theme.Selection);g.FillRectangle(fill,ClientRectangle);}
-        using var border=new Pen(Theme.Border);g.DrawRectangle(border,0,0,Width-1,Height-1);
-        var color=!Enabled?SystemColors.GrayText:SystemInformation.HighContrast?SystemColors.ControlText:Theme.Text;
+        Theme.PaintControlSurface(g,ClientRectangle,Theme.CurrentPalette,Theme.Accent,hover||pressed,pressed,DeviceDpi/96.0,SystemInformation.HighContrast);
+        var color=!Enabled?SystemColors.GrayText:SystemInformation.HighContrast
+            ?hover||pressed?SystemColors.HighlightText:SystemColors.ControlText
+            :Theme.ReadableForeground(Theme.Text,hover||pressed?Theme.Selection:Theme.Surface);
         using var pen=new Pen(color,1.6f);using var brush=new SolidBrush(color);
         g.TranslateTransform(Width/2f-10,Height/2f-10);
         switch(glyph)

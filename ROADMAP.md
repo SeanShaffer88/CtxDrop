@@ -78,6 +78,8 @@ Hold-and-click implementation must be event-driven, opt-in/configurable, bounded
 - Resumed native check found an `AppHost.Dispose` double-disposal crash after normal Escape close. The targeted idempotent correction, owned STA regression and fresh visible native Close check passed. Keep the original failed-build evidence separate.
 - December 12 current gates: footer/file-management frozen slice independently approved with 52 focused tests and real recycle/restore/Move proof. Fresh dense PNG menu and custom-destination Move UI passed; hidden native hook lifecycle/anchor harness passed. First integrated Release suite had 1,185 passes and two failures. Recent leaf presentation, strict MinerU extension eligibility and obsolete assertions were corrected and independently approved; the next integrated suite passed all 1,200 tests with no failures/skips. Actual renamed-PDF MinerU execution passed. The managed replacement passes early real-model parity, cancellation, repeated-inference, unit and packed-consumer checks; its final independent audit/artifact gates remain.
 - Fetched main is `b0c4f74`, with newer six-design themes, icon-only drop-box default and Drop/Release labels. Preserve those during reconciliation. Keep this task's System theme/color defaults, saved overrides, high contrast, Ctrl-wheel, held click, file toolbar and portable safety. The new optional Quick Actions strip entry remains a prototype roadmap item.
+- Final merged candidate passed **1,264 tests** with zero failures/skips and coverage files from all four test projects. Upstream main `b0c4f74` themes/labels/packaging changes were reconciled and independently reviewed. The managed engine has 37 unit tests, scalar fallback and real-model/transaction/packed/self-contained execution proof. The complete custom Move favorite UI flow now saves correctly; a discovered type-name display bug was fixed and live-retested. Release source/artifact/CI gates remain open.
+- A later metadata observation found normal-profile timestamps at 12:50–12:51 UTC, after the earlier unchanged-profile trials. Attribution is unknown; user/other-task activity is being checked. No profile contents were read or reset, and this observation is not proof of a portable test write. Preserve this uncertainty rather than claiming a universal clean footprint.
 - Next order: finish all current requests; compile and targeted-fix; independent review; regenerate agent contract/coverage/localization; full Release tests; independent packed-module consumers; current Windows native UI and owned move/trash/hash/gesture proofs; clean commit/push and passing CI/PR merge; verified Windows release artifacts/notes; beta-or-later tag/release; download and compare every asset's SHA-256.
 - Report unavailable physical/manual checks accurately: real OneDrive placeholders, unusually slow LibreOffice, real-camera metadata, Narrator listening, physical monitor/DPI transitions and installer lifecycle are not established by mocks, UI Automation, screenshots or static package checks.
 - Every progress update includes estimated percentage and remaining ETA; report 100% only after requested work and applicable verification are complete. When resuming, inspect current `git status`, this tracker, agent evidence and actual source before rebuilding or publishing.
@@ -91,6 +93,22 @@ The sections below retain the original requirements and references. Their future
 All the work that was planned before is released. The safety base (pre-flight checks, a check after each write, undo with a backup store) came in v0.8.0. Multiple watch rules, action chains and shrink-to-a-set-size came in v0.18.0. The run journal with a safe continue came after v0.20.2.
 
 These items are also complete (refer to the changelog): a short README front page, a CI run in a different time zone and language, a stable contract for AI agents, an accessibility check of the newer windows, a split of the two largest files, and a manual "Check for updates". The next item comes from the tracks below.
+
+## Quick Actions strip (prototype)
+
+Try the compact expanding-label pattern on an **optional** strip for Choose files, Paste, Recent runs, and Settings. Reuse the existing actions. Reveal the focused or hovered label in reserved space; keep every button and the drop hit area in place. Use CtxDrop's own themes and a restrained raised-tile look, not the sample's glow.
+
+- Do not open or animate the strip during a file drag. Keep the normal drop, tray, and right-click paths unchanged.
+- Show the same label on keyboard focus; keep accessible names and a visible focus outline. Provide a labels-always-visible option and respect reduced motion.
+- Check the compact layout at 100%, 150%, and 200% display scale and with a long translated label. If labels do not fit, keep them legible in the existing menu instead of moving controls.
+
+Prototype and compare it with the current menu before enabling it by default.
+
+## First-drop experience (planned)
+
+- Show up to three useful, available actions for the first drop. Keep **More actions** and Search in reach. Do not start an action until the user chooses it.
+- Reuse the existing output planner to show what will be written, where it will go, and whether the original will change. Do not guess at filenames.
+- Verify the same flow without a mouse: choose files, move focus to an action, check the output, and run or cancel. Verify that Narrator announces the selected file or file count, the action, and the result without repeating every progress tick.
 
 ## Context objects (a larger track)
 

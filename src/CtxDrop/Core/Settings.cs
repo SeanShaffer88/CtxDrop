@@ -21,7 +21,7 @@ public sealed class Settings
 
     /// <summary>UI language: "auto" (Windows display language) or a code from <see cref="Loc.Languages"/>.</summary>
     public string Language { get; set; } = "auto";
-    /// <summary>UI look for the windows and menus: system, light, dark, amoled, neon, industrial or contrast.</summary>
+    /// <summary>UI look for the windows and menus: system, one of six design themes, or a compatible older choice.</summary>
     public string Theme { get; set; } = "system";
     /// <summary>UI look for the drop target only: system (the default), graphite or any of the app themes.
     /// Empty = unset; Normalize settles an unset or unknown value on system.</summary>
@@ -153,10 +153,11 @@ public sealed class Settings
     /// <summary>The tile theme ids: graphite plus the app themes (Theme.Names in the UI layer;
     /// KeyboardAccessTests pins the two lists together).</summary>
     static readonly HashSet<string> TileThemeIds = new(StringComparer.Ordinal)
-        { "graphite", "system", "light", "dark", "amoled", "neon", "industrial", "contrast" };
+        { "graphite", "system", "skeuomorphism", "flat", "neumorphism", "material", "polymorphism", "neubrutalism",
+            "light", "dark", "amoled", "neon", "industrial", "contrast" };
 
     /// <summary>Settles a saved tile theme: an unset or unknown value follows the system theme and colors.</summary>
-    static string NormalizeTileTheme(string? id)
+    internal static string NormalizeTileTheme(string? id)
     {
         var v = id?.Trim().ToLowerInvariant() ?? "";
         return TileThemeIds.Contains(v) ? v : "system";
@@ -203,8 +204,8 @@ public sealed class DropTargetSettings
     public int Width { get; set; } = DropBoxStyle.DefaultSize;
     /// <summary>Box height in logical (96-DPI) pixels.</summary>
     public int Height { get; set; } = DropBoxStyle.DefaultSize;
-    /// <summary>Whether the box paints its "Drop here" label; the Minimal design never does.</summary>
-    public bool ShowLabel { get; set; } = true;
+    /// <summary>Whether the box paints its "Drop" label; the Minimal design never does.</summary>
+    public bool ShowLabel { get; set; }
     /// <summary>The screen edge an Edge Tab docks to: left, right, top or bottom.</summary>
     public string Edge { get; set; } = "right";
     /// <summary>

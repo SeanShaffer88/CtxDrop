@@ -78,7 +78,7 @@ internal sealed class FilePropertiesDialog : Form
 internal sealed class MoveLocationsDialog : Form
 {
     readonly Settings settings;readonly CheckedListBox defaults=new(){Dock=DockStyle.Top,Height=140,CheckOnClick=true};
-    readonly ListBox custom=new(){Dock=DockStyle.Fill,DisplayMember=nameof(MoveLocation.Label)};
+    readonly ListBox custom=new(){Dock=DockStyle.Fill,FormattingEnabled=true,HorizontalScrollbar=true};
     readonly List<MoveLocation> locations;
     public MoveLocationsDialog(Settings settings)
     {
@@ -86,6 +86,7 @@ internal sealed class MoveLocationsDialog : Form
         Text=Loc.T("move.manage","Manage move locations…");Icon=Theme.AppIcon;StartPosition=FormStartPosition.CenterParent;ShowInTaskbar=false;
         AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(520,440);MinimumSize=new Size(340,280);
         defaults.AccessibleName=Loc.T("move.defaults","Show default destinations");custom.AccessibleName=Loc.T("move.favorites","Custom destinations");
+        custom.Format+=(_,e)=>{if(e.ListItem is MoveLocation location)e.Value=location.Label+" — "+location.Path;};
         foreach(var id in MoveDestinations.DefaultIds)defaults.Items.Add(MoveDestinations.DefaultLabel(id),!settings.HiddenMoveDefaults.Contains(id));
         var footer=new FlowLayoutPanel{Dock=DockStyle.Bottom,AutoSize=true,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(8)};
         var cancel=Theme.MakeButton(Loc.T("button.cancel","Cancel"),Font,(_,_)=>Close());CancelButton=cancel;

@@ -17,7 +17,10 @@ public sealed class FileClickSettings
 public static class FileClickGesture
 {
     public static bool Valid(uint modifiers, uint key) => modifiers is > 0 and <= 7 &&
+        !Reserved(modifiers, key) &&
         (key is >= 0x30 and <= 0x39 or >= 0x41 and <= 0x5A or >= 0x70 and <= 0x87);
+    /// <summary>F12 is reserved for the Windows debugger; Alt+F4 closes the current window.</summary>
+    public static bool Reserved(uint modifiers, uint key) => key == 0x7B || (modifiers == 1 && key == 0x73);
     public static bool Matches(FileClickSettings settings, uint modifiers, bool keyDown) =>
         settings.Enabled && Valid(settings.Modifiers, settings.VirtualKey) && keyDown && settings.Modifiers == modifiers;
     public static bool Conflicts(FileClickSettings settings, string toggleId) => HotkeyChord.For(toggleId) is { } toggle &&

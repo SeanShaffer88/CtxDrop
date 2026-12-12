@@ -2,7 +2,9 @@
 
 This optional Windows entry point opens the existing CtxDrop menu for one clicked file in Explorer or on the desktop. Enable **Hold shortcut and click a file** in Settings → Integrations, then capture a chord. It is separate from the shortcut that toggles the drop box. CtxDrop must remain running.
 
-Choose Ctrl, Alt or Shift with a letter, digit or F1–F24 key. Windows-key chords and CtxDrop's existing toggle shortcut are excluded. CtxDrop checks for registered shortcut conflicts when enabling and launching; other applications' unregistered gestures can still conflict. The ordinary primary-button click continues to Explorer. Nothing runs automatically.
+Choose Ctrl, Alt or Shift with a letter, digit or F1–F24 key, excluding F12. Windows-key chords, Alt+F4 and CtxDrop's existing toggle shortcut are excluded. F12 is reserved for the debugger, and Alt+F4 closes a Windows window; invalid saved chords are disabled instead of activating a replacement. CtxDrop checks for registered shortcut conflicts when enabling and launching; other applications' unregistered gestures can still conflict. The ordinary primary-button click continues to Explorer. Nothing runs automatically.
+
+Reserved-key references: [RegisterHotKey](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey) and [Windows keyboard shortcuts](https://support.microsoft.com/en-us/accessibility/windows/keyboard-shortcuts-in-windows).
 
 The clicked file alone enters the menu, even when other files are selected. Blank pane background, directories, virtual items, unavailable cloud placeholders and unrelated applications do not open a menu. The menu uses the original click location and the existing display/DPI clamp. If item identity or view correspondence cannot be established, the request is refused.
 

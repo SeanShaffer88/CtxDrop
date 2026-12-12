@@ -5,4 +5,10 @@
   <ItemGroup>
     <None Include="../Fixtures/CtxDrop.portable" Link="CtxDrop.portable" TargetPath="CtxDrop.portable" CopyToOutputDirectory="Always" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
 </Project>

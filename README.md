@@ -8,7 +8,26 @@ Drop a file to see relevant tools in cascading menus: convert images, edit PDFs,
 
 Select the Windows x64 installer, PortableApps package, or standalone Windows archive. Drop a file, open a category, and choose an action. Some actions need separately installed local tools. The expanded interface and tool library are in beta.
 
-[Downloads](https://github.com/SeanShaffer88/CtxDrop/releases)
+Open CtxDrop and drop a file onto the floating box. Choose an action and check where it will save the result. Video and audio actions need FFmpeg. Some document actions need [LibreOffice](#libreoffice).
+
+## Screenshots
+
+![CtxDrop shows actions for a sample PNG, such as resize and convert](docs/images/ctxdrop-0.22.0-windows.png)
+
+CtxDrop 0.22.0 on Windows, with a sample image.
+
+<details>
+<summary>Earlier screenshots</summary>
+
+![CtxDrop actions for a dropped document](docs/images/menu-documents.png)
+
+![CtxDrop: compare images](docs/images/compare-images.png)
+
+![CtxDrop: compare text dark](docs/images/compare-text-dark.png)
+
+![CtxDrop: compare text light](docs/images/compare-text-light.png)
+
+</details>
 
 These expanded features target `0.23.0-beta.1`. Select that version on the Downloads page for beta testing. Links to the latest stable release below can point to an earlier version.
 
@@ -96,11 +115,11 @@ Only one CtxDrop process runs in each user session. When you start CtxDrop again
 - Right-click it for **Always on top**, **Lock position / Unlock position**, Choose files…, **Paste from clipboard**, Add to Send To, Create desktop shortcut, Open settings file, Language, **Theme**, **Window** (snap to screen edges, opacity, or **Use system tray instead**), AI tools, FFmpeg location, and **Exit**.
 - The optional tray icon stays available when the Drop-Box is visible and when it is hidden. Right-click the tray icon for Choose files, Paste, Manage, Settings, Always on top, Recent runs, Reset position, Pause/Resume watches, Show/Hide Drop-Box, and Quit. Double-click it to show the drop target again.
 - **Paste from clipboard** (or Ctrl+V on the drop target) opens the menu for the files that you copied. If you copied an image or text, CtxDrop first saves it to Downloads as `Clipboard <date>.png` or `.txt`.
-- **Themes**: Same as Windows, Light, Dark, AMOLED black, Neon, Industrial, High contrast.
+- **Themes**: Choose Skeuomorphism, Flat Design, Neumorphism, Material Design, Polymorphism, or Neubrutalism for the Drop-Box and menus. **Same as Windows** still uses Windows colors, including high contrast. New profiles show only an icon on the Drop-Box. Turn on **Show label** in Settings to display **Drop**.
 - When you drag the drop target near a screen edge or corner, it moves to that edge or corner. To put it in a different position, hold Shift.
 - When the drop target is locked, you cannot drag it (a padlock shows). Drops, clicks and right-clicks continue to operate.
 - Hold **Ctrl** and use the wheel over the tile to resize it. CtxDrop preserves its proportions, clamps it to the working area, and remembers logical dimensions. Locking also prevents resizing; Edge and Minimal styles keep their own sizes.
-- When you drag files over the drop target, it changes color and shows "Release". To move the window, CtxDrop uses the mouse and not drag-and-drop, so a move never shows this color.
+- When you drag files over the drop target, it changes color. If **Show label** is on, the text changes to **Release**. To move the window, CtxDrop uses the mouse and not drag-and-drop, so a move never shows this color.
 - Exit closes all windows. If a menu is converting files, CtxDrop asks before it stops.
 
 ### The menu
@@ -230,7 +249,7 @@ If the settings file has errors, CtxDrop never writes over it. CtxDrop uses the 
   "maxParallelJobs": 2,
   "jpegQuality": 90,
   "maxFolderFiles": 2000,
-  "theme": "system",                 // system light dark amoled neon industrial contrast
+  "theme": "system",                 // system, skeuomorphism, flat, neumorphism, material, polymorphism, neubrutalism (unreleased; old ids still work)
   "dropTarget": { "x": 1700, "y": 900, "locked": false, "alwaysOnTop": true, "useSystemTray": false, "opacity": 100, "snapToEdges": true },
   "pinnedActions": [],               // action ids shown first, e.g. ["image.compress"]
   "hiddenActions": [],               // action ids left out of the menu

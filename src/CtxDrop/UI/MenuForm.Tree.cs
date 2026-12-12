@@ -279,6 +279,13 @@ internal sealed class PaletteMenuRenderer() : ToolStripProfessionalRenderer(new 
         if (SystemInformation.HighContrast) { e.Graphics.Clear(SystemColors.Menu); return; }
         var bounds = new Rectangle(Point.Empty, e.ToolStrip.Size);
         if (bounds.Width < 1 || bounds.Height < 1) return;
+        if (Theme.Current != "system")
+        {
+            e.Graphics.Clear(Theme.Surface);
+            if (Theme.CurrentPalette.Design != SurfaceDesign.Flat)
+                Theme.PaintControlSurface(e.Graphics, bounds, Theme.CurrentPalette, Theme.Accent, false, false, e.Graphics.DpiX / 96.0, false);
+            return;
+        }
         using var fill = new LinearGradientBrush(bounds, Theme.Blend(Theme.Surface, Color.White, .055), Theme.Surface, LinearGradientMode.Vertical);
         e.Graphics.FillRectangle(fill, bounds);
     }
@@ -286,9 +293,8 @@ internal sealed class PaletteMenuRenderer() : ToolStripProfessionalRenderer(new 
     {
         if (!e.Item.Selected && !e.Item.Pressed) return;
         var bounds = new Rectangle(1, 1, Math.Max(1, e.Item.Width - 2), Math.Max(1, e.Item.Height - 2));
-        using var fill = new SolidBrush(SystemInformation.HighContrast ? SystemColors.Highlight : Theme.Selection);
-        e.Graphics.FillRectangle(fill, bounds);
-        if (!SystemInformation.HighContrast)
+        Theme.PaintSelection(e.Graphics, bounds, 3, e.Graphics.DpiX / 96.0);
+        if (!SystemInformation.HighContrast && Theme.Current == "system")
         {
             using var light = new Pen(Theme.Blend(Theme.Selection, Color.White, .18));
             using var dark = new Pen(Theme.Blend(Theme.Selection, Color.Black, .18));
@@ -299,7 +305,8 @@ internal sealed class PaletteMenuRenderer() : ToolStripProfessionalRenderer(new 
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
         e.TextColor = !e.Item.Enabled ? SystemColors.GrayText : SystemInformation.HighContrast
-            ? e.Item.Selected ? SystemColors.HighlightText : SystemColors.MenuText : Theme.Text;
+            ? e.Item.Selected ? SystemColors.HighlightText : SystemColors.MenuText
+            : e.Item.Selected ? Theme.ReadableForeground(Theme.Text, Theme.Selection) : Theme.Text;
         var rootOwner = e.Item.Owner as MenuStrip;
         bool rootCategory = rootOwner is not null && e.Item.Tag is ActionMenuBranch;
         if (rootCategory)

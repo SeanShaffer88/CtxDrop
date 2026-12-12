@@ -5,8 +5,8 @@ the small-screen behavior of the Settings window in English and in German.
 
 .DESCRIPTION
 After the Settings checks, it opens a synthetic text file in the real action
-picker. It checks the short list, uses Tab and Enter to open Settings without
-running the marked action, opens All actions, then runs Count words and lines.
+picker. It checks category roots and the five file buttons, uses Tab and Enter
+to open Settings, inspects a read-only output preview, then runs a ZIP leaf.
 It does not run Narrator.
 
 What it checks:
@@ -591,20 +591,28 @@ function TestFirstDrop {
     $hash = (Get-FileHash -LiteralPath $file).Hash
     $proc = Start-Process -FilePath $ExePath -ArgumentList ('"{0}"' -f $file) -PassThru
     try {
-        $script:step = 'open the short list for a text file'
+        $script:step = 'open the contextual hierarchy for a text file'
         $win = WaitFor {
             foreach ($w in TopWindows $proc.Id) {
-                if ((FindByName $w 'Search actions').Count -eq 1 -and (FindByName $w 'Actions').Count -eq 1) { return $w }
+                if ((FindByName $w 'Search actions').Count -eq 1 -and (FindByName $w 'Contextual actions').Count -eq 1) { return $w }
             }
         }
         if (-not $win) { throw 'The action picker did not open.' }
-        $list = (FindByName $win 'Actions')[0]
-        $hwnd = [IntPtr]$list.Current.NativeWindowHandle
-        if ($hwnd -eq [IntPtr]::Zero) { throw 'The Actions list has no window handle.' }
-        $rowCount = { [LayoutNative]::ListRowCount($hwnd) }
-        $compact = WaitFor { (& $rowCount) -eq 5 } 8
-        if (-not $compact) { throw "Expected one heading, three actions, and All actions. Found $(& $rowCount) rows." }
-        Check ($null -ne $compact) 'one heading, three recommendations, and All actions'
+        $tree = (FindByName $win 'Contextual actions')[0]
+        $roots = @($tree.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) |
+            Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::MenuItem })
+        Check ($roots.Count -gt 1) 'category roots are exposed by the native hierarchy'
+        Check ($roots[-1].Current.Name -eq 'File') 'universal File remains the final root'
+        Check (@($roots | Where-Object { $_.Current.Name -in @('Suggested','Favorites','Recent','All actions','Compress to .zip') }).Count -eq 0) 'no flat recommendations or variants replace the category roots'
+        $separators = @($tree.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) |
+            Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Separator })
+        Check ($separators.Count -eq 1) 'one divider separates universal File from contextual categories'
+        foreach ($name in @('Copy files','Move files','Rename files','Properties','Delete to Recycle Bin')) {
+            $button = FindByName $win $name
+            Check ($button.Count -eq 1 -and $button[0].Current.ControlType -eq [System.Windows.Automation.ControlType]::Button) "file icon has accessible name: $name"
+        }
+        Check (@($win.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+            Where-Object { $_.Current.Name -like '*↑↓*' -or $_.Current.Name -like '*Esc to close*' }).Count -eq 0) 'keyboard hint text is absent from visible and accessible footers'
 
         $script:step = 'tab to Settings and use Enter'
         [LayoutNative]::SetForegroundWindow([IntPtr]$win.Current.NativeWindowHandle) | Out-Null
@@ -619,18 +627,21 @@ function TestFirstDrop {
         [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
         if (-not (WaitFor { -not (FindSettingsWindow $proc.Id 'Settings') } 10)) { throw 'Esc did not close Settings.' }
 
-        $script:step = 'open All actions and return to the short list'
+        $script:step = 'filter the same hierarchy and open the File category with Enter'
         for ($t = 0; $t -lt 8 -and -not (FirstDropFocus $proc.Id 'Search actions'); $t++) {
             [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
         }
         if (-not (FirstDropFocus $proc.Id 'Search actions')) { throw 'Tab did not reach Search actions again.' }
-        [System.Windows.Forms.SendKeys]::SendWait('{DOWN 3}{ENTER}')
-        if (-not (WaitFor { (& $rowCount) -gt 5 } 10)) { throw 'All actions did not open.' }
-        [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
-        if (-not (WaitFor { (& $rowCount) -eq 5 } 10)) { throw 'Esc did not return to the short list.' }
-
-        $script:step = 'inspect an output preview without writing a file'
         [System.Windows.Forms.SendKeys]::SendWait('compress to .zip')
+        if (-not (WaitFor { (FindByName $tree 'File').Count -eq 1 } 10)) { throw 'Search did not preserve the File ancestor.' }
+        [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+        $compress = WaitFor { FindMenuItem $proc.Id 'Compress' } 10
+        if (-not $compress) { throw 'Enter did not open the category cascade.' }
+        ClickElement $compress.Item
+        $zip = WaitFor { FindMenuItem $proc.Id 'Compress to .zip' } 10
+        if (-not $zip) { throw 'The ZIP variation was not reachable inside File > Compress.' }
+        [System.Windows.Forms.SendKeys]::SendWait('{HOME}')
+        $script:step = 'inspect an output preview without writing a file'
         $archive = [IO.Path]::ChangeExtension($file, '.zip')
         $archiveName = [IO.Path]::GetFileName($archive)
         $preview = WaitFor {
@@ -640,13 +651,11 @@ function TestFirstDrop {
         } 10
         Check ($null -ne $preview) 'a keyboard user can reach the named ZIP output preview'
         Check (-not (Test-Path -LiteralPath $archive)) 'the preview does not write an archive'
-        [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
-        if (-not (WaitFor { (& $rowCount) -eq 5 } 10)) { throw 'Esc did not clear Search actions.' }
-
-        $script:step = 'run the marked action with Enter'
+        $script:step = 'run the explicitly selected ZIP leaf with Enter'
         [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
         $done = WaitFor { (FindByName $win 'Done').Count -ge 1 } 10
         Check ($null -ne $done) 'Enter in the action picker runs the selection and reports Done'
+        Check (Test-Path -LiteralPath $archive) 'the explicit ZIP leaf creates its promised output'
         Check ((Get-FileHash -LiteralPath $file).Hash -eq $hash) 'the original file is unchanged'
     }
     finally {

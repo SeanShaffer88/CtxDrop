@@ -19,8 +19,9 @@ internal static class Theme
 
     /// <summary>
     /// The graphite palette: dark neutral grays with near-white text. The drop
-    /// target's default palette — the tile wears it until another tile theme is
-    /// picked in Settings. Its saved id still works and is shown as Skeuomorphism in the picker.
+    /// target's optional graphite palette, preserved when explicitly saved or
+    /// picked in the Settings window. Its saved id still works and is shown as
+    /// Skeuomorphism in the picker; new settings follow Windows.
     /// </summary>
     static readonly Palette GraphiteP = new(true, 0x2B2B2D, 0x353537, 0x3F3F42, 0xF2F2F2, 0xA8A8AD, 0x4A4A4E, 0xFF7A7A, 0x6CCB5F, 0xF2C14E, null, SurfaceDesign.Skeuomorphic);
 
@@ -67,7 +68,7 @@ internal static class Theme
         "neon" => new(true, 0x0B0A16, 0x15132A, 0x221E40, 0xEAF6FF, 0x9A93C9, 0x3B2F6B, 0xFF4D7A, 0x39FF9E, 0xFFE24D, 0xFF2BD6, SurfaceDesign.Polymorphic),
         "industrial" => new(true, 0x26282A, 0x313437, 0x3C4044, 0xE6E2D8, 0xA29E94, 0x4E5257, 0xE5533C, 0x8DBE5A, 0xF2B33D, 0xFF8C1A, SurfaceDesign.Skeuomorphic),
         "contrast" => new(true, 0x000000, 0x000000, 0x1F1F1F, 0xFFFFFF, 0xFFFF00, 0xFFFFFF, 0xFF6060, 0x3FF23F, 0xFFFF00, 0x1AEBFF),
-        _ => ReadDark() ? DarkP : LightP,
+        _ => (ReadDark() ? DarkP : LightP) with { Design = SurfaceDesign.Skeuomorphic },
     };
 
     static int ToRgb(Color c) => (c.R << 16) | (c.G << 8) | c.B;
@@ -170,6 +171,12 @@ internal static class Theme
 
     internal static void PaintSelection(Graphics g, Rectangle r, int radius, double scale)
     {
+        if (SystemInformation.HighContrast)
+        {
+            using var fill = new SolidBrush(SystemColors.Highlight);
+            g.FillRectangle(fill, r);
+            return;
+        }
         if (_p.Design == SurfaceDesign.Flat)
         {
             FillRounded(g, r, Selection, radius);
@@ -178,6 +185,26 @@ internal static class Theme
         using var path = Rounded(r, _p.Design == SurfaceDesign.Neubrutalist ? 0 : radius);
         var edge = _p.Design == SurfaceDesign.Neubrutalist ? Border : Blend(Selection, Text, 0.27);
         SurfacePainter.Paint(g, path, r, _p.Design, Selection, edge, Accent, scale);
+    }
+
+    /// <summary>Shared treatment for custom controls; high contrast always uses solid OS colors.</summary>
+    internal static void PaintControlSurface(Graphics g, Rectangle bounds, Palette palette, Color accent,
+        bool selected, bool pressed, double scale, bool highContrast)
+    {
+        if (bounds.Width < 2 || bounds.Height < 2) return;
+        if (highContrast)
+        {
+            using var fill = new SolidBrush(selected ? SystemColors.Highlight : SystemColors.Control);
+            g.FillRectangle(fill, bounds);
+            using var edge = new Pen(SystemColors.ControlText);
+            g.DrawRectangle(edge, bounds.Left, bounds.Top, bounds.Width - 1, bounds.Height - 1);
+            return;
+        }
+        var color = selected ? Blend(Rgb(palette.Bg), accent, palette.IsDark ? .28 : .16) : Rgb(palette.Surface);
+        var inset = new Rectangle(bounds.X + 1, bounds.Y + 1, bounds.Width - 2, bounds.Height - 2);
+        using var path = Rounded(inset, palette.Design == SurfaceDesign.Neubrutalist ? 0 : 3);
+        SurfacePainter.Paint(g, path, inset, palette.Design, color,
+            pressed ? accent : Rgb(palette.Border), accent, scale, emphasized: pressed);
     }
 
     /// <summary>Paints a control tree with the applied palette (see <see cref="PaintTree(Control, Palette)"/>).</summary>

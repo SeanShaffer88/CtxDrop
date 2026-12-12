@@ -12,27 +12,37 @@ public static class FileTools
 
     public static async Task<string> HashFileAsync(string path, string algo, IProgress<long>? read, CancellationToken ct)
     {
-        var buffer = new byte[1 << 20];
-        await using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
-            1 << 16, FileOptions.SequentialScan | FileOptions.Asynchronous);
-        Crc32? crc = algo == "crc32" ? new Crc32() : null;
-        using var h = crc is null ? IncrementalHash.CreateHash(algo switch
-        {
-            "sha1" => HashAlgorithmName.SHA1,
-            "md5" => HashAlgorithmName.MD5,
-            "sha512" => HashAlgorithmName.SHA512,
-            "sha256" => HashAlgorithmName.SHA256,
-            _ => throw new ArgumentException($"Unknown hash '{algo}'."),
-        }) : null;
-        int n;
-        while ((n = await fs.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
-        {
-            if (crc != null) crc.Append(buffer.AsSpan(0, n)); else h!.AppendData(buffer, 0, n);
-            read?.Report(n);
-        }
-        return crc != null ? crc.Value.ToString("x8", CultureInfo.InvariantCulture) : Convert.ToHexString(h!.GetHashAndReset()).ToLowerInvariant();
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
+            65536, FileOptions.SequentialScan | FileOptions.Asynchronous);
+        return (await HashStreamAsync(stream, [algo], read, ct).ConfigureAwait(false))[algo];
     }
 
+    /// <summary>Computes selected checksums in one bounded streaming pass. Caller owns the opened stream and identity checks.</summary>
+    public static async Task<IReadOnlyDictionary<string, string>> HashStreamAsync(Stream stream, IReadOnlyList<string> algorithms,
+        IProgress<long>? read, CancellationToken ct, long? maximumBytes = null)
+    {
+        if (algorithms.Count == 0 || algorithms.Any(algo => !HashAlgorithms.Contains(algo))) throw new ArgumentException("Choose a supported checksum algorithm.");
+        var hashes = new Dictionary<string, IncrementalHash>(StringComparer.Ordinal);
+        Crc32? crc = algorithms.Contains("crc32") ? new Crc32() : null;
+        try
+        {
+            foreach (string algo in algorithms.Distinct().Where(algo => algo != "crc32"))
+                hashes.Add(algo, IncrementalHash.CreateHash(algo switch
+                { "sha256" => HashAlgorithmName.SHA256, "sha512" => HashAlgorithmName.SHA512, "sha1" => HashAlgorithmName.SHA1, "md5" => HashAlgorithmName.MD5, _ => throw new ArgumentException("Unknown checksum.") }));
+            var buffer = new byte[1 << 20]; int length; long total = 0;
+            while ((length = await stream.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+            {
+                if (maximumBytes is { } limit && length > limit - total) throw new IOException("The source exceeds its captured length.");
+                total += length;
+                foreach (var hash in hashes.Values) hash.AppendData(buffer, 0, length);
+                crc?.Append(buffer.AsSpan(0, length)); read?.Report(length);
+            }
+            var result = hashes.ToDictionary(pair => pair.Key, pair => Convert.ToHexStringLower(pair.Value.GetHashAndReset()), StringComparer.Ordinal);
+            if (crc is not null) result.Add("crc32", crc.Value.ToString("x8", CultureInfo.InvariantCulture));
+            return result;
+        }
+        finally { foreach (var hash in hashes.Values) hash.Dispose(); }
+    }
     /// <summary>Bytes read from the start of each same-size file before deciding whether to read it all.</summary>
     public const int PrefixBytes = 64 * 1024;
 
@@ -223,34 +233,8 @@ internal static class ToolHandlers
         await Transform(c, ct, "_" + op, t => TextTools.Lines(t, op)).ConfigureAwait(false);
     }
 
-    public static async Task FilterLines(JobContext c, CancellationToken ct)
-    {
-        var find = c.Str("find");
-        if (find.Length == 0)
-        {
-            c.Skip("Enter the text to find. No file was saved.");
-            return;
-        }
-
-        var output = c.NewSuffixed("_filtered", c.Item.Ext);
-        var (seen, kept) = await TextStream.FilterLinesAsync(c.Item.Path, output.TempPath, find,
-            keepMatches: c.Str("filtermode") != "remove", matchCase: c.Bool("matchcase"), ct).ConfigureAwait(false);
-        if (seen == kept)
-        {
-            c.Drop(output);
-            c.Skip("No lines would change.");
-            return;
-        }
-        if (kept == 0)
-        {
-            c.Drop(output);
-            c.Skip(c.Str("filtermode") == "remove"
-                ? "This would remove every line. No file was saved."
-                : "No lines match. No file was saved.");
-            return;
-        }
-        c.Message = string.Format(CultureInfo.InvariantCulture, "Kept {0:N0} of {1:N0} lines.", kept, seen);
-    }
+    public static Task FilterLines(JobContext c, CancellationToken ct) =>
+        Handlers.FilterTextLines(c,ct,c.Str("find"),c.Str("filtermode")!="remove",!c.Bool("matchcase"),c.Str("match")=="regex","_filtered");
 
     public static Task Case(JobContext c, CancellationToken ct)
     {
@@ -282,6 +266,10 @@ internal static class ToolHandlers
         var inv = CultureInfo.InvariantCulture;
         c.ClipboardText = string.Format(inv, "{0}: {1:N0} lines, {2:N0} words, {3:N0} characters ({4:N0} without spaces)",
             c.Item.Name, s.Lines, s.Words, s.Chars, s.CharsNoSpaces);
+        if (c.Item.Size <= TextUtilities.MaxInputChars)
+            c.ClipboardText += "\n" + TextUtilities.ReadingReport(TextOps.Decode(await TextOps.ReadFileAsync(c.Item.Path, ct).ConfigureAwait(false)).Text, ct);
+        else
+            c.ClipboardText += string.Format(inv, "\nReading time: {0} min at 200 words/minute. Top words are available for files up to 4 MB.", (int)Math.Ceiling(s.Words / 200.0));
         c.Message = string.Format(inv, "{0:N0} words · {1:N0} lines", s.Words, s.Lines);
     }
 

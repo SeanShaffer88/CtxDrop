@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="730" viewBox="0 0 620 730">
+  <title>CtxDrop text utilities: existing menu and parameter dialog</title>
+  <rect width="620" height="730" fill="#181818"/>
+  <g font-family="Segoe UI, sans-serif" fill="#f0f0f0">
+    <text x="24" y="38" font-size="22">Text actions · notes.txt</text>
+    <rect x="24" y="58" width="572" height="44" rx="4" fill="#292929" stroke="#888"/>
+    <text x="40" y="86" font-size="16">Search actions</text>
+    <g font-size="17">
+      <text x="40" y="141">Sort lines by length…</text><text x="40" y="181">Keep or remove lines…</text>
+      <text x="40" y="221">Format text…</text><text x="40" y="261">Find and replace with regex…</text>
+      <text x="40" y="301">Strip Markdown</text><text x="40" y="341">Count words and lines</text>
+      <text x="40" y="381">Convert to Markdown table</text>
+    </g>
+    <rect x="24" y="420" width="572" height="270" rx="5" fill="#242424" stroke="#888"/>
+    <text x="42" y="454" font-size="20">Keep or remove lines</text>
+    <g font-size="16"><text x="42" y="493">Find</text><text x="192" y="493">error</text>
+      <text x="42" y="531">Match</text><text x="192" y="531">Literal text</text>
+      <text x="42" y="569">Result</text><text x="192" y="569">Keep matching lines</text>
+      <text x="42" y="607">Ignore case</text><text x="192" y="607">Yes</text>
+      <rect x="439" y="636" width="131" height="34" rx="3" fill="#3c6b90"/>
+      <text x="480" y="659">Run</text>
+    </g>
+  </g>
+</svg>

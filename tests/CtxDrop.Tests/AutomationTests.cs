@@ -171,7 +171,7 @@ public class AutomationTests
         Assert.Equal(McpServer.SupportedProtocolVersions[0], (string)unknown["protocolVersion"]!);
 
         var tools = (await McpServer.HandleAsync("tools/list", [], new Settings(), CancellationToken.None))["tools"]!.AsArray();
-        Assert.Equal(["ctxdrop_list_actions", "ctxdrop_detect_files", "ctxdrop_run_action", "ctxdrop_extract_context", "ctxdrop_ffmpeg_status", "ctxdrop_libreoffice_status", "ctxdrop_list_backups", "ctxdrop_undo_backup", "ctxdrop_delete_backup", "ctxdrop_install_ffmpeg", "ctxdrop_list_chains", "ctxdrop_run_chain"],
+        Assert.Equal(["ctxdrop_list_actions", "ctxdrop_detect_files", "ctxdrop_run_action", "ctxdrop_extract_context", "ctxdrop_bundle_context", "ctxdrop_search_context", "ctxdrop_context_schema", "ctxdrop_ffmpeg_status", "ctxdrop_libreoffice_status", "ctxdrop_list_backups", "ctxdrop_undo_backup", "ctxdrop_delete_backup", "ctxdrop_install_ffmpeg", "ctxdrop_list_chains", "ctxdrop_run_chain"],
             tools.Select(t => (string)t!["name"]!));
     }
 
@@ -200,6 +200,7 @@ public class AutomationTests
     public async Task Mcp_stdio_loop_answers_requests_sent_before_stdin_closes()
     {
         var input = new MemoryStream(Encoding.UTF8.GetBytes(
+            "{\"jsonrpc\":\"2.0\",\"id\":\"init\",\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"fixture\",\"version\":\"1\"}}}\n" +
             "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}\n" +
             "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n" +
             "not json\n" +
@@ -208,7 +209,7 @@ public class AutomationTests
         await McpServer.RunAsync(input, output, new Settings(), CancellationToken.None);
         var lines = Encoding.UTF8.GetString(output.ToArray()).Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(l => JsonNode.Parse(l)!).ToList();
-        Assert.Equal(3, lines.Count);
+        Assert.Equal(4, lines.Count);
         Assert.Contains(lines, l => l["id"]?.ToJsonString() == "1" && l["result"] != null);
         Assert.Contains(lines, l => l["error"]?["code"]?.GetValue<int>() == -32700);
         Assert.Contains(lines, l => l["id"]?.ToJsonString() == "\"b\"" && l["error"]?["code"]?.GetValue<int>() == -32601);

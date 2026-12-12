@@ -31,6 +31,8 @@ public static class FfmpegInstaller
         FfmpegPackage pkg, IProgress<(long Done, long Total)>? progress, CancellationToken ct,
         HttpMessageHandler? handler = null, string? toolsDir = null, Func<string, bool>? validate = null)
     {
+        if (!OperatingSystem.IsWindows())
+            throw new ToolException("The pinned FFmpeg download is for Windows. Install FFmpeg and ffprobe with your system package manager, then set the executable path in Settings.");
         if (!pkg.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             throw new ToolException("CtxDrop does not download FFmpeg over a connection that is not secure.");
 

@@ -59,8 +59,10 @@ public static class ToolCatalog
         "gswin64c", "Ghostscript", false, 50L * 1024 * 1024, "ArtifexSoftware.GhostScript", null, null, "gswin64c.exe");
 
     /// <summary>All known tools, in display order.</summary>
+    public static PackDependency Qpdf { get; } = new("qpdf", "qpdf", false, 0, null, null, null, "qpdf.exe");
+
     public static IReadOnlyList<PackDependency> All { get; } =
-        [Ffmpeg, LibreOffice, ImageMagick, SevenZip, Pandoc, Tesseract, ExifTool, Poppler, Calibre, Ghostscript];
+        [Ffmpeg, LibreOffice, ImageMagick, SevenZip, Pandoc, Tesseract, ExifTool, Poppler, Calibre, Ghostscript, Qpdf, .. OptionalEngineCatalog.All];
 
     /// <summary>The dependency record for a capability, or null for <see cref="Capability.None"/>.</summary>
     public static PackDependency? For(Capability c) => c switch
@@ -75,6 +77,14 @@ public static class ToolCatalog
         Capability.Ghostscript => Ghostscript,
         Capability.Poppler => Poppler,
         Capability.Calibre => Calibre,
+        Capability.Whisper => OptionalEngineCatalog.Whisper,
+        Capability.UmiOcr => OptionalEngineCatalog.UmiOcr,
+        Capability.MinerU => OptionalEngineCatalog.MinerU,
+        Capability.RealEsrgan => OptionalEngineCatalog.RealEsrgan,
+        Capability.LanguageTool => OptionalEngineCatalog.LanguageTool,
+        Capability.Demucs => OptionalEngineCatalog.Demucs,
+        Capability.BackgroundRemoval => OptionalEngineCatalog.BackgroundRemoval,
+        Capability.Qpdf => Qpdf,
         _ => null,
     };
 }

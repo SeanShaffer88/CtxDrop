@@ -1,0 +1,72 @@
+using PdfSharp.Pdf;
+namespace CtxDrop.Tests;
+
+public class ActionMenuTreeTests
+{
+    static InputItem Item(string path) { var item = new InputItem { Path=path, BaseDir=Path.GetDirectoryName(path)!, Size=new FileInfo(path).Length }; Detector.Classify(item); return item; }
+    static InputItem Pdf(TestDir dir, string name)
+    { string path=Path.Combine(dir.Path,name); using(var doc=new PdfDocument()){doc.AddPage();doc.Save(path);} return Item(path); }
+    static IReadOnlyList<ActionMenuNode> Tree(InputItem[] items, string? search=null, IReadOnlyDictionary<string,string>? missing=null, IReadOnlySet<string>? hidden=null) =>
+        ActionMenuTree.Build(ActionRegistry.Create(Make.Settings()),items,MenuContentEvidence.Inspect(items),missing,hidden,search);
+    static IEnumerable<ActionMenuLeaf> Leaves(IEnumerable<ActionMenuNode> nodes) => nodes.SelectMany(node=>node is ActionMenuLeaf leaf ? [leaf] : node is ActionMenuBranch branch ? Leaves(branch.Children) : []);
+    static ActionMenuBranch Branch(IReadOnlyList<ActionMenuNode> tree,string id)=>Assert.Single(tree.OfType<ActionMenuBranch>(),b=>b.Id==id);
+
+    [Fact]
+    public void Genuine_pdf_shows_pdf_categories_and_universal_file_once_last()
+    {
+        using var dir=new TestDir();var pdf=Pdf(dir,"report.pdf");var tree=Tree([pdf]);var ids=Leaves(tree).Select(l=>l.Action.Id).ToHashSet();
+        Assert.Equal("extract",Assert.IsType<ActionMenuBranch>(tree[0]).Id);
+        Assert.Equal("file",Assert.IsType<ActionMenuBranch>(tree[^1]).Id); Assert.Single(tree.OfType<ActionMenuSeparator>());
+        Assert.Contains("doc.pdf.delete",ids); Assert.Contains("doc.pdf.encrypt",ids);Assert.DoesNotContain(ids,id=>id.StartsWith("image."));
+        Assert.DoesNotContain("doc.pdf.merge",ids);Assert.All(Branch(tree,"protect").Children,node=>Assert.IsType<ActionMenuLeaf>(node));
+        Assert.Equal(1,ids.Count(id=>id=="file.hash"));
+    }
+    [Fact]
+    public void Png_variations_are_nested_and_search_keeps_resize_ancestor()
+    {
+        using var dir=new TestDir();var png=Item(dir.Png("image.png",32,24));var tree=Tree([png]);
+        Assert.DoesNotContain(tree,node=>node is ActionMenuLeaf); Assert.Equal("convert",Assert.IsType<ActionMenuBranch>(tree[0]).Id);
+        Assert.DoesNotContain(Leaves(tree),l=>l.Action.Id=="image.png");
+        Assert.Contains(Leaves(Branch(tree,"resize").Children),l=>l.Action.Id=="image.fit1920");
+        var filtered=Tree([png],"make smaller");Assert.Single(filtered);Assert.Equal("resize",Assert.IsType<ActionMenuBranch>(filtered[0]).Id);
+        Assert.Contains(Leaves(filtered),l=>l.Action.Id=="image.resize");
+    }
+    [Fact]
+    public void Mixed_families_keep_exact_subsets_and_complete_batch_cardinality()
+    {
+        using var dir=new TestDir();var pdf=Pdf(dir,"a.pdf");var pdf2=Pdf(dir,"b.pdf");var png=Item(dir.Png("photo.png",20,20));
+        var tree=Tree([pdf,pdf2,png]);Assert.Equal(2,Branch(tree,"family.pdf").TargetCount);Assert.Equal(1,Branch(tree,"family.images").TargetCount);
+        Assert.All(Leaves(Branch(tree,"family.pdf").Children),l=>Assert.All(l.Targets,i=>Assert.Equal("pdf",i.Format)));
+        Assert.Equal(2,Assert.Single(Leaves(tree),l=>l.Action.Id=="doc.pdf.merge").Targets.Count);
+        Assert.DoesNotContain(Leaves(tree),l=>l.Action.Id=="image.compare");
+        var ids=Leaves(tree).Select(l=>l.Action.Id).ToArray();Assert.Equal(ids.Length,ids.Distinct().Count());
+    }
+    [Fact]
+    public void Unverified_binary_has_only_file_branch_without_leading_divider()
+    {
+        using var dir=new TestDir();var fake=Item(dir.File("fake.pdf",new byte[]{0,1,5,9,0}));var tree=Tree([fake]);
+        Assert.Single(tree);Assert.Equal("file",Assert.IsType<ActionMenuBranch>(tree[0]).Id);Assert.All(Leaves(tree),l=>Assert.True(ActionMenuTree.IsUniversal(l.Action.Id)));
+    }
+    [Fact]
+    public void Missing_tools_disable_existing_leaves_and_hidden_actions_are_omitted()
+    {
+        using var dir=new TestDir();var png=Item(dir.Png("photo.png",20,20));var tree=Tree([png],missing:new Dictionary<string,string>{{"image.webp","Needs FFmpeg"}},hidden:new HashSet<string>{"file.hash"});
+        var leaf=Assert.Single(Leaves(Branch(tree,"convert").Children),l=>l.Action.Id=="image.webp");Assert.False(leaf.Enabled);Assert.Equal("Needs FFmpeg",leaf.UnavailableReason);
+        Assert.DoesNotContain(Leaves(tree),l=>l.Action.Id=="file.hash");
+    }
+    [Fact]
+    public void Builder_uses_frozen_evidence_without_rereading_deleted_source()
+    {
+        using var dir=new TestDir();var png=Item(dir.Png("original.png",20,20));var facts=MenuContentEvidence.Inspect([png]);File.Delete(png.Path);
+        var tree=ActionMenuTree.Build(ActionRegistry.Create(Make.Settings()),[png],facts);
+        Assert.Contains(Leaves(tree),l=>l.Action.Id=="image.resize");
+    }
+    [Fact]
+    public void Checksum_verification_requires_text_evidence_even_under_universal_file_tools()
+    {
+        using var dir=new TestDir();var fake=Item(dir.File("binary.sha256",new byte[]{0,0,1,0,9}));
+        Assert.DoesNotContain(Leaves(Tree([fake])),l=>l.Action.Id=="checksum.verify");
+        var real=Item(dir.File("checks.sha256",new string('a',64)+"  original.txt\n"));
+        Assert.Contains(Leaves(Tree([real])),l=>l.Action.Id=="checksum.verify");
+    }
+}

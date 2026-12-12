@@ -156,7 +156,7 @@ public class UpdateCheckTests
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .Where(f => File.ReadAllText(f) is var t && (t.Contains("new HttpClient") || t.Contains("WebRequest") || t.Contains("new Socket(") || t.Contains("TcpClient")))
             .Select(Path.GetFileName).Order().ToList();
-        Assert.Equal(["FfmpegInstaller.cs", "UpdateCheck.cs"], users);
+        Assert.Equal(["FfmpegInstaller.cs", "LocalUmiClient.cs", "UpdateCheck.cs"], users);
 
         // The check runs from the Settings button only: no timer, no start-up call.
         var callers = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)

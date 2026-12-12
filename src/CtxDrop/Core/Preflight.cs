@@ -99,7 +99,12 @@ public static class OutputVerifier
             if (ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase)) return VerifyPdf(target.TempPath, fi.Length);
             if (ext.Equals(".zip", StringComparison.OrdinalIgnoreCase)) return VerifyZip(target.TempPath);
             if (ext.Equals(".json", StringComparison.OrdinalIgnoreCase)) return VerifyJson(target.TempPath, fi.Length);
+#if CTXDROP_PORTABLE
+            if (PortableImages.ImageExtensions.Contains(ext))
+                return await PortableImages.VerifyOutputAsync(target.TempPath, tools, ct).ConfigureAwait(false);
+#else
             if (ImageOps.TryProbeSize(target.TempPath) is not null) return null;
+#endif
             if (MediaExts.Contains(ext) && tools.Ffmpeg is { } ffmpeg)
                 return await VerifyMediaAsync(ffmpeg, target.TempPath, fi.Length, ct).ConfigureAwait(false);
         }

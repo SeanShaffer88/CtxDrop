@@ -31,6 +31,10 @@ public sealed class DropAction
     public required string Section { get; init; }
     /// <summary>English detail line; a format string when <see cref="DetailArgs"/> is set (so translations keep the values).</summary>
     public string? Detail { get; init; }
+    /// <summary>Optional presentation-only category keys; action IDs and execution contracts remain unchanged.</summary>
+    public IReadOnlyList<string>? MenuPath { get; init; }
+    /// <summary>Presentation-only compatibility alias; execution remains bound to this stable ID.</summary>
+    public string? MenuAliasOf { get; init; }
     public object[]? DetailArgs { get; init; }
     public string? DetailText => Detail is null || DetailArgs is null ? Detail : string.Format(CultureInfo.InvariantCulture, Detail, DetailArgs);
     public Func<InputItem, bool> Accepts { get; init; } = _ => true;
@@ -128,7 +132,7 @@ public static class Sections
     }
 }
 
-public static class ActionRegistry
+public static partial class ActionRegistry
 {
     static bool Usable(InputItem i) => i.Readable && i.Size > 0;
     static bool IsVideo(InputItem i) => Usable(i) && i.Kind == FileKind.Video;
@@ -217,7 +221,7 @@ public static class ActionRegistry
             [new("rotate", "Direction", ParamKind.Choice, "cw", Choices: ["cw", "ccw", "180"],
                 ChoiceLabels: ["90° clockwise", "90° counter-clockwise", "180°"])],
             planned: (i, _) => PlannedName.FromSuffix(i, "_rotated", ".mp4")));
-        a.Add(Video("video.normalize", "Normalize loudness", "EBU R128 · −16 LUFS · to MP4", MediaHandlers.NormalizeVideo,
+        a.Add(Video("video.normalize", "Normalize loudness", "EBU R128 · −16 LUFS · to MP4", Handlers.NormalizeMediaVideo, LoudnessParams(),
             planned: (i, _) => PlannedName.FromSuffix(i, "_normalized", ".mp4")));
         a.Add(Video("video.fit", "Shrink to a set size…", "Writes an MP4 copy under the size limit", Handlers.FitVideo,
             [new("maxmb", "Max size (MB)", ParamKind.Number, "25", 1, 10240, Hint: "the copy must be smaller than this size")],
@@ -284,6 +288,8 @@ public static class ActionRegistry
         });
 
         // ── Image ────────────────────────────────────────────────────────────────
+        AddMediaUtilities(a);
+        AddImageUtilities(a);
         a.Add(Image("image.png", "Convert to PNG", null, (c, ct) => Handlers.ConvertImage(c, ct, "png"), i => i.Format != "png",
             planned: (i, _) => PlannedName.FromOutput(i, ImageOps.ExtFor("png"), "_converted")));
         a.Add(Image("image.jpg", "Convert to JPG", "Quality {0}", (c, ct) => Handlers.ConvertImage(c, ct, "jpeg"), i => i.Format != "jpeg", detailArgs: [s.JpegQuality],
@@ -326,7 +332,7 @@ public static class ActionRegistry
                 };
                 return PlannedName.FromSuffix(i, "_fitted", fmt == i.Format ? i.Ext : ImageOps.ExtFor(fmt));
             }));
-        a.Add(Image("image.strip", "Strip metadata", "Removes EXIF/GPS · lossless for JPG/PNG", Handlers.StripMetadata, i => i.GdiDecodable, ffmpeg: _ => false,
+        a.Add(Image("image.strip", "Strip metadata", "Removes EXIF/GPS · lossless for JPG/PNG", Handlers.StripMetadata, ImageOps.CanStripMetadata, ffmpeg: _ => ImageOps.RequiresExternalCodec,
             planned: (i, _) => i.Format == "png" || (i.Format == "jpeg" && ImageOps.ReadOrientation(i.Path) <= 1)
                 ? PlannedName.FromSuffix(i, "_clean", i.Ext)
                 : PlannedName.FromSuffix(i, "_clean", ImageOps.KeepExt(i))));
@@ -408,7 +414,7 @@ public static class ActionRegistry
         a.Add(ExternalActions.Create(ExternalActions.ExtraRows[0], FileKind.Audio));
         foreach (var row in ExternalActions.MoreRows.Concat(ExternalActions.DepthRows).Where(r => r.Category == Sections.Audio))
             a.Add(ExternalActions.Create(row, FileKind.Audio));
-        a.Add(Audio("audio.normalize", "Normalize loudness", "EBU R128 · −16 LUFS", Handlers.Normalize,
+        a.Add(Audio("audio.normalize", "Normalize loudness", "EBU R128 · −16 LUFS", Handlers.NormalizeMediaAudio, ps: LoudnessParams(),
             planned: (i, _) => PlannedName.FromSuffix(i, "_normalized", Handlers.SameAudioExt(i))));
         a.Add(new DropAction
         {
@@ -572,7 +578,7 @@ public static class ActionRegistry
         });
         a.Add(new DropAction
         {
-            Id = "doc.pdf.formfields", Title = "List PDF form fields", Detail = "Save names and types without the answers", Section = Sections.Document,
+            MenuPath = ["extract"], Id = "doc.pdf.formfields", Title = "List PDF form fields", Detail = "Save names and types without the answers", Section = Sections.Document,
             Run = PdfFormInventory.Export,
             Accepts = i => Usable(i) && IsDoc(i, "pdf"),
             PlannedOutput = (i, _) => PlannedName.FromSuffix(i, "_form_fields", ".json"),
@@ -588,6 +594,7 @@ public static class ActionRegistry
             PlannedOutput = (i, _) => PlannedName.FromOutput(i, ".txt", "_ocr"),
         });
 
+        AddPdfUtilities(a);
         // ── Text and data ────────────────────────────────────────────────────────
         a.Add(Text("text.vtt", "Convert to WebVTT (.vtt)", "Subtitles for the web", Handlers.SrtToVtt, i => IsText(i, ".srt"),
             planned: (i, _) => PlannedName.FromOutput(i, ".vtt", "_converted")));
@@ -608,15 +615,19 @@ public static class ActionRegistry
         a.Add(Text("text.crlf", "Line endings: CRLF (Windows)", null, (c, ct) => Handlers.LineEndings(c, ct, "\r\n", "_crlf"), i => i.Readable && i.Kind == FileKind.Text && i.Size > 0,
             planned: (i, _) => PlannedName.FromSuffix(i, "_crlf", i.Ext)));
         bool AnyText(InputItem i) => Usable(i) && i.Kind == FileKind.Text;
+        AddTextUtilities(a, AnyText);
+        AddContextUtilities(a);
+        AddOptionalEngines(a);
         a.Add(Text("text.lines", "Sort and clean lines…", "Sort, remove duplicates, trim, number…", ToolHandlers.Lines, AnyText,
             [new("lines", "Operation", ParamKind.Choice, "sort", Choices: TextTools.LineOps, ChoiceLabels:
                 ["Sort A → Z", "Sort Z → A", "Remove duplicate lines", "Reverse order", "Shuffle", "Trim spaces", "Remove empty lines", "Number lines"])],
             planned: (i, p) => PlannedName.FromSuffix(i, "_" + (PStr(p, "lines") is { Length: > 0 } s ? s : "sort"), i.Ext)));
-        a.Add(Text("text.filterlines", "Filter lines…", "Keep or remove lines that contain text", ToolHandlers.FilterLines, AnyText,
-            [new("find", "Text to find", ParamKind.Text, "", Optional: true, Hint: "Literal text, not a pattern"),
+        a.Add(Text("text.filterlines", "Filter lines…", "Plain-line filtering can change JSON/CSV structure", ToolHandlers.FilterLines, AnyText,
+            [new("find", "Text to find", ParamKind.Text, "", Optional: true, Hint: "Single-line query; plain-line filtering can change JSON/CSV structure"),
              new("filtermode", "Action", ParamKind.Choice, "keep", Choices: ["keep", "remove"],
                  ChoiceLabels: ["Keep matching lines", "Remove matching lines"]),
-             new("matchcase", "Match case", ParamKind.Bool, "false")],
+             new("matchcase", "Match case", ParamKind.Bool, "false"),
+             new("match", "Match", ParamKind.Choice, "literal", Choices: ["literal", "regex"], ChoiceLabels: ["Literal text", "Regular expression (linear time)"])],
             planned: (i, _) => PlannedName.FromSuffix(i, "_filtered", i.Ext)));
         a.Add(Text("text.case", "Change case…", "UPPER, lower, Title, camelCase, snake_case…", ToolHandlers.Case, AnyText,
             [new("case", "Case", ParamKind.Choice, "lower", Choices: TextTools.CaseOps, ChoiceLabels:
@@ -829,6 +840,8 @@ public static class ActionRegistry
         // Saved chains become actions of their own, built from everything above them
         // (a chain's steps can name any plain action, never another chain).
         a.AddRange(ActionChains.Build(s, a));
+        ActionPresentation.Validate(a);
+        foreach (var action in a) SensitiveParameters.Register(action);
         // Pack filter: every pack is enabled by default; a user can disable one in config.json.
         // Descriptor-driven rows filter by their own pack; hand-written ones by section.
         return a.Where(x => x.Descriptor is { } d
@@ -877,7 +890,7 @@ public static class ActionRegistry
         object[]? detailArgs = null, bool sample = false,
         Func<InputItem, IReadOnlyDictionary<string, string>, PlannedName?>? planned = null) => new()
     {
-        Id = id, Title = title, Detail = detail, DetailArgs = detailArgs, Section = Sections.Image, Run = run,
+        Id = id, MenuAliasOf = ActionPresentation.AliasOf(id), Title = title, Detail = detail, DetailArgs = detailArgs, Section = Sections.Image, Run = run,
         Accepts = i => IsStill(i) && (extra?.Invoke(i) ?? true),
         NeedsFfmpeg = ffmpeg ?? NotGdi, Params = ps ?? [], SampleCapable = sample,
         PlannedOutput = planned,
@@ -894,7 +907,7 @@ public static class ActionRegistry
         Func<InputItem, bool> accepts, IReadOnlyList<ParamDef>? ps = null,
         Func<InputItem, IReadOnlyDictionary<string, string>, PlannedName?>? planned = null) => new()
     {
-        Id = id, Title = title, Detail = detail, Section = Sections.Text, Run = run, Accepts = accepts, Params = ps ?? [],
+        Id = id, MenuAliasOf = ActionPresentation.AliasOf(id), Title = title, Detail = detail, Section = Sections.Text, Run = run, Accepts = accepts, Params = ps ?? [],
         PlannedOutput = planned,
     };
 

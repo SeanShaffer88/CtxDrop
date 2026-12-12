@@ -1,10 +1,9 @@
 namespace CtxDrop.Core;
 
 /// <summary>
-/// Removes CtxDrop's own leftovers from a crash, a forced exit or a power cut: decoded images in %TEMP%\CtxDrop,
-/// LibreOffice work folders (they hold a copy of the converted document) and unfinished FFmpeg downloads.
-/// Only names CtxDrop creates, only once they're a day old (so a job running in another CtxDrop process is
-/// never touched), and never through links.
+/// Removes old CtxDrop scratch and unfinished downloads. Portable defaults stay within portable state.
+/// Nonportable cleanup also recognizes legacy host temporary folders. The age floor reduces interference
+/// with active work; cleanup does not traverse a root or entry marked as a reparse point.
 /// </summary>
 public static class TempSweeper
 {
@@ -12,14 +11,21 @@ public static class TempSweeper
 
     /// <summary>Returns how many files and folders were removed.</summary>
     public static int Sweep(DateTime nowUtc, string? tempRoot = null, string? toolsDir = null)
+        => SweepForBoundary(nowUtc, AppPaths.Portable, AppPaths.TempDir, toolsDir ?? AppPaths.ToolsDir, tempRoot, Path.GetTempPath);
+
+    internal static int SweepForBoundary(DateTime nowUtc, bool portable, string appTemp, string toolsDir,
+        string? explicitTempRoot, Func<string> hostTemp)
     {
-        tempRoot ??= Path.GetTempPath();
-        toolsDir ??= AppPaths.ToolsDir;
         var cutoff = nowUtc - MinAge;
         int removed = 0;
-
-        removed += SweepIn(Path.Combine(tempRoot, "CtxDrop"), "*", cutoff);
-        removed += SweepIn(tempRoot, "ctxdrop-office-*", cutoff);
+        if (explicitTempRoot is null && portable)
+            removed += SweepIn(appTemp, "*", cutoff);
+        else
+        {
+            string root = explicitTempRoot ?? hostTemp();
+            removed += SweepIn(Path.Combine(root, "CtxDrop"), "*", cutoff);
+            removed += SweepIn(root, "ctxdrop-office-*", cutoff);
+        }
         removed += SweepIn(toolsDir, "ffmpeg-*.download", cutoff);
         removed += SweepIn(toolsDir, "ffmpeg.exe.partial", cutoff);
         if (removed > 0) Log.Info($"Removed {removed} leftover temporary item(s)");
@@ -31,7 +37,12 @@ public static class TempSweeper
         if (!Directory.Exists(dir)) return 0;
         int removed = 0;
         IEnumerable<FileSystemInfo> entries;
-        try { entries = new DirectoryInfo(dir).EnumerateFileSystemInfos(pattern).ToList(); }
+        try
+        {
+            var root = new DirectoryInfo(dir);
+            if ((root.Attributes & FileAttributes.ReparsePoint) != 0) return 0;
+            entries = root.EnumerateFileSystemInfos(pattern).ToList();
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return 0; }
 
         foreach (var e in entries)

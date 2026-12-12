@@ -94,6 +94,7 @@ public static class Detector
 
     public static void Classify(InputItem item)
     {
+        item.IsContextBundle = false;
         var ext = item.Ext;
         FileAttributes attrs = 0;
         try { attrs = File.GetAttributes(item.Path); } // metadata only; doesn't download anything
@@ -122,6 +123,7 @@ public static class Detector
         }
 
         var head = buf.AsSpan(0, n);
+        item.IsContextBundle = MenuContentEvidence.IsContextBundleHeader(head);
         var sniffed = n > 0 ? Sniff(head, ext) : null;
         bool hasExt = ByExt.TryGetValue(ext, out var byExt);
 

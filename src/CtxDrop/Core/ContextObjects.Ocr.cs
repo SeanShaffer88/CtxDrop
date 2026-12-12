@@ -24,7 +24,7 @@ public static partial class ContextObjects
 
     static async Task ImageAsync(string path, Settings settings, List<ContextChunk> chunks, List<string> notes, CancellationToken ct)
     {
-        if (ImageDetails(path) is { Length: > 0 } details) chunks.Add(new ContextChunk("details", details, new ChunkLocation()));
+        if (ImageDetails(path, settings) is { Length: > 0 } details) chunks.Add(new ContextChunk("details", details, new ChunkLocation()));
         var tesseract = ToolResolver.Resolve(Capability.Tesseract, settings);
         if (tesseract is null)
         {
@@ -38,7 +38,10 @@ public static partial class ContextObjects
     }
 
     /// <summary>"1920 × 1080 px" and the safe photo details, one per line; empty when nothing can be read.</summary>
-    static string ImageDetails(string path)
+#if CTXDROP_PORTABLE
+    static string ImageDetails(string path, Settings settings) => PortableImages.Describe(path, settings);
+#else
+    static string ImageDetails(string path, Settings settings)
     {
         var lines = new List<string>();
         try
@@ -62,12 +65,14 @@ public static partial class ContextObjects
         return string.Join("\n", lines);
     }
 
+#endif
     /// <summary>Tesseract's TSV output (one word per row, with its box) for one image.</summary>
     static async Task<List<string>> TesseractTsvAsync(string tesseract, string image, CancellationToken ct)
     {
         var lines = new List<string>();
         var result = await ProcessRunner.RunAsync(tesseract, [image, "stdout", "-l", OcrLanguage, "tsv"],
-            l => { lock (lines) lines.Add(l); }, null, OcrStall, ct).ConfigureAwait(false);
+            l => { lock (lines) lines.Add(l); }, null, OcrStall, ct,
+            limits: new ProcessLimits(TimeSpan.FromMinutes(10), MaxOutputCharacters: 8 * 1024 * 1024, MaxLineCharacters: 64 * 1024)).ConfigureAwait(false);
         if (result.ExitCode != 0)
         {
             var tail = result.StderrTail.Count > 0 ? string.Join(" ", result.StderrTail.TakeLast(3)) : "no details";

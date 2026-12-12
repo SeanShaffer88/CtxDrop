@@ -51,6 +51,7 @@ public static class SuggestedActions
         {
             if (picked.Count >= MaxShown || seen.Contains(id)) return;
             if (!byId.TryGetValue(id, out var a)) return;
+            if(a.Chain is not null&&isReady is null)return;
             var targets = a.Targets(items);
             if (targets.Count == 0 || isReady is not null && !isReady(a, targets)) return;
             seen.Add(id);

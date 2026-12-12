@@ -8,7 +8,7 @@ namespace CtxDrop.Core;
 /// </summary>
 public static class Cli
 {
-    static readonly string[] Commands = ["help", "version", "actions", "detect", "run", "chains", "run-chain", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo"];
+    static readonly string[] Commands = ["help", "version", "actions", "detect", "run", "chains", "run-chain", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo", "context", "bundle", "search", "schema"];
 
     /// <summary>
     /// True when argv is a command rather than files to open. Explorer, Send To and drops always pass
@@ -188,6 +188,21 @@ public static class Cli
                     else PrintResults(r);
                     return r["ok"]!.GetValue<bool>() ? Automation.ExitOk : Automation.ExitFailed;
                 }
+
+                case "context" or "bundle":
+                {
+                    var r = await ContextBundleOperations.CreateAsync(opts.Rest, settings, ContextRequests.Options(opts.Params), ct).ConfigureAwait(false);
+                    Write(stdout, r);
+                    return (bool?)r["ok"] == true ? Automation.ExitOk : Automation.ExitFailed;
+                }
+                case "search":
+                    if (opts.Rest.Count != 2) throw new AutomationException("usage", "Usage: CtxDrop.exe search <absolute-bundle.json> <query>", Automation.ExitUsage);
+                    Write(stdout, await ContextRequests.SearchAsync(opts.Rest[0], opts.Rest[1], 20, ct).ConfigureAwait(false));
+                    return Automation.ExitOk;
+                case "schema":
+                    if (opts.Rest.Count is < 1 or > 2) throw new AutomationException("usage", "Usage: CtxDrop.exe schema <name> [absolute-bundle.json]", Automation.ExitUsage);
+                    Write(stdout, await ContextRequests.SchemaAsync(opts.Rest[0], opts.Rest.Count == 2 ? opts.Rest[1] : null, ct).ConfigureAwait(false));
+                    return Automation.ExitOk;
 
                 case "ffmpeg":
                 {
@@ -460,6 +475,9 @@ public static class Cli
                                                        the original files and deletes the files that the run made
           CtxDrop.exe mcp                               Model Context Protocol server on stdin/stdout
           CtxDrop.exe guide                             full guide for AI agents (Markdown)
+          CtxDrop.exe context [--set key=value] <files> create a cited context bundle (JSON); optional speech and frames are off
+          CtxDrop.exe search <absolute-bundle> <query>   search local bundle chunks using literal terms
+          CtxDrop.exe schema <name> [absolute-bundle]    get Contacts, Action items, Line items or Risks JSON Schema, or fill literal values
           CtxDrop.exe version | help
 
         CtxDrop never writes over a file. If a name is in use, CtxDrop adds _2, _3… A failed job leaves no files.

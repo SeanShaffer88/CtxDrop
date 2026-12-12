@@ -25,7 +25,7 @@ namespace CtxDrop.UI;
 /// runs after the window is up, and later windows reuse its result (see
 /// RefreshFfmpeg).
 /// </summary>
-internal sealed class SettingsForm : Form
+internal sealed partial class SettingsForm : Form
 {
     readonly DropTargetForm _target;
     readonly AppHost _host;
@@ -33,7 +33,7 @@ internal sealed class SettingsForm : Form
 
     // The Appearance section's live state: what is picked, and what is only
     // hovered. The preview strip paints the hovered value while there is one.
-    string _selTileTheme = "graphite";
+    string _selTileTheme = "system";
     string _selStyle = DropBoxStyle.Tile;
     string? _hoverTileTheme;
     string? _hoverStyle;
@@ -355,10 +355,10 @@ internal sealed class SettingsForm : Form
         var tray = new Button { Text = Loc.T("target.useTray", "&Use system tray instead"), AutoSize = true };
         tray.Click += (_, _) => { Close(); _host.UseSystemTray(); };
 
-        var integrations = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = 8 };
+        var integrations = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = 9 };
         integrations.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         integrations.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        for (int r = 0; r < 8; r++) integrations.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (int r = 0; r < 9; r++) integrations.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         integrations.Controls.Add(shortcutRow, 0, 0);
         integrations.SetColumnSpan(shortcutRow, 2);
         integrations.Controls.Add(RowLabel(Loc.T("target.hotkey", "&Hotkey"), 20), 0, 1);
@@ -375,6 +375,9 @@ internal sealed class SettingsForm : Form
         integrations.SetColumnSpan(_trayEnabled, 2);
         integrations.Controls.Add(tray, 0, 7);
         integrations.SetColumnSpan(tray, 2);
+        var fileClick = MakeFileClickControls();
+        integrations.Controls.Add(fileClick, 0, 8);
+        integrations.SetColumnSpan(fileClick, 2);
         var integrationsBox = Section(Loc.T("settings.integrations", "Integrations"), integrations);
 
         // ── Logs and files ──────────────────────────────────────────────────

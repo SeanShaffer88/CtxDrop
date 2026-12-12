@@ -1,0 +1,79 @@
+name: Windows reusable modules and packages
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  portable:
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      ORT_DISABLE_TELEMETRY: '1'
+      PACKAGE_VERSION: ${{ inputs.version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Build and test shared runtime and portable desktop contracts
+        run: dotnet test tests/CtxDrop.Portable.Tests/CtxDrop.Portable.Tests.csproj -c Release --logger trx
+      - name: Exercise real CLI
+        run: dotnet run --project src/CtxDrop.Cli/CtxDrop.Cli.csproj -c Release -- version --json
+      - name: Package reusable modules and verify independent consumption
+        shell: pwsh
+        run: ./tools/test-portable-consumer.ps1
+      - name: Verify release publication retry without network
+        shell: pwsh
+        run: ./tools/test-release-publication.ps1 -Destination artifacts/publication-fixture
+      - name: Provision test FFmpeg explicitly
+        shell: pwsh
+        run: |
+          if ($IsWindows) {
+            $response = (& dotnet run --no-build --project src/CtxDrop.Cli/CtxDrop.Cli.csproj -c Release -- ffmpeg install --json) -join "`n"
+            if ($LASTEXITCODE) { throw 'Pinned FFmpeg test provisioning failed' }
+            $ffmpeg = ($response | ConvertFrom-Json).path
+          } else { $ffmpeg = (Get-Command ffmpeg).Source }
+          "CTXDROP_TEST_FFMPEG=$ffmpeg" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Generate original inference contract fixture
+        shell: pwsh
+        run: ./tools/new-background-test-fixture.ps1 -Destination artifacts/original-onnx-fixture
+      - name: Verify actual packed optional module with native CPU inference
+        shell: pwsh
+        run: |
+          $fixture = Join-Path (Get-Location) 'artifacts/original-onnx-fixture'
+          $model = Join-Path $fixture 'channel-average.onnx'
+          ./tools/test-background-consumer.ps1 -InputImage (Join-Path $fixture 'gradient.ppm') -Model $model -ModelSha256 (Get-FileHash $model -Algorithm SHA256).Hash -Ffmpeg $env:CTXDROP_TEST_FFMPEG -Destination artifacts/background-consumer
+      - name: Package native Windows desktop and separate optional module
+        shell: pwsh
+        run: |
+          $rid = 'win-x64'
+          $sourceVersion = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
+          $version = if ($env:PACKAGE_VERSION) { $env:PACKAGE_VERSION } else { $sourceVersion }
+          if ($version -ne $sourceVersion) { throw 'Requested package version differs from source' }
+          ./tools/package-desktop.ps1 -Runtime $rid -Version $version -Destination artifacts/packages -IncludeBackgroundRemoval
+          if ($LASTEXITCODE) { throw 'Desktop package failed' }
+          "CTXDROP_DESKTOP_ROOT=$(Join-Path (Get-Location) "artifacts/packages/CtxDrop-$version-$rid")" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portable-${{ matrix.os }}
+          path: |
+            tests/CtxDrop.Portable.Tests/TestResults/*.trx
+            artifacts/packages/*.zip
+            artifacts/packages/package-artifacts.json
+            artifacts/original-onnx-fixture/provenance.json
+            artifacts/original-onnx-fixture/hashes.json
+            artifacts/background-consumer/package-hashes.json

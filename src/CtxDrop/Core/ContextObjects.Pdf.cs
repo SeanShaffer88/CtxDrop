@@ -15,9 +15,9 @@ public static partial class ContextObjects
     {
         var exe = ToolResolver.Resolve(Capability.Poppler, settings)
             ?? throw new ToolException("To read a PDF, CtxDrop needs Poppler (pdftotext). Poppler is not on this computer. Run 'CtxDrop.exe deps' for details.");
-        var dir = Path.Combine(Path.GetTempPath(), "CtxDrop");
+        var dir = Path.Combine(AppPaths.TempDir, "pdf-text-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
-        var txt = Path.Combine(dir, "context-" + Guid.NewGuid().ToString("N") + ".txt");
+        var txt = Path.Combine(dir, "context.txt");
         try
         {
             var result = await ProcessRunner.RunAsync(exe, ["-enc", "UTF-8", "-eol", "unix", path, txt], null, null,
@@ -33,7 +33,7 @@ public static partial class ContextObjects
         }
         finally
         {
-            try { File.Delete(txt); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            DeleteContextStaging(dir);
         }
     }
 

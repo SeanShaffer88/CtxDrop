@@ -53,6 +53,7 @@ public static class WatchFiles
         {
             if (!Directory.Exists(folder)) return [];
             return Directory.EnumerateFiles(folder)
+                .Where(path => !IsOperationTemporary(path))
                 .OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -63,7 +64,19 @@ public static class WatchFiles
     }
 
     /// <summary>The watch runs only actions with a background handler, and only on files they accept.</summary>
-    public static bool Accepts(DropAction action, InputItem item) => action.Run != null && action.Accepts(item);
+    public static bool Accepts(DropAction action, InputItem item) => !IsOperationTemporary(item.Path) && action.Run != null && action.Accepts(item);
+
+    /// <summary>CtxDrop's unique transaction/staging names never trigger watched actions.</summary>
+    public static bool IsOperationTemporary(string path)
+    {
+        string name = Path.GetFileName(path);
+        int marker = name.LastIndexOf(".ctxdrop-", StringComparison.OrdinalIgnoreCase);
+        if (marker < 0) return false;
+        int end = name.IndexOf(".partial", marker + 9, StringComparison.OrdinalIgnoreCase);
+        if (end < 0) return false;
+        var tag = name.AsSpan(marker + 9, end - marker - 9);
+        return tag.Length is 6 or 32 && tag.IndexOfAnyExcept("0123456789abcdefABCDEF") < 0;
+    }
 
     /// <summary>
     /// The rule's own file filter, before the action's accept rule: a comma-separated
@@ -443,6 +456,7 @@ public sealed class FolderWatchService : IDisposable
 
     void Enqueue(string path)
     {
+        if (WatchFiles.IsOperationTemporary(path)) return;
         // A watch never takes its own outputs, even if one reaches the queue.
         if (_settings is not null && WatchFiles.IsWatchOutput(_settings.Folder, path)) return;
         lock (_gate)

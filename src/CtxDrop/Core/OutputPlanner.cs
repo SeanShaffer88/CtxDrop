@@ -37,9 +37,18 @@ public sealed class OutputPlanner(Settings settings)
     };
 
     /// <summary>A sample path using the run's naming rules. It reserves and writes nothing.</summary>
-    internal string PreviewPath(string dir, PlannedName name) =>
-        PickFreeName(dir, name.Stem, name.Ext, path => File.Exists(path) || Directory.Exists(path) || IsReserved(path));
-
+    internal string PreviewPath(string dir,PlannedName name)=>PreviewPath(dir,name,CancellationToken.None)??throw new ToolException("No bounded output example is available.");
+    internal string? PreviewPath(string dir,PlannedName name,CancellationToken ct,int maximumCandidates=32)
+    {
+        if(maximumCandidates is <1 or >64)throw new ArgumentOutOfRangeException(nameof(maximumCandidates));
+        string stem=SafeStem(name.Stem);
+        for(int i=1;i<=maximumCandidates;i++)
+        {
+            ct.ThrowIfCancellationRequested();string candidate=Path.Combine(dir,(i==1?stem:$"{stem}_{i}")+name.Ext);
+            if(!File.Exists(candidate)&&!Directory.Exists(candidate)&&!IsReserved(candidate))return candidate;
+        }
+        return null;
+    }
     public (string Dir, bool Fallback) ResolveDir(string sourceDir)
     {
         var dir = ConfiguredDir(sourceDir);

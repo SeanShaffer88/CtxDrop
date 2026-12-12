@@ -25,6 +25,22 @@ public enum Capability
     Poppler,
     /// <summary>Ebook conversion (Calibre, optional).</summary>
     Calibre,
+    /// <summary>Local whisper.cpp speech engine; a model must be supplied explicitly.</summary>
+    Whisper,
+    /// <summary>User-started Umi-OCR loopback service; discovery never starts it.</summary>
+    UmiOcr,
+    /// <summary>MinerU 4 local layout engine.</summary>
+    MinerU,
+    /// <summary>Standalone Real-ESRGAN engine.</summary>
+    RealEsrgan,
+    /// <summary>Local LanguageTool command-line JAR.</summary>
+    LanguageTool,
+    /// <summary>Local Demucs CLI and model repository.</summary>
+    Demucs,
+    /// <summary>Separate CtxDrop ONNX module; it is never loaded into the application process.</summary>
+    BackgroundRemoval,
+    /// <summary>Optional qpdf command-line PDF transformations.</summary>
+    Qpdf,
 }
 
 /// <summary>How an action is executed.</summary>

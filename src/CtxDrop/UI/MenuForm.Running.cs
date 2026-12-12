@@ -7,9 +7,8 @@ internal sealed partial class MenuForm
     async void Execute(Row row)
     {
         if (_phase != Phase.Menu) return;
-        if (row.AllActions) { _startView = false; RebuildRows(); return; }
         if (row.Action is not { } action) return;
-        try { await RunActionAsync(action); }
+        try { await RunActionAsync(action, row.ExactTargets); }
         catch (Exception ex)
         {
             Log.Error($"Running {action.Id}", ex);
@@ -17,9 +16,9 @@ internal sealed partial class MenuForm
         }
     }
 
-    async Task RunActionAsync(DropAction a)
+    async Task RunActionAsync(DropAction a, IReadOnlyList<InputItem>? exactTargets = null)
     {
-        var targets = a.Targets(_items);
+        var targets = a.Targets(exactTargets ?? _items);
         if (targets.Count == 0) return;
         if (_tools.Office is null && a.NeedsOffice) { ExplainOffice(); return; }
         if (_tools.Ffmpeg is null && targets.Any(a.NeedsFfmpeg) && !PromptForFfmpeg()) return;
@@ -40,7 +39,7 @@ internal sealed partial class MenuForm
             if (res != DialogResult.OK) { _filter.Focus(); return; }
             values = dlg.Values;
             var id = a.Id;
-            var saved = new Dictionary<string, string>(values);
+            var saved = SensitiveParameters.ForPersistence(a, values);
             _settings.LastParams[id] = saved;
             Remember(s => s.LastParams[id] = saved);
         }
@@ -118,7 +117,7 @@ internal sealed partial class MenuForm
             Parameters = new Dictionary<string, string>(values),
         };
         _pendingRunId = queued.Id;
-        if (!PendingRuns.Save(queued)) Log.Error("The running action could not be added to the persistent queue.");
+        if (!SensitiveParameters.HasSensitiveParameters(a) && !PendingRuns.Save(queued)) Log.Error("The running action could not be added to the persistent queue.");
         TopMost = false;
         var groups = a.Mode == ActionMode.Batch
             ? [targets]
@@ -422,6 +421,7 @@ internal sealed partial class MenuForm
     bool RequestCancel()
     {
         if (_phase != Phase.Running || _cts is null) return true;
+        if (_fileOperationActive) { _cts.Cancel(); return true; }
         int active = _jobs.Count(j => !j.Finished);
         var page = new TaskDialogPage
         {

@@ -1,0 +1,197 @@
+[
+  {
+    "path": ".github/workflows/ci.yml",
+    "normalizeText": true,
+    "sha256": "23638968028e0cedd5d4d2b4aa5585ce45e453a980fd95d4d36c3e6a1c644cce"
+  },
+  {
+    "path": ".github/workflows/release.yml",
+    "normalizeText": true,
+    "sha256": "3d2bc101cf4232350ba2287fada7c35e2f73c8234fb22ee585cbbee22042ee35"
+  },
+  {
+    "path": "assets/icon.ico",
+    "normalizeText": false,
+    "sha256": "b002d7929b3146cc015c381ec9a47ed6fd4cb8ea4bcca18ae75696c2d0950aa0"
+  },
+  {
+    "path": "docs/AI_PACKAGING.md",
+    "normalizeText": true,
+    "sha256": "fc3cadb7f22fa5b7868171cfd8842742b8202b13ae7bed14ba951947b87b1025"
+  },
+  {
+    "path": "docs/FIELD_VERIFICATION.md",
+    "normalizeText": true,
+    "sha256": "b41d47b1c4be6213846b0375f2317256a4fd361093aee57245ba7a6a07d74733"
+  },
+  {
+    "path": "docs/PARITY.md",
+    "normalizeText": true,
+    "sha256": "4bc79fa024b5e51506f9113349516f42f97aca208b765a81e5dd68ee6c491859"
+  },
+  {
+    "path": "examples/second-project/installer.toml",
+    "normalizeText": true,
+    "sha256": "186045add3339d42208cda3027d543cf1f220d0b8aa7929c52240df3f3f3612d"
+  },
+  {
+    "path": "examples/second-project/license.txt",
+    "normalizeText": true,
+    "sha256": "5e4bd1e3ce27db9a51911ac76e15fda79f29d309153038950c444432f86dc9c2"
+  },
+  {
+    "path": "examples/second-project/payload/SecondApp.bat",
+    "normalizeText": true,
+    "sha256": "8e999f8bc2aef02c615396f36402f3bcfbc8f63cc0c96313ad33ca2c2a4bef94"
+  },
+  {
+    "path": "examples/second-project/payload/data/note.txt",
+    "normalizeText": true,
+    "sha256": "608b6170cdd3a9534c6711008e875d94125ea3154d09989eef7fd1555d948d16"
+  },
+  {
+    "path": "payload/SampleApp.bat",
+    "normalizeText": true,
+    "sha256": "e7cc9599d359cffd748a63d175861b878dd6881d6b65ac530b73c2ca857ac99c"
+  },
+  {
+    "path": "payload/SampleApp.txt",
+    "normalizeText": true,
+    "sha256": "496f2935d592592c52e4c64b9f012f5ed52c5df235e45c2728c6c9b5284ab179"
+  },
+  {
+    "path": "payload/data/readme.txt",
+    "normalizeText": true,
+    "sha256": "a7cc89c044416e9c7bfa567972607a85e64b2e01231adc04767af054dcc40923"
+  },
+  {
+    "path": "scripts/build-release.ps1",
+    "normalizeText": true,
+    "sha256": "dbc275aa68740dc4ae51c8a6f6795a82891a768c6de86629c50b216523d92cf1"
+  },
+  {
+    "path": "scripts/field-verify.ps1",
+    "normalizeText": true,
+    "sha256": "4b12c3b4295c31a99660689ab332661886c72aeb0672faa7e76983c52b2ddd2e"
+  },
+  {
+    "path": "src/bundle.rs",
+    "normalizeText": true,
+    "sha256": "cd22be6b420a50008091c274997fc76a1aed31ff81c3ca1bd3c3706c53517790"
+  },
+  {
+    "path": "src/cli.rs",
+    "normalizeText": true,
+    "sha256": "1c155763607026526f012627d32a447d869421b7faeb081acf6f319f7271b650"
+  },
+  {
+    "path": "src/config.rs",
+    "normalizeText": true,
+    "sha256": "d5c2159a60a0ce9b8b1c8c44372aba8d688e3c2c2c7c80ee0de5c687dcd7ae91"
+  },
+  {
+    "path": "src/deflate.rs",
+    "normalizeText": true,
+    "sha256": "c91b57cf7de978d713a4a5884df60011a7cb1abb86dfb93361ed796471784677"
+  },
+  {
+    "path": "src/i18n.rs",
+    "normalizeText": true,
+    "sha256": "78f8377bb0a85e512136fa1fd87f73b58ed1633ee529467c50f0966d598584b4"
+  },
+  {
+    "path": "src/install.rs",
+    "normalizeText": true,
+    "sha256": "1c0548d2c3f39dc3805fd9d7eebe84241e544e8d324792c99cc1e5d2a497006a"
+  },
+  {
+    "path": "src/lib.rs",
+    "normalizeText": true,
+    "sha256": "6721cbe82e49842136ffa72ae0fbcb1f3b2d4951342cfbf0e94088f569cf8bbd"
+  },
+  {
+    "path": "src/main.rs",
+    "normalizeText": true,
+    "sha256": "058520254dec5cb1a98b96a03bd137fe41d047395d4cfb98f2e39d76a0356c5a"
+  },
+  {
+    "path": "src/paf.rs",
+    "normalizeText": true,
+    "sha256": "4b584f136abafe70e376ae2a06c47be8c1b41385c677c5e58cb19c8ad33a25e6"
+  },
+  {
+    "path": "src/peres.rs",
+    "normalizeText": true,
+    "sha256": "2f91e0842cb0c6140f25afb5641004fd63293a1fd9df634828bd0d2f0b429ae0"
+  },
+  {
+    "path": "src/verify.rs",
+    "normalizeText": true,
+    "sha256": "710ee0c5172ffeb4ee0482cdcbd1b10c87c02968b438533acfdc515660026e18"
+  },
+  {
+    "path": "src/win.rs",
+    "normalizeText": true,
+    "sha256": "8411731ebbd41142cf13a1d459d99dcfb46e02e5fa8cc708b5ce0072baa35839"
+  },
+  {
+    "path": ".project-tier",
+    "normalizeText": true,
+    "sha256": "019bd4c3b66c6ffe2637bfcf97a2e89cb9bd14156a110e14923c43c1a5b936ba"
+  },
+  {
+    "path": "AGENTS.md",
+    "normalizeText": true,
+    "sha256": "bcd13e1ef78ea4b81088248c6b8e29d26fc2e5e980d0f53157d23988d65906ab"
+  },
+  {
+    "path": "build.rs",
+    "normalizeText": true,
+    "sha256": "c597afc3f279dc35c166219c9a82be8d52d3683354dc765ad3344536175ff2d9"
+  },
+  {
+    "path": "Cargo.lock",
+    "normalizeText": true,
+    "sha256": "d9318a24ad5a8ebcf353f728c7d5b4508abffb4825015dfa486c04e9b447bb64"
+  },
+  {
+    "path": "Cargo.toml",
+    "normalizeText": true,
+    "sha256": "709cc04078a9233d2a3b7007addccaea60194b8968af3082206f941396ad79b0"
+  },
+  {
+    "path": "CHANGELOG.md",
+    "normalizeText": true,
+    "sha256": "e55860b06d2709678bb9f3ae85c4cde5b04cc08610fffbecc59f23137b3a70cf"
+  },
+  {
+    "path": "FEATURES.md",
+    "normalizeText": true,
+    "sha256": "ac86ac6c05f5f21957aa39571f19e7ba72e1cd2b1efa1efb53903bbe429aa17c"
+  },
+  {
+    "path": "installer.toml",
+    "normalizeText": true,
+    "sha256": "c12eced6cc56f280cfbc3920d7903bcb66d79c79ed16bccba780ef578b82c384"
+  },
+  {
+    "path": "LICENSE",
+    "normalizeText": true,
+    "sha256": "5e4bd1e3ce27db9a51911ac76e15fda79f29d309153038950c444432f86dc9c2"
+  },
+  {
+    "path": "license.txt",
+    "normalizeText": true,
+    "sha256": "5e4bd1e3ce27db9a51911ac76e15fda79f29d309153038950c444432f86dc9c2"
+  },
+  {
+    "path": "QUALITY.md",
+    "normalizeText": true,
+    "sha256": "a9b30a0b1c1bba1de9e140026c2c609accebbfe2e4d7283b9aa18f81c61ba491"
+  },
+  {
+    "path": "README.md",
+    "normalizeText": true,
+    "sha256": "435727d942d7d4f50dafc5bb698150f9fc972f72c8745c718a6a5bf581c5d6c1"
+  }
+]

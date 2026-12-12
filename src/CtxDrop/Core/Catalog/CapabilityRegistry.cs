@@ -14,6 +14,7 @@ public static class ToolResolver
             case Capability.None: return "";
             case Capability.Ffmpeg: return FfmpegLocator.Find(settings);
             case Capability.LibreOffice: return OfficeLocator.Find(settings);
+            case Capability.UmiOcr: return LocalUmiClient.Configured(settings);
         }
         var dep = ToolCatalog.For(capability);
         if (dep is null) return null;
@@ -30,6 +31,7 @@ public static class ToolResolver
     /// </summary>
     public static string? ResolveSibling(Capability capability, Settings settings, string exeName)
     {
+        if (!OperatingSystem.IsWindows() && exeName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) exeName = exeName[..^4];
         if (Resolve(capability, settings) is { } main && Path.GetDirectoryName(main) is { } dir)
         {
             var beside = Path.Combine(dir, exeName);
@@ -47,13 +49,30 @@ public static class ToolResolver
 public sealed class CapabilityRegistry
 {
     private readonly Dictionary<Capability, string?> _resolved;
+    readonly Dictionary<(Capability Capability,string Name),string?> _siblings=[];
 
     /// <summary>Resolves every capability against the current settings.</summary>
-    public CapabilityRegistry(Settings settings)
+    public CapabilityRegistry(Settings settings):this(settings,[]){}
+    public CapabilityRegistry(Settings settings,IReadOnlyList<DropAction> actions)
     {
-        _resolved = Enum.GetValues<Capability>().ToDictionary(c => c, c => ToolResolver.Resolve(c, settings));
+        _resolved=Enum.GetValues<Capability>().ToDictionary(c=>c,c=>ToolResolver.Resolve(c,settings));
+        var descriptors=ExternalActions.ExtraRows.Concat(ExternalActions.MoreRows).Concat(ExternalActions.OptionalRows)
+            .Concat(actions.Where(a=>a.Descriptor is not null).Select(a=>a.Descriptor!));
+        var names=descriptors.Where(d=>d.ExeName is not null).Select(d=>(d.Requires,d.ExeName!))
+            .Concat(new[]{(Capability.Poppler,"pdfunite.exe"),(Capability.Poppler,"pdftoppm.exe")}).Distinct();
+        foreach(var (capability,name) in names)
+        {
+            string exe=!OperatingSystem.IsWindows()&&name.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)?name[..^4]:name;
+            if(Path.GetFileName(exe)!=exe||exe.Any(char.IsControl)){_siblings[(capability,name)]=null;continue;}
+            string? directory=Path.GetDirectoryName(_resolved.GetValueOrDefault(capability)??"");
+            string? beside=string.IsNullOrEmpty(directory)?null:Path.Combine(directory,exe);
+            _siblings[(capability,name)]=beside is not null&&File.Exists(beside)?beside:ExeResolver.FromPath(exe);
+        }
     }
-
+    internal CapabilityRegistry(Dictionary<Capability,string?> resolved,Dictionary<(Capability,string),string?> siblings)
+    {_resolved=resolved;_siblings=siblings;}
+    /// <summary>Captured executable-specific readiness, without filesystem discovery.</summary>
+    public bool HasExecutable(Capability capability,string name)=>_siblings.TryGetValue((capability,name),out var path)&&path is not null;
     /// <summary>True when the capability needs nothing or its tool was found.</summary>
     public bool IsAvailable(Capability c) => c == Capability.None || _resolved[c] is not null;
 

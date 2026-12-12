@@ -28,10 +28,31 @@ param(
     [switch]$SkipPortable
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '../packaging/installer-patches/InstallerTool.ps1')
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 $proj = Join-Path $root 'src\CtxDrop\CtxDrop.csproj'
 $dist = Join-Path $root 'dist'
 $stage = Join-Path $root 'artifacts\package'
+$revision = (& git -C $root rev-parse HEAD).Trim()
+if ($LASTEXITCODE) { throw 'Cannot determine package source revision.' }
+$sourceDirty = [bool]@(& git -C $root status --porcelain --untracked-files=all | Where-Object { $_ -notmatch '^\?\? _crimsoninstall/' })
+if ($LASTEXITCODE) { throw 'Cannot determine package source state.' }
+# Cleanup is restricted to the two fixed, resolved repository output directories.
+$repositoryRoot = [IO.Path]::GetFullPath($root.Path).TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
+foreach ($candidate in @($stage, $dist)) {
+    $absolute = [IO.Path]::GetFullPath($candidate)
+    if (!$absolute.StartsWith($repositoryRoot, [StringComparison]::OrdinalIgnoreCase) -or
+        (Test-Path -LiteralPath $absolute) -and ((Get-Item -LiteralPath $absolute).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Unsafe package cleanup target: $absolute"
+    }
+    $ancestor = $absolute
+    while ($ancestor.StartsWith($repositoryRoot, [StringComparison]::OrdinalIgnoreCase)) {
+        if ((Test-Path -LiteralPath $ancestor) -and ((Get-Item -LiteralPath $ancestor).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Package cleanup traverses a reparse point: $ancestor"
+        }
+        $ancestor = [IO.Path]::GetDirectoryName($ancestor)
+    }
+}
 
 if (-not $Version) {
     $Version = ([xml](Get-Content (Join-Path $root 'Directory.Build.props'))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
@@ -51,10 +72,12 @@ if ($LASTEXITCODE) { throw 'Publish failed.' }
 $exe = Join-Path $stage 'CtxDrop.exe'
 if (-not (Test-Path (Join-Path $stage 'THIRD-PARTY-NOTICES.txt'))) { throw 'Publish did not copy THIRD-PARTY-NOTICES.txt beside the exe.' }
 $fileVersion = (Get-Item $exe).VersionInfo.ProductVersion
-if (-not $fileVersion.StartsWith($Version)) { throw "Built exe reports version '$fileVersion', expected '$Version'." }
+if (($fileVersion -split '\+',2)[0] -ne $Version) { throw "Built exe reports version '$fileVersion', expected '$Version'." }
 
 New-Item -ItemType Directory $dist | Out-Null
 $expected = (Get-FileHash $exe -Algorithm SHA256).Hash
+$notices = Join-Path $stage 'THIRD-PARTY-NOTICES.txt'
+$noticesHash = (Get-FileHash -LiteralPath $notices -Algorithm SHA256).Hash
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 # Portable: a real PortableApps.com .paf.exe (packaging/make-portable.ps1, which stages
@@ -65,6 +88,14 @@ if (-not $SkipPortable) {
     & (Join-Path $root 'packaging\make-portable.ps1') -PayloadDir $stage -Version $Version -OutputDir $dist
     $paf = Join-Path $dist "CtxDropPortable_$Version.paf.exe"
     if (-not (Test-Path $paf)) { throw "make-portable.ps1 did not produce $paf." }
+    $sevenZip = @('C:\Program Files\7-Zip\7z.exe', (Get-Command 7z -ErrorAction SilentlyContinue).Source) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+    if (!$sevenZip) { throw '7-Zip is required for PortableApps payload read-back.' }
+    $pafCheck = Join-Path $stage 'verify-paf'
+    & $sevenZip e $paf '-r' 'CtxDrop.exe' 'THIRD-PARTY-NOTICES.txt' 'appinfo.ini' "-o$pafCheck" '-y' | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'PortableApps payload read-back failed.' }
+    if ((Get-FileHash -LiteralPath (Join-Path $pafCheck 'CtxDrop.exe')).Hash -ne $expected -or
+        (Get-FileHash -LiteralPath (Join-Path $pafCheck 'THIRD-PARTY-NOTICES.txt')).Hash -ne $noticesHash -or
+        !(Select-String -LiteralPath (Join-Path $pafCheck 'appinfo.ini') -Pattern "^DisplayVersion=$([regex]::Escape($Version))$" -Quiet)) { throw 'PortableApps payload/version round-trip mismatch.' }
 }
 
 # MCP bundle (.mcpb: a zip with manifest.json + server/CtxDrop.exe) for MCP clients that install bundles.
@@ -79,6 +110,20 @@ $mcpb = Join-Path $dist "CtxDrop-$Version-mcp.mcpb"
 $mcpbZip = [IO.Path]::ChangeExtension($mcpb, '.zip')
 Compress-Archive -Path (Join-Path $mcpbStage '*') -DestinationPath $mcpbZip -CompressionLevel Optimal
 Move-Item $mcpbZip $mcpb
+$mcpCheck = [IO.Compression.ZipFile]::OpenRead($mcpb)
+try {
+    foreach ($proof in @(@('server/CtxDrop.exe',$expected),@('server/THIRD-PARTY-NOTICES.txt',$noticesHash))) {
+        $entries = @($mcpCheck.Entries | Where-Object FullName -EQ $proof[0])
+        if ($entries.Count -ne 1) { throw 'MCP bundle payload is missing or duplicated.' }
+        $stream = $entries[0].Open()
+        try { $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) } finally { $stream.Dispose() }
+        if ($hash -ne $proof[1]) { throw 'MCP bundle payload round-trip mismatch.' }
+    }
+    $entry = $mcpCheck.GetEntry('manifest.json')
+    if (!$entry -or $entry.Length -gt 65536) { throw 'MCP manifest is missing or too large.' }
+    $reader = [IO.StreamReader]::new($entry.Open())
+    try { if (($reader.ReadToEnd() | ConvertFrom-Json).version -ne $Version) { throw 'MCP bundle version mismatch.' } } finally { $reader.Dispose() }
+} finally { $mcpCheck.Dispose() }
 
 # Installer: pack CtxDrop.exe with CrimsonInstall, then verify the result.
 # crimsoninstall.exe is a GUI-subsystem exe, so PowerShell's & neither waits for it reliably nor sets
@@ -102,11 +147,13 @@ $ci = @(
     (Join-Path $root '..\CrimsonInstall\target\release\crimsoninstall.exe')
 ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 $setup = $null
+$installerTool = $null
 if (-not $ci) {
     if ($RequireInstaller) { throw 'CrimsonInstall not found: pass -CrimsonInstall or set CRIMSONINSTALL_EXE.' }
     Write-Warning 'CrimsonInstall not found; skipping the installer.'
 } else {
     $ci = (Resolve-Path $ci).Path
+    $installerTool = Read-CtxDropInstallerTool $ci
     $r = Invoke-Tool $ci @('inspect', $ci, '--json')
     if ($r.Code -or ($r.Out | ConvertFrom-Json).bundle) { throw "$ci can't be used as a stub: $($r.Err)$($r.Out)" }
     $payload = Join-Path $stage 'payload'
@@ -146,6 +193,16 @@ if (-not $ci) {
         if ($extracted -ne $source) { throw "Installer payload round-trip mismatch: $name" }
     }
 }
+
+# Producer provenance binds every legacy artifact to the same source and read-back payload.
+$producer = @($paf,$setup,$mcpb | Where-Object { $_ } | ForEach-Object {
+    $artifact = Get-Item -LiteralPath $_
+    [ordered]@{ schema='ctxdrop.legacy-artifact/1'; name=$artifact.Name; revision=$revision; version=$Version; runtime=$Runtime; dirty=$sourceDirty;
+        bytes=$artifact.Length; sha256=(Get-FileHash -LiteralPath $artifact.FullName).Hash.ToLowerInvariant();
+        payloadVerified=$true; payloadVersion=$fileVersion; exeSha256=$expected.ToLowerInvariant(); noticesSha256=$noticesHash.ToLowerInvariant();
+        installerTool=$(if($artifact.Name -ceq "CtxDrop-v$Version-x64-Setup.exe"){$installerTool}else{$null}) }
+})
+$producer | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $dist 'legacy-artifacts.json') -Encoding utf8NoBOM
 
 # Release notes: this version's CHANGELOG section plus checksums.
 $changelog = Get-Content (Join-Path $root 'CHANGELOG.md') -Raw

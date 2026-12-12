@@ -149,6 +149,7 @@ public static class BackupStore
 
     public static void Save(BackupBatch batch)
     {
+        if (batch.Note is not null) batch.Note = SensitiveParameters.Redact(batch.Note);
         Directory.CreateDirectory(batch.Dir);
         var json = JsonSerializer.Serialize(batch, SettingsStore.Options);
         File.WriteAllText(Path.Combine(batch.Dir, "batch.json"), json);

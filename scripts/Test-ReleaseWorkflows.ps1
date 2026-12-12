@@ -1,0 +1,38 @@
+param([Parameter(Mandatory)][string]$YamlAssembly)
+$ErrorActionPreference='Stop'
+# Use the already pinned application dependency; this never restores a package.
+[void][Reflection.Assembly]::LoadFrom([IO.Path]::GetFullPath($YamlAssembly))
+function Read-Workflow([string]$Path){
+    if((Get-Item -LiteralPath $Path).Length -gt 64KB){throw 'Workflow exceeds test input bound.'}
+    $stream=[YamlDotNet.RepresentationModel.YamlStream]::new()
+    $reader=[IO.StringReader]::new([IO.File]::ReadAllText($Path))
+    try{$stream.Load($reader)}finally{$reader.Dispose()}
+    if($stream.Documents.Count -ne 1){throw 'Expected one workflow document.'}
+    return ,$stream.Documents[0].RootNode
+}
+function Field($Node,[string]$Name){
+    foreach($entry in $Node.Children.GetEnumerator()){if($entry.Key.Value -ceq $Name){return ,$entry.Value}}
+    throw "Required workflow field is absent: $Name"
+}
+$release=Read-Workflow (Join-Path $PSScriptRoot '../.github/workflows/release.yml')
+$triggers=Field $release 'on'
+if($triggers.Children.Count -ne 1 -or $triggers.Children.Keys.Value -cnotcontains 'workflow_dispatch'){throw 'Release must have exactly one explicit dispatch trigger; tags must not create a second producer.'}
+$inputVersion=Field (Field (Field $triggers 'workflow_dispatch') 'inputs') 'version'
+if((Field $inputVersion 'required').Value -cne 'true'){throw 'Release version input must remain required.'}
+if((Field (Field $release 'permissions') 'contents').Value -cne 'read'){throw 'Release root permissions changed.'}
+$jobs=Field $release 'jobs'
+foreach($job in @('resolve_version','windows_legacy','portable_packages','publish')){[void](Field $jobs $job)}
+$publish=Field $jobs 'publish'
+$needs=(Field $publish 'needs').Children.Value
+if(@($needs).Count -ne 3 -or @('resolve_version','windows_legacy','portable_packages'|Where-Object{$_ -cnotin $needs}).Count){throw 'Publication must depend on version, Windows package and portable package gates.'}
+if((Field (Field $publish 'permissions') 'contents').Value -cne 'write'){throw 'Publication permission changed.'}
+$legacySteps=(Field (Field $jobs 'windows_legacy') 'steps').ToString()
+if(!$legacySteps.Contains('provision-installer-toolchain.ps1') -or !$legacySteps.Contains('build-installer-tool.ps1') -or !$legacySteps.Contains('Test-InstallerTool.ps1')){throw 'Release does not use the shared verified installer pipeline.'}
+$ci=Read-Workflow (Join-Path $PSScriptRoot '../.github/workflows/ci.yml')
+$ciJobs=Field $ci 'jobs'
+[void](Field $ciJobs 'build-test')
+$installerSteps=(Field (Field $ciJobs 'installer-tool') 'steps').ToString()
+if(!$installerSteps.Contains('provision-installer-toolchain.ps1') -or !$installerSteps.Contains('build-installer-tool.ps1') -or !$installerSteps.Contains('Test-InstallerTool.ps1')){throw 'CI does not prove the shared verified installer pipeline.'}
+$permissions=Field $ci 'permissions'
+if((Field $permissions 'contents').Value -cne 'read' -or (Field $permissions 'checks').Value -cne 'write' -or (Field $permissions 'pull-requests').Value -cne 'write'){throw 'CI permissions changed.'}
+Write-Output 'Parsed workflow trigger, required input, job dependency, installer pipeline and permission checks passed.'

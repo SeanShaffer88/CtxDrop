@@ -10,15 +10,20 @@ internal sealed partial class MenuForm : Form
 
     sealed class Row
     {
-        public string? Header, Info;
+        public string? Header { get; init; }
+        public string? Info { get; init; }
         public DropAction? Action;
-        public int Count, Shortcut;
-        public bool FfmpegMissing, OfficeMissing, Warn, Hidden;
-        /// <summary>The start view's last row: choosing it swaps the short list for the full grouped list.</summary>
-        public bool AllActions;
+        public int Count { get; init; }
+        public int Shortcut { get; init; }
+        public IReadOnlyList<InputItem>? ExactTargets;
+        public bool FfmpegMissing { get; init; }
+        public bool OfficeMissing { get; init; }
+        public bool Warn { get; init; }
+        public bool Hidden { get; init; }
+
         public string Title = "";
-        public string? SkipDetails;
-        public bool Selectable => Action != null || AllActions;
+        public string? SkipDetails { get; init; }
+        public bool Selectable => Action != null;
 
         /// <summary>What screen readers say for the row (the list is owner-drawn, so they read this text).</summary>
         public override string ToString()
@@ -97,7 +102,8 @@ internal sealed partial class MenuForm : Form
     // when it ends. Null for every run that is not a partial resume.
     IReadOnlyList<string>? _pendingRemainder;
     string? _dropActionId;
-    readonly Point _launchCursor = Cursor.Position;
+    readonly Point _launchCursor;
+    internal bool FileClickBusy => _phase is Phase.Running or Phase.Sample || _modal;
 
     Settings _settings = new();
     string? _settingsWarning;
@@ -126,10 +132,6 @@ internal sealed partial class MenuForm : Form
         return ok;
     }
     bool _activatedOnce, _modal, _closeWhenStopped, _showHidden;
-    /// <summary>True while the picker shows its compact start view (pinned and suggested
-    /// actions plus the All actions row). Typing, or choosing All actions, swaps to the
-    /// full grouped list; clearing the search or pressing Esc swaps back.</summary>
-    bool _startView = true;
     CancellationTokenSource? _cts;
     int _lastSel = -1, _fontDpi;
 
@@ -179,9 +181,10 @@ internal sealed partial class MenuForm : Form
     readonly ToolTip _tip = new();
     Font _fTitle = null!, _fBody = null!, _fSmall = null!, _fSmallBold = null!;
 
-    public MenuForm(AppHost host, IReadOnlyList<string> rawPaths, Rectangle? anchor, string? preferredActionId = null, PendingRun? resumeRun = null, bool autoResume = false)
+    public MenuForm(AppHost host, IReadOnlyList<string> rawPaths, Rectangle? anchor, string? preferredActionId = null, PendingRun? resumeRun = null, bool autoResume = false, Point? capturedPoint = null)
     {
         _host = host;
+        _launchCursor = capturedPoint ?? Cursor.Position;
         _raw = rawPaths;
         _anchor = anchor;
         _preferredActionId = preferredActionId;
@@ -253,11 +256,13 @@ internal sealed partial class MenuForm : Form
         Controls.Add(_bar);
         Controls.Add(_footer);
         Controls.Add(_header);
+        InitializeTreeMenu();
+        InitializeFileToolbar();
+        InitializeOutputPreview();
 
         _filter.TextChanged += (_, _) =>
         {
             if (_phase != Phase.Menu) return;
-            if (_filter.TextLength == 0) _startView = true; // an empty search is the start view again
             RebuildRows();
         };
         // The search box opens focused, and a focused box hides the standard cue

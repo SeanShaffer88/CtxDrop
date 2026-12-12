@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch: {}
   push:
     branches: [main]
   pull_request:
@@ -11,6 +12,38 @@ permissions:
   pull-requests: write
 
 jobs:
+  installer-tool:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: SeanShaffer88/CrimsonInstall
+          ref: d13404bba301a1b98346305e2c88fc702a32764f
+          path: _crimsoninstall
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.99.1'
+          targets: x86_64-pc-windows-gnu
+      - name: Test package versions and patched installer tool
+        shell: pwsh
+        run: |
+          ./scripts/Test-PackageVersions.ps1
+          ./scripts/Test-ToolchainArchive.ps1
+          New-Item -ItemType Directory artifacts -Force | Out-Null
+          $gnu = ./tools/provision-installer-toolchain.ps1 -Destination artifacts/installer-toolchain -SevenZip 'C:/Program Files/7-Zip/7z.exe'
+          $rust = Split-Path (Get-Command rustc.exe -CommandType Application | Select-Object -First 1 -ExpandProperty Source)
+          ./tools/build-installer-tool.ps1 -SourceDirectory _crimsoninstall -Destination artifacts/installer-tool -RustBinDirectory $rust -GnuBinDirectory $gnu
+          if ($LASTEXITCODE) { throw 'Patched installer tool checks failed' }
+          ./scripts/Test-InstallerTool.ps1 -Executable artifacts/installer-tool/bin/crimsoninstall.exe -Destination artifacts/installer-smoke
+          ./scripts/Test-InstallerToolchain.ps1 -Destination artifacts/toolchain-guards -SevenZip 'C:/Program Files/7-Zip/7z.exe' -PositiveProvisionDirectory artifacts/installer-toolchain
+          ./scripts/Test-InstallerToolGuards.ps1 -Executable artifacts/installer-tool/bin/crimsoninstall.exe -SourceDirectory _crimsoninstall -RustBinDirectory $rust -GnuBinDirectory $gnu -Destination artifacts/installer-guards
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-tool-proof
+          path: artifacts/installer-tool/bin/
+          if-no-files-found: error
   build-test:
     runs-on: windows-latest
     steps:
@@ -33,7 +66,7 @@ jobs:
           dotnet test CtxDrop.slnx --no-build -c Release
           --collect:"XPlat Code Coverage"
           --results-directory TestResults
-          --logger "trx;LogFileName=test-results.trx"
+          --logger trx
 
       # Proof-build the real .paf.exe on every PR (DevTools portableapps
       # docs/24): the packaging only ran in the release job, so the

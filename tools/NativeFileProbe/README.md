@@ -1,0 +1,3 @@
+# Native file-operation probe
+
+Original MIT CtxDrop verification code. On Windows, explicitly run `dotnet run --project tools/NativeFileProbe -c Release -- <owned-work-directory>`. It creates one unique GUID fixture directory, recycles one fixture using forced recycle-only IFileOperation flags, retains the exact returned Recycle Bin shell item, restores that item through its canonical restore verb, and verifies its original filename/path/SHA-256. It never lists/clears the user's trash or reads/writes the host clipboard. Then it checks a native guarded move. Successful fixtures are removed; failures retain their known owned directory for recovery. Do not use this probe on user files.

@@ -38,7 +38,8 @@ public static class Automation
     // ── context objects ──────────────────────────────────────────────────────────
 
     /// <summary>One context object per supported file. Files with no extractor go to "problems", not to an error.</summary>
-    public static async Task<JsonObject> ExtractContextAsync(IReadOnlyList<string> paths, Settings s, CancellationToken ct)
+    public static Task<JsonObject> ExtractContextAsync(IReadOnlyList<string> paths, Settings s, CancellationToken ct)=>ExtractContextAsync(paths,s,null,ct);
+    public static async Task<JsonObject> ExtractContextAsync(IReadOnlyList<string> paths, Settings s,ContextExtractionOptions? options,CancellationToken ct)
     {
         if (paths.Count == 0) throw new AutomationException("no_paths", "Give at least one file or folder path.", ExitUsage);
         var (items, problems, truncated) = Inspect(paths, s);
@@ -51,7 +52,7 @@ public static class Automation
                 problems.Add($"{item.Path}: CtxDrop does not have a context extractor for this file type.");
                 continue;
             }
-            try { objects.Add(ContextObjects.ToJson(await ContextObjects.ExtractAsync(item, s, ct).ConfigureAwait(false))); }
+            try { objects.Add(ContextObjects.ToJson(await (options is null?ContextObjects.ExtractAsync(item,s,ct):ContextObjects.ExtractAsync(item,s,options,ct)).ConfigureAwait(false))); }
             catch (Exception ex) when (ex is ToolException or IOException or UnauthorizedAccessException or InvalidDataException or System.Xml.XmlException)
             {
                 problems.Add($"{item.Path}: {ex.Message}");
@@ -293,6 +294,7 @@ public static class Automation
             if (p.Kind == ParamKind.Time) po["format"] = "seconds (12.5), m:ss (1:05) or h:mm:ss";
             if (p.Choices is { Length: > 0 }) po["choices"] = Strings(p.Choices);
             if (p.Hint != null) po["hint"] = p.Hint;
+            if (p.Sensitive) { po["sensitive"] = true; po["default"] = ""; }
             ps.Add(po);
         }
         var json = new JsonObject
@@ -331,9 +333,24 @@ public static class Automation
     // ── run ──────────────────────────────────────────────────────────────────────
 
     public sealed record RunRequest(string ActionId, IReadOnlyList<string> Paths,
-        IReadOnlyDictionary<string, string> Params, string? OutputDir);
+        IReadOnlyDictionary<string, string> Params, string? OutputDir)
+    {
+        /// <summary>Optional, validated folder boundaries from an explicitly prepared drop snapshot.</summary>
+        public IReadOnlyDictionary<string, InputOrigin>? Origins { get; init; }
+    }
 
-    public static async Task<JsonObject> RunAsync(RunRequest req, Settings s, IProgress<string>? log, CancellationToken ct)
+    public static Task<JsonObject> RunAsync(RunRequest req, Settings s, IProgress<string>? log, CancellationToken ct) =>
+        RunCoreAsync(req, s, log, null, ct);
+
+    /// <summary>Runs an explicitly reviewed pending job under its existing journal identity.</summary>
+    public static Task<JsonObject> RunTrackedAsync(RunRequest req, Settings s, IProgress<string>? log, string runId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(runId) || runId.Length > 128 || runId.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_')))
+            throw new ArgumentException("The saved run identity is invalid.");
+        return RunCoreAsync(req, s, log, runId, ct);
+    }
+
+    static async Task<JsonObject> RunCoreAsync(RunRequest req, Settings s, IProgress<string>? log, string? journalId, CancellationToken ct)
     {
         if (req.Paths.Count == 0) throw new AutomationException("no_paths", "Give at least one file or folder path.", ExitUsage);
         var all = ActionRegistry.Create(s);
@@ -353,6 +370,8 @@ public static class Automation
 
         var values = ResolveParams(action, req.Params);
         var (items, problems, truncated) = Inspect(req.Paths, s);
+        if (req.Origins is not null)
+            items = items.Select(item => req.Origins.TryGetValue(item.Path, out var origin) ? ApplyOrigin(item, origin) : item).ToList();
         var accepted = items.Where(action.Accepts).ToList();
         var notApplicable = items.Where(i => !action.Accepts(i)).Select(i => i.Path).ToList();
         if (accepted.Count > 0 && action.Selection?.Invoke(accepted) is { } why)
@@ -377,7 +396,7 @@ public static class Automation
         var runner = new JobRunner(s.MaxParallelJobs);
         // One journal record for the whole call: the groups are one run the user
         // asked for, however they parallelize.
-        var runId = Guid.NewGuid().ToString("N");
+        var runId = journalId ?? Guid.NewGuid().ToString("N");
         var results = await Task.WhenAll(groups.Select(async g =>
         {
             log?.Report($"{action.Id}: {(g.Count == 1 ? g[0].Name : $"{g.Count} files")}");
@@ -403,7 +422,7 @@ public static class Automation
         {
             ["ok"] = !failed,
             ["action"] = action.Id,
-            ["params"] = new JsonObject([.. values.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)JsonValue.Create(kv.Value)))]),
+            ["params"] = new JsonObject([.. SensitiveParameters.ForDisplay(action, values).Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)JsonValue.Create(kv.Value)))]),
             ["results"] = arr,
             ["outputs"] = Strings(results.SelectMany(x => x.Result.Outputs)),
             ["not_applicable"] = Strings(notApplicable),
@@ -412,10 +431,28 @@ public static class Automation
         };
     }
 
+    static InputItem ApplyOrigin(InputItem item, InputOrigin origin)
+    {
+        static string Validate(string directory, string path)
+        {
+            if (!Path.IsPathFullyQualified(directory)) throw new AutomationException("bad_origin", "The saved input folder must be an absolute ancestor of its file.", ExitUsage);
+            string full = Path.GetFullPath(directory), relative = Path.GetRelativePath(full, path);
+            if (!Directory.Exists(full) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) || Path.IsPathFullyQualified(relative))
+                throw new AutomationException("bad_origin", "The saved input folder must contain its file.", ExitUsage);
+            return full;
+        }
+        return new InputItem
+        {
+            Path=item.Path, BaseDir=Validate(origin.BaseDirectory,item.Path), Root=origin.Root is null?null:Validate(origin.Root,item.Path),
+            Size=item.Size, Kind=item.Kind, Format=item.Format, Animated=item.Animated, Readable=item.Readable, CloudOnly=item.CloudOnly, Note=item.Note, IsContextBundle=item.IsContextBundle,
+        };
+    }
+
     /// <summary>Defaults merged with the caller's values, validated the same way the options dialog does.</summary>
     public static Dictionary<string, string> ResolveParams(DropAction action, IReadOnlyDictionary<string, string> given)
     {
-        var values = action.Params.ToDictionary(p => p.Key, p => p.Default, StringComparer.Ordinal);
+        SensitiveParameters.Register(action);
+        var values = action.Params.ToDictionary(p => p.Key, p => p.Sensitive ? "" : p.Default, StringComparer.Ordinal);
         foreach (var (rawKey, rawValue) in given)
         {
             var p = action.Params.FirstOrDefault(x => x.Key.Equals(rawKey, StringComparison.OrdinalIgnoreCase))
@@ -450,11 +487,13 @@ public static class Automation
                     if (p.Choices is { Length: > 0 } && !p.Choices.Contains(v)) throw Bad(p, "use one of " + string.Join(", ", p.Choices));
                     break;
                 case ParamKind.Text:
-                    if (v.Length > 200) throw Bad(p, "use at most 200 characters");
+                    if (v.Length > (p.Sensitive ? 32768 : 200)) throw Bad(p, p.Sensitive ? "the private input path is too long" : "use at most 200 characters");
                     break;
             }
             values[p.Key] = v;
         }
+        foreach (var p in action.Params.Where(p => p.Sensitive && !p.Optional))
+            if (string.IsNullOrWhiteSpace(values[p.Key])) throw Bad(p, "enter the private input for this run; saved values are not used");
         return values;
 
         AutomationException Bad(ParamDef p, string why) =>

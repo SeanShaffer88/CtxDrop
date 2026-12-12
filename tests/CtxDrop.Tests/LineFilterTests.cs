@@ -4,6 +4,14 @@ namespace CtxDrop.Tests;
 
 public class LineFilterTests
 {
+    [Fact]
+    public async Task Oversized_unterminated_line_is_refused_and_staged_output_is_cleaned()
+    {
+        using var d=new TestDir();var path=d.File("one.txt",new string('x',1024*1024+1));
+        var result=await Run(path,d.Path,"x");Assert.Equal(JobStatus.Failed,result.Status);
+        Assert.Contains("per line",result.Message);Assert.Empty(result.Outputs);Assert.Equal([path],Directory.GetFiles(d.Path));
+        await Assert.ThrowsAsync<OperationCanceledException>(()=>TextStream.FilterLinesAsync(path,Path.Combine(d.Path,"unused"),"x",true,true,new CancellationToken(true)));
+    }
     static Task<JobResult> Run(string input, string root, string find, string mode = "keep", bool matchCase = false) =>
         new JobRunner(1).RunAsync(ActionRegistry.Create(Make.Settings()).Single(a => a.Id == "text.filterlines"),
             [Make.Item(input, root)],

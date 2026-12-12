@@ -16,7 +16,7 @@ You need Windows 10/11 x64 and the .NET SDK that `global.json` names (.NET 10).
 
 ## Project layout
 
-There is one executable project. It uses folders, not separate assemblies:
+The native Windows application composes shared modules. Windows is the supported release platform; the additional desktop host remains development source.
 
 | Path | Purpose |
 |------|---------|
@@ -24,7 +24,12 @@ There is one executable project. It uses folders, not separate assemblies:
 | `src/CtxDrop/Core/Catalog/` | Pack roster, action descriptors, tool catalog, capability registry |
 | `src/CtxDrop/Platform/` | Windows shell and registry integration behind `IPlatformServices` |
 | `src/CtxDrop/UI/` | Menu, drop target, settings dialogs |
+| `src/CtxDrop.Domain/` | Platform-independent domain rules |
+| `src/CtxDrop.Runtime/` | Canonical runtime and action logic linked from Core, behind platform adapters |
+| `src/CtxDrop.Cli/` | CLI and MCP executable host |
+| `src/CtxDrop.BackgroundRemoval/` | Separate optional local inference module; no models ship |
 | `tests/CtxDrop.Tests/` | Unit and integration tests |
+| `tests/CtxDrop.Domain.Tests/` and `tests/CtxDrop.Portable.Tests/` | Shared domain and runtime checks |
 | `tools/CoverageGen/` | Makes `docs/COVERAGE.md` again from the catalog |
 
 ## Good first issues
@@ -41,7 +46,7 @@ Look for the `good first issue` label. Examples:
 - [ ] `dotnet test CtxDrop.slnx` passes
 - [ ] New public types have XML docs and unit tests
 - [ ] `CHANGELOG.md` has an entry under `## [Unreleased]`
-- [ ] No new external dependency without an issue and approval from the maintainer
+- [ ] New dependencies are scoped to the feature, with source/version/license records and affected checks
 - [ ] Action ids do not change (they are a public contract: pins, saved settings, the CLI and MCP use them)
 - [ ] Text that people see uses Simplified Technical English (ASD-STE100): short sentences, active voice, no contractions
 

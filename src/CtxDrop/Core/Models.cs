@@ -24,6 +24,8 @@ public sealed class InputItem
     /// <summary>A cloud file (OneDrive and the like) not downloaded yet: classified by its name so the menu doesn't download it.</summary>
     public bool CloudOnly { get; set; }
     public string? Note { get; set; }
+    /// <summary>Bounded root-schema evidence for the additive context-bundle actions; execution validates the complete file.</summary>
+    public bool IsContextBundle { get; internal set; }
 
     public string Name => System.IO.Path.GetFileName(Path);
     public string Ext => System.IO.Path.GetExtension(Path).ToLowerInvariant();
@@ -32,11 +34,18 @@ public sealed class InputItem
     public string RelativePath => System.IO.Path.GetRelativePath(BaseDir, Path);
 
     /// <summary>Whether GDI+ (System.Drawing) can decode this file without FFmpeg.</summary>
+#if CTXDROP_PORTABLE
+    public bool GdiDecodable => false;
+#else
     public bool GdiDecodable =>
         Kind == FileKind.Image && (Format is "png" or "jpeg" or "gif" or "bmp" or "tiff" or "ico");
 
+#endif
     public override string ToString() => $"{Name} [{Kind}/{Format}]";
 }
 
 /// <summary>External programs found on this machine (null = not available).</summary>
 public sealed record Tools(string? Ffmpeg, string? Office = null);
+
+/// <summary>Original folder boundaries retained when an expanded drop is saved and resumed.</summary>
+public sealed record InputOrigin(string BaseDirectory, string? Root);

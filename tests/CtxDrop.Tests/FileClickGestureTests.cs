@@ -1,0 +1,55 @@
+using CtxDrop.Core;
+using Xunit;
+
+namespace CtxDrop.Tests;
+
+public sealed class FileClickGestureTests
+{
+    [Theory]
+    [InlineData(1, 0x73)]
+    [InlineData(1, 0x7B)]
+    [InlineData(2, 0x7B)]
+    [InlineData(3, 0x7B)]
+    [InlineData(4, 0x7B)]
+    [InlineData(5, 0x7B)]
+    [InlineData(6, 0x7B)]
+    [InlineData(7, 0x7B)]
+    public void ReservedCaptureAndSavedChordsStayDisabled(uint modifiers, uint key)
+    {
+        Assert.True(FileClickGesture.Reserved(modifiers, key));
+        Assert.False(FileClickGesture.Valid(modifiers, key));
+        var saved = System.Text.Json.JsonSerializer.Deserialize<FileClickSettings>(
+            $"{{\"Enabled\":true,\"Modifiers\":{modifiers},\"VirtualKey\":{key}}}")!;
+        Assert.False(FileClickGesture.Matches(saved, modifiers, true));
+        saved.Normalize();
+        Assert.False(saved.Enabled);
+        Assert.True(FileClickGesture.Valid(saved.Modifiers, saved.VirtualKey));
+        Assert.True(FileClickGesture.Valid(2, 0x73)); // Ctrl+F4 is outside this narrow OS-reserved guard.
+    }
+    [Fact] public void DisabledAndExtraModifiersNeverMatch()
+    {
+        var value = new FileClickSettings();
+        Assert.False(FileClickGesture.Matches(value, 3, true));
+        value.Enabled = true;
+        Assert.True(FileClickGesture.Matches(value, 3, true));
+        Assert.False(FileClickGesture.Matches(value, 7, true));
+        Assert.False(FileClickGesture.Matches(value, 3, false));
+    }
+    [Fact] public void InvalidSavedChordDisablesRatherThanActivatingFallback()
+    {
+        var value = new FileClickSettings { Enabled = true, Modifiers = 8, VirtualKey = 0x46 };
+        value.Normalize(); Assert.False(value.Enabled);
+        Assert.False(FileClickGesture.Valid(0, 0x46));
+        Assert.False(FileClickGesture.Valid(2, 0x1B));
+        Assert.True(FileClickGesture.Valid(4, 0x87));
+    }
+    [Fact] public void ChordCollisionAndWrappingDebounceAreDeterministic()
+    {
+        var value = new FileClickSettings { VirtualKey = 0x44 };
+        Assert.True(FileClickGesture.Conflicts(value, HotkeyChord.CtrlAltD));
+        Assert.False(FileClickGesture.Conflicts(value, HotkeyChord.Off));
+        Assert.True(FileClickGesture.WithinDebounce(uint.MaxValue - 100, 100));
+        Assert.False(FileClickGesture.WithinDebounce(100, 450));
+        Assert.Equal("Ctrl + Alt + D", FileClickGesture.Label(value));
+    }
+}

@@ -25,6 +25,8 @@ internal sealed class DropTargetForm : Form
 
     bool _locked, _dragOver, _hover;
     bool _pressed, _moving;
+    int _wheelRemainder;
+    bool _displayReflowQueued;
     Point _pressScreen, _pressOffset;
     Font? _glyphFont, _labelFont, _smallGlyphFont;
     int _fontDpi, _fontBasis;
@@ -35,8 +37,8 @@ internal sealed class DropTargetForm : Form
     string _savedStyle = DropBoxStyle.Tile;
     // The tile's own theme, apart from the popup theme in _savedTheme: the face
     // paints from this palette, never from the applied (popup) one.
-    string _tileTheme = "graphite";
-    string _savedTileTheme = "graphite";
+    string _tileTheme = "system";
+    string _savedTileTheme = "system";
     // The Edge Tab's dock: the edge it hugs, and its saved spot along that edge
     // (physical pixels from the area's top or left; null = centered).
     string _edge = "right";
@@ -252,7 +254,29 @@ internal sealed class DropTargetForm : Form
 
     protected override void WndProc(ref Message m)
     {
+        const int wmMouseWheel = 0x020A, mkControl = 0x0008;
+        if (m.Msg == wmMouseWheel && (m.WParam.ToInt64() & mkControl) == 0) _wheelRemainder = 0;
+        if (m.Msg == wmMouseWheel && (m.WParam.ToInt64() & mkControl) != 0)
+        {
+            long coordinates = m.LParam.ToInt64();
+            var point = new Point(unchecked((short)coordinates), unchecked((short)(coordinates >> 16)));
+            if (Bounds.Contains(point))
+            {
+                ResizeByWheel(unchecked((short)(m.WParam.ToInt64() >> 16)));
+                m.Result = IntPtr.Zero;
+                return;
+            }
+        }
         base.WndProc(ref m);
+        if (m.Msg == 0x007E && IsHandleCreated && !IsDisposed && !_displayReflowQueued) // WM_DISPLAYCHANGE, this window only
+        {
+            _displayReflowQueued = true;
+            BeginInvoke(() =>
+            {
+                _displayReflowQueued = false;
+                if (!IsDisposed && IsHandleCreated) ReflowTargetToCurrentScreen();
+            });
+        }
         if (m.Msg != WmNcHitTest || _locked || _style != DropBoxStyle.Tile || m.Result != (IntPtr)HtClient) return;
         int raw = m.LParam.ToInt32();
         var p = PointToClient(new Point((short)(raw & 0xFFFF), (short)((raw >> 16) & 0xFFFF)));
@@ -348,6 +372,7 @@ internal sealed class DropTargetForm : Form
         var text = _elevated
             ? Loc.T("target.tipAdmin", "CtxDrop runs as administrator, so Windows stops drops from Explorer.\nStart CtxDrop again without administrator rights, or right-click → Choose files…")
             : Loc.T("target.tip", "Drop files or folders here\nRight-click for options") + (_locked ? Loc.T("target.tipLocked", " · position locked") : Loc.T("target.tipMove", " · drag to move"));
+        if (!_locked && _style == DropBoxStyle.Tile) text += Loc.T("target.tipResize", " · Ctrl + mouse wheel resizes");
         _tip.SetToolTip(this, text);
         AccessibleDescription = text.Replace("\n", " ");
     }
@@ -582,7 +607,7 @@ internal sealed class DropTargetForm : Form
         Invalidate();
     }
 
-    /// <summary>The tile theme ids: graphite, plus the app themes. Anything else is graphite.</summary>
+    /// <summary>The tile theme ids: graphite, plus the app themes. Anything else follows Windows.</summary>
     static string NormalizeTileThemeId(string? id) =>
         Settings.NormalizeTileTheme(id);
 
@@ -711,15 +736,30 @@ internal sealed class DropTargetForm : Form
     /// number in the window and the box on screen cannot drift apart.
     /// </summary>
     internal void SetTileSize(int w, int h)
+        => ApplyTileSize(w, h, centered: false);
+
+    void ApplyTileSize(int w, int h, bool centered)
     {
         w = DropBoxStyle.ClampSize(w);
         h = DropBoxStyle.ClampSize(h);
         if (w == _logicalW && h == _logicalH) return;
         _logicalW = w;
         _logicalH = h;
-        var p = Location; // keep the saved spot in step, as a resize does
-        SettingsNotice.Remember(this, s => { s.DropTarget.Width = w; s.DropTarget.Height = h; s.DropTarget.X = p.X; s.DropTarget.Y = p.Y; });
+        var old = Bounds;
+        var area = Screen.FromRectangle(old).WorkingArea;
         ApplySize();
+        var origin = centered ? new Point(old.Left + (old.Width - Width) / 2, old.Top + (old.Height - Height) / 2) : old.Location;
+        Location = Placement.Clamp(origin, Size, area, 0);
+        var p = Location;
+        SettingsNotice.Remember(this, s => { s.DropTarget.Width = w; s.DropTarget.Height = h; s.DropTarget.X = p.X; s.DropTarget.Y = p.Y; });
+    }
+
+    void ResizeByWheel(int delta)
+    {
+        var result = FloatingTargetResize.Apply(_logicalW, _logicalH, delta, _wheelRemainder,
+            !_locked && _style == DropBoxStyle.Tile, DropBoxStyle.MinSize, DropBoxStyle.MaxSize);
+        _wheelRemainder = result.Remainder;
+        if (result.Changed) ApplyTileSize(result.Width, result.Height, centered: true);
     }
 
     static bool ClipboardHasContent()
@@ -783,8 +823,17 @@ internal sealed class DropTargetForm : Form
     protected override void OnDpiChanged(DpiChangedEventArgs e)
     {
         base.OnDpiChanged(e);
-        ApplySize();
+        ReflowTargetToCurrentScreen();
         Invalidate();
+    }
+
+    void ReflowTargetToCurrentScreen()
+    {
+        var area = Screen.FromRectangle(Bounds).WorkingArea;
+        if (_style == DropBoxStyle.Edge) { DockToEdge(area); SaveEdge(); return; }
+        ApplySize();
+        var location = Placement.Clamp(Location, Size, area, 0);
+        if (location != Location) { Location = location; SavePosition(); }
     }
 
     void EnsureFonts()

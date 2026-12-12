@@ -10,6 +10,9 @@ public sealed class PendingRun
     public List<string> Paths { get; set; } = [];
     public Dictionary<string, string> Parameters { get; set; } = [];
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
+    /// <summary>An explicitly chosen output directory. Null keeps ordinary beside-source behavior.</summary>
+    public string? OutputDirectory { get; set; }
+    public Dictionary<string, InputOrigin> Origins { get; set; } = [];
 }
 
 /// <summary>Small atomic journal so an interrupted action can be explicitly resumed or discarded.</summary>
@@ -38,6 +41,8 @@ public static class PendingRuns
 
     public static bool Save(PendingRun run, string? path = null)
     {
+        // Private inputs are entered for each run. They are never persisted or automatically resumed.
+        if (SensitiveParameters.HasSensitiveParameters(run.ActionId, run.Parameters)) return false;
         path ??= AppPaths.QueueFile;
         lock (Gate)
         {
@@ -73,7 +78,7 @@ public static class PendingRuns
                 var runs = Read(path);
                 var run = runs.FirstOrDefault(x => x.Id == id);
                 if (run is null) return true;
-                var keepSet = new HashSet<string>(keep, StringComparer.OrdinalIgnoreCase);
+                var keepSet = new HashSet<string>(keep, PathIdentity.Comparer);
                 run.Paths = run.Paths.Where(p => keepSet.Contains(p)).ToList();
                 if (run.Paths.Count == 0) runs.Remove(run);
                 Write(runs, path);
@@ -111,6 +116,7 @@ public static class PendingRuns
     {
         if (!File.Exists(path)) return [];
         var runs = JsonSerializer.Deserialize<List<PendingRun>>(File.ReadAllText(path), Json) ?? [];
+        foreach (var run in runs.Where(r=>r is not null)) {run.Parameters??=[];run.Origins??=[];}
         return runs.Where(r => r is not null && !string.IsNullOrWhiteSpace(r.Id)
             && !string.IsNullOrWhiteSpace(r.ActionId) && r.Paths is { Count: > 0 }).ToList();
     }

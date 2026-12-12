@@ -27,7 +27,7 @@ public static partial class ContextObjects
     static bool IsOdf(string ext) => OdtExts.Contains(ext) || OdsExts.Contains(ext) || OdpExts.Contains(ext);
 
     /// <summary>Reads the document content: content.xml in the package, or the whole flat-XML file.</summary>
-    internal static void Odf(string path, string ext, List<ContextChunk> chunks, List<string> notes, CancellationToken ct)
+    internal static void Odf(string path, string ext, List<ContextChunk> chunks, List<string> notes, CancellationToken ct, CellCaptureBudget? capture = null)
     {
         var settings = new XmlReaderSettings
         {
@@ -51,7 +51,7 @@ public static partial class ContextObjects
         using (var xml = XmlReader.Create(stream, settings))
         {
             xml.MoveToContent();
-            if (OdsExts.Contains(ext)) OdsBody(xml, chunks, ct);
+            if (OdsExts.Contains(ext)) OdsBody(xml, chunks, ct, capture);
             else if (OdpExts.Contains(ext)) OdpBody(xml, chunks, ct);
             else OdtBody(xml, chunks, notes, ct);
         }
@@ -283,7 +283,7 @@ public static partial class ContextObjects
 
     // ── Spreadsheets ────────────────────────────────────────────────────────────
 
-    static void OdsBody(XmlReader xml, List<ContextChunk> chunks, CancellationToken ct)
+    static void OdsBody(XmlReader xml, List<ContextChunk> chunks, CancellationToken ct, CellCaptureBudget? capture)
     {
         var group = new List<(int Row, SortedDictionary<int, string> Cells)>();
         string sheet = "";
@@ -301,7 +301,7 @@ public static partial class ContextObjects
             }
             else if (Odf(xml, TableNs, "table", XmlNodeType.EndElement))
             {
-                if (--tableDepth == 0) { SheetChunk(group, sheet, chunks); if (chunks.Count > MaxChunks) return; }
+                if (--tableDepth == 0) { SheetChunk(group, sheet, chunks, capture); if (chunks.Count > MaxChunks) return; }
             }
             else if (tableDepth == 1 && Odf(xml, TableNs, "table-row"))
             {
@@ -338,7 +338,7 @@ public static partial class ContextObjects
                         rowNumber++;
                         if (k >= MaxRepeat) { rowNumber += rowRepeat - k - 1; break; }
                         group.Add((rowNumber, k == 0 ? row : new SortedDictionary<int, string>(row)));
-                        if (group.Count == SheetRowsPerChunk) SheetChunk(group, sheet, chunks);
+                        if (group.Count == SheetRowsPerChunk) SheetChunk(group, sheet, chunks, capture);
                     }
                 row = null;
                 if (chunks.Count > MaxChunks) return;

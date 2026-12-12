@@ -7,6 +7,14 @@ namespace CtxDrop.Tests;
 /// </summary>
 public class SuggestedActionsTests
 {
+    [Fact]
+    public void A_pinned_chain_needs_explicit_readiness_proof()
+    {
+        var action=new DropAction{Id="chain.test",Title="Chain",Section=Sections.File,Chain=new()};
+        Assert.Empty(SuggestedActions.Pick([action],[Item("x.bin",FileKind.Other)],[action.Id]));
+        Assert.Empty(SuggestedActions.Pick([action],[Item("x.bin",FileKind.Other)],[action.Id],(_,_)=>false));
+        Assert.Same(action,Assert.Single(SuggestedActions.Pick([action],[Item("x.bin",FileKind.Other)],[action.Id],(_,_)=>true)));
+    }
     static DropAction Act(string id, Func<InputItem, bool>? accepts = null) => new()
     {
         Id = id, Title = id, Section = Sections.File,

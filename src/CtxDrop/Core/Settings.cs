@@ -23,8 +23,8 @@ public sealed class Settings
     public string Language { get; set; } = "auto";
     /// <summary>UI look for the windows and menus: system, one of six design themes, or a compatible older choice.</summary>
     public string Theme { get; set; } = "system";
-    /// <summary>UI look for the drop target only: graphite (the original default) or an app theme.
-    /// Empty = unset; Normalize settles an unset or unknown value on graphite.</summary>
+    /// <summary>UI look for the drop target only: system (the default), graphite or any of the app themes.
+    /// Empty = unset; Normalize settles an unset or unknown value on system.</summary>
     public string TileTheme { get; set; } = "";
     /// <summary>Custom accent color as "#RRGGBB"; empty = no custom accent, so each theme
     /// paints with its own accent (the Windows accent where a theme carries none).</summary>
@@ -47,6 +47,8 @@ public sealed class Settings
     public string? PluginDirectory { get; set; }
     /// <summary>Configured paths for optional tools, by tool id (see ToolCatalog), e.g. { "pandoc": "C:\\tools\\pandoc.exe" }.</summary>
     public Dictionary<string, string> DependencyPaths { get; set; } = [];
+    public List<MoveLocation> MoveLocations { get; set; } = [];
+    public List<string> HiddenMoveDefaults { get; set; } = [];
     /// <summary>Low-memory mode: one job at a time and lower input limits (see PerformanceLimits).</summary>
     public bool LowMemoryMode { get; set; }
 
@@ -62,11 +64,11 @@ public sealed class Settings
     public List<ChainDef> Chains { get; set; } = [];
     public Dictionary<string, Dictionary<string, string>> LastParams { get; set; } = [];
     public Dictionary<string, List<ParameterPreset>> ParameterPresets { get; set; } = [];
-    /// <summary>Favorite action ids, shown first in the menu in pin order (right-click a row to pin or unpin).</summary>
+    /// <summary>Favorite action ids, marked on their existing menu paths without flat promotion.</summary>
     public List<string> PinnedActions { get; set; } = [];
     /// <summary>Programs pinned to the done notice's Open menu (see <see cref="ProgramPins"/>): a finished run's outputs open in one click.</summary>
     public List<PinnedProgram> PinnedPrograms { get; set; } = [];
-    /// <summary>Action ids the user ran, newest first, capped at <see cref="ActionLists.MaxRecent"/>; shown under Favorites in the menu.</summary>
+    /// <summary>Action ids the user ran, newest first, capped at <see cref="ActionLists.MaxRecent"/>; recorded without changing menu hierarchy.</summary>
     public List<string> RecentActions { get; set; } = [];
     /// <summary>Action ids left out of the menu (right-click → Show hidden actions brings them back).</summary>
     public List<string> HiddenActions { get; set; } = [];
@@ -74,12 +76,16 @@ public sealed class Settings
     public string? LastAction { get; set; }
     /// <summary>Global hotkey that shows or hides the drop box: a <see cref="HotkeyChord"/> id, or "off".</summary>
     public string Hotkey { get; set; } = HotkeyChord.DefaultId;
+    /// <summary>Separate opt-in native Explorer/desktop held-shortcut file click.</summary>
+    public FileClickSettings FileClick { get; set; } = new();
 
     /// <summary>Set when config.json couldn't be parsed: we then never write over the user's file.</summary>
     [JsonIgnore] public bool LoadFailed { get; set; }
 
     public void Normalize()
     {
+        FileClick ??= new();
+        FileClick.Normalize();
         OutputLocation = OutputLocation?.Trim().ToLowerInvariant() is "subfolder" or "folder" ? OutputLocation.Trim().ToLowerInvariant() : "beside";
         if (string.IsNullOrWhiteSpace(SubfolderName)) SubfolderName = "CtxDrop";
         MaxParallelJobs = Math.Clamp(MaxParallelJobs, 1, 16);
@@ -104,6 +110,7 @@ public sealed class Settings
         if (EnabledPacks.Count == 0) EnabledPacks = ["*"];
         DisabledPacks = (DisabledPacks ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim().ToLowerInvariant()).ToList();
         DependencyPaths ??= [];
+        MoveDestinations.Normalize(this);
         CustomActions ??= [];
         Chains ??= [];
         var chainIds = new HashSet<string>(StringComparer.Ordinal);
@@ -149,11 +156,11 @@ public sealed class Settings
         { "graphite", "system", "skeuomorphism", "flat", "neumorphism", "material", "polymorphism", "neubrutalism",
             "light", "dark", "amoled", "neon", "industrial", "contrast" };
 
-    /// <summary>Settles a saved tile theme: an unset or unknown value becomes graphite, the tile's default look.</summary>
+    /// <summary>Settles a saved tile theme: an unset or unknown value follows the system theme and colors.</summary>
     internal static string NormalizeTileTheme(string? id)
     {
         var v = id?.Trim().ToLowerInvariant() ?? "";
-        return TileThemeIds.Contains(v) ? v : "graphite";
+        return TileThemeIds.Contains(v) ? v : "system";
     }
 
     /// <summary>Settles a saved accent: "#RRGGBB", uppercased — or empty for no custom accent.</summary>
@@ -284,18 +291,28 @@ public static class AppPaths
     /// and running inside a PortableApps package is portable too (state in its Data folder).</summary>
     public static bool Portable => PortableAppsDataDir is not null || File.Exists(Path.Combine(ExeDir, "CtxDrop.portable"));
 
-    public static string ConfigDir => PortableAppsDataDir ?? (Portable ? ExeDir
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CtxDrop"));
+    public static string ConfigDir => PortableAppsDataDir ?? (Portable ? ExeDir : UserDirectory(config: true));
 
-    public static string LocalDir => PortableAppsDataDir ?? (Portable ? ExeDir
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CtxDrop"));
+    public static string LocalDir => PortableAppsDataDir ?? (Portable ? ExeDir : UserDirectory(config: false));
+
+    static string UserDirectory(bool config)
+    {
+        if (OperatingSystem.IsWindows())
+            return Path.Combine(Environment.GetFolderPath(config ? Environment.SpecialFolder.ApplicationData : Environment.SpecialFolder.LocalApplicationData), "CtxDrop");
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (OperatingSystem.IsMacOS()) return Path.Combine(profile, "Library", "Application Support", "CtxDrop");
+        var xdg = Environment.GetEnvironmentVariable(config ? "XDG_CONFIG_HOME" : "XDG_DATA_HOME");
+        var root = !string.IsNullOrWhiteSpace(xdg) && Path.IsPathFullyQualified(xdg)
+            ? xdg : Path.Combine(profile, config ? ".config" : ".local/share");
+        return Path.Combine(root, "CtxDrop");
+    }
 
     public static string ConfigFile => Path.Combine(ConfigDir, "config.json");
     public static string ToolsDir => Path.Combine(LocalDir, "tools");
     public static string LogFile => Path.Combine(LocalDir, "run.log");
     public static string QueueFile => Path.Combine(LocalDir, "queue.json");
     public static string HistoryFile => Path.Combine(LocalDir, "runs.json");
-    public static string TempDir => Path.Combine(Path.GetTempPath(), "CtxDrop");
+    public static string TempDir => Portable ? Path.Combine(LocalDir, "temp") : Path.Combine(Path.GetTempPath(), "CtxDrop");
 }
 
 public static class SettingsStore
@@ -324,6 +341,7 @@ public static class SettingsStore
             }
             var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), Options) ?? new Settings();
             s.Normalize();
+            SensitiveParameters.ScrubSettings(s);
             return (s, null);
         }
         catch (JsonException ex)
@@ -351,6 +369,7 @@ public static class SettingsStore
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 var tmp = path + ".tmp";
+                SensitiveParameters.ScrubSettings(s);
                 File.WriteAllText(tmp, JsonSerializer.Serialize(s, Options));
                 File.Move(tmp, path, overwrite: true);
                 return null;

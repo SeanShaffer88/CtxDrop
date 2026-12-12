@@ -27,6 +27,11 @@ public static class OfficeLocator
             candidates.Add(InProgramDir(Path.Combine(root, "LibreOffice", "program")));
         }
         candidates.Add(InProgramDir(Path.Combine(profile, "scoop", "apps", "libreoffice", "current", "LibreOffice", "program")));
+        if (!OperatingSystem.IsWindows())
+        {
+            candidates.Add(ExeResolver.FromPath("soffice"));
+            if (OperatingSystem.IsMacOS()) candidates.Add("/Applications/LibreOffice.app/Contents/MacOS/soffice");
+        }
         candidates.Add(ExeResolver.FromPath("soffice.com"));
         candidates.Add(ExeResolver.FromPath("soffice.exe"));
         return candidates.FirstOrDefault(p => !string.IsNullOrEmpty(p) && File.Exists(p));
@@ -35,7 +40,7 @@ public static class OfficeLocator
     /// <summary>soffice.com waits for the conversion and reports on the console; soffice.exe is the fallback.</summary>
     static string? InProgramDir(string dir)
     {
-        foreach (var name in new[] { "soffice.com", "soffice.exe" })
+        foreach (var name in OperatingSystem.IsWindows() ? new[] { "soffice.com", "soffice.exe" } : new[] { "soffice" })
         {
             var p = Path.Combine(dir, name);
             if (File.Exists(p)) return p;
@@ -100,7 +105,7 @@ public static class Office
     public static async Task ConvertAsync(string soffice, string input, OfficeTarget target, string output,
         IProgress<double>? progress, CancellationToken ct)
     {
-        var work = Path.Combine(Path.GetTempPath(), "ctxdrop-office-" + Guid.NewGuid().ToString("N")[..10]);
+        var work = Path.Combine(AppPaths.TempDir, "office-" + Guid.NewGuid().ToString("N"));
         var outDir = Path.Combine(work, "out");
         Directory.CreateDirectory(outDir);
         try

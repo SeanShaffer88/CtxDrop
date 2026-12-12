@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" viewBox="0 0 900 600">
+  <title>CtxDrop image and PDF utility menu mockup</title>
+  <rect width="900" height="600" fill="#f3f3f3"/>
+  <g font-family="Segoe UI, sans-serif" fill="#202020">
+    <text x="28" y="38" font-size="22">Existing CtxDrop menu and parameter dialog</text>
+    <text x="28" y="64" font-size="14">Illustration uses a sample system palette. The running app follows Windows theme and colors.</text>
+    <rect x="28" y="90" width="382" height="470" rx="6" fill="white" stroke="#888"/>
+    <text x="46" y="124" font-size="19">Image · photo.png</text>
+    <g font-size="17"><text x="46" y="166">Crop to an aspect ratio…</text><text x="46" y="207">Rotate 180°</text>
+      <text x="46" y="248">Flip vertically</text><text x="46" y="289">Adjust colors…</text><text x="46" y="330">Add a logo watermark…</text>
+      <text x="46" y="371">Read main colors…</text><text x="46" y="412">Read photo details</text><text x="46" y="453">Read a QR code or barcode</text>
+    </g>
+    <rect x="438" y="90" width="434" height="470" rx="6" fill="white" stroke="#888"/>
+    <text x="460" y="124" font-size="19">Crop to an aspect ratio</text>
+    <text x="460" y="176" font-size="16">Aspect ratio</text>
+    <rect x="460" y="194" width="388" height="42" rx="3" fill="#fafafa" stroke="#888"/>
+    <text x="476" y="222" font-size="17">16:9</text>
+    <text x="460" y="283" font-size="16">PNG copy · needs FFmpeg</text>
+    <text x="460" y="315" font-size="16">Original file stays unchanged.</text>
+    <rect x="696" y="494" width="152" height="40" rx="3" fill="#356e9e"/>
+    <text x="752" y="521" font-size="17" fill="white">Run</text>
+  </g>
+</svg>

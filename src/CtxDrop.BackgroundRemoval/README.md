@@ -1,0 +1,19 @@
+# Optional managed background removal
+
+Separate .NET 10 CPU executable using an original bounded ONNX evaluator. No ONNX Runtime, CRT redistributable, WinML, GPU library, Python, model or weights are included or downloaded. The native Windows application launches this module only when configured. The self-contained Windows archive includes the standard licensed .NET runtime. Framework-dependent builds and NuGet consumers require installed .NET 10. Both profiles require explicitly configured FFmpeg/ffprobe. No private VC140 or ONNX Runtime redistributable is copied or installed.
+
+```powershell
+CtxDrop.BackgroundRemoval.exe --input C:\images\source.png --output C:\images\new.png --model C:\models\u2netp.onnx --model-sha256 FULL_SHA256 --ffmpeg C:\tools\ffmpeg.exe --work-dir C:\work
+```
+
+All file paths are absolute. Output must be new, in an existing folder. The model is frozen into one owned staging directory, bounded to 16 MiB and SHA-256 checked before parsing. Every handled exit cleans that operation directory; the source and model remain unchanged. Output is committed by a cancellation-checked no-overwrite move. JSON stdout preserves `ctxdrop.background-removal/1`, dimensions and stable error codes.
+
+This is a U2netp-compatible profile, not a general ONNX runtime. It admits IR6/opset11 fixed float32 `[1,3,320,320]` input and first `[1,1,320,320]` output with Conv, Relu, MaxPool, Concat, Shape, Constant, Gather, Unsqueeze, Slice, Cast, Resize, Add and Sigmoid in explicitly checked forms. An original IR8/opset13 channel-ReduceMean fixture is also supported. Unsupported operators, attributes, dynamic required shapes, external tensors, custom domains, nested graphs, training data and functions are refused. Secondary unresolved output dimensions do not alter the inferred first mask.
+
+RGB preprocessing divides by the maximum channel byte, then applies ImageNet channel mean/deviation. Metadata operators fold at compilation. A last-use arena and four-worker maximum tiled SIMD convolution bound retained numerical buffers; no full-image im2col allocation or static model cache is used. Inference has a cooperative 120-second deadline within the host's 180-second wall limit. Limits: 2048 nodes, 1024 initializers, 8192 tensor names, 200000 protobuf fields, 4 MiB charged descriptors/metadata, 16 MiB weights/constants, 64 MiB individual float tensor, 160 MiB arena, 32 MiB aggregate scratch and 240 MiB explicit buffer budget. This is not a process-memory quota or hostile-process sandbox.
+
+Real local U2netp qualification used model SHA-256 `309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8` and an original gradient/ellipse fixture. The 145408000-byte arena and 151089588-byte numerical ownership were recorded. Fixed raw tolerances are max absolute error 0.0005 and mean 0.00005; alpha limits are maximum 2 bytes and mean 0.25 byte. Initial qualification matched all alpha bytes. Host timings, sampled process memory, cancellation, package tests and verification limits belong in the qualification report, not a universal speed guarantee.
+
+Original implementation uses the repository MIT license. Field identifiers derive from the [versioned ONNX v1.16 schema](https://raw.githubusercontent.com/onnx/onnx/v1.16.0/onnx/onnx.proto3); operator semantics follow the applicable ONNX11 and ReduceMean13 definitions. No generated parser or third-party inference implementation is copied. [Vector.FusedMultiplyAdd](https://learn.microsoft.com/en-us/dotnet/api/system.numerics.vector.fusedmultiplyadd?view=net-10.0) supplies managed SIMD arithmetic. FFmpeg and local models keep their respective licenses and are not redistributed.
+
+Build, publish and pack separately. The independent packed consumer checks actual PNG inference, source SHA, overwrite refusal, operation cleanup and absence of native inference dependencies. Importing the module never starts work or changes system settings.

@@ -18,10 +18,10 @@
   example H.265 encoding through libx265), CtxDrop shows the action but does not
   include a codec binary. The FFmpeg build that the user installs decides. Refer
   to RUNTIME.md.
-- **Cloud APIs**: no upload, no transcription and no cloud OCR. If agent actions
+- **Cloud APIs**: no upload, cloud transcription or cloud OCR. If agent actions
   that use MCP come in the future, they will be off by default, the user must
   turn them on, and CtxDrop will log them.
-- **Telemetry**: none.
+- **Telemetry**: CtxDrop sends no application telemetry. Optional engines are independent local programs; the adapters apply documented update/telemetry opt-outs, and the separate ONNX process sets its lifetime opt-out before initialization. This is not a network-capture certification of arbitrary third-party tools or models.
 - **Automatic updates**: none. Settings has a "Check for updates" button. Each click
   asks GitHub one time and shows the download page. The check never starts
   automatically, and it never downloads or installs anything.

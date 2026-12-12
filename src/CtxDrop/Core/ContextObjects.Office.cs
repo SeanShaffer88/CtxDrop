@@ -175,7 +175,7 @@ public static partial class ContextObjects
 
     // ── Excel ───────────────────────────────────────────────────────────────────
 
-    internal static void Xlsx(string path, List<ContextChunk> chunks, List<string> notes, CancellationToken ct)
+    internal static void Xlsx(string path, List<ContextChunk> chunks, List<string> notes, CancellationToken ct, CellCaptureBudget? capture = null)
     {
         using var zip = ZipFile.OpenRead(path);
         var rels = Rels(zip, "xl/workbook.xml");
@@ -197,7 +197,7 @@ public static partial class ContextObjects
         foreach (var (name, part) in sheets)
         {
             ct.ThrowIfCancellationRequested();
-            numbers |= ReadSheet(zip, part, name, shared, chunks, ct);
+            numbers |= ReadSheet(zip, part, name, shared, chunks, ct, capture);
             if (chunks.Count > MaxChunks) return;
         }
         if (numbers) notes.Add("Numbers and dates are shown as the file stores them. Excel stores a date as a day count.");
@@ -232,7 +232,7 @@ public static partial class ContextObjects
     }
 
     /// <summary>Non-empty rows in groups of 50, each group cited as a cell range on its sheet. Returns whether any cell is a number.</summary>
-    static bool ReadSheet(ZipArchive zip, string part, string sheet, List<string> shared, List<ContextChunk> chunks, CancellationToken ct)
+    static bool ReadSheet(ZipArchive zip, string part, string sheet, List<string> shared, List<ContextChunk> chunks, CancellationToken ct, CellCaptureBudget? capture = null)
     {
         using var xml = OpenPart(zip, part);
         if (xml is null) return false;
@@ -243,7 +243,7 @@ public static partial class ContextObjects
         var value = new StringBuilder();
         bool numbers = false;
 
-        void Flush() => SheetChunk(group, sheet, chunks);
+        void Flush() => SheetChunk(group, sheet, chunks, capture);
 
         while (!xml.EOF)
         {
@@ -293,14 +293,28 @@ public static partial class ContextObjects
     }
 
     /// <summary>One group of sheet rows as a table chunk cited by its cell range; clears the group.</summary>
-    static void SheetChunk(List<(int Row, SortedDictionary<int, string> Cells)> group, string sheet, List<ContextChunk> chunks)
+    internal sealed class CellCaptureBudget { public long Cells; public bool Truncated; }
+
+    static void SheetChunk(List<(int Row, SortedDictionary<int, string> Cells)> group, string sheet, List<ContextChunk> chunks, CellCaptureBudget? capture = null)
     {
         if (group.Count == 0) return;
         int min = group.Min(g => g.Cells.Keys.First()), max = group.Max(g => g.Cells.Keys.Last());
         var lines = group.Select(g => string.Join(" | ", Enumerable.Range(min, max - min + 1)
             .Select(c => g.Cells.TryGetValue(c, out var v) ? v : "")).TrimEnd(' ', '|'));
         var range = $"{ColumnName(min)}{group[0].Row}:{ColumnName(max)}{group[^1].Row}";
-        chunks.Add(new ContextChunk("table", string.Join("\n", lines), new ChunkLocation(Sheet: sheet, Range: range)));
+        IReadOnlyList<IReadOnlyList<string>>? cells = null;
+        if (capture is not null)
+        {
+            long count = (long)group.Count * max;
+            if (max > MaxProfileColumns || group[^1].Row > MaxProfileRows || count + capture.Cells > 2_000_000) capture.Truncated = true;
+            else
+            {
+                cells = group.Select(g => (IReadOnlyList<string>)Enumerable.Range(1, max)
+                    .Select(c => g.Cells.TryGetValue(c, out var value) ? value : "").ToArray()).ToArray();
+                capture.Cells += count;
+            }
+        }
+        chunks.Add(new ContextChunk("table", string.Join("\n", lines), new ChunkLocation(Sheet: sheet, Range: range), Cells: cells));
         group.Clear();
     }
 

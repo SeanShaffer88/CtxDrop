@@ -104,7 +104,7 @@ internal sealed class RecentRunsForm : Form
     {
         var run = Selected;
         _open.Enabled = run is not null && OutputsFolder(run) is not null;
-        _retry.Enabled = run is not null && run.Files.Any(f => f.State == RunFileState.Failed);
+        _retry.Enabled = run is not null && !run.RequiresPrivateInput && run.Files.Any(f => f.State == RunFileState.Failed);
         _report.Text = run is null
             ? Loc.T("recent.empty", "There are no runs. This list shows each run that completes.")
             : Detail(run);
@@ -132,6 +132,7 @@ internal sealed class RecentRunsForm : Form
     static string Detail(RunRecord run)
     {
         var lines = new List<string> { Line(run) };
+        if (run.RequiresPrivateInput) lines.Add(Loc.T("param.privateNotice", "Private inputs are used for this run only. They are not saved in presets or a resume queue."));
         if (!string.IsNullOrWhiteSpace(run.OutputDir))
             lines.Add(Loc.F("recent.outputsTo", "Outputs: {0}", run.OutputDir));
         lines.Add("");
@@ -170,6 +171,7 @@ internal sealed class RecentRunsForm : Form
     void RetryFailed()
     {
         if (Selected is not { } run) return;
+        if (run.RequiresPrivateInput) return;
         var failed = run.Files.Where(f => f.State == RunFileState.Failed).Select(f => f.InputPath).ToList();
         if (failed.Count == 0) return;
         // A fresh pending run carries the retry: the same action, the same

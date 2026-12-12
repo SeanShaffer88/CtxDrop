@@ -234,7 +234,7 @@ public static class TextStream
         GuardSize(path);
         var (enc, name) = DetectEncoding(path);
         string newline = await ScanCrLfAsync(path, enc, ct).ConfigureAwait(false) ? "\r\n" : "\n";
-        await using var reader = new LineReader(OpenReader(path, enc));
+        await using var reader = new LineReader(OpenReader(path, enc),1024*1024);
         await using var writer = new LineWriter(OpenWriter(output, OutputEncoding(name)), newline);
         var comparison = matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         long seen = 0, kept = 0;
@@ -479,7 +479,7 @@ public static class TextStream
     /// Lines as <see cref="TextTools"/> splits them ('\n' ends a line, trailing '\r's are part of the ending),
     /// read in chunks. The final line comes back whether or not it was terminated.
     /// </summary>
-    sealed class LineReader(StreamReader reader) : IAsyncDisposable
+    sealed class LineReader(StreamReader reader,int maximumLineCharacters=int.MaxValue) : IAsyncDisposable
     {
         readonly char[] _buf = new char[ChunkChars];
         readonly StringBuilder _line = new();
@@ -534,11 +534,13 @@ public static class TextStream
                 int nl = Array.IndexOf(_buf, '\n', _pos, _len - _pos);
                 if (nl < 0)
                 {
+                    if(_len-_pos>maximumLineCharacters-_line.Length)throw new ToolException("Line filtering accepts at most 1 Mi characters per line.");
                     _line.Append(_buf, _pos, _len - _pos);
                     _pos = _len;
                     any = true;
                     continue;
                 }
+                if(nl-_pos>maximumLineCharacters-_line.Length)throw new ToolException("Line filtering accepts at most 1 Mi characters per line.");
                 _line.Append(_buf, _pos, nl - _pos);
                 if (nl > _pos && _buf[nl - 1] == '\r' || _line.Length > 0 && _line[^1] == '\r') SawCrLf = true;
                 _pos = nl + 1;

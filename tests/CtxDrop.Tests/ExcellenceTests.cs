@@ -8,7 +8,7 @@ namespace CtxDrop.Tests;
 /// The per-tool excellence contract, proven rather than promised: every run shows moving
 /// progress and can be canceled cleanly; hostile inputs (corrupt, huge, tool missing,
 /// output blocked) fail plainly and never harm the original; every parameter carries a
-/// working default, so every tool runs with zero choices made.
+/// working default; private inputs and local model identities are explicitly supplied.
 /// </summary>
 public class ExcellenceTests
 {
@@ -215,15 +215,36 @@ public class ExcellenceTests
     // ---------- consistency + zero-choice defaults ----------
 
     [Fact]
-    public void Every_parameter_has_a_default_that_actually_works()
+    public void Every_parameter_has_a_valid_default_or_an_explicit_required_input()
     {
         var problems = new List<string>();
+        // Local model paths and identities have no safe inferred default or automatic download.
+        var explicitInputs = new HashSet<(string Action, string Parameter)>
+        {
+            ("context.bundle.search", "query"),
+            ("media.speech.subtitles", "model"), ("image.upscale.local", "esrgan_models"),
+            ("image.background.local", "onnx_model"), ("image.background.local", "onnx_sha256"),
+            ("doc.layout.local", "mineru_models"), ("audio.stems.local", "demucs_repo"),
+            ("audio.stems.local", "demucs_model"), ("audio.stems.local", "demucs_sha256"),
+        };
         foreach (var a in Actions)
         {
             foreach (var group in a.Params.GroupBy(p => p.Key).Where(g => g.Count() > 1))
                 problems.Add($"{a.Id}: duplicate parameter '{group.Key}'");
             foreach (var p in a.Params)
             {
+                if (explicitInputs.Remove((a.Id, p.Key)))
+                {
+                    if (p.Optional || p.Kind != ParamKind.Text || !string.IsNullOrEmpty(p.Default))
+                        problems.Add($"{a.Id}: explicit input '{p.Key}' must be required text without an inferred default");
+                    continue;
+                }
+                if (p.Sensitive)
+                {
+                    if (!string.IsNullOrEmpty(p.Default) || p.Kind != ParamKind.Text)
+                        problems.Add($"{a.Id}: private parameter '{p.Key}' must be text with no saved default");
+                    continue;
+                }
                 if (string.IsNullOrEmpty(p.Default) && !p.Optional && p.Kind != ParamKind.Bool)
                     problems.Add($"{a.Id}: parameter '{p.Key}' has no default");
                 switch (p.Kind)
@@ -250,6 +271,7 @@ public class ExcellenceTests
                 }
             }
         }
+        foreach (var input in explicitInputs) problems.Add($"Missing explicit input contract: {input.Action}:{input.Parameter}");
         Assert.True(problems.Count == 0, string.Join("\n", problems));
     }
 

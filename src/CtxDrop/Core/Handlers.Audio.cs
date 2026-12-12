@@ -257,7 +257,7 @@ internal static partial class Handlers
                 throw new ToolException($"CtxDrop cannot read the length of '{item.Name}', so it cannot find the position of its chapter.");
             parts.Add((item.Stem, duration));
         }
-        var dir = Path.Combine(Path.GetTempPath(), "CtxDrop", "merge-" + Guid.NewGuid().ToString("N"));
+        var dir = Path.Combine(AppPaths.TempDir, "merge-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try
         {

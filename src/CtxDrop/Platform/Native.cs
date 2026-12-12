@@ -69,6 +69,7 @@ internal static class Native
     /// <summary>Expands 8.3 short names (C:\PROGRA~1\…) so output files get readable names.</summary>
     public static string LongPath(string path)
     {
+        if (!OperatingSystem.IsWindows()) return path;
         if (!path.Contains('~')) return path;
         var sb = new StringBuilder(1024);
         uint n = GetLongPathNameW(path, sb, (uint)sb.Capacity);
@@ -126,7 +127,11 @@ internal static class Native
     }
 }
 
+#if CTXDROP_PORTABLE
+internal static class WindowsChildProcessGuard
+#else
 internal static class ChildProcessGuard
+#endif
 {
     static readonly Lazy<SafeFileHandle?> Job = new(Create);
 

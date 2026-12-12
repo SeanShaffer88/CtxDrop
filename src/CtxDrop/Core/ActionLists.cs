@@ -1,7 +1,7 @@
 namespace CtxDrop.Core;
 
 /// <summary>
-/// The two ordered action-id lists the menu leads with: the user's favorites
+/// The two ordered action-id lists that mark the menu's existing category leaves: the user's favorites
 /// (<see cref="Settings.PinnedActions"/>, in pin order) and the recent actions
 /// (<see cref="Settings.RecentActions"/>, newest first). The list math is pure so it
 /// can be tested without a window; <see cref="RecordRun"/> is the one place a finished

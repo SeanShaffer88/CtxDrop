@@ -1,0 +1,32 @@
+# Text utilities
+
+The Text menu, CLI `run` command and MCP `ctxdrop_run_action` tool use the same actions and job pipeline. The original file never changes. The result is a separate file, and the output planner adds a collision suffix if necessary. Cancellation and failure discard incomplete temporary results.
+
+| Action id | Purpose | Parameters |
+| --- | --- | --- |
+| `text.lines.length` | Stable sort by line length | `descending` |
+| `text.lines.filter` | Keep or remove matching lines | `find`, `match=literal/regex`, `result=keep/remove`, `ignorecase` |
+| `text.format` | Normalize white space, wrap, unwrap or add line text | `format=space/wrap/unwrap/affix`, `width=10..1000`, `prefix`, `suffix` |
+| `text.regex.replace` | Regex replacement | `find`, `replace`, `ignorecase` |
+| `text.stripmarkdown` | Common Markdown to text | None |
+| `text.xml.pretty`, `text.xml.min` | Format or minify XML | None |
+| `text.yaml.pretty`, `text.yaml.min` | Block or compact YAML | None |
+| `text.table.markdown` | CSV or JSON objects to Markdown table | None |
+| `text.privacy.redact` | Hide personal details by rules | `emails`, `phones`, `cards` |
+| `text.md.toc` | Markdown headings as a linked table of contents | None |
+| `text.links` | Unique web and Markdown destinations | None |
+| `text.md.epub` | Offline EPUB through optional Pandoc | None |
+
+These in-memory utilities accept at most 4,194,304 UTF-16 characters. Expanding results have an 8,388,608-character limit. They fail rather than truncate. Wrap preserves paragraphs, does not split words and counts Unicode text elements. Sorting counts UTF-16 line length and preserves equal-length order. An empty filter, heading list or link list reports that no matching text was found.
+
+Regex uses the .NET nonbacktracking subset, up to 256 pattern characters and 4096 replacement characters. The engine timeout is 250 ms. Filtering and replacement have a five-second operation budget. Pattern lookaround and backreferences are rejected. Replacement capture references such as `$1`, `${name}`, `$&`, `$$`, `$+`, `$_`, `$\u0060` and `$'` follow .NET substitution rules, with incremental output bounds. See [Microsoft regex guidance](https://learn.microsoft.com/en-us/dotnet/standard/base-types/best-practices-regex).
+
+XML prohibits DTDs, external entities and nesting beyond 128 levels. It preserves mixed content and `xml:space`; minify removes indentation between elements. YAML uses pinned YamlDotNet 18.1.1 parsing events, not object deserialization. Its limits are 100,000 events and 64 nesting levels. It preserves scalar text and quoting and removes comments. Anchors, aliases and custom tags fail with a clear message; they are never silently expanded or discarded. See [YamlDotNet event APIs](https://github.com/YamlDotNet/YamlDotNet/tree/v18.1.1/YamlDotNet/Core/Events).
+
+Markdown helpers support common headings, links, lists, emphasis and fenced code. They are not a full Markdown parser. Relative link destinations are listed as text and never opened. Table cells escape markup and pad ragged rows. JSON tables reuse the existing JSON-to-CSV contract for arrays of objects.
+
+Privacy redaction is a rule-based aid. It hides email-like strings, telephone-like numbers and card candidates that pass the Luhn checksum. It cannot guarantee anonymization, and some unrelated numbers can match. Review results before sharing. No model or service receives the text.
+
+The existing `text.stats` action adds a reading estimate at 200 words per minute and the ten most frequent words for files up to 4 MB. Larger files keep streaming counts and show the estimate without frequent words. The report uses Unicode letters and numbers and does not infer language.
+
+Markdown-to-EPUB requires a locally installed Pandoc with embedded data files. It uses CommonMark, `--sandbox` and `--fail-if-warnings`. It embeds no linked images or other external resources and fails on warnings. This keeps the conversion offline and prevents source documents from reading unrelated local files. See [Pandoc sandbox limits](https://pandoc.org/MANUAL.html#option--sandbox). External conversion has the normal process timeout and cancellation boundary; a failed process never commits a partial EPUB.

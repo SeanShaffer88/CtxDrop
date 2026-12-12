@@ -26,10 +26,14 @@ public interface IPlatformServices
 /// <summary>The platform implementation for the OS we're running on.</summary>
 public static class PlatformServices
 {
+#if CTXDROP_PORTABLE
+    static readonly IPlatformServices Real = new PortablePlatformServices();
+#else
     static readonly IPlatformServices Real = OperatingSystem.IsWindows()
         ? new WindowsPlatformServices()
         : throw new PlatformNotSupportedException("CtxDrop runs on Windows today; Linux/macOS are on the roadmap (ROADMAP.md).");
 
+#endif
     // Per async flow, not per process: tests run in parallel, and one test restoring the real services must not
     // let another test's run reach the real printer or clipboard.
     static readonly AsyncLocal<IPlatformServices?> StandIn = new();

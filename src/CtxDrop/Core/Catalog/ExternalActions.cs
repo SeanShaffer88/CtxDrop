@@ -57,12 +57,13 @@ public static class ExternalActions
             ? c.NewFolder("_extracted")
             : c.NewOutput("." + d.OutputExtension, "_converted");
         var argv = ActionTemplate.Resolve(d, c.Item.Path, output.TempPath, c.Params);
-        var result = await ProcessRunner.RunAsync(exe, argv, null, null, null, ct).ConfigureAwait(false);
+        var result = await ProcessRunner.RunAsync(exe, argv, null, null, null, ct,
+            limits: d.Id == "text.md.epub" ? new ProcessLimits(TimeSpan.FromMinutes(2), 1024 * 1024, 64 * 1024) : null).ConfigureAwait(false);
         if (result.ExitCode != 0)
         {
             // Some tools (7-Zip especially) exit non-zero for warnings while still producing
             // the output; only a missing/empty output is a real failure.
-            if (OutputProduced(output.TempPath, d.OutputIsFolder)) { Log.Info($"{dep?.DisplayName} exited {result.ExitCode} but produced output for {d.Id}"); return; }
+            if (d.Id != "text.md.epub" && OutputProduced(output.TempPath, d.OutputIsFolder)) { Log.Info($"{dep?.DisplayName} exited {result.ExitCode} but produced output for {d.Id}"); return; }
             var tail = result.StderrTail.Count > 0 ? string.Join(" ", result.StderrTail.TakeLast(3)) : "no details";
             throw new ToolException($"{dep?.DisplayName} failed (exit {result.ExitCode}): {tail}");
         }
@@ -183,6 +184,9 @@ public static class ExternalActions
         new("text.md.html", "Markdown to HTML (Pandoc)", Sections.Text, "optional",
             [".md", ".markdown"], Capability.Pandoc, ActionKind.ExternalCli,
             Argv: ["{in}", "--standalone", "-o", "{out}"], OutputExtension: "html", Subcategory: "Convert"),
+        new("text.md.epub", "Markdown to EPUB (Pandoc)", Sections.Text, "optional",
+            [".md", ".markdown"], Capability.Pandoc, ActionKind.ExternalCli,
+            Argv: ["{in}", "--from=commonmark", "--to=epub3", "--standalone", "--metadata=title:{basename}", "--sandbox", "--fail-if-warnings", "-o", "{out}"], OutputExtension: "epub", Subcategory: "Convert"),
         new("doc.docx.md", "DOCX to Markdown (Pandoc)", Sections.Document, "optional",
             [".docx"], Capability.Pandoc, ActionKind.ExternalCli,
             Argv: ["{in}", "-o", "{out}"], OutputExtension: "md", Subcategory: "Convert"),

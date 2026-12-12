@@ -56,6 +56,7 @@ function global:Get-CtxDropNativeUtf8Text {
             if($state.scenario -eq 'full-page'){
                 ConvertTo-Json -InputObject @(1..100|ForEach-Object{@{id=$_;tag_name="v0.0.$_"}});return
             }
+            if($state.scenario -eq 'malformed-row'){ '[{}]';return }
             $listed=@()
             if($state.release -and $state.hiddenLists -gt 0){$state.hiddenLists--}
             elseif($state.release){
@@ -143,13 +144,14 @@ try{
         @{name='listing-error';hidden=0;calls=2;message='Listing failed'},
         @{name='missing-id';hidden=0;calls=1;message='did not return the expected identity'},
         @{name='uncertain-post';hidden=0;calls=1;message='POST response was lost'},
-        @{name='full-page';hidden=0;calls=1;message='complete bounded release listing'}
+        @{name='full-page';hidden=0;calls=1;message='complete bounded release listing'},
+        @{name='malformed-row';hidden=0;calls=1;message='listing has an incomplete entry'}
     )){
         $global:CtxDropPublicationFixture=New-PublicationFixture $case.name $case.hidden
         $state=$global:CtxDropPublicationFixture
         $errorText=''
         try{& $scriptPath -Version '1.2.3-beta.1' -ExpectedRevision $revision -Directory $ready -Repository 'owner/fixture'}catch{$errorText=$_.Exception.Message}
-        $expectedMutations=if($case.name -eq 'full-page'){''}else{'create'}
+        $expectedMutations=if($case.name -in @('full-page','malformed-row')){''}else{'create'}
         if($errorText -notlike "*$($case.message)*" -or ($state.mutations -join ',') -ne $expectedMutations -or $state.tagExists -or
             $state.assets.Count -or $state.listCalls -ne $case.calls){
             throw "Unsafe or unexpected discovery result for $($case.name): $errorText"
@@ -174,7 +176,7 @@ try{
     }
     $after=@([Console]::InputEncoding,[Console]::OutputEncoding,$OutputEncoding)
     foreach($index in 0..2){if(![object]::ReferenceEquals($before[$index],$after[$index])){throw 'Caller encoding changed.'}}
-    [ordered]@{status='Passed';kind='Semantic publication mock, no native gh execution or network';unicodeNotes=$state.release.body;checks=23;callerEncodingUnchanged=$true}|ConvertTo-Json|Set-Content (Join-Path $root 'evidence.json') -Encoding utf8NoBOM
+    [ordered]@{status='Passed';kind='Semantic publication mock, no native gh execution or network';unicodeNotes=$state.release.body;checks=24;callerEncodingUnchanged=$true}|ConvertTo-Json|Set-Content (Join-Path $root 'evidence.json') -Encoding utf8NoBOM
     Write-Output 'PASS: absent tag, draft tag-lookup 404 guard, exact retry, five mismatch refusals, partial draft resume, matching/foreign ref races and foreign draft target; bounded draft discovery, identity refusals and resume-only safety. No network calls.'
 }finally{
     Remove-Item Function:global:Get-CtxDropNativeUtf8Text

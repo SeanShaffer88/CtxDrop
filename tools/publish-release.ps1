@@ -41,6 +41,11 @@ function Ensure-RemoteTag {
 function Find-RemoteRelease {
     $releases=ConvertFrom-Json -InputObject (Invoke-GitHub @('api',"repos/$Repository/releases?per_page=100")) -NoEnumerate
     if($releases -isnot [array] -or $releases.Count -ge 100){throw 'Cannot verify a complete bounded release listing.'}
+    foreach($row in $releases){
+        if($row.tag_name -isnot [string] -or [string]::IsNullOrWhiteSpace($row.tag_name)){
+            throw 'Release listing has an incomplete entry. Cannot verify that a draft is absent.'
+        }
+    }
     $matching=@($releases|Where-Object tag_name -EQ $tag)
     if($matching.Count -gt 1){throw 'Duplicate remote releases.'}
     if($matching.Count){return $matching[0]}

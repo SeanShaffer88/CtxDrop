@@ -27,7 +27,7 @@ $localData = Join-Path $env:LOCALAPPDATA 'CtxDrop'
 $configDir = Join-Path $env:APPDATA 'CtxDrop'
 $config = Join-Path $configDir 'config.json'
 foreach ($path in @($reg, $machineReg, $default, $configDir, $localData)) {
-    if (Test-Path -LiteralPath $path) { throw 'The disposable runner already has CtxDrop state.' }
+    if (Test-Path -LiteralPath $path) { throw "The disposable runner already has CtxDrop state: $path" }
 }
 
 function Get-Sha([string]$Path) {
@@ -306,6 +306,7 @@ foreach ($case in @(
         nativeInitialFocus = if ($case.mode -ceq 'enter') { 'No' } else { $null }
         preservedMarkerCount = if ($expectKeepData) { $markers.Count } else { 2 }
         appSettingsKept = $expectKeepData
+        unregisteredHelperRemains = Test-Path -LiteralPath $uninstall
     }
 }
 [ordered]@{

@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   STABLE_REF: refs/heads/release/0.22.1
@@ -22,10 +23,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  stage:
+  producer:
     if: github.repository == 'SeanShaffer88/CtxDrop' && github.ref == 'refs/heads/release/0.22.1'
     runs-on: windows-latest
     timeout-minutes: 40
+    outputs:
+      artifact_id: ${{ steps.produced.outputs.artifact-id }}
+      artifact_digest: ${{ steps.produced.outputs.artifact-digest }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,17 +91,73 @@ jobs:
             throw 'Expected one compiled PortableApps installer before staging.'
           }
           ./tools/prepare-release.ps1 -Version $env:VERSION -ArtifactsDirectory dist -Destination release-ready -ExpectedRevision $env:GITHUB_SHA
+      - name: Keep the exact checked producer artifacts for the fresh runner
+        uses: actions/upload-artifact@v4
+        id: produced
+        with:
+          name: stable-0.22.1-qualified-inputs
+          path: |
+            dist/
+            artifacts/installer-tool/bin/crimsoninstall.exe
+            artifacts/installer-tool/bin/ctxdrop-installer-tool.json
+          retention-days: 3
+          if-no-files-found: error
+
+  stage:
+    # App tests can create profile state. Uninstaller tests must start on a fresh runner.
+    if: github.repository == 'SeanShaffer88/CtxDrop' && github.ref == 'refs/heads/release/0.22.1'
+    needs: producer
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      VERSION: '0.22.1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the producer artifact identity before download
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_ID: ${{ needs.producer.outputs.artifact_id }}
+          INPUT_DIGEST: ${{ needs.producer.outputs.artifact_digest }}
+        run: |
+          $digest = $env:INPUT_DIGEST -replace '^sha256:', ''
+          if ($env:INPUT_ID -cnotmatch '^[1-9][0-9]{0,18}$' -or $digest -cnotmatch '^[a-f0-9]{64}$') {
+            throw 'The producer did not return a valid artifact ID and digest.'
+          }
+          ./scripts/Test-StableBackportSource.ps1 -ExpectedRevision $env:GITHUB_SHA
+          $artifact = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:INPUT_ID" | ConvertFrom-Json
+          if ($LASTEXITCODE -or [string]$artifact.id -cne $env:INPUT_ID -or $artifact.name -cne 'stable-0.22.1-qualified-inputs' -or
+              $artifact.digest -cne "sha256:$digest" -or $artifact.expired -ne $false -or $artifact.size_in_bytes -lt 1 -or
+              $artifact.size_in_bytes -gt 1GB -or [string]$artifact.workflow_run.id -cne $env:GITHUB_RUN_ID -or
+              $artifact.workflow_run.head_sha -cne $env:GITHUB_SHA -or $artifact.workflow_run.head_branch -cne 'release/0.22.1' -or
+              [string]$artifact.workflow_run.repository_id -cne $env:GITHUB_REPOSITORY_ID -or
+              [string]$artifact.workflow_run.head_repository_id -cne $env:GITHUB_REPOSITORY_ID) {
+            throw 'The producer artifact is not the exact same-run stable build.'
+          }
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.producer.outputs.artifact_id }}
+          path: producer
       - name: Qualify the exact candidate through registered Windows uninstall commands
         shell: pwsh
         id: candidate
         run: |
           . ./tools/StagedRelease.ps1
+          ./tools/prepare-release.ps1 -Version $env:VERSION -ArtifactsDirectory producer/dist -Destination release-ready -ExpectedRevision $env:GITHUB_SHA
           $setupName = "CtxDrop-v$env:VERSION-x64-Setup.exe"
           $setupPath = Join-Path 'release-ready' $setupName
           $setupSha = Get-CtxDropReleaseHash $setupPath
-          $producer = @(Get-Content -Raw -LiteralPath dist/legacy-artifacts.json | ConvertFrom-Json | Where-Object name -CEQ $setupName)
+          $producer = @(Get-Content -Raw -LiteralPath producer/dist/legacy-artifacts.json | ConvertFrom-Json | Where-Object name -CEQ $setupName)
           if ($producer.Count -ne 1 -or $producer[0].sha256 -cne $setupSha) { throw 'Setup does not match its producer.' }
-          ./scripts/Test-SetupLifecycle.ps1 -Executable $env:CRIMSONINSTALL_EXE -Destination artifacts/stable-lifecycle -Setup $setupPath -SetupSha256 $setupSha -AppSha256 $producer[0].exeSha256
+          $installerTool = 'producer/artifacts/installer-tool/bin/crimsoninstall.exe'
+          . ./packaging/installer-patches/InstallerTool.ps1
+          $toolReceipt = Read-CtxDropInstallerTool $installerTool
+          if ($toolReceipt.outputSha256 -cne $producer[0].installerTool.outputSha256) { throw 'Lifecycle tool differs from Setup producer.' }
+          ./scripts/Test-SetupLifecycle.ps1 -Executable $installerTool -Destination artifacts/stable-lifecycle -Setup $setupPath -SetupSha256 $setupSha -AppSha256 $producer[0].exeSha256
           $stagedSetup = Write-CtxDropStagedReleaseReceipt release-ready $env:VERSION $env:GITHUB_SHA $env:GITHUB_RUN_ID
           if ($stagedSetup -cne $setupSha) { throw 'Stage receipt identifies a different Setup.' }
           "setup_sha256=$setupSha" >> $env:GITHUB_OUTPUT
@@ -121,9 +181,9 @@ jobs:
         with:
           name: stable-0.22.1-qualification-evidence
           path: |
-            dist/legacy-artifacts.json
+            producer/dist/legacy-artifacts.json
             artifacts/stable-lifecycle/evidence.json
-            artifacts/installer-tool/bin/ctxdrop-installer-tool.json
+            producer/artifacts/installer-tool/bin/ctxdrop-installer-tool.json
           retention-days: 14
           if-no-files-found: error
       - name: Record the exact archive and Setup for Windows Settings qualification

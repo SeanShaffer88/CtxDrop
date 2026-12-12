@@ -46,8 +46,8 @@ Refuse {Get-CtxDropReleaseSourceText $root $invalid 'CHANGELOG.md'} 'DecoderFall
 Git-Fixture @('rm','-q','--','CHANGELOG.md')
 Git-Fixture @('commit','-q','-m','Missing blob fixture')
 $missing=(& $git -C $root rev-parse HEAD).Trim()
-Refuse {Get-CtxDropReleaseSourceText $root $missing 'CHANGELOG.md'} 'Git exit 128'
-Refuse {Get-CtxDropReleaseSourceText $root ('0'*40) 'CHANGELOG.md'} 'Git exit 128'
+Refuse {Get-CtxDropReleaseSourceText $root $missing 'CHANGELOG.md'} 'Native UTF8 command failed.*128'
+Refuse {Get-CtxDropReleaseSourceText $root ('0'*40) 'CHANGELOG.md'} 'Native UTF8 command failed.*128'
 [IO.File]::WriteAllBytes((Join-Path $root 'CHANGELOG.md'),[byte[]]::new(4MB+1))
 $oversized=Commit-Fixture
 Refuse {Get-CtxDropReleaseSourceText $root $oversized 'CHANGELOG.md'} 'output limit'

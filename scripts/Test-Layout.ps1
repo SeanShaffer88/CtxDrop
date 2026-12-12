@@ -10,8 +10,9 @@ running the marked action, opens All actions, then runs Count words and lines.
 It does not run Narrator.
 
 What it checks:
-For each language (the language is set through the app's own settings file,
-the supported route — no test hooks in the app):
+The script stages the published single-file EXE as a disposable portable
+copy. For each language it sets the language through the app's own settings
+file, with no test hooks in the app:
   1. The app starts and its drop box window appears.
   2. The Settings window opens from the drop box's own menu (a right-click
      on the tile, then the Settings item). Opening it is layered — legacy
@@ -79,7 +80,14 @@ public static class LayoutNative {
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, IntPtr extra);
     [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
-    [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam,
+        uint flags, uint timeoutMs, out IntPtr result);
+    public static int ListRowCount(IntPtr hWnd) {
+        IntPtr count;
+        // LB_GETCOUNT, SMTO_ABORTIFHUNG; do not hang the proof if the app stalls.
+        return SendMessageTimeout(hWnd, 0x018B, IntPtr.Zero, IntPtr.Zero, 0x0002, 2000, out count) == IntPtr.Zero
+            ? -1 : count.ToInt32();
+    }
     [StructLayout(LayoutKind.Sequential)]
     public struct SCROLLINFO {
         public uint cbSize; public uint fMask; public int nMin; public int nMax;
@@ -453,9 +461,7 @@ function DumpScrollFacts($win, $logs) {
 
 function TestLanguage([string]$code, [hashtable]$text) {
     Write-Host "Language: $code"
-    $configDir = Join-Path $env:APPDATA 'CtxDrop'
-    New-Item -ItemType Directory -Path $configDir -Force | Out-Null
-    @{ language = $code } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $configDir 'config.json') -Encoding utf8
+    @{ language = $code } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $profileDir 'config.json') -Encoding utf8
 
     $proc = Start-Process -FilePath $ExePath -PassThru
     try {
@@ -577,7 +583,7 @@ function FirstDropFocus([int]$procId, [string]$name) {
 
 function TestFirstDrop {
     Write-Host 'First drop: English'
-    $config = Join-Path $env:APPDATA 'CtxDrop\config.json'
+    $config = Join-Path $profileDir 'config.json'
     @{ language = 'en'; closeOnFocusLoss = $false; closeWhenDone = $false } |
         ConvertTo-Json | Set-Content -LiteralPath $config -Encoding utf8
     $file = Join-Path $env:TEMP ("ctxdrop-keyboard-" + [guid]::NewGuid().ToString('N') + ".txt")
@@ -595,7 +601,7 @@ function TestFirstDrop {
         $list = (FindByName $win 'Actions')[0]
         $hwnd = [IntPtr]$list.Current.NativeWindowHandle
         if ($hwnd -eq [IntPtr]::Zero) { throw 'The Actions list has no window handle.' }
-        $rowCount = { [LayoutNative]::SendMessage($hwnd, 0x018B, [IntPtr]::Zero, [IntPtr]::Zero).ToInt32() } # LB_GETCOUNT
+        $rowCount = { [LayoutNative]::ListRowCount($hwnd) }
         $compact = WaitFor { (& $rowCount) -eq 5 } 8
         if (-not $compact) { throw "Expected one heading, three actions, and All actions. Found $(& $rowCount) rows." }
         Check ($null -ne $compact) 'one heading, three recommendations, and All actions'
@@ -623,6 +629,20 @@ function TestFirstDrop {
         [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
         if (-not (WaitFor { (& $rowCount) -eq 5 } 10)) { throw 'Esc did not return to the short list.' }
 
+        $script:step = 'inspect an output preview without writing a file'
+        [System.Windows.Forms.SendKeys]::SendWait('compress to .zip')
+        $archive = [IO.Path]::ChangeExtension($file, '.zip')
+        $archiveName = [IO.Path]::GetFileName($archive)
+        $preview = WaitFor {
+            foreach ($el in $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+                if ($el.Current.Name -like "*Expected folder:*" -and $el.Current.Name -like "*$archiveName*") { return $el }
+            }
+        } 10
+        Check ($null -ne $preview) 'a keyboard user can reach the named ZIP output preview'
+        Check (-not (Test-Path -LiteralPath $archive)) 'the preview does not write an archive'
+        [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+        if (-not (WaitFor { (& $rowCount) -eq 5 } 10)) { throw 'Esc did not clear Search actions.' }
+
         $script:step = 'run the marked action with Enter'
         [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
         $done = WaitFor { (FindByName $win 'Done').Count -ge 1 } 10
@@ -635,41 +655,64 @@ function TestFirstDrop {
     }
 }
 
-$ExePath = (Resolve-Path $ExePath).Path
-$languages = @(
-    @{ Code = 'en'; Text = @{
-        SettingsItem = 'Settings…'; SettingsTitle = 'Settings'; Close = 'Close'
-        Width = 'Width'; Height = 'Height'; LogsSection = 'Logs and files'
-        ThemeNames = @('Skeuomorphism', 'Flat Design', 'Neumorphism', 'Material Design', 'Polymorphism', 'Neubrutalism')
-    } }
-    @{ Code = 'de'; Text = @{
-        SettingsItem = 'Einstellungen…'; SettingsTitle = 'Einstellungen'; Close = 'Schließen'
-        Width = 'Breite'; Height = 'Höhe'; LogsSection = 'Protokolle und Dateien'
-        ThemeNames = @('Skeuomorphismus', 'Flaches Design', 'Neumorphismus', 'Material Design', 'Polymorphismus', 'Neubrutalismus')
-    } }
-)
-foreach ($lang in $languages) {
-    $script:step = 'start'
+if (Get-Process -Name CtxDrop -ErrorAction SilentlyContinue) {
+    throw 'Close CtxDrop before the layout proof. The test must not send input to an existing app.'
+}
+$originalExe = (Resolve-Path -LiteralPath $ExePath).Path
+$tempRoot = (Resolve-Path -LiteralPath $env:TEMP).Path
+$profileName = 'CtxDrop-layout-' + [guid]::NewGuid().ToString('N')
+$profileDir = Join-Path $tempRoot $profileName
+$originalTemp = $env:TEMP
+$originalTmp = $env:TMP
+New-Item -ItemType Directory -Path $profileDir | Out-Null
+try {
+    $ExePath = Join-Path $profileDir 'CtxDrop.exe'
+    Copy-Item -LiteralPath $originalExe -Destination $ExePath
+    New-Item -ItemType File -Path (Join-Path $profileDir 'CtxDrop.portable') | Out-Null
+    $env:TEMP = $env:TMP = $profileDir
+    $languages = @(
+        @{ Code = 'en'; Text = @{
+            SettingsItem = 'Settings…'; SettingsTitle = 'Settings'; Close = 'Close'
+            Width = 'Width'; Height = 'Height'; LogsSection = 'Logs and files'
+            ThemeNames = @('Skeuomorphism', 'Flat Design', 'Neumorphism', 'Material Design', 'Polymorphism', 'Neubrutalism')
+        } }
+        @{ Code = 'de'; Text = @{
+            SettingsItem = 'Einstellungen…'; SettingsTitle = 'Einstellungen'; Close = 'Schließen'
+            Width = 'Breite'; Height = 'Höhe'; LogsSection = 'Protokolle und Dateien'
+            ThemeNames = @('Skeuomorphismus', 'Flaches Design', 'Neumorphismus', 'Material Design', 'Polymorphismus', 'Neubrutalismus')
+        } }
+    )
+    foreach ($lang in $languages) {
+        $script:step = 'start'
+        try {
+            TestLanguage $lang.Code $lang.Text
+        }
+        catch {
+            Write-Host "Layout proof FAILED: language '$($lang.Code)' stopped at step '$script:step': $($_.Exception.Message)"
+            exit 1
+        }
+    }
+
     try {
-        TestLanguage $lang.Code $lang.Text
+        TestFirstDrop
     }
     catch {
-        Write-Host "Layout proof FAILED: language '$($lang.Code)' stopped at step '$script:step': $($_.Exception.Message)"
+        Write-Host "First-drop proof FAILED at '$script:step': $($_.Exception.Message)"
         exit 1
     }
-}
 
-try {
-    TestFirstDrop
+    if ($failures.Count -gt 0) {
+        Write-Host "Layout proof FAILED: $($failures.Count) check(s)"
+        exit 1
+    }
+    Write-Host 'Layout proof passed.'
+    exit 0
 }
-catch {
-    Write-Host "First-drop proof FAILED at '$script:step': $($_.Exception.Message)"
-    exit 1
+finally {
+    $env:TEMP = $originalTemp
+    $env:TMP = $originalTmp
+    $resolved = (Resolve-Path -LiteralPath $profileDir).Path
+    if ((Split-Path -Parent $resolved) -eq $tempRoot -and (Split-Path -Leaf $resolved) -eq $profileName) {
+        Remove-Item -LiteralPath $resolved -Recurse -Force
+    }
 }
-
-if ($failures.Count -gt 0) {
-    Write-Host "Layout proof FAILED: $($failures.Count) check(s)"
-    exit 1
-}
-Write-Host 'Layout proof passed.'
-exit 0

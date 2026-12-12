@@ -272,7 +272,16 @@ internal sealed partial class MenuForm
                 if (_tools.Office is null && action.NeedsOffice) return false;
                 if (action.Chain is not null) return false; // Steps can need different tools and output types.
                 if (action.RequiredCapability == Capability.None) return true;
-                if (action.Descriptor?.ExeName is { } sibling)
+                // Poppler is a suite. Finding pdftotext alone does not make its other tools usable.
+                if (action.Id == "doc.pdf.ocr" && ToolResolver.Resolve(Capability.Tesseract, _settings) is null)
+                    return false;
+                var sibling = action.Id switch
+                {
+                    "doc.pdf.merge" => "pdfunite.exe",
+                    "doc.pdf.ocr" => "pdftoppm.exe",
+                    _ => action.Descriptor?.ExeName,
+                };
+                if (sibling is not null)
                     return ToolResolver.ResolveSibling(action.RequiredCapability, _settings, sibling) is not null;
                 if (!byTool.TryGetValue(action.RequiredCapability, out var ready))
                     byTool[action.RequiredCapability] = ready = ToolResolver.Resolve(action.RequiredCapability, _settings) is not null;
@@ -395,21 +404,19 @@ internal sealed partial class MenuForm
         var values = action.Params.ToDictionary(p => p.Key, p => p.Default);
         if (_settings.LastParams.TryGetValue(action.Id, out var last))
             foreach (var (key, value) in last) if (values.ContainsKey(key)) values[key] = value;
-        var resolved = Automation.ResolveParams(action, values);
-        var planned = action.PlannedOutput(input, resolved);
-        if (planned is null) return null;
-
         // The planner tests write access only when a job runs. The preview does not
         // make a directory or reserve a name; another job can take this name first.
         if (action.Mode == ActionMode.Batch && input.BaseDir != input.Dir) return null;
         try
         {
+            var resolved = Automation.ResolveParams(action, values);
+            if (action.PlannedOutput(input, resolved) is not { } planned) return null;
             var planner = new OutputPlanner(_settings);
             var dir = planner.ConfiguredDir(input.Dir);
-            var outputName = planner.PreviewPath(dir, planned.Value);
+            var outputName = planner.PreviewPath(dir, planned);
             return Loc.F("preview.output", "Expected folder: {0} | Example: {1} | The actual folder or name can change", dir, Path.GetFileName(outputName));
         }
-        catch (Exception ex) when (ex is ToolException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is AutomationException or ToolException or ArgumentException or NotSupportedException)
         {
             Log.Error($"Could not preview output for {action.Id}", ex);
             return null; // Selecting an action must not fail because a preview cannot name the output.

@@ -96,11 +96,12 @@ public class ProcessLimitsTests
     [Fact]
     public async Task Output_without_newlines_is_bounded_and_callback_failure_is_propagated()
     {
-        await Assert.ThrowsAsync<ToolException>(() => ProcessRunner.RunAsync(Command,
-            ["/d", "/c", "for /L %i in (1,1,10000) do @<nul set /p =0123456789"], null, null, TimeSpan.FromSeconds(3), CancellationToken.None,
-            limits: new(TimeSpan.FromSeconds(5), 10000, 100)));
+        var outputError = await Assert.ThrowsAsync<ToolException>(() => ProcessRunner.RunAsync(Command,
+            ["/d", "/c", "for /L %i in (1,1,10000) do @<nul set /p =0123456789"], null, null, TimeSpan.FromSeconds(30), CancellationToken.None,
+            limits: new(TimeSpan.FromSeconds(30), 10000, 100)));
+        Assert.Equal("The external tool exceeded the line length limit.", outputError.Message);
         var error = await Assert.ThrowsAsync<ToolException>(() => ProcessRunner.RunAsync(Command, ["/d", "/c", "echo value"],
-            _ => throw new ToolException("callback refused"), null, null, CancellationToken.None, limits: new(TimeSpan.FromSeconds(5))));
+            _ => throw new ToolException("callback refused"), null, null, CancellationToken.None, limits: new(TimeSpan.FromSeconds(30))));
         Assert.Equal("callback refused", error.Message);
     }
 

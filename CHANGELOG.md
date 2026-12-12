@@ -7,6 +7,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 - Keep or remove lines that contain text you enter. CtxDrop saves the result in a new file. If no lines remain, it saves nothing. The original does not change.
 
+- **A shorter action list**: See up to three actions when you drop files. Use **All actions** or Search for more. The menu gives the output preview more room. Enter on a Settings or Manage button now opens that window. It does not run the selected file action.
 - **Six design themes**: Choose Skeuomorphism, Flat Design, Neumorphism, Material Design, Polymorphism, or Neubrutalism. Set the menus and Drop-Box separately. Your saved colors, size, and position stay the same. The Drop-Box shows only an icon by default. Turn on **Show label** to display **Drop**. The label changes to **Release** when you can drop files. Stronger text contrast makes the label and action menu easier to read.
 - Export PDF comments and highlights to a JSON file with page numbers. The PDF does not change.
 - Settings and the command line show when FFprobe is missing. Setup offers to repair FFmpeg when either program is missing. Setup does not download again if both programs are present.

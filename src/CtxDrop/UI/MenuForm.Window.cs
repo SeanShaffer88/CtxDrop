@@ -46,7 +46,7 @@ internal sealed partial class MenuForm
                     case Keys.Down: MoveSelection(1); return true;
                     case Keys.PageUp: MoveSelection(-6); return true;
                     case Keys.PageDown: MoveSelection(6); return true;
-                    case Keys.Enter:
+                    case Keys.Enter when _filter.Focused || _list.Focused:
                         if (_list.SelectedItem is Row r) Execute(r);
                         return true;
                     case Keys.Escape:
@@ -55,7 +55,7 @@ internal sealed partial class MenuForm
                         else Close();
                         return true;
                 }
-                if (_filter.TextLength == 0 && ShortcutDigit(keyData) is int n)
+                if ((_filter.Focused || _list.Focused) && _filter.TextLength == 0 && ShortcutDigit(keyData) is int n)
                 {
                     var row = _list.Items.OfType<Row>().FirstOrDefault(x => x.Shortcut == n);
                     if (row != null) Execute(row);

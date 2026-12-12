@@ -225,8 +225,15 @@ internal static class ToolHandlers
 
     public static async Task FilterLines(JobContext c, CancellationToken ct)
     {
+        var find = c.Str("find");
+        if (find.Length == 0)
+        {
+            c.Skip("Enter the text to find. No file was saved.");
+            return;
+        }
+
         var output = c.NewSuffixed("_filtered", c.Item.Ext);
-        var (seen, kept) = await TextStream.FilterLinesAsync(c.Item.Path, output.TempPath, c.Str("find"),
+        var (seen, kept) = await TextStream.FilterLinesAsync(c.Item.Path, output.TempPath, find,
             keepMatches: c.Str("filtermode") != "remove", matchCase: c.Bool("matchcase"), ct).ConfigureAwait(false);
         if (seen == kept)
         {

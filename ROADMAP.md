@@ -18,11 +18,11 @@ Try the compact expanding-label pattern on an **optional** strip for Choose file
 
 Prototype and compare it with the current menu before enabling it by default.
 
-## First-drop experience (planned)
+## First-drop experience
 
-- Show up to three useful, available actions for the first drop. Keep **More actions** and Search in reach. Do not start an action until the user chooses it.
-- Reuse the existing output planner to show what will be written, where it will go, and whether the original will change. Do not guess at filenames.
-- Verify the same flow without a mouse: choose files, move focus to an action, check the output, and run or cancel. Verify that Narrator announces the selected file or file count, the action, and the result without repeating every progress tick.
+- The first view shows up to three actions that fit the drop. It gives ready favorites priority. Use **All actions** or Search for the rest, including actions that need an optional tool.
+- The menu shows the effect before an action runs. For outputs that the planner can name, the menu shows an example. The preview does not write a file or reserve a name.
+- Still to check with real Narrator: choose files, move to an action, check its effect and output, and run or cancel. Listen for the file name or count and one result announcement.
 
 ## Context objects (a larger track)
 

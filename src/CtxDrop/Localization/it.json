@@ -766,7 +766,7 @@
   "menu.skippedDetails": "Saltati: {0}",
   "menu.skipUnreadable": "file non leggibile",
   "menu.skipUnsupported": "questo formato o stato del file non è supportato",
-  "preview.output": "Salva in: {0} | Esempio: {1} | Se esiste, aggiunge _2, _3",
+  "preview.output": "Cartella prevista: {0} | Esempio: {1} | La cartella o il nome può cambiare",
   "target.showTray": "Mantieni visibile l’icona nell’area di notifica",
   "tray.hideTarget": "Nascondi Drop-Box",
   "tray.pauseWatches": "Metti in pausa tutti i controlli",

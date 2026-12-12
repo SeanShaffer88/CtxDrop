@@ -957,6 +957,27 @@
         }
       }
     },
+    "text.filterlines": {
+      "batch": false,
+      "params": {
+        "find": {
+          "type": "choice",
+          "default": ""
+        },
+        "filtermode": {
+          "type": "choice",
+          "default": "keep",
+          "choices": [
+            "keep",
+            "remove"
+          ]
+        },
+        "matchcase": {
+          "type": "boolean",
+          "default": "false"
+        }
+      }
+    },
     "text.html.md": {
       "batch": false,
       "params": {}

@@ -81,14 +81,24 @@ public class LineFilterTests
         Assert.Equal(before, new FileInfo(path).Length);
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("two\nlines")]
-    public async Task Refuses_invalid_search_text_and_leaves_no_output(string needle)
+    [Fact]
+    public async Task Empty_search_is_a_safe_no_op()
     {
         using var d = new TestDir();
         var path = d.File("text.txt", "one line\n");
-        var result = await Run(path, d.Path, needle);
+        var result = await Run(path, d.Path, "");
+        Assert.Equal(JobStatus.Skipped, result.Status);
+        Assert.Contains("Enter the text to find.", result.Message);
+        Assert.Empty(result.Outputs);
+        Assert.Equal(path, Directory.EnumerateFiles(d.Path).Single());
+    }
+
+    [Fact]
+    public async Task Refuses_a_multiline_query_and_leaves_no_output()
+    {
+        using var d = new TestDir();
+        var path = d.File("text.txt", "one line\n");
+        var result = await Run(path, d.Path, "two\nlines");
         Assert.Equal(JobStatus.Failed, result.Status);
         Assert.Empty(result.Outputs);
         Assert.Equal(path, Directory.EnumerateFiles(d.Path).Single());

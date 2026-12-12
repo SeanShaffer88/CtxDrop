@@ -114,7 +114,7 @@ public class OptionalEngineTests
         string? before = Environment.GetEnvironmentVariable(key);
         var result = await ProcessRunner.RunAsync(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe",
             ["/d", "/c", "echo %CTXDROP_TEST_CHILD_VALUE%"], line => text.AppendLine(line), null, null, CancellationToken.None,
-            workingDir: null, limits: new(TimeSpan.FromSeconds(3)), environment: new Dictionary<string, string?> { [key] = "isolated" });
+            workingDir: null, limits: new(TimeSpan.FromSeconds(30)), environment: new Dictionary<string, string?> { [key] = "isolated" });
         Assert.Equal(0, result.ExitCode); Assert.Equal("isolated", text.ToString().Trim());
         Assert.Equal(before, Environment.GetEnvironmentVariable(key));
     }

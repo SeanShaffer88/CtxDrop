@@ -258,6 +258,7 @@ internal sealed partial class MenuForm : Form
         Controls.Add(_header);
         InitializeTreeMenu();
         InitializeFileToolbar();
+        InitializeOutputPreview();
 
         _filter.TextChanged += (_, _) =>
         {

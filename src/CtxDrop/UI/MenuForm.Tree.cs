@@ -17,6 +17,7 @@ internal sealed partial class MenuForm
     bool _treeInvokePending;
     readonly CancellationTokenSource _inspectionCancellation = new();
     readonly List<Bitmap> _treeGlyphs = [];
+    bool _treeResourcesDisposed;
 
     void InitializeTreeMenu()
     {
@@ -28,9 +29,11 @@ internal sealed partial class MenuForm
         _treeMenu.OverflowButton.ToolTipText = Loc.T("menu.moreCategories", "More categories");
         _treeMenu.OverflowButton.DropDown.Renderer = new PaletteMenuRenderer();
         TrackTreeDropDown(_treeMenu.OverflowButton);
+        ObservePreviewNavigation(_treeMenu);
         FormClosed += (_, _) => _inspectionCancellation.Cancel();
         Disposed += (_, _) =>
         {
+            if(_treeResourcesDisposed)return;_treeResourcesDisposed=true;
             _inspectionCancellation.Cancel(); _inspectionCancellation.Dispose();
             foreach (var glyph in _treeGlyphs) glyph.Dispose();
             _treeGlyphs.Clear();
@@ -83,7 +86,7 @@ internal sealed partial class MenuForm
         // always comes last and can hide its own caption in a vertical menu.
         LayoutFileFooter(S(440));
         var area=Screen.FromPoint(_anchor?.Location??_launchCursor).WorkingArea;
-        int budget=Math.Min(S(640),(int)(area.Height*.85))-S(100)-_footer.Height-Padding.Vertical-S(18);
+        int budget=Math.Min(S(640),(int)(area.Height*.85))-S(100)-_footer.Height-S(52)-Padding.Vertical-S(18);
         var contextual=_menuRoots.Where(node=>node is not ActionMenuSeparator&&node is not ActionMenuBranch{Id:"file"}).ToArray();
         var universal=_menuRoots.OfType<ActionMenuBranch>().FirstOrDefault(node=>node.Id=="file");
         int rows=Math.Max(1,(budget-(universal is null?0:S(44))-(notices.Count>0?S(44):0))/S(35));
@@ -114,6 +117,8 @@ internal sealed partial class MenuForm
                 DropDownDirection = ToolStripDropDownDirection.Right,
                 Overflow = ToolStripItemOverflow.Never,
             };
+            item.MouseEnter+=(_,_)=>QueueLeafPreview(null);
+            ObservePreviewNavigation(item.DropDown);
             if (root) item.Image = TreeGlyph(branch.Id);
             foreach (var child in branch.Children) item.DropDownItems.Add(TreeItem(child));
             item.DropDown.Renderer = new PaletteMenuRenderer();
@@ -127,12 +132,12 @@ internal sealed partial class MenuForm
         var action = leaf.Action;
         string title = PartialTitle(action, leaf.Targets.Count);
         var marks = new List<string>();
-        if (_settings.PinnedActions.Contains(action.Id))
+        if (_settings.PinnedActions.Any(id=>ActionPresentation.CanonicalId(id)==action.Id))
         {
             var favorite = Loc.T("menu.favoriteBadge", "Favorite");
             title += "  ★ " + favorite; marks.Add(favorite);
         }
-        int recentRank = _settings.RecentActions.IndexOf(action.Id) + 1;
+        int recentRank = _settings.RecentActions.Select(ActionPresentation.CanonicalId).Distinct(StringComparer.Ordinal).ToList().IndexOf(action.Id) + 1;
         if (recentRank > 0)
         {
             var recent = Loc.F("menu.recentBadge", "Recent {0}", recentRank);
@@ -146,7 +151,7 @@ internal sealed partial class MenuForm
         };
         result.MouseEnter += (_, _) =>
         {
-            _hint.Text = EffectLine.For(action, leaf.Targets.Count, _settings.OutputLocation, RegistryById());
+            QueueLeafPreview(leaf);
         };
         result.MouseUp += (_, e) => { if (e.Button == MouseButtons.Right) ShowTreeLeafContext(action, Cursor.Position); };
         result.Click += (_, _) =>
@@ -188,10 +193,11 @@ internal sealed partial class MenuForm
 
     void TrackTreeDropDown(ToolStripDropDownItem item)
     {
-        item.DropDownOpened += (_, _) => _treeOpenCount++;
+        item.DropDownOpened += (_, _) => {_treeOpenCount++;QueueSelectedTreePreview();};
         item.DropDownClosed += (_, _) =>
         {
             _treeOpenCount = Math.Max(0, _treeOpenCount - 1);
+            QueueSelectedTreePreview();
             if (IsDisposed || !IsHandleCreated) return;
             BeginInvoke(() =>
             {
@@ -232,7 +238,7 @@ internal sealed partial class MenuForm
             int next = key == Keys.Home ? 0 : key == Keys.End ? choices.Length - 1
                 : selected < 0 ? key == Keys.Up ? choices.Length - 1 : 0
                 : key == Keys.Down ? (selected + 1 + choices.Length) % choices.Length : (selected - 1 + choices.Length) % choices.Length;
-            _treeMenu.Focus(); choices[next].Select(); return true;
+            _treeMenu.Focus(); choices[next].Select();QueueSelectedTreePreview(); return true;
         }
         if (key is Keys.Right or Keys.Enter)
         {
@@ -252,22 +258,28 @@ internal sealed partial class MenuForm
 
     void ShowTreeLeafContext(DropAction? action, Point screenPoint)
     {
+        var popup=BuildTreeLeafContext(action);
+        _modal = true;
+        popup.Closed += (_, _) => { _modal = false; if(!IsDisposed&&!Disposing&&IsHandleCreated)BeginInvoke(popup.Dispose);else popup.Dispose(); };
+        popup.Show(screenPoint);
+    }
+
+    ContextMenuStrip BuildTreeLeafContext(DropAction? action)
+    {
         var popup = new ContextMenuStrip { Renderer = new PaletteMenuRenderer() };
         if (action is not null)
         {
             string id = action.Id;
-            bool pinned = _settings.PinnedActions.Contains(id), hidden = _settings.HiddenActions.Contains(id);
+            bool pinned = _settings.PinnedActions.Any(value=>ActionPresentation.CanonicalId(value)==id), hidden = _settings.HiddenActions.Any(value=>ActionPresentation.CanonicalId(value)==id);
             popup.Items.Add(pinned ? Loc.T("menu.removeFavorite", "&Remove from favorites") : Loc.T("menu.addFavorite", "&Add to favorites"), null, (_, _) =>
-                BeginInvoke(() => ChangeLists(s => { s.PinnedActions.Remove(id); if (!pinned) s.PinnedActions.Add(id); })));
+                BeginInvoke(() => ChangeLists(s => { s.PinnedActions.RemoveAll(value=>ActionPresentation.CanonicalId(value)==id); if (!pinned) s.PinnedActions.Add(id); })));
             popup.Items.Add(hidden ? Loc.T("menu.unhide", "Show in &menu again") : Loc.T("menu.hide", "&Hide this action"), null, (_, _) =>
-                BeginInvoke(() => ChangeLists(s => { s.HiddenActions.Remove(id); if (!hidden) { s.HiddenActions.Add(id); s.PinnedActions.Remove(id); } })));
+                BeginInvoke(() => ChangeLists(s => { s.HiddenActions.RemoveAll(value=>ActionPresentation.CanonicalId(value)==id); if (!hidden) { s.HiddenActions.Add(id); s.PinnedActions.RemoveAll(value=>ActionPresentation.CanonicalId(value)==id); } })));
             popup.Items.Add(new ToolStripSeparator());
         }
         popup.Items.Add(new ToolStripMenuItem(Loc.F("menu.showHidden", "&Show hidden actions ({0})", _settings.HiddenActions.Count), null,
             (_, _) => BeginInvoke(() => { _showHidden = !_showHidden; RebuildRows(); })) { Checked = _showHidden, Enabled = _settings.HiddenActions.Count > 0 || _showHidden });
-        _modal = true;
-        popup.Closed += (_, _) => { _modal = false; BeginInvoke(popup.Dispose); };
-        popup.Show(screenPoint);
+        return popup;
     }
 }
 

@@ -88,7 +88,7 @@ public static partial class ContextObjects
             if (options is null) await PdfAsync(item.Path, settings, chunks, notes, ct).ConfigureAwait(false);
             else
             {
-                var emptyPages = PdfLayout(item.Path, chunks, notes, ct);
+                var emptyPages = PdfLayout(item.Path, chunks, notes, ct,options.IncludePdfFormValues);
                 if (emptyPages.Count > 0) await OcrPdfPagesAsync(item.Path, emptyPages, settings, chunks, notes, ct).ConfigureAwait(false);
             }
         }

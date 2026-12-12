@@ -6,6 +6,12 @@ A genuine single input family shows operation categories directly. PDF opens wit
 
 Missing dependencies disable their action leaves inside the appropriate category. The Settings entry remains available for configuring tools. The menu does not ask for password files or replay saved private values while browsing. Category navigation never executes an action. A leaf uses the existing review, parameter, sample, execution, recovery and undo pipeline with its exact filtered input subset.
 
+Compatibility action IDs remain callable through CLI/MCP, chains and presets. Where two IDs describe the same operation, the tree presents one canonical leaf. Favorites and recent-use marks resolve to that leaf without rewriting saved requests or changing either ID's output contract.
+
+The selected leaf's body preview describes its effect and a tentative output example. It does not create folders, reserve an output name or inspect private parameters. Branch selection clears the example. Enter belongs to the focused control; category navigation cannot trigger a previously selected action.
+
+The preview reserves a fixed 52-pixel area while browsing. A short prompt fills it until a preview is available. Updating or clearing its text never moves the categories, window or toolbar under the pointer.
+
 `MenuContentEvidence.Inspect` performs bounded background inspection with cancellation and an aggregate read budget. Signature-based formats require matching content evidence; Office ZIP containers require bounded structural names. Extension-only binary claims, unavailable cloud-only files and unknown content retain safe file operations with an inspection notice. This is contextual eligibility evidence, not complete document validation or a hostile parser sandbox. The legacy detector and automation API remain compatible.
 
 Windows uses native ToolStrip cascades, keyboard navigation and menu accessibility objects. Surfaces add restrained bevel/highlight details using the current system or saved theme. High contrast uses solid system colors. Native keyboard/mouse, physical display transitions and assistive-technology qualification are separate checks; an object role or screenshot alone does not establish accessibility.
@@ -16,8 +22,8 @@ These selected branches use registered actions for one genuine PDF or PNG. Other
 
 ```text
 report.pdf
-├─ Extract ▸ PDF to text / Embedded images / Comments and highlights
-├─ Pages ▸ Extract / Split / Rotate / Reorder / Delete pages
+├─ Extract ▸ PDF to text / Embedded images / Comments and highlights / Form field names
+├─ Pages ▸ Delete pages / Extract / Reorder / Rotate
 ├─ Convert ▸ PDF to images (PNG pages)
 ├─ Protect ▸ Add a password / Remove a password
 ├─ … other PDF categories
@@ -29,7 +35,7 @@ image.png
 ├─ Convert ▸ AVIF / JPG / PDF / WebP / ICO
 ├─ Resize ▸ 50% / Fit 1920 / Fit 1280 / Custom / Thumbnail
 ├─ Crop & Canvas ▸ Crop / Aspect ratio / Trim / Square
-├─ Rotate & Flip ▸ Clockwise / Counterclockwise / 180° / Flip
+├─ Rotate & Flip ▸ Clockwise / Counterclockwise / 180° / Horizontal flip / Vertical flip
 ├─ … other image categories
 ├─ ─────────────────────
 ├─ File ▸ Copy / Compress / Hash / …
@@ -37,6 +43,8 @@ image.png
 ```
 
 The footer labels above explain the icons; the actual five buttons have no visible text. Tooltips and accessible names identify them. Rename is not duplicated in the primary menu. Favorite and recent-use markers stay on their existing action leaves. See [file management](FILE-MANAGEMENT.md) for review, checksum and destination behavior.
+
+Actual Windows dark-mode screenshots: [PDF menu](images/menu-context-pdf.jpg), [PNG menu](images/menu-context-png.jpg). Colors follow the user's Windows appearance or saved overrides.
 
 ## Floating target
 

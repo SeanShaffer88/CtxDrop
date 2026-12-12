@@ -5,6 +5,8 @@ public sealed record ContextExtractionOptions
 {
     public bool AnalyzeData { get; init; } = true;
     public bool AnalyzeCode { get; init; } = true;
+    /// <summary>Explicit request only; ordinary context never exports form dictionaries or answers.</summary>
+    public bool IncludePdfFormValues { get; init; }
     public bool Speech { get; init; }
     public bool Silence { get; init; }
     public bool VideoFrames { get; init; }

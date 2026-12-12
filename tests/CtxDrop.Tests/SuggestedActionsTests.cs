@@ -2,11 +2,19 @@ namespace CtxDrop.Tests;
 
 /// <summary>
 /// The picker's start view: favorites first in pin order, then the per-kind leads,
-/// then the file basics — capped at six, floored at four, never an action that does
-/// not take the dropped files.
+/// then the file basics. Three at most. An action needs to accept the files and
+/// be ready to run.
 /// </summary>
 public class SuggestedActionsTests
 {
+    [Fact]
+    public void A_pinned_chain_needs_explicit_readiness_proof()
+    {
+        var action=new DropAction{Id="chain.test",Title="Chain",Section=Sections.File,Chain=new()};
+        Assert.Empty(SuggestedActions.Pick([action],[Item("x.bin",FileKind.Other)],[action.Id]));
+        Assert.Empty(SuggestedActions.Pick([action],[Item("x.bin",FileKind.Other)],[action.Id],(_,_)=>false));
+        Assert.Same(action,Assert.Single(SuggestedActions.Pick([action],[Item("x.bin",FileKind.Other)],[action.Id],(_,_)=>true)));
+    }
     static DropAction Act(string id, Func<InputItem, bool>? accepts = null) => new()
     {
         Id = id, Title = id, Section = Sections.File,
@@ -45,7 +53,7 @@ public class SuggestedActionsTests
     }
 
     [Fact]
-    public void The_list_is_capped_at_six()
+    public void The_list_is_capped_at_three()
     {
         var actions = ActionRegistry.Create(Make.Settings());
         var picked = SuggestedActions.Pick(actions, [Item("photo.png", FileKind.Image)], []);
@@ -54,11 +62,30 @@ public class SuggestedActionsTests
     }
 
     [Fact]
-    public void The_floor_fills_from_the_registry_in_order()
+    public void Arbitrary_actions_do_not_fill_empty_shortlist_slots()
     {
-        var actions = new List<DropAction> { Act("x.1"), Act("x.2"), Act("x.3"), Act("x.4"), Act("x.5") };
+        var actions = new List<DropAction> { Act("custom.run"), Act("doc.print"), Act("file.rename"), Act("file.copypath") };
         var picked = SuggestedActions.Pick(actions, [Item("x.bin", FileKind.Other)], []);
-        Assert.Equal(["x.1", "x.2", "x.3", "x.4"], picked.Select(a => a.Id).ToArray());
+        Assert.Equal(["file.copypath"], picked.Select(a => a.Id).ToArray());
+    }
+
+    [Fact]
+    public void A_missing_tool_skips_both_a_pin_and_a_lead_without_removing_them_from_the_catalog()
+    {
+        var actions = ActionRegistry.Create(Make.Settings());
+        var video = Item("clip.mp4", FileKind.Video);
+        var picked = SuggestedActions.Pick(actions, [video], ["video.trim"],
+            (action, targets) => !targets.Any(action.NeedsFfmpeg));
+        Assert.Equal(["file.copypath", "file.copyname", "file.zip"], picked.Select(a => a.Id).ToArray());
+        Assert.Contains(actions, a => a.Id == "video.trim" && a.Targets([video]).Count == 1);
+    }
+
+    [Fact]
+    public void Only_applicable_pins_fill_the_three_slots_in_order()
+    {
+        var actions = new List<DropAction> { Act("a"), Act("b"), Act("c"), Act("d"), Act("e") };
+        var picked = SuggestedActions.Pick(actions, [Item("x.bin", FileKind.Other)], ["missing", "d", "B", "b", "a", "c"]);
+        Assert.Equal(["d", "b", "a"], picked.Select(a => a.Id).ToArray());
     }
 
     [Fact]

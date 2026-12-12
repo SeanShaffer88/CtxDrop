@@ -1,8 +1,6 @@
 name: Release
 
 on:
-  push:
-    tags: ['v*.*.*']
   workflow_dispatch:
     inputs:
       version:
@@ -13,7 +11,7 @@ permissions:
   contents: read
 
 env:
-  CRIMSONINSTALL_REF: v0.10.0
+  CRIMSONINSTALL_REF: d13404bba301a1b98346305e2c88fc702a32764f
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 
 concurrency:
@@ -32,11 +30,9 @@ jobs:
         id: version
         shell: pwsh
         env:
-          EVENT: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
           INPUT_VERSION: ${{ inputs.version }}
         run: |
-          $v = if ($env:EVENT -eq 'push') { $env:REF_NAME } else { $env:INPUT_VERSION.Trim() }
+          $v = $env:INPUT_VERSION.Trim()
           if ($v.StartsWith('v')) { $v = $v.Substring(1) }
           if ($v -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(beta|rc)(\.\d+)?)?$') { throw 'Only stable, beta or rc semantic releases are allowed; alpha builds are blocked.' }
           $source = ([xml]((& git show "${env:GITHUB_SHA}:Directory.Build.props") -join "`n")).Project.PropertyGroup.Version
@@ -62,13 +58,22 @@ jobs:
           path: _crimsoninstall
       - uses: dtolnay/rust-toolchain@stable
         with:
+          toolchain: '1.99.1'
           targets: x86_64-pc-windows-gnu
-      - name: Build CrimsonInstall GNU installer packer
+      - name: Build and verify patched CrimsonInstall GNU installer packer
         shell: pwsh
         run: |
-          cargo build --release --target x86_64-pc-windows-gnu --manifest-path _crimsoninstall/Cargo.toml
-          if ($LASTEXITCODE) { throw 'CrimsonInstall build failed' }
-          "CRIMSONINSTALL_EXE=$(Resolve-Path _crimsoninstall/target/x86_64-pc-windows-gnu/release/crimsoninstall.exe)" >> $env:GITHUB_ENV
+          ./scripts/Test-PackageVersions.ps1
+          ./scripts/Test-ToolchainArchive.ps1
+          New-Item -ItemType Directory artifacts -Force | Out-Null
+          $gnu = ./tools/provision-installer-toolchain.ps1 -Destination artifacts/installer-toolchain -SevenZip 'C:/Program Files/7-Zip/7z.exe'
+          $rust = Split-Path (Get-Command rustc.exe -CommandType Application | Select-Object -First 1 -ExpandProperty Source)
+          ./tools/build-installer-tool.ps1 -SourceDirectory _crimsoninstall -Destination artifacts/installer-tool -RustBinDirectory $rust -GnuBinDirectory $gnu
+          if ($LASTEXITCODE) { throw 'Patched CrimsonInstall build failed' }
+          ./scripts/Test-InstallerTool.ps1 -Executable artifacts/installer-tool/bin/crimsoninstall.exe -Destination artifacts/installer-smoke
+          ./scripts/Test-InstallerToolchain.ps1 -Destination artifacts/toolchain-guards -SevenZip 'C:/Program Files/7-Zip/7z.exe' -PositiveProvisionDirectory artifacts/installer-toolchain
+          ./scripts/Test-InstallerToolGuards.ps1 -Executable artifacts/installer-tool/bin/crimsoninstall.exe -SourceDirectory _crimsoninstall -RustBinDirectory $rust -GnuBinDirectory $gnu -Destination artifacts/installer-guards
+          "CRIMSONINSTALL_EXE=$(Resolve-Path artifacts/installer-tool/bin/crimsoninstall.exe)" >> $env:GITHUB_ENV
       - uses: actions/setup-python@v5
       - name: Test and package Windows installer, PortableApps and MCP
         shell: pwsh

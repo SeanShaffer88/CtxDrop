@@ -25,13 +25,15 @@ public static class ActionMenuTree
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var action in actions)
         {
-            var missing = new List<Capability>();
-            if (items.Any(i => action.Accepts(i) && action.NeedsFfmpeg(i)) && !capabilities.IsAvailable(Capability.Ffmpeg)) missing.Add(Capability.Ffmpeg);
-            if (action.NeedsOffice && !capabilities.IsAvailable(Capability.LibreOffice)) missing.Add(Capability.LibreOffice);
+            var missing = new List<string>();
+            if (items.Any(i => action.Accepts(i) && action.NeedsFfmpeg(i)) && !capabilities.IsAvailable(Capability.Ffmpeg)) missing.Add("FFmpeg");
+            if (action.NeedsOffice && !capabilities.IsAvailable(Capability.LibreOffice)) missing.Add("LibreOffice");
             var required = action.RequiredCapability != Capability.None ? action.RequiredCapability : action.Descriptor?.Requires ?? Capability.None;
-            if (!capabilities.IsAvailable(required)) missing.Add(required);
-            if (action.Id == "doc.pdf.ocr" && !capabilities.IsAvailable(Capability.Tesseract)) missing.Add(Capability.Tesseract);
-            if (missing.Count > 0) result[action.Id] = "Needs " + string.Join(", ", missing.Distinct());
+            var sibling=action.Id switch{"doc.pdf.merge"=>"pdfunite.exe","doc.pdf.ocr"=>"pdftoppm.exe",_=>action.Descriptor?.ExeName};
+            if(sibling is not null){if(!capabilities.HasExecutable(required,sibling))missing.Add(sibling);}
+            else if(!capabilities.IsAvailable(required))missing.Add(required.ToString());
+            if (action.Id == "doc.pdf.ocr" && !capabilities.IsAvailable(Capability.Tesseract)) missing.Add("Tesseract");
+            if (missing.Count > 0) result[action.Id] = Loc.F("menu.needsTools","Needs {0}",string.Join(", ", missing.Distinct()));
         }
         return result;
     }
@@ -41,12 +43,14 @@ public static class ActionMenuTree
         IReadOnlyDictionary<string, MenuEvidence> evidence, IReadOnlyDictionary<string, string>? unavailableReasons = null,
         IReadOnlySet<string>? hiddenIds = null, string? search = null)
     {
+        ActionPresentation.Validate(actions);
+        var hidden=hiddenIds?.Select(ActionPresentation.CanonicalId).ToHashSet(StringComparer.Ordinal);
         var words = (search ?? "").Split(' ', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         var typed = new List<(string Family, ActionMenuLeaf Leaf)>();
         var universal = new List<ActionMenuLeaf>();
         foreach (var action in actions)
         {
-            if (hiddenIds?.Contains(action.Id) == true || !ActionMenuSearch.Matches(action, words)) continue;
+            if (action.MenuAliasOf is not null || hidden?.Contains(action.Id) == true || !ActionMenuSearch.Matches(action, words)) continue;
             var targets = Targets(action, items, evidence);
             if (targets.Count == 0) continue;
             var leaf = new ActionMenuLeaf(action, Array.AsReadOnly(targets.ToArray()), unavailableReasons?.GetValueOrDefault(action.Id));

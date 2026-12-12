@@ -12,7 +12,7 @@ public static partial class ActionRegistry
         Add("text.lines.length", "Sort lines by length…", "Equal lengths keep their order", "length", parameters:
             [new("descending", "Longest first", ParamKind.Bool, "false")]);
         Add("text.lines.filter", "Keep or remove lines…", "Literal text or a regular expression", "filter", parameters:
-            [new("find", "Find", ParamKind.Text, "TODO"),
+            [new("find", "Find", ParamKind.Text, "", Optional: true),
              new("match", "Match", ParamKind.Choice, "literal", Choices: ["literal", "regex"], ChoiceLabels: ["Literal text", "Regular expression (linear time)"]),
              new("result", "Result", ParamKind.Choice, "remove", Choices: ["keep", "remove"], ChoiceLabels: ["Keep matching lines", "Remove matching lines"]),
              new("ignorecase", "Ignore case", ParamKind.Bool, "false")]);

@@ -3,6 +3,38 @@ namespace CtxDrop.Tests;
 public class OutputPlannerTests
 {
     [Fact]
+    public void Preview_does_not_create_an_output_directory_or_reserve_a_name()
+    {
+        using var d = new TestDir();
+        var settings = Make.Settings();
+        settings.OutputLocation = "subfolder";
+        var planner = new OutputPlanner(settings);
+        string dir = planner.ConfiguredDir(d.Path);
+        string path = planner.PreviewPath(dir, new PlannedName("clip", ".png"));
+        Assert.Equal(Path.Combine(d.Path, settings.SubfolderName, "clip.png"), path);
+        Assert.False(Directory.Exists(dir));
+        Assert.False(OutputPlanner.IsReserved(path));
+    }
+
+    [Fact]
+    public void Preview_skips_paths_on_disk_and_paths_that_a_job_reserved()
+    {
+        using var d = new TestDir();
+        File.WriteAllText(Path.Combine(d.Path, "clip.png"), "existing");
+        var planner = new OutputPlanner(Make.Settings());
+        var reserved = planner.Reserve(d.Path, "clip", ".png");
+        try
+        {
+            var preview = planner.PreviewPath(d.Path, new PlannedName("clip", ".png"));
+            Assert.Equal(Path.Combine(d.Path, "clip_3.png"), preview);
+            Assert.False(OutputPlanner.IsReserved(preview));
+            Assert.False(File.Exists(preview));
+            Assert.Equal("existing", File.ReadAllText(Path.Combine(d.Path, "clip.png")));
+        }
+        finally { OutputPlanner.Release(reserved); }
+    }
+
+    [Fact]
     public void Collisions_GetNumberedNames_AndNothingIsOverwritten()
     {
         using var d = new TestDir();

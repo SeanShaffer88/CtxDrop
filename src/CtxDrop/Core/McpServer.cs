@@ -234,7 +234,7 @@ public static class McpServer
                 "ctxdrop_run_action" => await Automation.RunAsync(new Automation.RunRequest(
                         (string?)args["action"] ?? throw new AutomationException("bad_arguments", "'action' must have a value.", Automation.ExitUsage),
                         Paths(args, required: true), Params(args), (string?)args["output_dir"]), s, null, ct).ConfigureAwait(false),
-                "ctxdrop_extract_context" => await Automation.ExtractContextAsync(Paths(args, required: true), s, ct).ConfigureAwait(false),
+                "ctxdrop_extract_context" => await Automation.ExtractContextAsync(Paths(args, required: true), s, Params(args).Count==0?null:ContextRequests.Options(Params(args)),ct).ConfigureAwait(false),
                 "ctxdrop_bundle_context" => await ContextBundleOperations.CreateAsync(Paths(args, required: true), s, ContextRequests.Options(Params(args)), ct).ConfigureAwait(false),
                 "ctxdrop_search_context" => await ContextRequests.SearchAsync((string?)args["bundle_path"] ?? "", (string?)args["query"] ?? "", 20, ct).ConfigureAwait(false),
                 "ctxdrop_context_schema" => await ContextRequests.SchemaAsync((string?)args["name"] ?? "", (string?)args["bundle_path"], ct).ConfigureAwait(false),
@@ -368,11 +368,11 @@ public static class McpServer
             Tool("ctxdrop_extract_context", "Extract context objects",
                 "Reads each file into a context object (schema ctxdrop.context/1): the file's SHA-256 id, format and kind, and a list of chunks. " +
                 "Each chunk has a type (heading, paragraph, list, table, code, notes, comment, change, details, entry), its text and a location (line range, paragraph, table row, CSV row range, PDF page, slide, sheet and cell range, pixel box in an image, or archive path), so an answer can cite it. " +
-                "Supported: text and code files, Markdown, CSV/TSV, Word .docx (with comments and tracked changes), PowerPoint .pptx, Excel .xlsx, OpenDocument .odt/.ods/.odp, PDF (needs Poppler; pages with no text layer are read with Tesseract OCR when it is installed), images (size, photo details and OCR text with Tesseract) ZIP, 7z, RAR and TAR archives (.tar.gz, .tar.bz2, .tar.xz), subtitle files (.srt, .vtt) and audio and video (needs FFmpeg with ffprobe: length, streams, tags, chapters and text subtitle tracks, cited by time; no transcript). Local parsers only; the same file always gives the same object. Folders are expanded.",
-                new JsonObject { ["paths"] = PathsSchema("Absolute file or folder paths.") }, ["paths"], readOnly: true),
+                "Supported: text and code files, Markdown, CSV/TSV, Word .docx (with comments and tracked changes), PowerPoint .pptx, Excel .xlsx, OpenDocument .odt/.ods/.odp, PDF (needs Poppler; pages with no text layer are read with Tesseract OCR when it is installed), images (size, photo details and OCR text with Tesseract) ZIP, 7z, RAR and TAR archives (.tar.gz, .tar.bz2, .tar.xz), subtitle files (.srt, .vtt) and audio and video (needs FFmpeg with ffprobe: length, streams, tags, chapters and text subtitle tracks, cited by time; no transcript). Local parsers only; the same file always gives the same object. Folders are expanded. Form dictionary values are excluded unless params.pdf_form_values is explicitly true; private and hidden fields stay excluded.",
+                new JsonObject { ["paths"] = PathsSchema("Absolute file or folder paths."),["params"]=new JsonObject{["type"]="object",["properties"]=new JsonObject{["pdf_form_values"]=new JsonObject{["type"]="boolean",["default"]=false}},["additionalProperties"]=false} }, ["paths"], readOnly: true),
             Tool("ctxdrop_bundle_context", "Build a context bundle",
                 "Builds ctxdrop.bundle/1 from local file snapshots. Includes data profiles and heuristic code outlines. " +
-                "Optional params speech, silence, video_frames, frame_ocr and recurse_archives default to false. Speech needs an explicit local model path and DependencyPaths.whisper. No cloud calls.",
+                "Optional params speech, silence, video_frames, frame_ocr, recurse_archives and pdf_form_values default to false. Speech needs an explicit local model path and DependencyPaths.whisper. No cloud calls.",
                 new JsonObject { ["paths"] = PathsSchema("Absolute file or folder paths."), ["params"] = new JsonObject { ["type"] = "object",
                     ["additionalProperties"] = new JsonObject { ["type"] = new JsonArray("string", "number", "boolean") } } }, ["paths"], readOnly: true),
             Tool("ctxdrop_search_context", "Search a context bundle",

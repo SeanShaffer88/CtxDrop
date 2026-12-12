@@ -12,15 +12,15 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (202 actions with the default settings)
+## Packs (207 actions with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
 | Core (any file) | `core` | 21 | - |
 | Media (video & audio) | `media` | 59 | FFmpeg (some actions) |
-| Image | `image` | 39 | FFmpeg (some actions) |
-| Documents | `docs` | 30 | LibreOffice (some actions) |
-| Text & data | `text` | 33 | FFmpeg (some actions) |
+| Image | `image` | 41 | FFmpeg (some actions) |
+| Documents | `docs` | 32 | LibreOffice (some actions) |
+| Text & data | `text` | 34 | FFmpeg (some actions) |
 | Archives | `archives` | 4 | - |
 | Optional tools | `optional` | 16 | ImageMagick, 7-Zip, Pandoc, Tesseract OCR, ExifTool, Poppler (pdftotext/pdftoppm), Calibre (ebook tools), Ghostscript |
 
@@ -68,11 +68,13 @@ computer, run `CtxDrop.exe deps`.
 | `doc.odt` | Convert to OpenDocument (.odt) | docs | LibreOffice | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf` | Convert to PDF | docs | LibreOffice | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.annotations` | Export PDF comments and highlights | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.pdf.context.formvalues` | Extract context with visible form values (JSON) | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.decrypt` | Remove a PDF password… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.delete` | Delete PDF pages… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.embedded` | Extract embedded PDF images… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.encrypt` | Add a PDF password… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.flatten` | Flatten PDF forms (qpdf) | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.pdf.formfields` | List PDF form fields | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.merge` | Merge PDFs | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.metadata` | Edit PDF title and author… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.ocr` | OCR PDF… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
@@ -103,6 +105,7 @@ computer, run `CtxDrop.exe deps`.
 | `image.fit1920` | Fit within 1920 px | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.flip` | Flip horizontally | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.flip.vertical` | Flip vertically | image | FFmpeg | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.flipv` | Flip vertically | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.gif2mp4` | Animated GIF to MP4 | image | FFmpeg | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.gray` | Black and white | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.half` | Resize to 50% | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
@@ -115,6 +118,7 @@ computer, run `CtxDrop.exe deps`.
 | `image.photo` | Read photo details | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.png` | Convert to PNG | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.resize` | Resize… | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.rot180` | Rotate 180° | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.rotate180` | Rotate 180° | image | FFmpeg | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.rotccw` | Rotate 90° counter-clockwise | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.rotcw` | Rotate 90° clockwise | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
@@ -210,6 +214,7 @@ computer, run `CtxDrop.exe deps`.
 | `text.crlf` | Line endings: CRLF (Windows) | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.csv2json` | Convert CSV to JSON | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.extract` | Extract… | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.filterlines` | Filter lines… | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.format` | Format text… | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.grammar.local` | Check grammar with local LanguageTool… | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.json.min` | Minify JSON | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |

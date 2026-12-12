@@ -17,6 +17,7 @@ internal static partial class Handlers
 
     public static async Task TextUtility(JobContext c, CancellationToken ct, string operation)
     {
+        if(operation=="filter"){await FilterTextLines(c,ct,c.Str("find"),c.Str("result")=="keep",c.Bool("ignorecase"),c.Str("match")=="regex","_filter").ConfigureAwait(false);return;}
         var text = await ReadUtilityText(c, ct).ConfigureAwait(false);
         string result;
         string ext = c.Item.Ext;
@@ -25,7 +26,7 @@ internal static partial class Handlers
             result = operation switch
             {
                 "length" => TextUtilities.SortByLength(text, c.Bool("descending"), ct),
-                "filter" => TextUtilities.FilterLines(text, c.Params.GetValueOrDefault("find", "TODO"), c.Str("match") == "regex", c.Params.GetValueOrDefault("result", "remove") != "remove", c.Bool("ignorecase"), ct),
+                "filter" => TextUtilities.FilterLines(text, c.Params.GetValueOrDefault("find", ""), c.Str("match") == "regex", c.Params.GetValueOrDefault("result", "remove") != "remove", c.Bool("ignorecase"), ct),
                 "replace" => TextUtilities.Replace(text, c.Params.GetValueOrDefault("find", "[ \\t]+$"), c.Str("replace"), c.Bool("ignorecase"), ct),
                 "format" => c.Str("format") switch
                 {
@@ -59,6 +60,24 @@ internal static partial class Handlers
         await WriteText(c.NewSuffixed("_" + operation, ext), result, ct).ConfigureAwait(false);
     }
 
+    internal static async Task FilterTextLines(JobContext c,CancellationToken ct,string find,bool keep,bool ignoreCase,bool regex,string suffix)
+    {
+        if(find.Length==0){c.Skip("Enter the text to find. No file was saved.");return;}
+        if(find.Length>4096||find.IndexOfAny(['\r','\n','\0'])>=0)throw new ToolException("Enter a single line of text, up to 4096 characters.");
+        if(regex)
+        {
+            var source=await ReadUtilityText(c,ct).ConfigureAwait(false);string result;
+            try{result=TextUtilities.FilterLines(source,find,true,keep,ignoreCase,ct);}
+            catch(Exception ex)when(ex is ArgumentException or NotSupportedException or System.Text.RegularExpressions.RegexMatchTimeoutException){throw new ToolException("Cannot filter these lines: "+ex.Message);}
+            if(result==source){c.Skip("No lines would change.");return;}
+            if(result.Length==0){c.Skip(keep?"No lines match. No file was saved.":"This would remove every line. No file was saved.");return;}
+            await WriteText(c.NewSuffixed(suffix,c.Item.Ext),result,ct).ConfigureAwait(false);return;
+        }
+        var output=c.NewSuffixed(suffix,c.Item.Ext);
+        var (seen,kept)=await TextStream.FilterLinesAsync(c.Item.Path,output.TempPath,find,keep,!ignoreCase,ct).ConfigureAwait(false);
+        if(seen==kept||kept==0){c.Drop(output);c.Skip(seen==kept?"No lines would change.":keep?"No lines match. No file was saved.":"This would remove every line. No file was saved.");return;}
+        c.Message=string.Format(CultureInfo.InvariantCulture,"Kept {0:N0} of {1:N0} lines.",kept,seen);
+    }
     static string MarkdownTable(string text, string extension, CancellationToken ct)
     {
         // Reuse the existing CSV/JSON contracts: headers are the first row; JSON objects become columns.

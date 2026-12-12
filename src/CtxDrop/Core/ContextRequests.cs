@@ -9,7 +9,7 @@ public static class ContextRequests
 {
     public static ContextExtractionOptions Options(IReadOnlyDictionary<string, string> values)
     {
-        string[] allowed = ["speech", "silence", "video_frames", "frame_ocr", "recurse_archives", "model", "language", "max_frames", "scene_threshold"];
+        string[] allowed = ["pdf_form_values", "speech", "silence", "video_frames", "frame_ocr", "recurse_archives", "model", "language", "max_frames", "scene_threshold"];
         foreach (var key in values.Keys)
             if (!allowed.Contains(key, StringComparer.OrdinalIgnoreCase)) throw Bad("Unknown context option: " + key);
         bool Flag(string key)
@@ -19,7 +19,7 @@ public static class ContextRequests
         }
         var options = new ContextExtractionOptions
         {
-            Speech = Flag("speech"), Silence = Flag("silence"), VideoFrames = Flag("video_frames"), FrameOcr = Flag("frame_ocr"), RecurseArchives = Flag("recurse_archives"),
+            IncludePdfFormValues=Flag("pdf_form_values"), Speech = Flag("speech"), Silence = Flag("silence"), VideoFrames = Flag("video_frames"), FrameOcr = Flag("frame_ocr"), RecurseArchives = Flag("recurse_archives"),
             WhisperModel = values.GetValueOrDefault("model"), Language = values.GetValueOrDefault("language", "en"),
             MaxFrames = values.TryGetValue("max_frames", out var frames) ? int.TryParse(frames, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : throw Bad("max_frames must be a whole number.") : 20,
             SceneThreshold = values.TryGetValue("scene_threshold", out var threshold) ? double.TryParse(threshold, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : throw Bad("scene_threshold must be a number.") : .3,

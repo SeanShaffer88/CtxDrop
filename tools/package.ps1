@@ -28,6 +28,7 @@ param(
     [switch]$SkipPortable
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '../packaging/installer-patches/InstallerTool.ps1')
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 $proj = Join-Path $root 'src\CtxDrop\CtxDrop.csproj'
 $dist = Join-Path $root 'dist'
@@ -146,11 +147,13 @@ $ci = @(
     (Join-Path $root '..\CrimsonInstall\target\release\crimsoninstall.exe')
 ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 $setup = $null
+$installerTool = $null
 if (-not $ci) {
     if ($RequireInstaller) { throw 'CrimsonInstall not found: pass -CrimsonInstall or set CRIMSONINSTALL_EXE.' }
     Write-Warning 'CrimsonInstall not found; skipping the installer.'
 } else {
     $ci = (Resolve-Path $ci).Path
+    $installerTool = Read-CtxDropInstallerTool $ci
     $r = Invoke-Tool $ci @('inspect', $ci, '--json')
     if ($r.Code -or ($r.Out | ConvertFrom-Json).bundle) { throw "$ci can't be used as a stub: $($r.Err)$($r.Out)" }
     $payload = Join-Path $stage 'payload'
@@ -196,9 +199,10 @@ $producer = @($paf,$setup,$mcpb | Where-Object { $_ } | ForEach-Object {
     $artifact = Get-Item -LiteralPath $_
     [ordered]@{ schema='ctxdrop.legacy-artifact/1'; name=$artifact.Name; revision=$revision; version=$Version; runtime=$Runtime; dirty=$sourceDirty;
         bytes=$artifact.Length; sha256=(Get-FileHash -LiteralPath $artifact.FullName).Hash.ToLowerInvariant();
-        payloadVerified=$true; payloadVersion=$fileVersion; exeSha256=$expected.ToLowerInvariant(); noticesSha256=$noticesHash.ToLowerInvariant() }
+        payloadVerified=$true; payloadVersion=$fileVersion; exeSha256=$expected.ToLowerInvariant(); noticesSha256=$noticesHash.ToLowerInvariant();
+        installerTool=$(if($artifact.Name -ceq "CtxDrop-v$Version-x64-Setup.exe"){$installerTool}else{$null}) }
 })
-$producer | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $dist 'legacy-artifacts.json') -Encoding utf8NoBOM
+$producer | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $dist 'legacy-artifacts.json') -Encoding utf8NoBOM
 
 # Release notes: this version's CHANGELOG section plus checksums.
 $changelog = Get-Content (Join-Path $root 'CHANGELOG.md') -Raw

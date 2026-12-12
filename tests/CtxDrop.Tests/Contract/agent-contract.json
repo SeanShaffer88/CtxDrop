@@ -103,6 +103,7 @@
     },
     "ctxdrop_extract_context": {
       "inputs": {
+        "params": "object",
         "paths": "array"
       },
       "required": [
@@ -625,6 +626,10 @@
         }
       }
     },
+    "doc.pdf.context.formvalues": {
+      "batch": false,
+      "params": {}
+    },
     "doc.pdf.decrypt": {
       "batch": false,
       "params": {
@@ -670,6 +675,10 @@
       }
     },
     "doc.pdf.flatten": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.pdf.formfields": {
       "batch": false,
       "params": {}
     },
@@ -1110,6 +1119,10 @@
       "batch": false,
       "params": {}
     },
+    "image.flipv": {
+      "batch": false,
+      "params": {}
+    },
     "image.gif2mp4": {
       "batch": false,
       "params": {}
@@ -1204,6 +1217,10 @@
           "default": "0"
         }
       }
+    },
+    "image.rot180": {
+      "batch": false,
+      "params": {}
     },
     "image.rotate180": {
       "batch": false,
@@ -1414,6 +1431,35 @@
         }
       }
     },
+    "text.filterlines": {
+      "batch": false,
+      "params": {
+        "find": {
+          "type": "choice",
+          "default": ""
+        },
+        "filtermode": {
+          "type": "choice",
+          "default": "keep",
+          "choices": [
+            "keep",
+            "remove"
+          ]
+        },
+        "matchcase": {
+          "type": "boolean",
+          "default": "false"
+        },
+        "match": {
+          "type": "choice",
+          "default": "literal",
+          "choices": [
+            "literal",
+            "regex"
+          ]
+        }
+      }
+    },
     "text.format": {
       "batch": false,
       "params": {
@@ -1494,7 +1540,7 @@
       "params": {
         "find": {
           "type": "choice",
-          "default": "TODO"
+          "default": ""
         },
         "match": {
           "type": "choice",

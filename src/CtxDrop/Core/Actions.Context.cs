@@ -6,6 +6,12 @@ public static partial class ActionRegistry
     {
         actions.Add(new DropAction
         {
+            Id="doc.pdf.context.formvalues",Title="Extract context with visible form values (JSON)",Detail="Explicitly includes supported visible answers; excludes private and hidden fields",
+            Section=Sections.Document,Accepts=i=>i.Readable&&i.Kind==FileKind.Document&&i.Format=="pdf",MenuPath=["extract","context"],
+            Run=Handlers.ExtractPdfContextFormValues,PlannedOutput=(i,_)=>PlannedName.FromSuffix(i,"_context_form_values",".json"),
+        });
+        actions.Add(new DropAction
+        {
             Id = "context.bundle", Title = "Extract a context bundle…", Detail = "Cited files, profiles, outlines and optional local media analysis",
             Section = Sections.File, Mode = ActionMode.Batch, Accepts = i => i.Readable && ContextObjects.Supports(i),
             Run = Handlers.ExtractContextBundle,
@@ -40,7 +46,12 @@ public static partial class ActionRegistry
 
 internal static partial class Handlers
 {
-    public static async Task SearchContextBundle(JobContext c, CancellationToken ct)
+    public static async Task ExtractPdfContextFormValues(JobContext c,CancellationToken ct)
+    {
+        var result=await ContextObjects.ExtractAsync(c.Item,c.Settings,new ContextExtractionOptions{IncludePdfFormValues=true},ct).ConfigureAwait(false);
+        var json=ContextObjects.ToJson(result);ContextBundleOperations.ValidateEncodedSize(json,64L*1024*1024);
+        await File.WriteAllTextAsync(c.NewSuffixed("_context_form_values",".json").TempPath,json.ToJsonString(Automation.Json)+"\n",ct).ConfigureAwait(false);
+    }    public static async Task SearchContextBundle(JobContext c, CancellationToken ct)
     {
         var result = await ContextRequests.SearchAsync(c.Item.Path, c.Str("query"), c.Int("limit", 20), ct).ConfigureAwait(false);
         await SaveContextResult(c, result, "_search", ct).ConfigureAwait(false);

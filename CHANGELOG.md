@@ -7,6 +7,12 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [0.23.0-beta.1] - 2026-12-12
 
+- List the fields in an interactive PDF form. CtxDrop saves the names and types in a new file. It does not save the answers.
+- Ordinary PDF context excludes form dictionaries and their answers. A separate PDF action or explicit per-request option can include visible supported form values; hidden, password, signature and file-upload fields remain excluded.
+- Turn an image 180° or flip it from top to bottom. CtxDrop saves a copy and keeps the original.
+- Keep or remove lines that contain text you enter. CtxDrop saves the result in a new file. If no lines remain, it saves nothing. The original does not change.
+
+- **Action previews and keyboard focus**: the complete category tree stays available on first drop. A read-only preview describes the selected action and an example output path. Enter on Settings or a toolbar control activates that control rather than a previously selected file action.
 - **Six design themes**: Choose Skeuomorphism, Flat Design, Neumorphism, Material Design, Polymorphism, or Neubrutalism. Set the menus and Drop-Box separately. Your saved colors, size, and position stay the same. The Drop-Box shows only an icon by default. Turn on **Show label** to display **Drop**. The label changes to **Release** when you can drop files. Stronger text contrast makes the label and action menu easier to read.
 
 - **Contextual cascading menus**: related conversion, resize, rotation, extraction and other variants remain inside categories. Search preserves ancestors, mixed drops keep exact eligible subsets, and universal utilities remain separated at the bottom. Menu-specific bounded content evidence rejects mismatched binary/document extensions without changing the existing CLI detection contract. Missing tools remain disabled in the appropriate submenu.

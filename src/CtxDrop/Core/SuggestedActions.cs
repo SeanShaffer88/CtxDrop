@@ -10,13 +10,11 @@ namespace CtxDrop.Core;
 public static class SuggestedActions
 {
     /// <summary>Most rows the start view shows.</summary>
-    public const int MaxShown = 6;
-    /// <summary>Fewest rows the start view aims for, when that many actions apply.</summary>
-    public const int MinShown = 4;
+    public const int MaxShown = 3;
 
     /// <summary>The plain file tools every drop can use, in the order they are offered.</summary>
     static readonly string[] FileBasics =
-        ["file.copypath", "file.copyname", "file.zip", "file.rename", "file.hash", "file.reveal"];
+        ["file.copypath", "file.copyname", "file.zip", "file.hash", "file.reveal"];
 
     /// <summary>
     /// The lead actions for one kind of file, most basic first. For a text drop the
@@ -30,19 +28,19 @@ public static class SuggestedActions
         FileKind.Video => ["video.mp4", "video.trim", "video.mp3", "video.compress", "video.scale"],
         FileKind.Audio => ["audio.mp3", "audio.trim", "audio.normalize", "audio.wav"],
         FileKind.Archive => ["archive.extract", "archive.list", "archive.extract7z", "file.zip"],
-        FileKind.Document => ["doc.pdf", "doc.pdftotext", "doc.pdf.merge", "doc.print", "doc.docx"],
+        FileKind.Document => ["doc.pdf", "doc.pdftotext", "doc.pdf.merge", "doc.docx"],
         _ => [],
     };
 
     /// <summary>
     /// Picks the start-view actions for a drop: favorites first (pin order), then the
     /// leads of the kinds present (biggest kind first), then the file basics. Only
-    /// actions that take at least one dropped file appear, each at most once, capped
-    /// at <see cref="MaxShown"/>; when fewer than <see cref="MinShown"/> qualify, the
-    /// rest of the registry fills the list in registry order.
+    /// actions that take at least one dropped file and are ready to run appear,
+    /// each at most once, capped at <see cref="MaxShown"/>. Actions that do not
+    /// make the short list remain available in the full list.
     /// </summary>
     public static List<DropAction> Pick(IReadOnlyList<DropAction> actions, IReadOnlyList<InputItem> items,
-        IReadOnlyList<string> favorites)
+        IReadOnlyList<string> favorites, Func<DropAction, IReadOnlyList<InputItem>, bool>? isReady = null)
     {
         var byId = new Dictionary<string, DropAction>(StringComparer.OrdinalIgnoreCase);
         foreach (var a in actions) byId.TryAdd(a.Id, a);
@@ -52,7 +50,10 @@ public static class SuggestedActions
         void Offer(string id)
         {
             if (picked.Count >= MaxShown || seen.Contains(id)) return;
-            if (!byId.TryGetValue(id, out var a) || a.Targets(items).Count == 0) return;
+            if (!byId.TryGetValue(id, out var a)) return;
+            if(a.Chain is not null&&isReady is null)return;
+            var targets = a.Targets(items);
+            if (targets.Count == 0 || isReady is not null && !isReady(a, targets)) return;
             seen.Add(id);
             picked.Add(a);
         }
@@ -67,12 +68,6 @@ public static class SuggestedActions
 
         foreach (var id in FileBasics) Offer(id);
 
-        if (picked.Count < MinShown)
-            foreach (var a in actions)
-            {
-                if (picked.Count >= MinShown) break;
-                Offer(a.Id);
-            }
         return picked;
     }
 }

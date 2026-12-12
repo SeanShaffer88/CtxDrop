@@ -283,22 +283,15 @@ A custom command gets an argv array (`{input} {output} {inputDir} {name} {stem} 
 
 ## Releasing
 
-1. Move the `[Unreleased]` notes in `CHANGELOG.md` under a new `## [x.y.z] - date` heading. Increase `<Version>` in `Directory.Build.props`.
-2. Commit. Then make a tag and push it:
+1. Commit the intended version in `Directory.Build.props` and its reviewed notes in `CHANGELOG.md`. Use stable, beta or rc versions; alpha releases are blocked. Require clean source, passing exact-commit CI and independent review.
+2. Choose one producer for that version:
+   - **Local verified artifacts:** build the pinned, patched installer tool with `tools/build-installer-tool.ps1`. Use `tools/package.ps1` for Setup, PortableApps and MCP, and `tools/package-desktop.ps1 -Runtime win-x64 -IncludeBackgroundRemoval` for the standalone application and optional module. Run `tools/prepare-release.ps1` against the exact source revision, verify the resulting packages and runtime checks, then publish that prepared directory with `tools/publish-release.ps1`.
+   - **Hosted release:** explicitly run **Actions → Release → Run workflow** on the reviewed commit with its exact committed version. The workflow uses the same installer patch, tests and artifact verification before publishing its own packages.
+3. Verify the published tag target and download every asset to compare SHA-256 values with the verified artifacts.
 
-   ```powershell
-   git tag v0.2.0
-   git push origin main v0.2.0
-   ```
+The five binary assets are the Windows Setup installer, PortableApps `.paf.exe`, MCP `.mcpb`, standalone Windows archive and optional background-removal archive. Releases also contain `SHA256SUMS`; their notes come from the committed changelog and verified checksums. Beta and rc versions are marked as prereleases.
 
-3. `.github/workflows/release.yml` does these steps:
-   - Builds CrimsonInstall at the ref set in the workflow (`CRIMSONINSTALL_REF`).
-   - Runs the tests and runs `package.ps1` with that version. This makes the installer, the PortableApps `.paf.exe` and the `.mcpb` file, and verifies each one.
-   - Publishes a GitHub release with those three files, the changelog section of that version and the SHA-256 checksums.
-
-   A tag with a suffix (`v0.2.0-beta.1`) becomes a pre-release.
-
-You can also run the workflow from the Actions tab (**Release → Run workflow**) with a version. The workflow then makes the tag at the commit that you choose.
+Creating or pushing a tag alone does not publish a release. Release is explicitly dispatched so publishing reviewed local artifacts cannot start a second build. Do not dispatch a new producer after local publication expecting identical rebuilt bytes. Existing releases accept exact verified retries; mismatched assets or tag targets stop without overwriting or retagging.
 
 Layout: `Core/` (ingest, detection, actions, jobs, FFmpeg, image operations; no UI), `Platform/` (Win32, single instance, shell), `UI/` (menu, drop target, options dialog, theme). The log is at `%LocalAppData%\CtxDrop\ctxdrop.log`.
 

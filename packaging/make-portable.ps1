@@ -204,9 +204,10 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (-not $Version) {
     $Version = ([xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props'))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
 }
-if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "The version is '$Version', not three numbers" }
-$padded = "$Version.0"
-$pafName = "CtxDropPortable_$Version.paf.exe"
+. (Join-Path $PSScriptRoot 'PackageVersion.ps1')
+$mappedVersion = Get-CtxDropPackageVersion -Version $Version
+$padded = $mappedVersion.PackageVersion
+$pafName = $mappedVersion.FileName
 Write-Host "=== portable installer: CtxDrop $Version ==="
 
 $PayloadDir = (Resolve-Path $PayloadDir).Path

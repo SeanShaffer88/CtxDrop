@@ -38,7 +38,8 @@ public static class Automation
     // ── context objects ──────────────────────────────────────────────────────────
 
     /// <summary>One context object per supported file. Files with no extractor go to "problems", not to an error.</summary>
-    public static async Task<JsonObject> ExtractContextAsync(IReadOnlyList<string> paths, Settings s, CancellationToken ct)
+    public static Task<JsonObject> ExtractContextAsync(IReadOnlyList<string> paths, Settings s, CancellationToken ct)=>ExtractContextAsync(paths,s,null,ct);
+    public static async Task<JsonObject> ExtractContextAsync(IReadOnlyList<string> paths, Settings s,ContextExtractionOptions? options,CancellationToken ct)
     {
         if (paths.Count == 0) throw new AutomationException("no_paths", "Give at least one file or folder path.", ExitUsage);
         var (items, problems, truncated) = Inspect(paths, s);
@@ -51,7 +52,7 @@ public static class Automation
                 problems.Add($"{item.Path}: CtxDrop does not have a context extractor for this file type.");
                 continue;
             }
-            try { objects.Add(ContextObjects.ToJson(await ContextObjects.ExtractAsync(item, s, ct).ConfigureAwait(false))); }
+            try { objects.Add(ContextObjects.ToJson(await (options is null?ContextObjects.ExtractAsync(item,s,ct):ContextObjects.ExtractAsync(item,s,options,ct)).ConfigureAwait(false))); }
             catch (Exception ex) when (ex is ToolException or IOException or UnauthorizedAccessException or InvalidDataException or System.Xml.XmlException)
             {
                 problems.Add($"{item.Path}: {ex.Message}");

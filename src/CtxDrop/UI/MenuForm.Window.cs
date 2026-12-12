@@ -40,7 +40,8 @@ internal sealed partial class MenuForm
         switch (_phase)
         {
             case Phase.Menu:
-                if (TreeKey(keyData)) return true;
+                if ((_filter.Focused||_treeMenu.ContainsFocus||_treeOpenCount>0)&&TreeKey(keyData)) return true;
+                if(keyData==Keys.Escape){if(_filter.TextLength>0)_filter.Clear();else Close();return true;}
                 break;
             case Phase.Running:
                 if (keyData == Keys.Escape) { RequestCancel(); return true; }
@@ -54,7 +55,8 @@ internal sealed partial class MenuForm
             case Phase.Loading:
                 switch (keyData)
                 {
-                    case Keys.Escape or Keys.Enter: Close(); return true;
+                    case Keys.Escape: Close(); return true;
+                    case Keys.Enter when !_buttons.ContainsFocus&&!_fileBar.ContainsFocus: Close();return true;
                     case Keys.O when _phase == Phase.Done: OpenOutputs(); return true;
                     case Keys.C when _phase == Phase.Done: CopyOutputs(); return true;
                 }
@@ -72,7 +74,7 @@ internal sealed partial class MenuForm
 
     protected override void OnKeyPress(KeyPressEventArgs e)
     {
-        if (_phase == Phase.Menu && !_modal && _treeOpenCount == 0 && !_filter.Focused && !char.IsControl(e.KeyChar))
+        if (_phase == Phase.Menu && !_modal && _treeOpenCount == 0 && !_filter.Focused && _treeMenu.ContainsFocus && !char.IsControl(e.KeyChar))
         {
             _filter.Focus(); _filter.SelectedText = e.KeyChar.ToString(); e.Handled = true;
         }

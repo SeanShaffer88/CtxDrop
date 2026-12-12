@@ -1,0 +1,79 @@
+using System.Reflection;
+using System.Diagnostics;
+
+namespace CtxDrop.Tests;
+
+[CollectionDefinition("Native menu focus",DisableParallelization=true)]
+public class NativeMenuFocusCollection { }
+
+[Collection("Native menu focus")]
+public class MenuPreviewTests
+{
+    [Fact]
+    public async Task Hidden_sta_preview_ignores_stale_selection_and_enter_respects_focus_and_exact_targets()
+    {
+        using var dir=new TestDir();var first=Make.Item(dir.File("first.txt","source"),dir.Path);var other=Make.Item(dir.File("other.bin",new byte[]{0,1}),dir.Path);
+        var original=File.ReadAllBytes(first.Path);var done=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        string stage="start";
+        var thread=new Thread(()=>
+        {
+            try
+            {
+                SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+                const BindingFlags flags=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
+                var type=typeof(Settings).Assembly.GetType("CtxDrop.UI.MenuForm",true)!;
+                using var form=(Form)Activator.CreateInstance(type,flags,null,[null,new string[]{first.Path},null,null,null,false,null],null)!;
+                stage="show";form.ShowInTaskbar=false;form.Opacity=0;form.Location=new(-32000,-32000);form.Show();
+                object? Field(string name)=>type.GetField(name,flags)!.GetValue(form);
+                void Set(string name,object value)=>type.GetField(name,flags)!.SetValue(form,value);
+                void Pump(Func<bool> condition){var clock=Stopwatch.StartNew();while(!condition()){Assert.True(clock.Elapsed<TimeSpan.FromSeconds(8));Application.DoEvents();Thread.Yield();}}
+                stage="load";Pump(()=>Field("_phase")!.ToString()=="Menu");
+                var settings=Make.Settings();settings.CloseOnFocusLoss=false;settings.OutputLocation="subfolder";settings.SubfolderName="uncreated";Set("_settings",settings);Set("_items",new List<InputItem>{first,other});
+                using var entered=new ManualResetEventSlim();using var release=new ManualResetEventSlim();
+                var slow=new DropAction{Id="test.slow",Title="Slow",Section=Sections.Text,PlannedOutput=(i,p)=>{entered.Set();release.Wait(TimeSpan.FromSeconds(5));return new("STALE",".out");}};
+                int ran=0;IReadOnlyList<InputItem>? actual=null;
+                var current=new DropAction{Id="test.current",Title="Current",Section=Sections.Text,Accepts=i=>i.Kind==FileKind.Text,PlannedOutput=(i,p)=>new("CURRENT",".out"),Instant=targets=>{ran++;actual=targets;}};
+                Set("_actions",new List<DropAction>{slow,current});
+                var queue=type.GetMethod("QueueLeafPreview",flags)!;var preview=(Label)Field("_previewStrip")!;
+                stage="root geometry";var initialMenu=(MenuStrip)Field("_treeMenu")!;var initialRoot=initialMenu.Items.OfType<ToolStripMenuItem>().First();
+                var footer=(Panel)Field("_footer")!;
+                var beforeHover=initialMenu.PointToScreen(initialRoot.Bounds.Location);var windowBeforeHover=form.Bounds;
+                var treeBeforeHover=initialMenu.Bounds;var footerBeforeHover=footer.Bounds;Assert.True(preview.Visible);
+                string prompt=Loc.T("preview.prompt","Highlight an action to see its effect.");Assert.Contains(prompt,preview.Text);
+                void StableGeometry(){Assert.Equal(beforeHover,initialMenu.PointToScreen(initialRoot.Bounds.Location));Assert.Equal(windowBeforeHover,form.Bounds);Assert.Equal(treeBeforeHover,initialMenu.Bounds);Assert.Equal(footerBeforeHover,footer.Bounds);Assert.True(preview.Visible);Assert.Equal(0,ran);}
+                stage="clear preview";queue.Invoke(form,[null]);
+                Assert.Contains(prompt,preview.Text);StableGeometry();
+                stage="slow preview";queue.Invoke(form,[new ActionMenuLeaf(slow,[first])]);Pump(()=>entered.IsSet);
+                stage="current preview";queue.Invoke(form,[new ActionMenuLeaf(current,[first])]);release.Set();Pump(()=>preview.AccessibleDescription?.Contains("CURRENT")==true);Assert.DoesNotContain("STALE",preview.Text);
+                Assert.Contains("CURRENT",preview.AccessibleDescription);Assert.False(Directory.Exists(Path.Combine(dir.Path,"uncreated")));
+                StableGeometry();
+                stage="clear preview";queue.Invoke(form,[null]);
+                Assert.Contains(prompt,preview.Text);StableGeometry();
+                var privateAction=new DropAction{Id="test.private",Title="Private",Section=Sections.Text,Params=[new("private", "Private",ParamKind.Text,"CANARY",Sensitive:true)],PlannedOutput=(i,p)=>throw new InvalidOperationException("Private planner must not run")};
+                queue.Invoke(form,[new ActionMenuLeaf(privateAction,[first])]);Assert.Contains(prompt,preview.Text);Assert.DoesNotContain("CANARY",preview.AccessibleDescription??"");StableGeometry();
+                var unsupported=new DropAction{Id="test.no-preview",Title="No preview",Section=Sections.Text};
+                queue.Invoke(form,[new ActionMenuLeaf(unsupported,[first])]);Assert.Contains(prompt,preview.Text);StableGeometry();
+                Assert.Equal(new[]{first.Path,other.Path}.Order(),Directory.GetFiles(dir.Path).Order());
+                settings.PinnedActions=["text.lines.filter"];settings.HiddenActions=["text.lines.filter"];
+                var canonical=ActionRegistry.Create(settings).Single(a=>a.Id=="text.filterlines");
+                using(var context=(ContextMenuStrip)type.GetMethod("BuildTreeLeafContext",flags)!.Invoke(form,[canonical])!)
+                {
+                    Assert.Equal(Loc.T("menu.removeFavorite","&Remove from favorites"),context.Items[0].Text);
+                    Assert.Equal(Loc.T("menu.unhide","Show in &menu again"),context.Items[1].Text);
+                    ((ToolStripMenuItem)context.Items[0]).PerformClick();Pump(()=>settings.PinnedActions.Count==0);
+                    ((ToolStripMenuItem)context.Items[1]).PerformClick();Pump(()=>settings.HiddenActions.Count==0);
+                }
+                var menu=(MenuStrip)Field("_treeMenu")!;foreach(var item in menu.Items.Cast<ToolStripItem>().ToArray())item.Dispose();menu.Items.Clear();
+                var create=type.GetMethod("TreeItem",flags)!;
+                var root=(ToolStripMenuItem)create.Invoke(form,[new ActionMenuBranch("extract","menu.category.extract","Extract",[new ActionMenuLeaf(current,[first])]),true])!;menu.Items.Add(root);
+                var buttons=(FlowLayoutPanel)Field("_buttons")!;using var button=new Button{Text="Focus proof",TabStop=true};buttons.Controls.Add(button);button.Focus();Assert.True(button.Focused);
+                var process=type.GetMethod("ProcessCmdKey",flags)!;object[] arguments=[Message.Create(form.Handle,0,IntPtr.Zero,IntPtr.Zero),Keys.Enter];process.Invoke(form,arguments);Assert.Equal(0,ran);Assert.False(root.DropDown.Visible);
+                var filter=(TextBox)Field("_filter")!;filter.Focus();Assert.True(filter.Focused);root.Select();process.Invoke(form,[Message.Create(form.Handle,0,IntPtr.Zero,IntPtr.Zero),Keys.Enter]);Assert.True(root.DropDown.Visible);Assert.Equal(0,ran);
+                ((ToolStripMenuItem)root.DropDownItems[0]).PerformClick();Pump(()=>ran==1);Assert.Equal([first],actual);Assert.Equal(original,File.ReadAllBytes(first.Path));Assert.False(Directory.Exists(Path.Combine(dir.Path,"uncreated")));
+                form.Dispose();done.TrySetResult();
+            }
+            catch(Exception error){done.TrySetException(error);}
+        }){IsBackground=true};thread.SetApartmentState(ApartmentState.STA);thread.Start();
+        try{await done.Task.WaitAsync(TimeSpan.FromSeconds(25));}catch(TimeoutException){throw new Xunit.Sdk.XunitException("Native menu test blocked at: "+stage);}Assert.True(thread.Join(1000));
+    }
+}

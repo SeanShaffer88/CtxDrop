@@ -176,7 +176,9 @@ public class ContextEnhancedTests
         foreach (int offset in offsets) pdf.Append(offset.ToString("D10", System.Globalization.CultureInfo.InvariantCulture) + " 00000 n \n");
         pdf.Append($"trailer\n<< /Size {objects.Count + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
         var path = dir.File("form.pdf", System.Text.Encoding.ASCII.GetBytes(pdf.ToString()));
-        var result = await ContextObjects.ExtractAsync(Item(path), new(), new ContextExtractionOptions(), CancellationToken.None);
+        var defaultResult = await ContextObjects.ExtractAsync(Item(path), new(), new ContextExtractionOptions(), CancellationToken.None);
+        Assert.DoesNotContain(defaultResult.Chunks, c => c.Type == "form" || c.Text.Contains("Local value"));
+        var result = await ContextObjects.ExtractAsync(Item(path), new(), new ContextExtractionOptions{IncludePdfFormValues=true}, CancellationToken.None);
         Assert.Contains(result.Chunks, c => c.Type == "form" && c.Text == "Customer: Local value" && c.Loc.Page == 1);
         Assert.Contains(result.Chunks, c => c.Type == "table" && c.Text.Contains("ALPHA") && c.Text.Contains("NEIGHBOR") && c.Loc.Page == 1);
         Assert.Contains(result.Chunks, c => c.Type == "comment" && c.Loc.Page == 1);

@@ -17,7 +17,8 @@ public static class ActionMenuSearch
     {
         if (words.Count == 0) return true;
         var intent = Intents.GetValueOrDefault(action.Id, "");
-        var hay = $"{action.Id} {action.Title} {action.DetailText} {action.Section} {Loc.ActionTitle(action)} {Loc.ActionDetail(action)} {Loc.Section(action.Section)} {intent}";
+        var aliases=string.Join(" ",ActionPresentation.CompatibilityIds(action.Id).Select(id=>id+" "+Loc.T("action."+id,id)));
+        var hay = $"{aliases} {action.Id} {action.Title} {action.DetailText} {action.Section} {Loc.ActionTitle(action)} {Loc.ActionDetail(action)} {Loc.Section(action.Section)} {intent}";
         return words.All(w => hay.Contains(w, StringComparison.OrdinalIgnoreCase));
     }
 }

@@ -233,6 +233,9 @@ internal static class ToolHandlers
         await Transform(c, ct, "_" + op, t => TextTools.Lines(t, op)).ConfigureAwait(false);
     }
 
+    public static Task FilterLines(JobContext c, CancellationToken ct) =>
+        Handlers.FilterTextLines(c,ct,c.Str("find"),c.Str("filtermode")!="remove",!c.Bool("matchcase"),c.Str("match")=="regex","_filtered");
+
     public static Task Case(JobContext c, CancellationToken ct)
     {
         var op = c.Str("case") is { Length: > 0 } s ? s : "lower";

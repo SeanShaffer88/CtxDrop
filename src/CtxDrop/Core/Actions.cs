@@ -33,6 +33,8 @@ public sealed class DropAction
     public string? Detail { get; init; }
     /// <summary>Optional presentation-only category keys; action IDs and execution contracts remain unchanged.</summary>
     public IReadOnlyList<string>? MenuPath { get; init; }
+    /// <summary>Presentation-only compatibility alias; execution remains bound to this stable ID.</summary>
+    public string? MenuAliasOf { get; init; }
     public object[]? DetailArgs { get; init; }
     public string? DetailText => Detail is null || DetailArgs is null ? Detail : string.Format(CultureInfo.InvariantCulture, Detail, DetailArgs);
     public Func<InputItem, bool> Accepts { get; init; } = _ => true;
@@ -338,8 +340,12 @@ public static partial class ActionRegistry
             planned: (i, _) => PlannedName.FromSuffix(i, "_rotated", ImageOps.KeepExt(i))));
         a.Add(Image("image.rotccw", "Rotate 90° counter-clockwise", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate270FlipNone, "_rotated"),
             planned: (i, _) => PlannedName.FromSuffix(i, "_rotated", ImageOps.KeepExt(i))));
+        a.Add(Image("image.rot180", "Rotate 180°", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.Rotate180FlipNone, "_rotated180"),
+            planned: (i, _) => PlannedName.FromSuffix(i, "_rotated180", ImageOps.KeepExt(i))));
         a.Add(Image("image.flip", "Flip horizontally", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.RotateNoneFlipX, "_flipped"),
             planned: (i, _) => PlannedName.FromSuffix(i, "_flipped", ImageOps.KeepExt(i))));
+        a.Add(Image("image.flipv", "Flip vertically", null, (c, ct) => Handlers.Rotate(c, ct, RotateFlipType.RotateNoneFlipY, "_flipped_vertical"),
+            planned: (i, _) => PlannedName.FromSuffix(i, "_flipped_vertical", ImageOps.KeepExt(i))));
         a.Add(Image("image.watermark", "Add watermark…", "Text at the bottom-right corner", Handlers.Watermark, null,
             [new("text", "Watermark text", ParamKind.Text, "", Optional: true, Hint: "e.g. © 2026 Alex")],
             planned: (i, p) => PStr(p, "text").Trim().Length == 0
@@ -572,6 +578,13 @@ public static partial class ActionRegistry
         });
         a.Add(new DropAction
         {
+            MenuPath = ["extract"], Id = "doc.pdf.formfields", Title = "List PDF form fields", Detail = "Save names and types without the answers", Section = Sections.Document,
+            Run = PdfFormInventory.Export,
+            Accepts = i => Usable(i) && IsDoc(i, "pdf"),
+            PlannedOutput = (i, _) => PlannedName.FromSuffix(i, "_form_fields", ".json"),
+        });
+        a.Add(new DropAction
+        {
             Id = "doc.pdf.ocr", Title = "OCR PDF…", Detail = "One text file, pages in order · needs Poppler and Tesseract", Section = Sections.Document,
             RequiredCapability = Capability.Poppler, Run = Handlers.OcrPdf,
             Accepts = i => Usable(i) && IsDoc(i, "pdf"),
@@ -609,6 +622,13 @@ public static partial class ActionRegistry
             [new("lines", "Operation", ParamKind.Choice, "sort", Choices: TextTools.LineOps, ChoiceLabels:
                 ["Sort A → Z", "Sort Z → A", "Remove duplicate lines", "Reverse order", "Shuffle", "Trim spaces", "Remove empty lines", "Number lines"])],
             planned: (i, p) => PlannedName.FromSuffix(i, "_" + (PStr(p, "lines") is { Length: > 0 } s ? s : "sort"), i.Ext)));
+        a.Add(Text("text.filterlines", "Filter lines…", "Plain-line filtering can change JSON/CSV structure", ToolHandlers.FilterLines, AnyText,
+            [new("find", "Text to find", ParamKind.Text, "", Optional: true, Hint: "Single-line query; plain-line filtering can change JSON/CSV structure"),
+             new("filtermode", "Action", ParamKind.Choice, "keep", Choices: ["keep", "remove"],
+                 ChoiceLabels: ["Keep matching lines", "Remove matching lines"]),
+             new("matchcase", "Match case", ParamKind.Bool, "false"),
+             new("match", "Match", ParamKind.Choice, "literal", Choices: ["literal", "regex"], ChoiceLabels: ["Literal text", "Regular expression (linear time)"])],
+            planned: (i, _) => PlannedName.FromSuffix(i, "_filtered", i.Ext)));
         a.Add(Text("text.case", "Change case…", "UPPER, lower, Title, camelCase, snake_case…", ToolHandlers.Case, AnyText,
             [new("case", "Case", ParamKind.Choice, "lower", Choices: TextTools.CaseOps, ChoiceLabels:
                 ["UPPER CASE", "lower case", "Title Case", "Sentence case", "camelCase", "PascalCase", "snake_case", "kebab-case"])],
@@ -820,6 +840,7 @@ public static partial class ActionRegistry
         // Saved chains become actions of their own, built from everything above them
         // (a chain's steps can name any plain action, never another chain).
         a.AddRange(ActionChains.Build(s, a));
+        ActionPresentation.Validate(a);
         foreach (var action in a) SensitiveParameters.Register(action);
         // Pack filter: every pack is enabled by default; a user can disable one in config.json.
         // Descriptor-driven rows filter by their own pack; hand-written ones by section.
@@ -869,7 +890,7 @@ public static partial class ActionRegistry
         object[]? detailArgs = null, bool sample = false,
         Func<InputItem, IReadOnlyDictionary<string, string>, PlannedName?>? planned = null) => new()
     {
-        Id = id, Title = title, Detail = detail, DetailArgs = detailArgs, Section = Sections.Image, Run = run,
+        Id = id, MenuAliasOf = ActionPresentation.AliasOf(id), Title = title, Detail = detail, DetailArgs = detailArgs, Section = Sections.Image, Run = run,
         Accepts = i => IsStill(i) && (extra?.Invoke(i) ?? true),
         NeedsFfmpeg = ffmpeg ?? NotGdi, Params = ps ?? [], SampleCapable = sample,
         PlannedOutput = planned,
@@ -886,7 +907,7 @@ public static partial class ActionRegistry
         Func<InputItem, bool> accepts, IReadOnlyList<ParamDef>? ps = null,
         Func<InputItem, IReadOnlyDictionary<string, string>, PlannedName?>? planned = null) => new()
     {
-        Id = id, Title = title, Detail = detail, Section = Sections.Text, Run = run, Accepts = accepts, Params = ps ?? [],
+        Id = id, MenuAliasOf = ActionPresentation.AliasOf(id), Title = title, Detail = detail, Section = Sections.Text, Run = run, Accepts = accepts, Params = ps ?? [],
         PlannedOutput = planned,
     };
 

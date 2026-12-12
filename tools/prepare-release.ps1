@@ -1,5 +1,6 @@
 param([Parameter(Mandatory)][string]$Version,[Parameter(Mandatory)][string]$ArtifactsDirectory,[Parameter(Mandatory)][string]$Destination,[Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{40}$')][string]$ExpectedRevision)
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot '../packaging/installer-patches/InstallerTool.ps1')
 $repo=[IO.Path]::GetFullPath((Split-Path $PSScriptRoot -Parent))
 $output=[IO.Path]::GetFullPath($Destination)
 if(Test-Path -LiteralPath $output){throw 'Release destination must be new.'}
@@ -77,6 +78,10 @@ foreach($name in $required|Where-Object{$_ -notmatch '\.zip$'}){
         ($record[0].payloadVersion -split '\+',2)[0] -ne $Version -or $record[0].exeSha256 -notmatch '^[0-9a-f]{64}$' -or
         $record[0].noticesSha256 -notmatch '^[0-9a-f]{64}$' -or $record[0].bytes -ne $artifact.Length -or
         $record[0].sha256 -ne (Get-FileHash -LiteralPath $artifact.FullName).Hash){throw "Legacy producer provenance mismatch: $name"}
+    if($name -ceq "CtxDrop-v$Version-x64-Setup.exe"){
+        if(!$record[0].installerTool){throw 'Setup lacks patched installer-tool provenance.'}
+        Test-CtxDropInstallerToolRecord $record[0].installerTool
+    }
 }
 if(@($legacyRecords|Select-Object -ExpandProperty exeSha256 -Unique).Count -ne 1 -or @($legacyRecords|Select-Object -ExpandProperty noticesSha256 -Unique).Count -ne 1){throw 'Legacy artifacts do not share one verified payload.'}
 $changelog=(& git -C $repo show "${ExpectedRevision}:CHANGELOG.md") -join "`n";if($LASTEXITCODE){throw 'Committed changelog cannot be read.'}

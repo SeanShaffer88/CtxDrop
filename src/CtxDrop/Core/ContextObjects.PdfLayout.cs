@@ -9,12 +9,13 @@ namespace CtxDrop.Core;
 
 public static partial class ContextObjects
 {
-    static List<int> PdfLayout(string path, List<ContextChunk> chunks, List<string> notes, CancellationToken ct)
+    static List<int> PdfLayout(string path, List<ContextChunk> chunks, List<string> notes, CancellationToken ct,bool includeFormValues=false)
     {
         if (new FileInfo(path).Length > MaxXmlBytes) throw new ToolException("The PDF exceeds the 64 MB context limit.");
         try
         {
-            using var document = PdfDocument.Open(path);
+            using var input=PdfFormInventory.OpenInput(path);
+            using var document=PdfDocument.Open(input,new ParsingOptions{MaxStackDepth=64});
             if (document.IsEncrypted) throw new ToolException("This PDF is protected. Save an unlocked copy before extraction.");
             if (document.NumberOfPages > 500) throw new ToolException("The PDF exceeds the 500 page context limit.");
             var empty = new List<int>();
@@ -46,27 +47,12 @@ public static partial class ContextObjects
             }
             RemoveLayoutHeaders(chunks, document.NumberOfPages, notes);
             if (empty.Count > 0) notes.Add(NoTextLayerNote(empty));
-            if (document.TryGetForm(out var form))
-            {
-                // Explicit iterative traversal prevents unbounded caller recursion in malformed field trees.
-                var stack = new Stack<(AcroFieldBase Field, int Depth)>(form.Fields.Reverse().Select(f => (f, 0)));
-                int seen = 0;
-                while (stack.TryPop(out var node))
-                {
-                    ct.ThrowIfCancellationRequested();
-                    if (++seen > 5000 || node.Depth > 32) throw new ToolException("The PDF form exceeds the context field limit.");
-                    if (node.Field is AcroNonTerminalField parent)
-                    {
-                        foreach (var child in parent.Children.Reverse()) stack.Push((child, node.Depth + 1));
-                        continue;
-                    }
-                    var pair = node.Field.GetFieldValue();
-                    chunks.Add(new("form", (pair.Key ?? "Unnamed field") + ": " + (pair.Value ?? ""), new(Page: node.Field.PageNumber)));
-                }
-            }
+            if(includeFormValues)
+                foreach(var field in PdfFormInventory.Project(document,true,ct))
+                    chunks.Add(new("form",field.Metadata.Name+": "+field.Value,new(Page:field.Metadata.Page)));
             foreach (var annotation in PdfAnnotations.Read(path, ct))
                 chunks.Add(new("comment", string.Join("\n", new[] { annotation.Comment, annotation.MarkedText }.Where(s => s is not null)), new(Page: annotation.Page)));
-            notes.Add("PDF table rows use baseline and horizontal-gap heuristics. Verify column boundaries against the page. Form fields include literal values only.");
+            notes.Add("PDF table rows use baseline and horizontal-gap heuristics. Verify column boundaries against the page. Form dictionary values are included only by explicit request.");
             return empty;
         }
         catch (Exception ex) when (ex is PdfDocumentFormatException or PdfDocumentEncryptedException or InvalidOperationException or ArgumentException)

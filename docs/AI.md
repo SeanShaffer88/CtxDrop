@@ -103,6 +103,18 @@ CtxDrop.exe language [auto|<code>] [--json]
 CtxDrop.exe version | help | guide | mcp
 ```
 
+For a log or another text file, use `text.filterlines` to copy matching lines.
+For example: `CtxDrop.exe run text.filterlines --set find=warning --set filtermode=keep --json "C:\Logs\app.log"`.
+Use `filtermode=remove` to remove matches or `matchcase=true` to match case. This is a literal text search.
+If no lines change or none remain, the action saves no file. The input does not change.
+
+
+For a list of fields in an interactive PDF, run
+`CtxDrop.exe run doc.pdf.formfields --json "C:\Forms\sample.pdf"`.
+The file contains field names and types. Page numbers appear when the PDF
+provides them. This action does not save the answers or run PDF actions.
+It does not read scanned forms or XFA forms.
+
 Exit codes: `0` ok, `1` a job failed, `2` usage error (unknown action, bad parameter), `3` FFmpeg is necessary, `4` LibreOffice is necessary.
 
 CtxDrop is a Windows GUI program. PowerShell does not wait for it unless you capture its output. Send the output to `Out-String`: `& $exe run … --json | Out-String`. Bash (Git Bash, WSL interop), Python `subprocess` and Node `child_process` wait as usual.
@@ -136,7 +148,7 @@ This is an example of a `run` result:
 - **One job for each file, or one job for all files.** Most actions run one time for each file. `file.zip`, `file.targz`, `file.hash`, `file.checksum`, `file.manifest`, `file.report`, `file.dupes`, `image.pdf`, `image.combine`, `comic.build` and the `*.compare` actions run one time for all inputs.
 - **Selection rules.** `image.compare`, `text.compare` and `doc.compare` need exactly 2 files. For `doc.compare`, a minimum of one file must be a document (Word, Excel, PowerPoint, OpenDocument, RTF or PDF). `folder.compare` needs exactly 2 folders. Action lists show these rules as `selection`. With a different number of files, the action fails with code `not_applicable` (exit 2). Two identical inputs give `status: skipped`. The summary (`+X −Y lines`, or the percent of pixels that are different and the changed area) is in `message`. Limits: text up to 64 MB and 2,000,000 lines, images up to 100 megapixels. A larger input fails, and `message` tells you which file and why.
 - **FFmpeg.** Video, audio, WebP and HEIC/AVIF actions need FFmpeg. `needs_ffmpeg` shows which actions need it. Without FFmpeg, these actions fail with code `ffmpeg_missing` (exit 3).
-- **LibreOffice.** `doc.*` actions need LibreOffice (`needs_libreoffice: true`). Without it, they fail with code `libreoffice_missing` (exit 4). Tell the user to install it (`winget install TheDocumentFoundation.LibreOffice`). Do not try to download it yourself.
+- **LibreOffice.** Document conversion actions marked `needs_libreoffice: true` need LibreOffice. The PDF form list and annotation export do not. Without it, they fail with code `libreoffice_missing` (exit 4). Tell the user to install it (`winget install TheDocumentFoundation.LibreOffice`). Do not try to download it yourself.
 - **Settings.** `CtxDrop.exe language <code>` fails with code `settings_not_saved` (exit 1) when `config.json` has an error or CtxDrop cannot write to it. Tell the user to examine and correct the file. Do not change the file yourself.
 - **Machine output is always English**, in all UI languages.
 
@@ -147,8 +159,14 @@ For the full and correct list, run `actions --json`. The list includes the custo
 | Kind | Ids |
 |---|---|
 | Video | `video.gif`, `video.gif.small`, `video.gif.custom` (fps, width, start, length), `video.mp4`, `video.compress`, `video.fit` (maxmb), `video.webm`, `video.mkv`, `video.mp3`, `video.wav`, `video.mute`, `video.trim` (start, end, precise), `video.scale` (height), `video.rotate` (rotate: cw, ccw, 180), `video.still` (at), `video.frames` (fps, framesmode, framesformat), `video.subs.extract`, `video.subs.embed`, `sub.convert` (subformat), `sub.shift` (offset) |
-| Image | `image.png`, `image.jpg`, `image.webp`, `image.half`, `image.fit1920`, `image.fit1280`, `image.fit` (maxkb, fitformat), `image.resize` (percent, maxw, maxh), `image.compress`, `image.strip`, `image.rotcw`, `image.rotccw`, `image.flip`, `image.gray`, `image.invert`, `image.trim`, `image.square`, `image.thumb`, `image.ico`, `image.pdf`, `image.combine` (layout: grid, row, column), `image.compare` (tolerance 0–255), `image.gif2mp4`, `comic.build` |
+| Image | `image.png`, `image.jpg`, `image.webp`, `image.half`, `image.fit1920`, `image.fit1280`, `image.fit` (maxkb, fitformat), `image.resize` (percent, maxw, maxh), `image.compress`, `image.strip`, `image.rotcw`, `image.rotccw`, `image.rot180`, `image.flip`, `image.flipv`, `image.gray`, `image.invert`, `image.trim`, `image.square`, `image.thumb`, `image.ico`, `image.pdf`, `image.combine` (layout: grid, row, column), `image.compare` (tolerance 0–255), `image.gif2mp4`, `comic.build` |
 | Audio | `audio.mp3`, `audio.m4a`, `audio.wav`, `audio.flac`, `audio.ogg`, `audio.normalize`, `audio.mono`, `audio.waveform`, `audio.trim` (start, end), `audio.tags` (title, artist, album, year, track, genre, clear), `audio.fade` (fadein, fadeout), `audio.silence` (silencemode, threshold), `audio.denoise` (strength), `audio.split` (splitmode, splitminutes), `audio.cue.split`, `audiobook.chapters`, `audiobook.merge` |
-| Document | `doc.pdf`, `doc.docx`, `doc.odt`, `doc.rtf`, `doc.txt`, `doc.html`, `doc.xlsx`, `doc.ods`, `doc.csv`, `doc.pptx`, `doc.odp`, `doc.compare` (format: html, diff; ignorespace), `doc.print` (copies), `doc.pdf.ocr` (lang), `doc.pdf.annotations`, `ebook.convert` (bookformat: epub, mobi, azw3, pdf, txt), `ebook.cover`, `ebook.meta` (title, author) |
+| Document | `doc.pdf`, `doc.docx`, `doc.odt`, `doc.rtf`, `doc.txt`, `doc.html`, `doc.xlsx`, `doc.ods`, `doc.csv`, `doc.pptx`, `doc.odp`, `doc.compare` (format: html, diff; ignorespace), `doc.print` (copies), `doc.pdf.ocr` (lang), `doc.pdf.annotations`, `doc.pdf.formfields`, `ebook.convert` (bookformat: epub, mobi, azw3, pdf, txt), `ebook.cover`, `ebook.meta` (title, author) |
 | Text | `text.vtt`, `text.srt`, `text.json.pretty`, `text.json.min`, `text.csv2json`, `text.json2csv`, `text.utf8`, `text.lf`, `text.crlf`, `text.lines` (lines: sort, sortdesc, dedupe, reverse, shuffle, trim, noblank, number), `text.case` (case: upper, lower, title, sentence, camel, pascal, snake, kebab), `text.extract` (extract: emails, urls, ips, numbers), `text.striphtml`, `text.stats`, `text.compare` (format: html, diff; ignorespace), `playlist.build`, `playlist.copy` |
 | Files | `archive.extract`, `archive.extract7z`, `archive.extracttar`, `archive.list`, `comic.extract`, `file.hash`, `file.checksum` (algo: sha256, sha1, md5, sha512, crc32), `checksum.verify`, `file.manifest`, `file.zip`, `file.targz`, `file.report`, `file.dupes`, `file.encode` (codec: base64, base64-decode, hex, hex-decode, url, url-decode), `file.peinfo`, `file.rename` (find, replace), `folder.compare` (content: true/false) |
+
+### Explicit PDF form answers
+
+Ordinary context objects and bundles exclude PDF form dictionary metadata and answers. `doc.pdf.formfields` exports supported visible field names/types/page/required/readOnly only. The PDF-only `doc.pdf.context.formvalues` GUI/action ID explicitly includes supported visible answers in `_context_form_values.json`; hidden/password/file-upload/signature/action fields remain excluded.
+
+CLI `context`/`bundle` callers may explicitly pass `--set pdf_form_values=true`. MCP callers may set `params.pdf_form_values` to true on `ctxdrop_extract_context` or `ctxdrop_bundle_context`. The option defaults to false and is never enabled by ordinary GUI context/bundle creation. Page-visible text remains ordinary page content; this boundary does not redact printed answers. Inventory names are bounded to 1 Mi UTF-16 characters in aggregate and 8 MiB encoded JSON; explicit values have a 4 Mi character aggregate guard. PDF parsing is in-process and is not a hostile-input sandbox.

@@ -11,13 +11,14 @@ internal sealed partial class MenuForm
         {
             var raw = _raw;
             var inspectionToken = _inspectionCancellation.Token;
-            var (settings, warning, tools, ingest, evidence, capabilities, fileSelection) = await Task.Run(() =>
+            var (settings, warning, tools, ingest, evidence, capabilities, fileSelection, actions) = await Task.Run(() =>
             {
                 var (s, w) = SettingsStore.Load();
                 var t = new Tools(FfmpegLocator.Find(s), OfficeLocator.Find(s));
                 var ing = PathIngest.Ingest(raw, s.MaxFolderFiles);
+                var registry=ActionRegistry.Create(s);
                 Parallel.ForEach(ing.Items, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = inspectionToken }, Detector.Classify);
-                return (s, w, t, ing, MenuContentEvidence.Inspect(ing.Items, inspectionToken), new CapabilityRegistry(s), ing.Items.Count > FileManagement.MaximumFiles ? new FileSelectionSnapshot([], ["File-management selection exceeds 5000 files."]) : FileManagement.Capture(ing.Items.Select(i => i.Path).ToArray(), _filePlatform, inspectionToken));
+                return (s, w, t, ing, MenuContentEvidence.Inspect(ing.Items, inspectionToken), new CapabilityRegistry(s,registry), ing.Items.Count > FileManagement.MaximumFiles ? new FileSelectionSnapshot([], ["File-management selection exceeds 5000 files."]) : FileManagement.Capture(ing.Items.Select(i => i.Path).ToArray(), _filePlatform, inspectionToken), registry);
             }, inspectionToken);
             if (IsDisposed) return;
             _settings = settings;
@@ -25,7 +26,7 @@ internal sealed partial class MenuForm
             _tools = tools;
             _ingest = ingest;
             _items = ingest.Items;
-            _menuEvidence = evidence; _menuCapabilities = capabilities; _fileSelection = fileSelection;
+            _menuEvidence = evidence; _menuCapabilities = capabilities; _fileSelection = fileSelection; _actions=actions;
             EnterMenu();
         }
         catch (OperationCanceledException) when (_inspectionCancellation.IsCancellationRequested) { }
@@ -44,7 +45,7 @@ internal sealed partial class MenuForm
     void EnterMenu()
     {
         if (!TryEnter(Phase.Menu)) return;
-        _actions = ActionRegistry.Create(_settings);
+        if(_actions.Count==0)_actions=ActionRegistry.Create(_settings);
         // Favorites and recents name actions by id; one that left the registry drops out silently.
         var known = _actions.Select(a => a.Id).ToHashSet();
         _settings.PinnedActions = ActionLists.Prune(_settings.PinnedActions, known);
@@ -57,6 +58,8 @@ internal sealed partial class MenuForm
         RebuildRows();
         Relayout();
         _filter.Focus();
+        if (_items.Count > 0)
+            Announce(_title, _items.Count == 1 ? _items[0].Name : _title.Text);
         if (_resumeRun != null) BeginInvoke(() => { if (_autoResume) AutoResume(); else OfferResume(); });
         if (_preferredActionId is { } preferred)
             BeginInvoke(() =>
@@ -249,44 +252,7 @@ internal sealed partial class MenuForm
     /// sentence, before it runs. It replaces the key hints while the menu is up (the
     /// hints live on in the rows' number badges); other phases set their own footer.
     /// </summary>
-    void UpdateEffectLine()
-    {
-        if (_phase != Phase.Menu) return;
-        var row = _list.SelectedItem as Row;
-        var effect = row?.Action is { } a
-            ? EffectLine.For(a, row.Count, _settings.OutputLocation, RegistryById())
-            : EffectLine.For(null, _items.Count, _settings.OutputLocation);
-        var preview = row?.Action is { } selected ? OutputPreviewFor(selected) : null;
-        _hint.Text = preview is null ? effect : effect + Environment.NewLine + preview;
-        _tip.SetToolTip(_hint, preview ?? "");
-    }
-
-    string? OutputPreviewFor(DropAction action)
-    {
-        // Private inputs are entered only in the run dialog; preview must not resolve or replay them.
-        if (SensitiveParameters.HasSensitiveParameters(action)) return null;
-        if (action.PlannedOutput is null) return null;
-        var targets = action.Targets(_items);
-        if (targets.Count == 0) return null;
-        var input = targets[0];
-        var values = action.Params.ToDictionary(p => p.Key, p => p.Default);
-        if (_settings.LastParams.TryGetValue(action.Id, out var last))
-            foreach (var (key, value) in last) if (values.ContainsKey(key)) values[key] = value;
-        var resolved = Automation.ResolveParams(action, values);
-        var planned = action.PlannedOutput(input, resolved);
-        if (planned is null) return null;
-
-        var dir = _settings.OutputLocation switch
-        {
-            "subfolder" => Path.Combine(input.Dir, _settings.SubfolderName),
-            "folder" when !string.IsNullOrWhiteSpace(_settings.OutputFolder) =>
-                Environment.ExpandEnvironmentVariables(_settings.OutputFolder),
-            _ => input.Dir,
-        };
-        var outputName = OutputPlanner.PickFreeName(dir, planned.Value.Stem, planned.Value.Ext,
-            path => File.Exists(path) || Directory.Exists(path) || OutputPlanner.IsReserved(path));
-        return Loc.F("preview.output", "Save to: {0} | Example: {1} | If the name is in use, CtxDrop adds _2, _3", dir, Path.GetFileName(outputName));
-    }
+    void UpdateEffectLine() { if(_phase==Phase.Menu&&_list.SelectedItem is Row{Action:{ }action,ExactTargets:{ }targets})QueueLeafPreview(new(action,targets)); }
 
     string PartialTitle(DropAction action, int acceptedCount) => acceptedCount < _items.Count
         ? Loc.F("menu.partialCount", "{0} {1} of {2} files", Loc.ActionTitle(action), acceptedCount, _items.Count)

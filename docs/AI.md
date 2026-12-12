@@ -103,6 +103,12 @@ CtxDrop.exe language [auto|<code>] [--json]
 CtxDrop.exe version | help | guide | mcp
 ```
 
+For a log or another text file, use `text.filterlines` to copy matching lines.
+For example: `CtxDrop.exe run text.filterlines --set find=warning --set filtermode=keep --json "C:\Logs\app.log"`.
+Use `filtermode=remove` to remove matches or `matchcase=true` to match case. This is a literal text search.
+If no lines change or none remain, the action saves no file. The input does not change.
+
+
 Exit codes: `0` ok, `1` a job failed, `2` usage error (unknown action, bad parameter), `3` FFmpeg is necessary, `4` LibreOffice is necessary.
 
 CtxDrop is a Windows GUI program. PowerShell does not wait for it unless you capture its output. Send the output to `Out-String`: `& $exe run … --json | Out-String`. Bash (Git Bash, WSL interop), Python `subprocess` and Node `child_process` wait as usual.

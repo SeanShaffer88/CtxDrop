@@ -773,5 +773,12 @@
   "tray.resetPosition": "Drop-Box-Position zurücksetzen",
   "tray.resumeWatches": "Alle Überwachungen fortsetzen",
   "watch.statePaused": "Pausiert",
-  "watch.statusPaused": "Überwachung: pausiert"
+  "watch.statusPaused": "Überwachung: pausiert",
+  "action.text.filterlines": "Zeilen filtern…",
+  "action.text.filterlines.detail": "Zeilen mit einem bestimmten Text behalten oder entfernen",
+  "param.filtermode": "Auswahl",
+  "param.matchcase": "Groß- und Kleinschreibung beachten",
+  "choice.filtermode.keep": "Passende Zeilen behalten",
+  "choice.filtermode.remove": "Passende Zeilen entfernen",
+  "param.find.hint": "Genauer Text, kein Suchmuster"
 }

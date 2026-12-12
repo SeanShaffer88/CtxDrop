@@ -224,6 +224,33 @@ public static class TextStream
         }
     }
 
+    /// <summary>Keeps or removes lines containing literal text, without keeping the full file in memory.</summary>
+    internal static async Task<(long Seen, long Kept)> FilterLinesAsync(string path, string output,
+        string needle, bool keepMatches, bool matchCase, CancellationToken ct)
+    {
+        if (needle.Length == 0 || needle.Length > 4096 || needle.IndexOfAny(['\r', '\n', '\0']) >= 0)
+            throw new ToolException("Enter a single line of text, up to 4096 characters.");
+        ct.ThrowIfCancellationRequested();
+        GuardSize(path);
+        var (enc, name) = DetectEncoding(path);
+        string newline = await ScanCrLfAsync(path, enc, ct).ConfigureAwait(false) ? "\r\n" : "\n";
+        await using var reader = new LineReader(OpenReader(path, enc));
+        await using var writer = new LineWriter(OpenWriter(output, OutputEncoding(name)), newline);
+        var comparison = matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        long seen = 0, kept = 0;
+        while (await reader.ReadLineAsync(ct).ConfigureAwait(false) is { } line)
+        {
+            ct.ThrowIfCancellationRequested();
+            seen++;
+            if (line.Contains(needle, comparison) != keepMatches) continue;
+            await writer.WriteLineAsync(line, ct).ConfigureAwait(false);
+            kept++;
+        }
+        writer.TrailingNewline = reader.LastLineTerminated;
+        await writer.FinishAsync(ct).ConfigureAwait(false);
+        return (seen, kept);
+    }
+
     /// <summary>Whether the file uses CRLF anywhere (TextTools.NewlineOf's rule), from one scan pass.</summary>
     static async Task<bool> ScanCrLfAsync(string path, Encoding enc, CancellationToken ct)
     {

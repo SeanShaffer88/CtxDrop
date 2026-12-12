@@ -748,5 +748,12 @@
   "tray.resetPosition": "重置 Drop-Box 位置",
   "tray.resumeWatches": "恢复所有监视",
   "watch.statePaused": "已暂停",
-  "watch.statusPaused": "监视：已暂停"
+  "watch.statusPaused": "监视：已暂停",
+  "action.text.filterlines": "筛选行…",
+  "action.text.filterlines.detail": "保留或移除包含指定文本的行",
+  "param.filtermode": "操作",
+  "param.matchcase": "区分大小写",
+  "choice.filtermode.keep": "保留匹配行",
+  "choice.filtermode.remove": "移除匹配行",
+  "param.find.hint": "输入原文，不使用匹配模式"
 }

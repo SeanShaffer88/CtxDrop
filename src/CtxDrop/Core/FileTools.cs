@@ -223,6 +223,35 @@ internal static class ToolHandlers
         await Transform(c, ct, "_" + op, t => TextTools.Lines(t, op)).ConfigureAwait(false);
     }
 
+    public static async Task FilterLines(JobContext c, CancellationToken ct)
+    {
+        var find = c.Str("find");
+        if (find.Length == 0)
+        {
+            c.Skip("Enter the text to find. No file was saved.");
+            return;
+        }
+
+        var output = c.NewSuffixed("_filtered", c.Item.Ext);
+        var (seen, kept) = await TextStream.FilterLinesAsync(c.Item.Path, output.TempPath, find,
+            keepMatches: c.Str("filtermode") != "remove", matchCase: c.Bool("matchcase"), ct).ConfigureAwait(false);
+        if (seen == kept)
+        {
+            c.Drop(output);
+            c.Skip("No lines would change.");
+            return;
+        }
+        if (kept == 0)
+        {
+            c.Drop(output);
+            c.Skip(c.Str("filtermode") == "remove"
+                ? "This would remove every line. No file was saved."
+                : "No lines match. No file was saved.");
+            return;
+        }
+        c.Message = string.Format(CultureInfo.InvariantCulture, "Kept {0:N0} of {1:N0} lines.", kept, seen);
+    }
+
     public static Task Case(JobContext c, CancellationToken ct)
     {
         var op = c.Str("case") is { Length: > 0 } s ? s : "lower";

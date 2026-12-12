@@ -773,5 +773,12 @@
   "tray.resetPosition": "Réinitialiser la position de la Drop-Box",
   "tray.resumeWatches": "Reprendre toutes les surveillances",
   "watch.statePaused": "En pause",
-  "watch.statusPaused": "Surveillance : en pause"
+  "watch.statusPaused": "Surveillance : en pause",
+  "action.text.filterlines": "Filtrer les lignes…",
+  "action.text.filterlines.detail": "Conserver ou retirer les lignes qui contiennent un texte",
+  "param.filtermode": "Action",
+  "param.matchcase": "Respecter la casse",
+  "choice.filtermode.keep": "Conserver les lignes correspondantes",
+  "choice.filtermode.remove": "Retirer les lignes correspondantes",
+  "param.find.hint": "Texte exact, pas de motif"
 }

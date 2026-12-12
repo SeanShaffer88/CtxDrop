@@ -129,7 +129,7 @@ can do the same jobs.
 
 | Area | Already there | To add |
 |------|---------------|--------|
-| Lines | sort A–Z/Z–A, reverse, shuffle, remove duplicates, trim, remove empty lines, number | sort by length; keep or remove lines that contain text or match a regex |
+| Lines | sort A–Z/Z–A, reverse, shuffle, remove duplicates, trim, remove empty lines, number, keep or remove lines that contain text | sort by length; keep or remove lines that match a pattern |
 | Formatting | 8 cases (upper … kebab), strip HTML, LF/CRLF, UTF-8 | make white space the same, wrap or unwrap at N characters, add a prefix/suffix to each line, strip Markdown |
 | Analysis | word/line count, compare two texts, extract emails/URLs/IPs/numbers | reading time and top words in the count, regex find and replace |
 | Encoders and data | Base64, hex, URL encode/decode; JSON pretty/minify; CSV ↔ JSON | YAML and XML pretty/minify; CSV/JSON → Markdown table |

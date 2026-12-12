@@ -773,5 +773,12 @@
   "tray.resetPosition": "Redefinir a posição da caixa",
   "tray.resumeWatches": "Retomar todas as monitorações",
   "watch.statePaused": "Pausada",
-  "watch.statusPaused": "Monitoração: pausada"
+  "watch.statusPaused": "Monitoração: pausada",
+  "action.text.filterlines": "Filtrar linhas…",
+  "action.text.filterlines.detail": "Manter ou remover linhas que contêm um texto",
+  "param.filtermode": "Ação",
+  "param.matchcase": "Diferenciar maiúsculas de minúsculas",
+  "choice.filtermode.keep": "Manter linhas correspondentes",
+  "choice.filtermode.remove": "Remover linhas correspondentes",
+  "param.find.hint": "Texto literal, não um padrão"
 }

@@ -798,5 +798,12 @@
   "tray.resetPosition": "Сбросить положение Drop-Box",
   "tray.resumeWatches": "Возобновить все наблюдения",
   "watch.statePaused": "Приостановлено",
-  "watch.statusPaused": "Наблюдение: приостановлено"
+  "watch.statusPaused": "Наблюдение: приостановлено",
+  "action.text.filterlines": "Фильтровать строки…",
+  "action.text.filterlines.detail": "Оставить или удалить строки с заданным текстом",
+  "param.filtermode": "Действие",
+  "param.matchcase": "Учитывать регистр",
+  "choice.filtermode.keep": "Оставить подходящие строки",
+  "choice.filtermode.remove": "Удалить подходящие строки",
+  "param.find.hint": "Точный текст, без шаблона"
 }

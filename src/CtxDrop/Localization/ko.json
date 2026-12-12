@@ -748,5 +748,12 @@
   "tray.resetPosition": "Drop-Box 위치 재설정",
   "tray.resumeWatches": "모든 감시 다시 시작",
   "watch.statePaused": "일시 중지됨",
-  "watch.statusPaused": "감시: 일시 중지됨"
+  "watch.statusPaused": "감시: 일시 중지됨",
+  "action.text.filterlines": "줄 필터링…",
+  "action.text.filterlines.detail": "입력한 텍스트가 포함된 줄을 남기거나 제거합니다",
+  "param.filtermode": "동작",
+  "param.matchcase": "대소문자 구분",
+  "choice.filtermode.keep": "일치하는 줄 남기기",
+  "choice.filtermode.remove": "일치하는 줄 제거",
+  "param.find.hint": "패턴이 아닌 일반 텍스트"
 }

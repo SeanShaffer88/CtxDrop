@@ -748,5 +748,12 @@
   "tray.resetPosition": "Drop-Boxの位置をリセット",
   "tray.resumeWatches": "すべての監視を再開",
   "watch.statePaused": "一時停止",
-  "watch.statusPaused": "監視: 一時停止"
+  "watch.statusPaused": "監視: 一時停止",
+  "action.text.filterlines": "行を絞り込む…",
+  "action.text.filterlines.detail": "入力した文字を含む行を残すか削除します",
+  "param.filtermode": "操作",
+  "param.matchcase": "大文字と小文字を区別",
+  "choice.filtermode.keep": "一致する行を残す",
+  "choice.filtermode.remove": "一致する行を除く",
+  "param.find.hint": "検索パターンではなく文字を入力"
 }

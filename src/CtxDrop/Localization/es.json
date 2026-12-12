@@ -773,5 +773,12 @@
   "tray.resetPosition": "Restablecer la posición del cuadro",
   "tray.resumeWatches": "Reanudar todas las vigilancias",
   "watch.statePaused": "En pausa",
-  "watch.statusPaused": "Vigilancia: en pausa"
+  "watch.statusPaused": "Vigilancia: en pausa",
+  "action.text.filterlines": "Filtrar líneas…",
+  "action.text.filterlines.detail": "Conservar o quitar líneas que contienen un texto",
+  "param.filtermode": "Acción",
+  "param.matchcase": "Distinguir mayúsculas de minúsculas",
+  "choice.filtermode.keep": "Conservar las líneas que coinciden",
+  "choice.filtermode.remove": "Quitar las líneas que coinciden",
+  "param.find.hint": "Texto literal, no un patrón"
 }

@@ -1,83 +1,35 @@
-# Qualification only. This workflow cannot create a release or tag.
+# Retest the same uploaded Setup bytes. No rebuild or release.
 name: CI
 on: workflow_dispatch
-
 permissions:
   contents: read
-
-env:
-  CANDIDATE_SOURCE: '3130955528d8dcc9ead09d8c62bd0f8bf9f776ef'
-  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
-
 jobs:
-  stage-candidate:
+  registered-uninstall:
     if: github.ref == 'refs/heads/audit/beta2-setup-qualification'
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 12
     permissions:
       actions: read
       contents: read
+    env:
+      CANDIDATE_SOURCE: '3130955528d8dcc9ead09d8c62bd0f8bf9f776ef'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.CANDIDATE_SOURCE }}
-          path: candidate
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: candidate/global.json
-      - uses: actions/setup-python@v5
-      - name: Verify the exact previously green installer tool
+      - name: Download the original staged artifact and verify its archive
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          New-Item -ItemType Directory qualifications | Out-Null
-          gh api repos/SeanShaffer88/CtxDrop/actions/artifacts/16629785971/zip > installer-tool.zip
-          $zip = (Get-FileHash -LiteralPath installer-tool.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($zip -cne '5918b769f7831b1a1b4b917106b6e529b430125297dcc92edb0f747573cc3361') {
-            throw "Green installer tool ZIP has the wrong hash: $zip"
+          gh api repos/SeanShaffer88/CtxDrop/actions/artifacts/16631506050/zip > candidate.zip
+          $zip = (Get-FileHash -LiteralPath candidate.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($zip -cne '47720b1cba67f0b805c4fbb94883eb091d137e25138708cea36fe4a8b9cf485b') {
+            throw "Original staged beta.2 Setup artifact ZIP differs: $zip"
           }
-          Expand-Archive -LiteralPath installer-tool.zip -DestinationPath qualifications/tool
-          $hash = (Get-FileHash -LiteralPath qualifications/tool/crimsoninstall.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($hash -cne 'be5e4bf7c9901c5788c4ca1a2589ae916740f86b5419c909b496f3e51814b1a7') {
-            throw "Green installer tool executable has the wrong hash: $hash"
-          }
-      - name: Build with the normal Windows package script, without publication
-        shell: pwsh
-        working-directory: candidate
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          if ((git rev-parse HEAD).Trim() -cne $env:CANDIDATE_SOURCE -or (git status --porcelain)) {
-            throw 'The candidate source checkout must be clean and exact.'
-          }
-          $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
-          if ($version -cne '0.23.0-beta.2' -or !(Select-String -LiteralPath CHANGELOG.md -Pattern '^## \[0\.23\.0-beta\.2\]' -Quiet)) {
-            throw 'The candidate must have version and changelog metadata.'
-          }
-          ./tools/package.ps1 -Version $version -RequireInstaller -CrimsonInstall ../qualifications/tool/crimsoninstall.exe
-          Copy-Item -LiteralPath "dist/CtxDrop-v$version-x64-Setup.exe","dist/legacy-artifacts.json" -Destination ../qualifications
-      - uses: actions/upload-artifact@v4
-        with:
-          name: qualification-only-ctxdrop-beta2-setup
-          path: qualifications/
-          retention-days: 14
-          if-no-files-found: error
-
-  registered-uninstall:
-    needs: stage-candidate
-    runs-on: windows-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: qualification-only-ctxdrop-beta2-setup
-          path: staged
-      - name: Verify downloaded Setup and exercise exact registered uninstall commands
+          Expand-Archive -LiteralPath candidate.zip -DestinationPath staged
+      - name: Verify downloaded Setup and exercise the exact registered commands
         shell: pwsh
         run: ./scripts/Test-CandidateSetupLifecycle.ps1 -StageDirectory staged -Destination artifacts/candidate-lifecycle -ExpectedRevision $env:CANDIDATE_SOURCE
       - uses: actions/upload-artifact@v4

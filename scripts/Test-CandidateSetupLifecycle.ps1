@@ -204,9 +204,15 @@ if ($expectedExe -cne $record.exeSha256 -or $expectedExe -ceq $previousFixtureAp
     ((Get-Item -LiteralPath (Join-Path $recheck 'CtxDrop.exe')).VersionInfo.ProductVersion -split '\+',2)[0] -cne $version) {
     throw 'Candidate must contain the verified beta.2 binary and notices, not a beta.1 rebuild fixture.'
 }
-# The installed uninstaller carries only the exact stub and same manifest/license,
-# so its hash must match the previously tested beta.2 config-only uninstaller.
-$verifiedUninstallerSha = 'cf219a0f57963ee6ac4fb573df8d353788addb585c5053b78237327456fd30c3'
+# OriginalFilename is stamped in the PE, so a differently named prior fixture
+# cannot have the same uninstaller hash. Compare the exact production stub,
+# including resources, with the one inherited by the installed uninstaller.
+$candidateStub = Join-Path $root 'candidate-stamped-stub.exe'
+Invoke-CtxDropInstallerCommand -Executable $tool -Arguments @(
+    'strip', $candidate.FullName, '--out', $candidateStub, '--json'
+) | Out-Null
+$candidateStubSha = Get-Sha $candidateStub
+$verifiedUninstallerSha = $null
 
 $results = @()
 foreach ($case in @(
@@ -249,9 +255,24 @@ foreach ($case in @(
         throw 'A registered command does not target the verified uninstaller.'
     }
     $newUninstaller = Get-Sha $uninstall
-    if ($newUninstaller -ceq $oldUninstaller -or $newUninstaller -cne $verifiedUninstallerSha) {
-        throw 'Refused to run an old or unverified uninstaller.'
+    if ($newUninstaller -ceq $oldUninstaller) {
+        throw 'Refused to run the old uninstaller.'
     }
+    $uninstallInfo = Invoke-CtxDropInstallerCommand -Executable $tool -Arguments @('inspect', $uninstall, '--json') | ConvertFrom-Json
+    if (!$uninstallInfo.bundle -or !$uninstallInfo.crc_ok -or $uninstallInfo.program_name -cne 'CtxDrop' -or
+        $uninstallInfo.version -cne $version -or $uninstallInfo.sha256 -cne $newUninstaller -or
+        @($uninstallInfo.payload).Count -ne 0) {
+        throw 'The registered uninstaller is not a verified beta.2 config-only bundle.'
+    }
+    $uninstallStub = Join-Path $root ("installed-stub-" + $case.before + ".exe")
+    Invoke-CtxDropInstallerCommand -Executable $tool -Arguments @(
+        'strip', $uninstall, '--out', $uninstallStub, '--json'
+    ) | Out-Null
+    Assert-Hash $uninstallStub $candidateStubSha
+    if ($verifiedUninstallerSha -and $verifiedUninstallerSha -cne $newUninstaller) {
+        throw 'The exact same candidate generated different uninstallers.'
+    }
+    $verifiedUninstallerSha = $newUninstaller
     $prefsHash = Get-Sha $config
     $script:dataPrompt = $null
     $registered = if ($case.custom) { $updated.UninstallString } else { $updated.QuietUninstallString }
@@ -275,7 +296,10 @@ foreach ($case in @(
 [ordered]@{
     schema = 'ctxdrop.staged-setup-proof/1'; harnessSource = $env:GITHUB_SHA; toolSha256 = $receipt.outputSha256
     packagingSource = $record.revision; packageVersion = $version; packageSha256 = $record.sha256
-    packageBytes = $record.bytes; packageName = $name; artifactRunId = $env:GITHUB_RUN_ID
+    packageBytes = $record.bytes; packageName = $name
+    originalStagingRunId = '49007837114'; originalSetupArtifactId = '16631506050'
+    originalSetupArtifactSha256 = '47720b1cba67f0b805c4fbb94883eb091d137e25138708cea36fe4a8b9cf485b'
+    verificationRunId = $env:GITHUB_RUN_ID; candidateStampedPeSha256 = $candidateStubSha
     verifiedReleasePath = 'tools/package.ps1 -Version 0.23.0-beta.2 -RequireInstaller'
     manifestSha256 = Get-Sha (Join-Path $PSScriptRoot '../installer/installer.toml')
     greenInstallerHead = '0aef7be2cf1ae4c8bb2a05069a389909028095a6'

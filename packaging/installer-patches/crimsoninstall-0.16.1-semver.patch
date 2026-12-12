@@ -1,0 +1,120 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -6,6 +6,8 @@
+ use std::collections::BTreeMap;
+ use std::fmt;
+ use std::path::{Path, PathBuf};
++
++mod ctxdrop_semver;
+
+ pub mod bundle;
+ pub mod cli;
+@@ -2875,6 +2877,9 @@
+ /// `1.10`, `2.0` == `2.0.0`.
+ pub fn compare_versions(a: &str, b: &str) -> std::cmp::Ordering {
+     use std::cmp::Ordering;
++    if let Some(order) = ctxdrop_semver::compare(a, b) {
++        return order;
++    }
+     let pa: Vec<&str> = a.trim().split('.').collect();
+     let pb: Vec<&str> = b.trim().split('.').collect();
+     let n = pa.len().max(pb.len());
+--- a/src/install.rs
++++ b/src/install.rs
+@@ -1,5 +1,9 @@
+ //! Install operations. Every install/uninstall capability lives here as a
+ //! testable operation first; the GUI and the CLI are thin surfaces over it.
++
++#[cfg(test)]
++#[path = "ctxdrop_upgrade_tests.rs"]
++mod ctxdrop_upgrade_tests;
+
+ use crate::uninstall_files::{
+     is_link, local_relative_path, regular_directory, regular_file, verified_record,
+--- a/build.rs
++++ b/build.rs
+@@ -489,8 +489,8 @@
+ </assembly>
+ "#;
+     let manifest_path = out_dir.join("app.manifest");
+-    if fs::write(&manifest_path, manifest).is_err() {
+-        return;
++    if let Err(err) = fs::write(&manifest_path, manifest) {
++        panic!("cannot write installer manifest: {err}");
+     }
+     // VERSIONINFO from installer.toml so Properties -> Details shows the
+     // packaged program's identity (FileVersion padded to 4 parts).
+@@ -509,8 +509,8 @@
+         versioninfo
+     );
+     let rc_path = out_dir.join("resources.rc");
+-    if fs::write(&rc_path, rc).is_err() {
+-        return;
++    if let Err(err) = fs::write(&rc_path, rc) {
++        panic!("cannot write installer rc: {err}");
+     }
+     // The Windows SDK writes an architecture-neutral .res. This also
+     // works when x64 rc.exe builds resources for an ARM64 MSVC installer.
+@@ -571,7 +571,16 @@
+     } else {
+         ("x86_64-w64-mingw32-windres".to_string(), Vec::new())
+     };
+-    let status = std::process::Command::new(&windres)
++    let mut resource_compiler = std::process::Command::new(&windres);
++    if cfg!(windows) && arch == "x86_64" && env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
++        resource_compiler.args([
++            "--preprocessor=gcc",
++            "--preprocessor-arg=-E",
++            "--preprocessor-arg=-xc-header",
++            "--preprocessor-arg=-DRC_INVOKED",
++        ]);
++    }
++    let status = resource_compiler
+         .args(&extra)
+         .args([
+             rc_path.to_string_lossy().as_ref(),
+@@ -586,7 +595,7 @@
+             println!("cargo:rustc-link-arg={}", obj.display());
+         }
+         _ => {
+-            println!("cargo:warning=windres failed; icon/manifest not embedded");
+-        }
+-    }
+-}
++            panic!("windres failed; refusing an installer without resources");
++        }
++    }
++}
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -1568,4 +1568,8 @@
+     /// Yes/No question box; true on Yes.
+     fn ask(text: &str, caption: &str) -> bool {
++        ask_with_default(text, caption, MB_DEFBUTTON1)
++    }
++
++    fn ask_with_default(text: &str, caption: &str, default_button: MESSAGEBOX_STYLE) -> bool {
+         let t = w(text);
+         let c = w(caption);
+@@ -1575,5 +1579,5 @@
+                 t.as_ptr(),
+                 c.as_ptr(),
+-                MB_YESNO | MB_ICONQUESTION,
++                MB_YESNO | MB_ICONQUESTION | default_button,
+             ) == IDYES
+         }
+@@ -1588,5 +1592,7 @@
+         let list: Vec<String> = dirs.iter().map(|d| d.display().to_string()).collect();
+         let size = super::human_size(crimsoninstall::install::data_size(dirs));
+-        ask(
++        // Keeping app data is the safe choice when the user presses Enter
++        // without moving focus away from the initial button.
++        ask_with_default(
+             &i18n::f(
+                 lang,
+@@ -1595,4 +1601,5 @@
+             ),
+             &i18n::f(lang, "uninstallTitle", &[&cfg.program_name]),
++            MB_DEFBUTTON2,
+         )
+     }

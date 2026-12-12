@@ -15,7 +15,7 @@ $root=[IO.Path]::GetFullPath($Destination)
 if(Test-Path -LiteralPath $root){throw 'Guard-test destination must be new.'}
 New-Item -ItemType Directory $root|Out-Null
 $checks=0
-foreach($property in @('upstreamRevision','patchSha256','semverSha256','guardTestsSha256','sourceManifestSha256','expectedSourcesSha256','builderSha256','validatorSha256','originalBuildSourceSha256','patchedBuildSourceSha256','cargoLockSha256')){
+foreach($property in @('upstreamRevision','patchSha256','semverSha256','guardTestsSha256','sourceManifestSha256','expectedSourcesSha256','builderSha256','validatorSha256','originalBuildSourceSha256','patchedBuildSourceSha256','originalMainSourceSha256','patchedMainSourceSha256','cargoLockSha256')){
     $mutated=$valid|ConvertTo-Json -Depth 10|ConvertFrom-Json
     $mutated.$property='invalid'
     $refused=$false;try{Test-CtxDropInstallerToolRecord $mutated}catch{$refused=$true}

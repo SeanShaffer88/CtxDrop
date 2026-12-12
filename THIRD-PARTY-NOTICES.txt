@@ -583,9 +583,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-CrimsonInstall 0.10.0 (Windows installer)
-Source: https://github.com/SeanShaffer88/CrimsonInstall/tree/d13404bba301a1b98346305e2c88fc702a32764f
+CrimsonInstall 0.16.1 (Windows installer)
+Source: https://github.com/SeanShaffer88/CrimsonInstall/tree/af577a671975a1a1b7698165e58e0394c63955ee
 The Windows Setup installer derives from this MIT-licensed source. CtxDrop applies original version-comparison and resource-build corrections in a verified staging copy; patch provenance is recorded with the installer producer. These changes add no external runtime dependency. The application, CLI and background-removal archives do not require the installer tool at runtime.
+Setup embeds Barlow and Source Sans 3 under the SIL Open Font License 1.1. Run Setup.exe --third-party-notices to read the complete font notices.
 Upstream LICENSE follows:
 MIT License
 

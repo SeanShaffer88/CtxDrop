@@ -700,13 +700,13 @@ public static partial class ActionRegistry
         bool HasContext(InputItem i) => Usable(i) && ContextObjects.Supports(i);
         a.Add(new DropAction
         {
-            Id = "file.context.json", Title = "Extract context (JSON)", Detail = "Text in parts, each with its location", Section = Sections.File,
+            Id = "file.context.json", Title = "Extract context (JSON)", Detail = "Review file text before sharing", Section = Sections.File,
             Accepts = HasContext, Run = (c, ct) => Handlers.ExtractContext(c, ct, markdown: false),
             PlannedOutput = (i, _) => PlannedName.FromSuffix(i, "_context", ".json"),
         });
         a.Add(new DropAction
         {
-            Id = "file.context.md", Title = "Extract context (Markdown)", Detail = "Text in parts, each with its location", Section = Sections.File,
+            Id = "file.context.md", Title = "Extract context (Markdown)", Detail = "Review file text before sharing", Section = Sections.File,
             Accepts = HasContext, Run = (c, ct) => Handlers.ExtractContext(c, ct, markdown: true),
             PlannedOutput = (i, _) => PlannedName.FromSuffix(i, "_context", ".md"),
         });

@@ -7,6 +7,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [0.23.0-beta.1] - 2026-12-12
 
+- The Extract context actions remind you to review file text before you share it. Use List PDF form fields for names and types without the answers.
 - List the fields in an interactive PDF form. CtxDrop saves the names and types in a new file. It does not save the answers.
 - PDF edits preserve Gregorian dates in document and XMP metadata under regional calendars such as Arabic (Saudi Arabia), without changing your language or regional settings.
 - Ordinary PDF context excludes form dictionaries and their answers. A separate PDF action or explicit per-request option can include visible supported form values; hidden, password, signature and file-upload fields remain excluded.

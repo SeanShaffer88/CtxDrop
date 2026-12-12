@@ -89,6 +89,8 @@ All paths must be absolute. Each result is JSON, in `structuredContent` and in a
 - **Tiers**: when Tesseract reads text from pixels, the chunk has `"tier": "ocr"`. The `tier` of the object is `text`, `ocr` or `text+ocr`. For a PDF, CtxDrop uses OCR only on pages that have no text layer (a maximum of 100 pages, at 300 dpi). It does this only when Poppler (`pdftoppm`) and Tesseract are both installed. If one of them is not installed, `notes` names the pages. OCR uses the English model (`eng`). Image details never include the GPS location or serial numbers. The maximum is 20,000 chunks. `truncated` tells you when CtxDrop cut the list.
 - The same file always gives the same object. Use the `loc` values to cite your answer ("paragraph 12", "lines 30–41").
 
+**Before you share:** Context exports can include private text. A PDF can contain filled answers in its page text or images. Extracting context does not remove them. Use **List PDF form fields** if you need field names and types without answers or page text. Review even that list before sharing it: a field name can contain private information.
+
 ## Command line
 
 ```text

@@ -15,6 +15,15 @@ public static class PdfUtilities
     /// <summary>Maximum edited PDF bytes, enforced during serialization.</summary>
     public const long MaxOutputBytes = 128L * 1024 * 1024;
 
+    // PDF dates and XMP use Gregorian file-format values, never the caller's calendar.
+    // CurrentCulture is execution-context local; UI and default thread cultures stay untouched.
+    sealed class InvariantIoCulture : IDisposable
+    {
+        readonly CultureInfo _previous = CultureInfo.CurrentCulture;
+        public InvariantIoCulture() => CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        public void Dispose() => CultureInfo.CurrentCulture = _previous;
+    }
+
     static SensitiveParameters.SecretFileValue? ReadPasswordFile(string? path, bool required, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -63,6 +72,7 @@ public static class PdfUtilities
             || File.Exists(output)) throw new ArgumentException("PDF editing requires a new output path.");
         using var password = ReadPasswordFile(parameters.GetValueOrDefault("password_file"), false, ct);
         using var replacement = operation == "encrypt" ? ReadPasswordFile(parameters.GetValueOrDefault("new_password_file"), true, ct) : null;
+        using var culture = new InvariantIoCulture();
         using var document = OpenForEdit(input, password?.Value);
         if (document.PageCount is < 1 or > 500) throw new ArgumentException("This action accepts PDFs with 1 to 500 pages.");
         // Modify mode enforces owner-password access for protected documents; Import mode is deliberately not used.
@@ -132,6 +142,7 @@ public static class PdfUtilities
         ct.ThrowIfCancellationRequested();
         if (new FileInfo(input).Length > MaxInputBytes) throw new ArgumentException("The PDF exceeds the 64 MB editing limit.");
         using var password = ReadPasswordFile(passwordFile, false, ct);
+        using var culture = new InvariantIoCulture();
         using var document = OpenForEdit(input, password?.Value);
         if (document.PageCount is < 1 or > 500) throw new ArgumentException("This action accepts PDFs with 1 to 500 pages.");
         return document.PageCount;

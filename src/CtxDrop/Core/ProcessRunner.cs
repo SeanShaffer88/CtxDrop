@@ -4,7 +4,11 @@ namespace CtxDrop.Core;
 
 public sealed record ProcessResult(int ExitCode, IReadOnlyList<string> StderrTail, bool Stalled);
 
-/// <summary>Optional hard wall and decoded-output limits. These limits do not sandbox the child process.</summary>
+/// <summary>
+/// Optional execution/pipe-drain deadline and decoded-output limits. The deadline starts after
+/// synchronous OS process creation and initial setup; it does not bound that startup work.
+/// These limits do not sandbox the child process.
+/// </summary>
 public sealed record ProcessLimits(TimeSpan WallTimeout, long MaxOutputCharacters = 8 * 1024 * 1024, int MaxLineCharacters = 64 * 1024);
 
 /// <summary>
@@ -22,12 +26,34 @@ public static class ProcessRunner
         Action<string>? onStdout, Action<string>? onStderr, TimeSpan? stallTimeout, CancellationToken ct,
         string? workingDir = null, ProcessLimits? limits = null) => RunAsync(exe, args, onStdout, onStderr, stallTimeout, ct, workingDir, limits, null);
 
-    public static async Task<ProcessResult> RunAsync(
+    public static Task<ProcessResult> RunAsync(
         string exe, IEnumerable<string> args,
         Action<string>? onStdout, Action<string>? onStderr,
         TimeSpan? stallTimeout, CancellationToken ct, string? workingDir, ProcessLimits? limits,
-        IReadOnlyDictionary<string, string?>? environment)
+        IReadOnlyDictionary<string, string?>? environment) =>
+        RunCoreAsync(exe, args, onStdout, onStderr, stallTimeout, ct, workingDir, limits, environment, null);
+
+    internal readonly record struct Observation(string Phase, long Timestamp, int ProcessId);
+
+    internal static Task<ProcessResult> RunObservedAsync(string exe, IEnumerable<string> args,
+        Action<string>? onStdout, Action<string>? onStderr, CancellationToken ct, ProcessLimits limits,
+        Action<Observation> observer, string? workingDir = null) =>
+        RunCoreAsync(exe, args, onStdout, onStderr, null, ct, workingDir, limits, null, observer);
+
+    static async Task<ProcessResult> RunCoreAsync(string exe, IEnumerable<string> args,
+        Action<string>? onStdout, Action<string>? onStderr, TimeSpan? stallTimeout, CancellationToken ct,
+        string? workingDir, ProcessLimits? limits, IReadOnlyDictionary<string, string?>? environment,
+        Action<Observation>? observer)
     {
+        int processId = 0;
+        void Observe(string phase)
+        {
+            if (observer is null) return;
+            // Per-call diagnostics contain only monotonic phases and this owned PID.
+            // Observation must never change process execution or failure handling.
+            try { observer(new(phase, Stopwatch.GetTimestamp(), processId)); } catch { }
+        }
+        Observe("entry");
         if (limits is not null && (limits.WallTimeout <= TimeSpan.Zero || limits.WallTimeout > TimeSpan.FromDays(1)
             || limits.MaxOutputCharacters is < 1 or > 256L * 1024 * 1024 || limits.MaxLineCharacters is < 1 or > 1024 * 1024))
             throw new ArgumentOutOfRangeException(nameof(limits));
@@ -56,9 +82,15 @@ public static class ProcessRunner
         try { p.Start(); }
         catch (System.ComponentModel.Win32Exception ex) { throw new ToolException($"CtxDrop cannot start {Path.GetFileName(exe)}: {ex.Message}"); }
 
+        processId = p.Id;
+        Observe("started");
+
         ChildProcessGuard.Track(p);
+        Observe("tracked");
         try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
+        Observe("priority_set");
         try { p.StandardInput.Close(); } catch (IOException) { }
+        Observe("stdin_closed");
 
         var tail = new Queue<string>();
         int stalled = 0;
@@ -66,12 +98,18 @@ public static class ProcessRunner
         long outputCharacters = 0;
         Exception? outputFailure = null;
         using var pumpStop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        Observe("wall_arm_begin");
         using var wall = new System.Threading.Timer(_ =>
         {
+            Observe("deadline_entered");
             Interlocked.Exchange(ref deadline, 1);
             Kill(p);
+            Observe("deadline_kill_returned");
+            Observe("cancel_begin");
             try { pumpStop.Cancel(); } catch (ObjectDisposedException) { }
+            Observe("cancellation_requested");
         }, null, limits?.WallTimeout ?? Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        Observe("wall_armed");
 
         // Stall detection without polling: a one-shot timer that every line of output pushes back.
         // It only fires if the process stays silent for the whole limit.
@@ -124,6 +162,7 @@ public static class ProcessRunner
                 Kill(p);
                 pumpStop.Cancel();
             }
+            finally { Observe(keep ? "stderr_complete" : "stdout_complete"); }
         }
 
         var outTask = Pump(p.StandardOutput, onStdout, false);
@@ -131,9 +170,11 @@ public static class ProcessRunner
 
         using var reg = ct.Register(() => Kill(p));
         await p.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+        Observe("parent_wait_complete");
         await Task.WhenAll(outTask, errTask).ConfigureAwait(false);
         watchdog.Change(Timeout.Infinite, Timeout.Infinite);
         wall.Change(Timeout.Infinite, Timeout.Infinite);
+        Observe("operation_complete");
 
         ct.ThrowIfCancellationRequested();
         if (Volatile.Read(ref deadline) != 0) throw new ToolException("The external tool reached its time limit.");

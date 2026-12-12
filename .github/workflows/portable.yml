@@ -2,7 +2,7 @@ name: Windows reusable modules and packages
 on:
   workflow_dispatch: {}
   push:
-    branches: [main, feature/complete-roadmap]
+    branches: [main]
   pull_request:
   workflow_call:
     inputs:

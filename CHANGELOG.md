@@ -8,6 +8,7 @@ The release workflow copies the section matching the tag into the GitHub release
 ## [0.23.0-beta.1] - 2026-12-12
 
 - List the fields in an interactive PDF form. CtxDrop saves the names and types in a new file. It does not save the answers.
+- PDF edits preserve Gregorian dates in document and XMP metadata under regional calendars such as Arabic (Saudi Arabia), without changing your language or regional settings.
 - Ordinary PDF context excludes form dictionaries and their answers. A separate PDF action or explicit per-request option can include visible supported form values; hidden, password, signature and file-upload fields remain excluded.
 - Turn an image 180° or flip it from top to bottom. CtxDrop saves a copy and keeps the original.
 - Keep or remove lines that contain text you enter. CtxDrop saves the result in a new file. If no lines remain, it saves nothing. The original does not change.

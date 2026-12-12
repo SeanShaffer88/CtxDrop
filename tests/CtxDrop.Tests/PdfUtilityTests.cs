@@ -2,6 +2,7 @@ using PdfSharp.Drawing;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
 using System.Security.Cryptography;
+using System.Globalization;
 
 namespace CtxDrop.Tests;
 
@@ -18,7 +19,14 @@ public class PdfUtilityTests
         Assert.Throws<AutomationException>(() => Automation.ResolveParams(action, Make.NoParams));
     }
 
-    static string Fixture(TestDir directory, int count = 3)
+    static T InvariantFixture<T>(Func<T> create)
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try { CultureInfo.CurrentCulture = CultureInfo.InvariantCulture; return create(); }
+        finally { CultureInfo.CurrentCulture = previous; }
+    }
+
+    static string Fixture(TestDir directory, int count = 3, DateTime? created = null) => InvariantFixture(() =>
     {
         string path = Path.Combine(directory.Path, "original.pdf");
         using var document = new PdfDocument();
@@ -27,8 +35,67 @@ public class PdfUtilityTests
             var page = document.AddPage(); page.Width = XUnit.FromPoint(i * 100); page.Height = XUnit.FromPoint(400);
             using var graphics = XGraphics.FromPdfPage(page); graphics.DrawRectangle(XBrushes.Blue, 10, 10, 20, 20);
         }
-        document.Info.Title = "Original title"; document.Save(path);
+        document.Info.Title = "Original title";
+        document.Info.CreationDate = created ?? new DateTime(2020, 6, 1, 12, 34, 56, DateTimeKind.Utc);
+        document.Save(path);
         return path;
+    });
+
+    [Theory]
+    [InlineData("", 2020)]
+    [InlineData("en-US", 2020)]
+    [InlineData("ar-SA", 1800)]
+    [InlineData("ar-SA", 2020)]
+    [InlineData("de-DE", 2020)]
+    [InlineData("tr-TR", 2020)]
+    public void Pdf_dates_use_Gregorian_io_and_restore_the_callers_culture(string culture, int year)
+    {
+        var previous = CultureInfo.CurrentCulture;
+        var ui = CultureInfo.CurrentUICulture;
+        var defaultCulture = CultureInfo.DefaultThreadCurrentCulture;
+        var defaultUi = CultureInfo.DefaultThreadCurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+            var caller = CultureInfo.CurrentCulture;
+            void AssertAmbient()
+            {
+                Assert.Same(caller, CultureInfo.CurrentCulture);
+                Assert.Same(ui, CultureInfo.CurrentUICulture);
+                Assert.Same(defaultCulture, CultureInfo.DefaultThreadCurrentCulture);
+                Assert.Same(defaultUi, CultureInfo.DefaultThreadCurrentUICulture);
+            }
+            using var directory = new TestDir();
+            string source = Fixture(directory, 1, new DateTime(year, 6, 1, 12, 34, 56, DateTimeKind.Utc));
+            var sourceHash = SHA256.HashData(File.ReadAllBytes(source));
+            var originalDate = InvariantFixture(() => { using var doc = PdfReader.Open(source); return doc.Info.CreationDate; });
+            Assert.Equal(year, originalDate.Year);
+            AssertAmbient();
+            Assert.Equal(1, PdfUtilities.ValidateInput(source, null));
+            AssertAmbient();
+            string output = Path.Combine(directory.Path, "culture-copy.pdf");
+            PdfUtilities.Edit(source, output, "metadata", new Dictionary<string, string> { ["title"] = "Gregorian metadata" });
+            AssertAmbient();
+            var savedDate = InvariantFixture(() =>
+            {
+                using var doc = PdfReader.Open(output);
+                var metadata = doc.Internals.Catalog.Elements.GetDictionary("/Metadata");
+                Assert.NotNull(metadata);
+                var xmp = System.Xml.Linq.XDocument.Parse(System.Text.Encoding.UTF8.GetString(metadata.Stream.UnfilteredValue));
+                var created = Assert.Single(xmp.Descendants(System.Xml.Linq.XName.Get("CreateDate", "http://ns.adobe.com/xap/1.0/"))).Value;
+                Assert.StartsWith(year.ToString(CultureInfo.InvariantCulture) + "-06-01T", created);
+                return doc.Info.CreationDate;
+            });
+            Assert.Equal(originalDate, savedDate);
+            Assert.Equal(year, savedDate.Year);
+            Assert.Throws<ArgumentException>(() => PdfUtilities.Edit(source, Path.Combine(directory.Path, "unknown.pdf"), "unknown", Make.NoParams));
+            AssertAmbient();
+            string invalid = directory.File("invalid.pdf", "not a PDF");
+            Assert.Throws<InvalidDataException>(() => PdfUtilities.ValidateInput(invalid, null));
+            AssertAmbient();
+            Assert.Equal(sourceHash, SHA256.HashData(File.ReadAllBytes(source)));
+        }
+        finally { CultureInfo.CurrentCulture = previous; }
     }
 
     [Fact]
@@ -72,11 +139,13 @@ public class PdfUtilityTests
     {
         using var directory = new TestDir();
         string source = Path.Combine(directory.Path, "restricted.pdf");
-        using (var doc = new PdfDocument())
+        InvariantFixture(() =>
         {
+            using var doc = new PdfDocument();
             doc.AddPage(); doc.SecuritySettings.UserPassword = "read-only"; doc.SecuritySettings.OwnerPassword = "owner-only";
             doc.SecuritySettings.PermitModifyDocument = false; doc.SecurityHandler.SetEncryptionToV5(); doc.Save(source);
-        }
+            return true;
+        });
         string file = directory.File("reader.txt", "read-only"); string output = Path.Combine(directory.Path, "denied.pdf");
         Assert.Throws<InvalidDataException>(() => PdfUtilities.Edit(source, output, "metadata", new Dictionary<string, string> { ["password_file"] = file, ["title"] = "Changed" }));
         Assert.False(File.Exists(output));

@@ -51,6 +51,9 @@ if((Field (Field $publish 'permissions') 'contents').Value -cne 'write' -or
    $publishSteps.Contains('package.ps1')){
     throw 'Promotion must verify staged bytes before publication and must not rebuild.'
 }
+if(!$publishSteps.Contains('-ResumeOnly:($env:GITHUB_RUN_ATTEMPT -ne ''1'')')){
+    throw 'A retried promotion must resume an existing release, not create a draft.'
+}
 $legacySteps=(Field (Field $jobs 'windows_legacy') 'steps').ToString()
 if(!$legacySteps.Contains('provision-installer-toolchain.ps1') -or !$legacySteps.Contains('build-installer-tool.ps1') -or !$legacySteps.Contains('Test-InstallerTool.ps1')){throw 'Release does not use the shared verified installer pipeline.'}
 $ci=Read-Workflow (Join-Path $PSScriptRoot '../.github/workflows/ci.yml')

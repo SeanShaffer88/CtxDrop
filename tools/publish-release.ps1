@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(beta|rc)(\.\d+)?)?$')][string]$Version,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{40}$')][string]$ExpectedRevision,
     [Parameter(Mandatory)][string]$Directory,
-    [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')][string]$Repository
+    [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')][string]$Repository,
+    [switch]$ResumeOnly
 )
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'NativeUtf8.ps1')
@@ -37,27 +38,55 @@ function Ensure-RemoteTag {
     }
     Verify-RemoteTag
 }
-$releases=Invoke-GitHub @('api',"repos/$Repository/releases?per_page=100")|ConvertFrom-Json
-$matching=@($releases|Where-Object tag_name -EQ $tag)
-if($matching.Count -gt 1){throw 'Duplicate remote releases.'}
-$release=if($matching.Count){$matching[0]}else{$null}
+function Find-RemoteRelease {
+    $releases=ConvertFrom-Json -InputObject (Invoke-GitHub @('api',"repos/$Repository/releases?per_page=100")) -NoEnumerate
+    if($releases -isnot [array] -or $releases.Count -ge 100){throw 'Cannot verify a complete bounded release listing.'}
+    $matching=@($releases|Where-Object tag_name -EQ $tag)
+    if($matching.Count -gt 1){throw 'Duplicate remote releases.'}
+    if($matching.Count){return $matching[0]}
+}
+function Wait-RemoteRelease {
+    foreach($delay in @(0,1,2,4,8)){
+        if($delay){Start-Sleep -Seconds $delay}
+        $listed=Find-RemoteRelease
+        if($listed){return $listed}
+    }
+}
+$release=if($ResumeOnly){Wait-RemoteRelease}else{Find-RemoteRelease}
 if(!$release){
+    if($ResumeOnly){throw 'No existing release or draft became visible. A retry will not create a new draft.'}
     # A matching tag may already exist from a tag-triggered workflow. Never retag it.
-    if(Test-RemoteTag){Verify-RemoteTag}
-    $arguments=@('release','create',$tag,'--repo',$Repository,'--title',"CtxDrop $Version",'--notes-file',(Join-Path $root 'release-notes.md'),'--target',$ExpectedRevision,'--draft')
-    if($Version.Contains('-')){$arguments+='--prerelease'}
-    $null=Invoke-GitHub $arguments
-    # REST's tag lookup is for published releases. Authorized listing includes drafts.
-    $created=@(Invoke-GitHub @('api',"repos/$Repository/releases?per_page=100")|ConvertFrom-Json|Where-Object tag_name -EQ $tag)
-    if($created.Count -ne 1){throw 'New draft was not uniquely visible in the bounded release listing.'}
-    $release=$created[0]
+    $tagAlreadyExists=Test-RemoteTag
+    if($tagAlreadyExists){Verify-RemoteTag}
+    $prerelease=$Version.Contains('-').ToString().ToLowerInvariant()
+    $notesPath=Join-Path $root 'release-notes.md'
+    # The REST create response gives an exact ID; never repeat this POST on uncertainty.
+    $created=Invoke-GitHub @('api',"repos/$Repository/releases",'--method','POST',
+        '-f',"tag_name=$tag",'-f',"name=CtxDrop $Version",'-f',"target_commitish=$ExpectedRevision",
+        '-F','draft=true','-F',"prerelease=$prerelease",'-F',"body=@$notesPath")|ConvertFrom-Json
+    [long]$createdId=0
+    if(![long]::TryParse([string]$created.id,[ref]$createdId) -or $createdId -le 0 -or
+        $created.tag_name -cne $tag -or $created.draft -isnot [bool] -or !$created.draft -or
+        (!$tagAlreadyExists -and $created.target_commitish -cne $ExpectedRevision)){
+        throw 'GitHub did not return the expected identity for the new draft. No further changes are allowed.'
+    }
+    # The later gh release commands resolve by tag; wait until the authorized listing agrees with the POST.
+    $release=Wait-RemoteRelease
+    if(!$release){throw "New draft ID $createdId did not become visible within the retry limit. Retry the failed job; do not create another draft."}
+    if($release.id -ne $createdId -or !$release.draft -or (!$tagAlreadyExists -and $release.target_commitish -cne $ExpectedRevision)){
+        throw "Remote release does not match new draft ID $createdId and revision."
+    }
+}
+[long]$releaseId=0
+if(![long]::TryParse([string]$release.id,[ref]$releaseId) -or $releaseId -le 0 -or $release.draft -isnot [bool]){
+    throw 'Remote release identity is incomplete.'
 }
 if(Test-RemoteTag){Verify-RemoteTag}
 elseif(!$release.draft -or $release.target_commitish -ne $ExpectedRevision){throw 'An untagged draft must target the exact expected revision.'}
-if($release.name -ne "CtxDrop $Version" -or $release.prerelease -ne $Version.Contains('-') -or $release.body.Trim() -ne $notes.Trim()){
+if($release.tag_name -cne $tag -or $release.name -cne "CtxDrop $Version" -or $release.prerelease -ne $Version.Contains('-') -or $release.body.Trim() -cne $notes.Trim()){
     throw 'Existing release metadata differs. No overwrite is allowed.'
 }
-$assets=@(Invoke-GitHub @('api',"repos/$Repository/releases/$($release.id)/assets?per_page=100")|ConvertFrom-Json)
+$assets=@(Invoke-GitHub @('api',"repos/$Repository/releases/$releaseId/assets?per_page=100")|ConvertFrom-Json)
 if(@($assets|Where-Object{$files.Name -notcontains $_.name}).Count){throw 'Existing release has unexpected assets; no deletion is allowed.'}
 $scratch=Join-Path ([IO.Path]::GetDirectoryName($root)) ('release-remote-check-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch|Out-Null
@@ -72,7 +101,7 @@ $missing=@($files|Where-Object{$assets.name -notcontains $_.Name})
 if(!$release.draft -and $missing.Count){throw 'Published release is incomplete. Refusing to mutate it.'}
 foreach($file in $missing){$null=Invoke-GitHub @('release','upload',$tag,$file.FullName,'--repo',$Repository)}
 # Read back the full remote set before leaving draft state.
-$remote=@(Invoke-GitHub @('api',"repos/$Repository/releases/$($release.id)/assets?per_page=100")|ConvertFrom-Json)
+$remote=@(Invoke-GitHub @('api',"repos/$Repository/releases/$releaseId/assets?per_page=100")|ConvertFrom-Json)
 if($remote.Count -ne $files.Count){throw 'Remote asset inventory is incomplete.'}
 foreach($asset in $remote){
     $local=@($files|Where-Object Name -EQ $asset.name)

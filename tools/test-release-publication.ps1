@@ -36,17 +36,44 @@ function global:Get-CtxDropNativeUtf8Text {
         if($route -match '/git/ref/') { if(!$state.tagExists){throw 'Semantic native command failure'};@{object=@{type='commit';sha=$state.revision}}|ConvertTo-Json -Depth 4;return }
         if($route -match '/assets\?') { ConvertTo-Json -InputObject @($state.assets.Values|ForEach-Object{@{name=$_.name;size=$_.bytes.Length}}) -Depth 5;return }
         if($route -match '/releases/tags/') { throw 'Drafts cannot use published-release tag lookup (404).' }
-        if($route -match '/releases\?') { ConvertTo-Json -InputObject @($(if($state.release){$state.release})) -Depth 5;return }
+        if($route -match '/releases$') {
+            $notesArg=@($Arguments|Where-Object {$_.StartsWith('body=@')})
+            if($Arguments -notcontains 'POST' -or $Arguments -notcontains 'draft=true' -or
+                $Arguments -notcontains 'prerelease=true' -or $Arguments -notcontains 'tag_name=v1.2.3-beta.1' -or
+                $Arguments -notcontains 'name=CtxDrop 1.2.3-beta.1' -or $Arguments -notcontains "target_commitish=$revision" -or
+                $notesArg.Count -ne 1 -or [IO.File]::ReadAllText($notesArg[0].Substring(6),[Text.UTF8Encoding]::new($false,$true)) -cne $state.notes){
+                throw 'Unexpected draft creation parameters or Unicode notes.'
+            }
+            if($state.release){throw 'Publisher attempted a second draft POST.'}
+            [void]$state.mutations.Add('create')
+            $state.release=@{id=1;tag_name='v1.2.3-beta.1';name='CtxDrop 1.2.3-beta.1';body=$state.notes;prerelease=$true;draft=$true;target_commitish=$revision}
+            if($state.scenario -eq 'uncertain-post'){throw 'POST response was lost.'}
+            if($state.scenario -eq 'missing-id'){@{draft=$true;tag_name=$state.release.tag_name;target_commitish=$revision}|ConvertTo-Json;return}
+            $state.release|ConvertTo-Json;return
+        }
+        if($route -match '/releases\?') {
+            $state.listCalls++
+            if($state.scenario -eq 'full-page'){
+                ConvertTo-Json -InputObject @(1..100|ForEach-Object{@{id=$_;tag_name="v0.0.$_"}});return
+            }
+            $listed=@()
+            if($state.release -and $state.hiddenLists -gt 0){$state.hiddenLists--}
+            elseif($state.release){
+                $listed+= $state.release.Clone()
+                switch($state.scenario){
+                    'duplicate' {$listed+= $state.release.Clone();$listed[1].id=2}
+                    'wrong-id' {$listed[0].id=2}
+                    'not-draft' {$listed[0].draft=$false}
+                    'changed-target' {$listed[0].target_commitish='b'*40}
+                    'listing-error' {throw 'Listing failed.'}
+                }
+            }
+            ConvertTo-Json -InputObject $listed -Depth 5;return
+        }
         throw "Unexpected mock route: $route"
     }
     if($Arguments[0] -ne 'release'){throw 'Unexpected mocked command.'}
     switch($Arguments[1]){
-        'create' {
-            $notesPath=$Arguments[[Array]::IndexOf($Arguments,'--notes-file')+1]
-            if([IO.File]::ReadAllText($notesPath,[Text.UTF8Encoding]::new($false,$true)) -cne $state.notes){throw 'Unicode draft notes differ.'}
-            [void]$state.mutations.Add('create')
-            $state.release=@{id=1;tag_name='v1.2.3-beta.1';name='CtxDrop 1.2.3-beta.1';body=$state.notes;prerelease=$true;draft=$true;target_commitish=$revision}
-        }
         'upload' {
             [void]$state.mutations.Add('upload')
             $file=Get-Item -LiteralPath $Arguments[3]
@@ -61,11 +88,19 @@ function global:Get-CtxDropNativeUtf8Text {
         default {throw 'Unexpected mocked release command.'}
     }
 }
+function New-PublicationFixture([string]$Scenario,[int]$HiddenLists=0){
+    return @{revision=$revision;notes=$fixtureNotes;tagExists=$false;race=$false;release=$null;assets=@{};
+        mutations=[Collections.Generic.List[string]]::new();delays=[Collections.Generic.List[int]]::new();
+        scenario=$Scenario;hiddenLists=$HiddenLists;listCalls=0}
+}
+# Substitute a script-local clock: validate the backoff without sleeps or network.
+function Start-Sleep([int]$Seconds){[void]$global:CtxDropPublicationFixture.delays.Add($Seconds)}
 try{
-    $global:CtxDropPublicationFixture=@{revision=$revision;notes=$fixtureNotes;tagExists=$false;race=$false;release=$null;assets=@{};mutations=[Collections.Generic.List[string]]::new()}
+    $global:CtxDropPublicationFixture=New-PublicationFixture 'lag' 2
     & $scriptPath -Version '1.2.3-beta.1' -ExpectedRevision $revision -Directory $ready -Repository 'owner/fixture'
     $state=$global:CtxDropPublicationFixture
     if($state.release.draft -or $state.assets.Count -ne 6 -or ($state.mutations -join ',') -ne 'create,upload,upload,upload,upload,upload,upload,tag,publish'){throw 'Fresh untagged draft publication contract failed.'}
+    if($state.listCalls -ne 4 -or ($state.delays -join ',') -ne '1,2'){throw 'Lag did not resolve via bounded read-only polling.'}
     $state.mutations.Clear()
     & $scriptPath -Version '1.2.3-beta.1' -ExpectedRevision $revision -Directory $ready -Repository 'owner/fixture'
     if($state.mutations.Count){throw 'Exact published retry mutated remote state.'}
@@ -99,10 +134,48 @@ try{
     $state.release.target_commitish=$revision;$state.race='matching'
     & $scriptPath -Version '1.2.3-beta.1' -ExpectedRevision $revision -Directory $ready -Repository 'owner/fixture'
     if($state.release.draft -or ($state.mutations -join ',') -ne 'publish'){throw 'Matching ref-creation race did not safely resume publication.'}
+    foreach($case in @(
+        @{name='never-visible';hidden=20;calls=6;message='did not become visible'},
+        @{name='duplicate';hidden=1;calls=3;message='Duplicate remote releases'},
+        @{name='wrong-id';hidden=0;calls=2;message='does not match new draft'},
+        @{name='not-draft';hidden=0;calls=2;message='does not match new draft'},
+        @{name='changed-target';hidden=0;calls=2;message='does not match new draft'},
+        @{name='listing-error';hidden=0;calls=2;message='Listing failed'},
+        @{name='missing-id';hidden=0;calls=1;message='did not return the expected identity'},
+        @{name='uncertain-post';hidden=0;calls=1;message='POST response was lost'},
+        @{name='full-page';hidden=0;calls=1;message='complete bounded release listing'}
+    )){
+        $global:CtxDropPublicationFixture=New-PublicationFixture $case.name $case.hidden
+        $state=$global:CtxDropPublicationFixture
+        $errorText=''
+        try{& $scriptPath -Version '1.2.3-beta.1' -ExpectedRevision $revision -Directory $ready -Repository 'owner/fixture'}catch{$errorText=$_.Exception.Message}
+        $expectedMutations=if($case.name -eq 'full-page'){''}else{'create'}
+        if($errorText -notlike "*$($case.message)*" -or ($state.mutations -join ',') -ne $expectedMutations -or $state.tagExists -or
+            $state.assets.Count -or $state.listCalls -ne $case.calls){
+            throw "Unsafe or unexpected discovery result for $($case.name): $errorText"
+        }
+        if($case.name -eq 'never-visible' -and ($state.delays -join ',') -ne '1,2,4,8'){
+            throw 'Missing draft did not stop at the retry limit.'
+        }
+    }
+    # An Actions rerun cannot POST a second draft after the first response was lost.
+    $global:CtxDropPublicationFixture=New-PublicationFixture 'uncertain-post'
+    $state=$global:CtxDropPublicationFixture
+    try{& $scriptPath -Version '1.2.3-beta.1' -ExpectedRevision $revision -Directory $ready -Repository 'owner/fixture'}catch{
+        if($_.Exception.Message -ne 'POST response was lost.'){throw}
+    }
+    $state.mutations.Clear();$state.hiddenLists=6
+    $errorText=''
+    try{& $scriptPath -Version '1.2.3-beta.1' -ExpectedRevision $revision -Directory $ready -Repository 'owner/fixture' -ResumeOnly}catch{$errorText=$_.Exception.Message}
+    if($errorText -notlike '*retry will not create*' -or $state.mutations.Count -or $state.tagExists){throw 'Invisible resume created or changed state.'}
+    & $scriptPath -Version '1.2.3-beta.1' -ExpectedRevision $revision -Directory $ready -Repository 'owner/fixture' -ResumeOnly
+    if($state.release.draft -or ($state.mutations -join ',') -ne 'upload,upload,upload,upload,upload,upload,tag,publish'){
+        throw 'Visible resume could not publish the exact draft without a second creation.'
+    }
     $after=@([Console]::InputEncoding,[Console]::OutputEncoding,$OutputEncoding)
     foreach($index in 0..2){if(![object]::ReferenceEquals($before[$index],$after[$index])){throw 'Caller encoding changed.'}}
-    [ordered]@{status='Passed';kind='Semantic publication mock, no native gh execution or network';unicodeNotes=$state.release.body;checks=11;callerEncodingUnchanged=$true}|ConvertTo-Json|Set-Content (Join-Path $root 'evidence.json') -Encoding utf8NoBOM
-    Write-Output 'PASS: absent tag, draft tag-lookup 404 guard, exact retry, five mismatch refusals, partial draft resume, matching/foreign ref races and foreign draft target. No network calls.'
+    [ordered]@{status='Passed';kind='Semantic publication mock, no native gh execution or network';unicodeNotes=$state.release.body;checks=23;callerEncodingUnchanged=$true}|ConvertTo-Json|Set-Content (Join-Path $root 'evidence.json') -Encoding utf8NoBOM
+    Write-Output 'PASS: absent tag, draft tag-lookup 404 guard, exact retry, five mismatch refusals, partial draft resume, matching/foreign ref races and foreign draft target; bounded draft discovery, identity refusals and resume-only safety. No network calls.'
 }finally{
     Remove-Item Function:global:Get-CtxDropNativeUtf8Text
     Remove-Variable CtxDropPublicationFixture -Scope Global

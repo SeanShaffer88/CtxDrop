@@ -215,4 +215,4 @@ jobs:
         run: |
           $main = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha
           if ($LASTEXITCODE -or $main -cne $env:GITHUB_SHA) { throw 'Main moved after verification. Stage again.' }
-          ./tools/publish-release.ps1 -Version $env:VERSION -ExpectedRevision $env:GITHUB_SHA -Directory release-ready -Repository $env:GITHUB_REPOSITORY
+          ./tools/publish-release.ps1 -Version $env:VERSION -ExpectedRevision $env:GITHUB_SHA -Directory release-ready -Repository $env:GITHUB_REPOSITORY -ResumeOnly:($env:GITHUB_RUN_ATTEMPT -ne '1')

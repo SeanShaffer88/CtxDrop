@@ -82,6 +82,10 @@ jobs:
         shell: pwsh
         run: |
           ./tools/package.ps1 -Version $env:VERSION -RequireInstaller
+          $portable = @(Get-ChildItem -Path dist/*.paf.exe -File)
+          if ($portable.Count -ne 1 -or $portable[0].Name -cne "CtxDropPortable_$($env:VERSION).paf.exe") {
+            throw 'Expected one compiled PortableApps installer before staging.'
+          }
           ./tools/prepare-release.ps1 -Version $env:VERSION -ArtifactsDirectory dist -Destination release-ready -ExpectedRevision $env:GITHUB_SHA
       - name: Qualify the exact candidate through registered Windows uninstall commands
         shell: pwsh

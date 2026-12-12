@@ -1,111 +1,39 @@
+# Proof-only workflow. Do not merge this branch.
 name: CI
-
-on:
-  workflow_dispatch: {}
-  push:
-    branches: [main]
-  pull_request:
-
+on: workflow_dispatch
 permissions:
   contents: read
-  checks: write
-  pull-requests: write
-
 jobs:
-  installer-tool:
+  registered-uninstall-proof:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: SeanShaffer88/CrimsonInstall
-          ref: af577a671975a1a1b7698165e58e0394c63955ee
-          path: _crimsoninstall
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: '1.99.1'
-          targets: x86_64-pc-windows-gnu
-      - name: Test package versions and patched installer tool
+      - name: Verify and unpack the exact previously green installer tool
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          ./scripts/Test-PackageVersions.ps1
-          ./scripts/Test-ToolchainArchive.ps1
-          New-Item -ItemType Directory artifacts -Force | Out-Null
-          ./tools/test-release-source.ps1 -Destination artifacts/release-source-fixture
-          ./tools/test-native-utf8.ps1 -Destination artifacts/native-utf8-fixture
-          $gnu = ./tools/provision-installer-toolchain.ps1 -Destination artifacts/installer-toolchain -SevenZip 'C:/Program Files/7-Zip/7z.exe'
-          $rust = Split-Path (Get-Command rustc.exe -CommandType Application | Select-Object -First 1 -ExpandProperty Source)
-          ./tools/build-installer-tool.ps1 -SourceDirectory _crimsoninstall -Destination artifacts/installer-tool -RustBinDirectory $rust -GnuBinDirectory $gnu
-          if ($LASTEXITCODE) { throw 'Patched installer tool checks failed' }
-          ./scripts/Test-InstallerTool.ps1 -Executable artifacts/installer-tool/bin/crimsoninstall.exe -Destination artifacts/installer-smoke
-          ./scripts/Test-InstallerToolchain.ps1 -Destination artifacts/toolchain-guards -SevenZip 'C:/Program Files/7-Zip/7z.exe' -PositiveProvisionDirectory artifacts/installer-toolchain
-          ./scripts/Test-InstallerToolGuards.ps1 -Executable artifacts/installer-tool/bin/crimsoninstall.exe -SourceDirectory _crimsoninstall -RustBinDirectory $rust -GnuBinDirectory $gnu -Destination artifacts/installer-guards
-      - name: Verify installed CtxDrop keeps added files and settings
+          $PSNativeCommandUseErrorActionPreference = $true
+          New-Item -ItemType Directory artifacts | Out-Null
+          gh api repos/SeanShaffer88/CtxDrop/actions/artifacts/16629785971/zip > artifacts/installer-tool.zip
+          $zip = (Get-FileHash -LiteralPath artifacts/installer-tool.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($zip -cne '5918b769f7831b1a1b4b917106b6e529b430125297dcc92edb0f747573cc3361') {
+            throw "Green installer tool ZIP has the wrong hash: $zip"
+          }
+          Expand-Archive -LiteralPath artifacts/installer-tool.zip -DestinationPath artifacts/installer-tool
+          $hash = (Get-FileHash -LiteralPath artifacts/installer-tool/crimsoninstall.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -cne 'be5e4bf7c9901c5788c4ca1a2589ae916740f86b5419c909b496f3e51814b1a7') {
+            throw "Green installer tool executable has the wrong hash: $hash"
+          }
+      - name: Exercise the registered uninstall commands
         shell: pwsh
-        run: ./scripts/Test-SetupLifecycle.ps1 -Executable artifacts/installer-tool/bin/crimsoninstall.exe -Destination artifacts/setup-lifecycle
+        run: ./scripts/Test-SetupLifecycle.ps1 -Executable artifacts/installer-tool/crimsoninstall.exe -Destination artifacts/setup-lifecycle
       - uses: actions/upload-artifact@v4
         with:
-          name: setup-lifecycle-proof
+          name: registered-uninstall-proof
           path: artifacts/setup-lifecycle/evidence.json
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: installer-tool-proof
-          path: artifacts/installer-tool/bin/
-          if-no-files-found: error
-  build-test:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-
-      - name: Restore
-        run: dotnet restore CtxDrop.slnx
-
-      - name: Build
-        run: dotnet build CtxDrop.slnx --no-restore -c Release
-
-      - name: Test with coverage
-        run: >
-          dotnet test CtxDrop.slnx --no-build -c Release
-          --collect:"XPlat Code Coverage"
-          --results-directory TestResults
-          --logger trx
-
-      # Proof-build the real .paf.exe on every PR (DevTools portableapps
-      # docs/24): the packaging only ran in the release job, so the
-      # v0.7.0 tree gap reached the release run before anything caught
-      # it. The build is the shared DevTools build: make-portable.ps1
-      # stages the tree and fetches build-paf.ps1, check-package.py and
-      # tools-manifest.json at the DevTools commit pinned in
-      # packaging/portableapps.json. The shared build runs the
-      # release-mode preflight before it builds and the read-back check
-      # on the built file before it passes.
-      - uses: actions/setup-python@v5
-
-      - name: Package (PAF proof build)
-        shell: pwsh
-        run: |
-          dotnet publish src/CtxDrop/CtxDrop.csproj -c Release -r win-x64 --self-contained true -p:EnableCompressionInSingleFile=true -o artifacts/package -nologo
-          ./packaging/make-portable.ps1 -PayloadDir artifacts/package -OutputDir artifacts/paf-proof
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
-        with:
-          directory: TestResults
-          fail_ci_if_error: false
-          token: ${{ secrets.CODECOV_TOKEN }}
-
-      - name: Publish test results
-        uses: dorny/test-reporter@v1
-        if: always()
-        with:
-          name: xUnit
-          path: TestResults/*.trx
-          reporter: dotnet-trx

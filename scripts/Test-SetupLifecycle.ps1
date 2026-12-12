@@ -7,7 +7,8 @@ Set-StrictMode -Version Latest
 
 # This test uses real installed-state paths. Never run it on a developer PC.
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
-    $env:GITHUB_REPOSITORY -ne 'SeanShaffer88/CtxDrop') {
+    $env:GITHUB_REPOSITORY -ne 'SeanShaffer88/CtxDrop' -or
+    $env:GITHUB_REF -ne 'refs/heads/audit/registered-uninstall-proof') {
     throw 'Run the installer lifecycle only on an isolated GitHub-hosted CtxDrop runner.'
 }
 . (Join-Path $PSScriptRoot '../packaging/installer-patches/InstallerTool.ps1')
@@ -39,7 +40,78 @@ function Read-ReleaseSetup([string]$Tag, [string]$Sha) {
     $file
 }
 
-function Invoke-Setup([string]$Path, [string[]]$Arguments, [switch]$Reject) {
+# Native proof checks and acts only on windows belonging to the exact candidate.
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class CtxDropAuditDialog {
+    delegate bool Visitor(IntPtr window, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Visitor visitor, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Visitor visitor, IntPtr data);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr window, int id);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder text, int length);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr SendMessageTimeout(
+        IntPtr window, uint msg, IntPtr wp, StringBuilder text, uint flags, uint wait, out IntPtr result);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint msg, IntPtr wp, IntPtr lp);
+
+    static bool OwnedVisible(IntPtr window, uint pid) {
+        uint owner;
+        return window != IntPtr.Zero && GetWindowThreadProcessId(window, out owner) != 0 && pid == owner && IsWindowVisible(window);
+    }
+
+    static string Class(IntPtr window) {
+        var text = new StringBuilder(64);
+        GetClassName(window, text, text.Capacity);
+        return text.ToString();
+    }
+
+    static string Text(IntPtr window) {
+        var text = new StringBuilder(2048);
+        IntPtr result;
+        return SendMessageTimeout(window, 0x000d, new IntPtr(text.Capacity), text, 2, 1000, out result) == IntPtr.Zero ? "" : text.ToString();
+    }
+
+    public static string VerifyAndDecline(uint pid, string roaming, string local) {
+        string prompt = null;
+        IntPtr chosen = IntPtr.Zero;
+        EnumWindows((window, data) => {
+            if (!OwnedVisible(window, pid) || Class(window) != "#32770" ||
+                Text(window) != "Uninstall CtxDrop") return true;
+            EnumChildWindows(window, (child, childData) => {
+                if (OwnedVisible(child, pid) && Class(child) == "Static") {
+                    var text = Text(child);
+                    if (text.StartsWith("Also delete CtxDrop's settings and downloaded files", StringComparison.Ordinal)) {
+                        prompt = text;
+                        chosen = window;
+                        return false;
+                    }
+                }
+                return true;
+            }, IntPtr.Zero);
+            return chosen == IntPtr.Zero;
+        }, IntPtr.Zero);
+        if (chosen == IntPtr.Zero) return null;
+        if (prompt.IndexOf(roaming, StringComparison.OrdinalIgnoreCase) < 0 ||
+            prompt.IndexOf(local, StringComparison.OrdinalIgnoreCase) < 0)
+            throw new InvalidOperationException("Keep-data prompt must name both data folders.");
+        var button = GetDlgItem(chosen, 7); // IDNO
+        if (!OwnedVisible(chosen, pid) || !OwnedVisible(button, pid) || !IsWindowEnabled(button) ||
+            Class(button) != "Button" || Text(button).Replace("&","") != "No")
+            throw new InvalidOperationException("Expected native No button not found.");
+        if (!PostMessage(chosen, 0x0111, new IntPtr(7), button)) // WM_COMMAND / BN_CLICKED
+            throw new InvalidOperationException("The verified No button did not accept the command.");
+        return prompt;
+    }
+}
+'@
+
+$script:dataPrompt = $null
+function Invoke-Setup([string]$Path, [string[]]$Arguments, [switch]$Reject, [switch]$KeepDataPrompt) {
     $start = [Diagnostics.ProcessStartInfo]::new($Path)
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
@@ -50,6 +122,15 @@ function Invoke-Setup([string]$Path, [string[]]$Arguments, [switch]$Reject) {
     try {
         $out = $process.StandardOutput.ReadToEndAsync()
         $err = $process.StandardError.ReadToEndAsync()
+        if ($KeepDataPrompt) {
+            $expires = [DateTime]::UtcNow.AddSeconds(40)
+            while (!$process.HasExited -and [DateTime]::UtcNow -lt $expires) {
+                $script:dataPrompt = [CtxDropAuditDialog]::VerifyAndDecline($process.Id, $configDir, $localData)
+                if ($script:dataPrompt) { break }
+                Start-Sleep -Milliseconds 250
+            }
+            if (!$script:dataPrompt) { throw 'The exact registered uninstaller did not show its expected data-removal prompt.' }
+        }
         if (!$process.WaitForExit(180000)) {
             $process.Kill($true)
             $process.WaitForExit()
@@ -64,7 +145,13 @@ function Invoke-Setup([string]$Path, [string[]]$Arguments, [switch]$Reject) {
         } elseif ($process.ExitCode) {
             throw "Setup failed ($($process.ExitCode)): $stdout $stderr"
         }
-    } finally { $process.Dispose() }
+    } finally {
+        if (!$process.HasExited) {
+            $process.Kill($true)
+            [void]$process.WaitForExit(5000)
+        }
+        $process.Dispose()
+    }
 }
 
 function Assert-Hash([string]$Path, [string]$Sha) {
@@ -88,6 +175,17 @@ $beta = Read-ReleaseSetup 'v0.23.0-beta.1' 'a9a5e02b48f5dddb78f50c77852b0e14f2a8
 $payload = Join-Path $root 'beta payload'
 Invoke-CtxDropInstallerCommand -Executable $tool -Arguments @('extract', $beta, '--to', $payload, '--json') | Out-Null
 $expectedExe = Get-Sha (Join-Path $payload 'CtxDrop.exe')
+if ($expectedExe -cne 'e5dbfe502812255d3b99a17d23b6e5675a07e719307a233db1d96000701900b3') {
+    throw 'The app payload differs from the earlier proof.'
+}
+$fixtureDigests = @{
+    '0.23.0-beta.2' = '80c35039b85080f3ce832be4d3389579740ebda4ddfef70e20d222f4c0bbf17e'
+    '0.23.0' = '153beb5d48329cb3084c7307cfac56e8f6710935a68b11af937aae67867f560c'
+}
+$uninstallerDigests = @{
+    '0.23.0-beta.2' = 'cf219a0f57963ee6ac4fb573df8d353788addb585c5053b78237327456fd30c3'
+    '0.23.0' = '5c2c877048b7ad02c37f858e23695b9f2792c6e3e5c22ef1eecc37b8f2203cc8'
+}
 $candidates = @{}
 foreach ($version in @('0.23.0-beta.2', '0.23.0')) {
     $candidate = Join-Path $root "fixture-$version-x64-Setup.exe"
@@ -98,6 +196,9 @@ foreach ($version in @('0.23.0-beta.2', '0.23.0')) {
     if (!$inspection.bundle -or !$inspection.crc_ok -or $inspection.program_name -cne 'CtxDrop' -or $inspection.version -cne $version) {
         throw 'Test candidate is not the intended CtxDrop package.'
     }
+    if ((Get-Sha $candidate) -cne $fixtureDigests[$version]) {
+        throw "Recreated fixture differs from the green job artifact: $version."
+    }
     $candidates[$version] = $candidate
 }
 
@@ -107,7 +208,7 @@ foreach ($case in @(
     @{ original = $beta; before = '0.23.0-beta.1'; versions = @('0.23.0-beta.2', '0.23.0'); path = (Join-Path $root 'custom app folder'); custom = $true }
 )) {
     $dir = $case.path
-    $installArgs = @('--install', '--silent', '--scope', 'user', '--no-desktop', '--no-start-menu', '--no-associate', '--optional', 'none', '--lang', 'de')
+    $installArgs = @('--install', '--silent', '--scope', 'user', '--no-desktop', '--no-start-menu', '--no-associate', '--optional', 'none', '--lang', 'en')
     if ($case.custom) { $installArgs += @('--dir', $dir) }
     # Install old Setup only. Never invoke its old uninstaller.
     Invoke-Setup $case.original $installArgs
@@ -123,7 +224,7 @@ foreach ($case in @(
         [IO.File]::WriteAllText($file, [guid]::NewGuid().ToString())
         $markers[$file] = Get-Sha $file
     }
-    [IO.File]::WriteAllText($config, '{"language":"de","jpegQuality":71,"subfolderName":"Lifecycle fixture"}')
+    [IO.File]::WriteAllText($config, '{"language":"en","jpegQuality":71,"subfolderName":"Lifecycle fixture"}')
     $updated = $null
     foreach ($version in $case.versions) {
         Invoke-Setup $candidates[$version] $installArgs
@@ -132,7 +233,7 @@ foreach ($case in @(
         if ((Get-Sha $uninstall) -ceq $oldUninstaller) { throw 'The vulnerable uninstaller was not replaced.' }
         foreach ($file in $markers.Keys) { Assert-Hash $file $markers[$file] }
         $prefs = Get-Content -Raw -LiteralPath $config | ConvertFrom-Json
-        if ($prefs.language -cne 'de' -or $prefs.jpegQuality -ne 71 -or $prefs.subfolderName -cne 'Lifecycle fixture') {
+        if ($prefs.language -cne 'en' -or $prefs.jpegQuality -ne 71 -or $prefs.subfolderName -cne 'Lifecycle fixture') {
             throw 'The updated app settings did not preserve the selected preferences.'
         }
     }
@@ -145,15 +246,21 @@ foreach ($case in @(
         foreach ($file in $markers.Keys) { Assert-Hash $file $markers[$file] }
     }
 
-    # Registered silent path is what package managers invoke. No Settings UI claim.
-    $expectedCommand = '"' + $uninstall + '" --uninstall --silent'
-    if ($updated.QuietUninstallString -ine $expectedCommand) {
-        throw 'The installed registry command does not target the checked uninstaller.'
+    # Check and run the actual registered arguments. Do not add --keep-data.
+    $prefix = '"' + $uninstall + '" '
+    if ($updated.UninstallString -cne ($prefix + '--uninstall') -or
+        $updated.QuietUninstallString -cne ($prefix + '--uninstall --silent')) {
+        throw 'A registered command does not target the verified uninstaller.'
     }
     $newUninstaller = Get-Sha $uninstall
-    if ($newUninstaller -ceq $oldUninstaller) { throw 'Refused to run the old uninstaller.' }
+    if ($newUninstaller -ceq $oldUninstaller -or $newUninstaller -cne $uninstallerDigests[$case.versions[-1]]) {
+        throw 'Refused to run an old or unverified uninstaller.'
+    }
     $prefsHash = Get-Sha $config
-    Invoke-Setup $uninstall @('--uninstall', '--silent', '--keep-data')
+    $script:dataPrompt = $null
+    $registered = if ($case.custom) { $updated.UninstallString } else { $updated.QuietUninstallString }
+    $arguments = $registered.Substring($prefix.Length).Split(' ')
+    Invoke-Setup $uninstall $arguments -KeepDataPrompt:$case.custom
     foreach ($file in $markers.Keys) { Assert-Hash $file $markers[$file] }
     Assert-Hash $config $prefsHash
     if ((Test-Path -LiteralPath $reg) -or (Test-Path -LiteralPath $exe) -or
@@ -163,13 +270,19 @@ foreach ($case in @(
     $results += [ordered]@{
         predecessorVersion = $case.before; predecessorSetupSha256 = Get-Sha $case.original
         candidates = @($case.versions | ForEach-Object { [ordered]@{version=$_; sha256=(Get-Sha $candidates[$_])} })
-        scope = 'user'; customFolder = $case.custom; registeredSilentUninstall = $true
+        scope = 'user'; customFolder = $case.custom; registeredArguments = $arguments
+        verifiedKeepDataPrompt = [bool]$script:dataPrompt
+        selectedButton = if ($script:dataPrompt) { 'No' } else { $null }
         uninstallerSha256 = $newUninstaller; preservedMarkerCount = $markers.Count
         appSettingsKept = $true
     }
 }
 [ordered]@{
-    schema = 'ctxdrop.setup-lifecycle/1'; source = $env:GITHUB_SHA; toolSha256 = $receipt.outputSha256
+    schema = 'ctxdrop.reg-uninstall-proof/1'; source = $env:GITHUB_SHA; toolSha256 = $receipt.outputSha256
+    greenInstallerHead = '0aef7be2cf1ae4c8bb2a05069a389909028095a6'
+    windowsProduct = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').ProductName
+    windowsBuild = [Environment]::OSVersion.Version.ToString()
+    releaseAssetTested = $false
     fixturePayloadAppSha256 = $expectedExe; cases = $results; settingsUiTested = $false
 } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $root 'evidence.json') -Encoding utf8NoBOM
 'Packaged CtxDrop upgrades and registered per-user uninstall retained unrelated files and settings.'

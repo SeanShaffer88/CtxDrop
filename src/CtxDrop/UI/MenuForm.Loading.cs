@@ -54,6 +54,8 @@ internal sealed partial class MenuForm
         RebuildRows();
         Relayout();
         _filter.Focus();
+        if (_items.Count > 0)
+            Announce(_title, _items.Count == 1 ? _items[0].Name : _title.Text);
         if (_resumeRun != null) BeginInvoke(() => { if (_autoResume) AutoResume(); else OfferResume(); });
         if (_preferredActionId is { } preferred)
             BeginInvoke(() =>
@@ -263,7 +265,21 @@ internal sealed partial class MenuForm
         // keep their own header, the rest sit under Suggested.
         void AddStartRows()
         {
-            var picked = SuggestedActions.Pick(usable.Select(x => x.Action).ToList(), _items, _settings.PinnedActions);
+            var byTool = new Dictionary<Capability, bool>();
+            bool IsReady(DropAction action, IReadOnlyList<InputItem> accepted)
+            {
+                if (_tools.Ffmpeg is null && accepted.Any(action.NeedsFfmpeg)) return false;
+                if (_tools.Office is null && action.NeedsOffice) return false;
+                if (action.Chain is not null) return false; // Steps can need different tools and output types.
+                if (action.RequiredCapability == Capability.None) return true;
+                if (action.Descriptor?.ExeName is { } sibling)
+                    return ToolResolver.ResolveSibling(action.RequiredCapability, _settings, sibling) is not null;
+                if (!byTool.TryGetValue(action.RequiredCapability, out var ready))
+                    byTool[action.RequiredCapability] = ready = ToolResolver.Resolve(action.RequiredCapability, _settings) is not null;
+                return ready;
+            }
+
+            var picked = SuggestedActions.Pick(usable.Select(x => x.Action).ToList(), _items, _settings.PinnedActions, IsReady);
             var pinned = _settings.PinnedActions.ToHashSet(StringComparer.OrdinalIgnoreCase);
             var favs = picked.Where(a => pinned.Contains(a.Id)).ToList();
             var rest = picked.Where(a => !pinned.Contains(a.Id)).ToList();
@@ -277,8 +293,8 @@ internal sealed partial class MenuForm
                 rows.Add(new Row { Header = Loc.T("menu.suggested", "Suggested") });
                 foreach (var a in rest) rows.Add(StartRow(a));
             }
-            if (picked.Count > 0)
-                rows.Add(new Row { AllActions = true, Title = Loc.T("menu.allActions", "All actions"), Shortcut = shortcut <= 9 ? shortcut++ : 0 });
+            if (usable.Count > picked.Count)
+                rows.Add(new Row { AllActions = true, Title = Loc.T("menu.allActions", "All actions"), Shortcut = shortcut });
 
             Row StartRow(DropAction a)
             {
@@ -309,7 +325,8 @@ internal sealed partial class MenuForm
             var favorites = _settings.PinnedActions.Select(id => usable.FirstOrDefault(x => x.Action.Id == id)).Where(x => x.Action != null).ToList();
             AddGroup(Loc.T("menu.favorites", "Favorites"), 0, favorites);
             foreach (var f in favorites) top.Add(f.Action.Id);
-            var recents = _settings.RecentActions.Select(id => usable.FirstOrDefault(x => x.Action.Id == id)).Where(x => x.Action != null).ToList();
+            var recents = _settings.RecentActions.Where(id => !top.Contains(id))
+                .Select(id => usable.FirstOrDefault(x => x.Action.Id == id)).Where(x => x.Action != null).ToList();
             AddGroup(Loc.T("menu.recent", "Recent"), 0, recents);
             foreach (var r in recents) top.Add(r.Action.Id);
 
@@ -365,14 +382,15 @@ internal sealed partial class MenuForm
             : EffectLine.For(null, _items.Count, _settings.OutputLocation);
         var preview = row?.Action is { } selected ? OutputPreviewFor(selected) : null;
         _hint.Text = preview is null ? effect : effect + Environment.NewLine + preview;
-        _tip.SetToolTip(_hint, preview ?? "");
+        _hint.AccessibleName = _hint.Text;
+        _tip.SetToolTip(_hint, _hint.Text);
     }
 
     string? OutputPreviewFor(DropAction action)
     {
         if (action.PlannedOutput is null) return null;
         var targets = action.Targets(_items);
-        if (targets.Count == 0) return null;
+        if (targets.Count == 0 || (action.Mode == ActionMode.Batch && targets.Count != 1)) return null;
         var input = targets[0];
         var values = action.Params.ToDictionary(p => p.Key, p => p.Default);
         if (_settings.LastParams.TryGetValue(action.Id, out var last))
@@ -381,16 +399,21 @@ internal sealed partial class MenuForm
         var planned = action.PlannedOutput(input, resolved);
         if (planned is null) return null;
 
-        var dir = _settings.OutputLocation switch
+        // The planner tests write access only when a job runs. The preview does not
+        // make a directory or reserve a name; another job can take this name first.
+        if (action.Mode == ActionMode.Batch && input.BaseDir != input.Dir) return null;
+        try
         {
-            "subfolder" => Path.Combine(input.Dir, _settings.SubfolderName),
-            "folder" when !string.IsNullOrWhiteSpace(_settings.OutputFolder) =>
-                Environment.ExpandEnvironmentVariables(_settings.OutputFolder),
-            _ => input.Dir,
-        };
-        var outputName = OutputPlanner.PickFreeName(dir, planned.Value.Stem, planned.Value.Ext,
-            path => File.Exists(path) || Directory.Exists(path) || OutputPlanner.IsReserved(path));
-        return Loc.F("preview.output", "Save to: {0} | Example: {1} | If the name is in use, CtxDrop adds _2, _3", dir, Path.GetFileName(outputName));
+            var planner = new OutputPlanner(_settings);
+            var dir = planner.ConfiguredDir(input.Dir);
+            var outputName = planner.PreviewPath(dir, planned.Value);
+            return Loc.F("preview.output", "Expected folder: {0} | Example: {1} | The actual folder or name can change", dir, Path.GetFileName(outputName));
+        }
+        catch (Exception ex) when (ex is ToolException or ArgumentException or NotSupportedException)
+        {
+            Log.Error($"Could not preview output for {action.Id}", ex);
+            return null; // Selecting an action must not fail because a preview cannot name the output.
+        }
     }
 
     string PartialTitle(DropAction action, int acceptedCount) => acceptedCount < _items.Count

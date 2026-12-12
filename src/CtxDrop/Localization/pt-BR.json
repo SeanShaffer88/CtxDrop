@@ -766,7 +766,7 @@
   "menu.skippedDetails": "Ignorados: {0}",
   "menu.skipUnreadable": "arquivo não pode ser lido",
   "menu.skipUnsupported": "este formato ou estado do arquivo não é compatível",
-  "preview.output": "Salvar em: {0} | Exemplo: {1} | Se existir, acrescenta _2, _3",
+  "preview.output": "Pasta prevista: {0} | Exemplo: {1} | A pasta ou o nome podem mudar",
   "target.showTray": "Manter o ícone da bandeja visível",
   "tray.hideTarget": "Ocultar a caixa do CtxDrop",
   "tray.pauseWatches": "Pausar todas as monitorações",

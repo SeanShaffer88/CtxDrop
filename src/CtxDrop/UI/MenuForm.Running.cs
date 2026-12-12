@@ -245,6 +245,7 @@ internal sealed partial class MenuForm
         Relayout();
 
         if (_closeWhenStopped) { Close(); return; }
+        Announce(_title, _title.Text + (parts.Count > 0 ? ". " + _sub.Text : ""));
         // No auto-close while Undo or Open outputs is on offer: the window would be gone before the click.
         if (_settings.CloseWhenDone && failed == 0 && canceled == 0 && undoBatches.Count == 0 && openOutputs.Count == 0)
         {

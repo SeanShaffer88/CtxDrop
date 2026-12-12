@@ -7,6 +7,8 @@ internal sealed partial class MenuForm
     void SetFooter(string hint, params (string Text, Action OnClick)[] buttons)
     {
         _hint.Text = hint;
+        _hint.AccessibleName = hint;
+        _tip.SetToolTip(_hint, null);
         foreach (Control c in _buttons.Controls) c.Dispose();
         _buttons.Controls.Clear();
         foreach (var (text, onClick) in buttons)
@@ -64,8 +66,9 @@ internal sealed partial class MenuForm
         _filterWrap.SetBounds(S(12), S(64), w - S(24), S(30));
         _filter.SetBounds(S(10), (S(30) - _filter.PreferredHeight) / 2, _filterWrap.Width - S(20), _filter.PreferredHeight);
         _bar.Height = S(3);
-        _footer.Height = S(62);
-        _hint.Padding = new Padding(S(14), 0, 0, 0);
+        _footer.Height = _phase == Phase.Menu ? S(98) : S(62);
+        _buttons.Dock = _phase == Phase.Menu ? DockStyle.Bottom : DockStyle.Right;
+        _hint.Padding = new Padding(S(14), 0, S(14), 0);
 
         int listH = S(6);
         foreach (var item in _list.Items) listH += RowHeight(item);
@@ -109,9 +112,15 @@ internal sealed partial class MenuForm
         _list.SelectedIndex = index;
         // The arrows move the selection while the focus stays in the search box, so a screen reader would
         // hear nothing: say the row's text (the same text Row.ToString gives the list) as it changes.
-        if (changed && index >= 0 && index < _list.Items.Count && !_list.Focused && _filter.IsHandleCreated)
-            _filter.AccessibilityObject.RaiseAutomationNotification(System.Windows.Forms.Automation.AutomationNotificationKind.Other,
-                System.Windows.Forms.Automation.AutomationNotificationProcessing.MostRecent, _list.Items[index].ToString() ?? "");
+        if (changed && index >= 0 && index < _list.Items.Count && _filter.Focused)
+            Announce(_filter, _list.Items[index] + (string.IsNullOrEmpty(_hint.Text) ? "" : Environment.NewLine + _hint.Text));
+    }
+
+    static void Announce(Control source, string text)
+    {
+        if (source.IsHandleCreated && text.Length > 0)
+            source.AccessibilityObject.RaiseAutomationNotification(System.Windows.Forms.Automation.AutomationNotificationKind.Other,
+                System.Windows.Forms.Automation.AutomationNotificationProcessing.MostRecent, text);
     }
 
     void MoveSelection(int delta)
@@ -179,7 +188,12 @@ internal sealed partial class MenuForm
             menu.Items.Add(new ToolStripSeparator());
         }
         int hiddenCount = _settings.HiddenActions.Count;
-        var show = new ToolStripMenuItem(Loc.F("menu.showHidden", "&Show hidden actions ({0})", hiddenCount), null, (_, _) => { _showHidden = !_showHidden; RebuildRows(); })
+        var show = new ToolStripMenuItem(Loc.F("menu.showHidden", "&Show hidden actions ({0})", hiddenCount), null, (_, _) =>
+        {
+            _showHidden = !_showHidden;
+            if (_showHidden) _startView = false;
+            RebuildRows();
+        })
         {
             Checked = _showHidden, Enabled = hiddenCount > 0 || _showHidden,
         };

@@ -766,7 +766,7 @@
   "menu.skippedDetails": "Übersprungen: {0}",
   "menu.skipUnreadable": "Datei kann nicht gelesen werden",
   "menu.skipUnsupported": "Dieses Format oder dieser Dateistand wird nicht unterstützt",
-  "preview.output": "Speichern unter: {0} | Beispiel: {1} | Bei Konflikt: _2, _3",
+  "preview.output": "Ordner (voraussichtlich): {0} | Beispiel: {1} | Ordner oder Name kann sich ändern",
   "target.showTray": "Infobereichssymbol dauerhaft anzeigen",
   "tray.hideTarget": "Drop-Box ausblenden",
   "tray.pauseWatches": "Alle Überwachungen pausieren",

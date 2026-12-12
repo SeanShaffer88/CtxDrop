@@ -756,6 +756,10 @@
       "batch": false,
       "params": {}
     },
+    "image.flipv": {
+      "batch": false,
+      "params": {}
+    },
     "image.gif2mp4": {
       "batch": false,
       "params": {}
@@ -825,6 +829,10 @@
           "default": "0"
         }
       }
+    },
+    "image.rot180": {
+      "batch": false,
+      "params": {}
     },
     "image.rotccw": {
       "batch": false,

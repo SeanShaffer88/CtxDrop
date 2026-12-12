@@ -12,13 +12,13 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (151 actions with the default settings)
+## Packs (153 actions with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
 | Core (any file) | `core` | 18 | - |
 | Media (video & audio) | `media` | 50 | FFmpeg (some actions) |
-| Image | `image` | 25 | FFmpeg (some actions) |
+| Image | `image` | 27 | FFmpeg (some actions) |
 | Documents | `docs` | 20 | LibreOffice (some actions) |
 | Text & data | `text` | 19 | - |
 | Archives | `archives` | 4 | - |
@@ -83,6 +83,7 @@ computer, run `CtxDrop.exe deps`.
 | `image.fit1280` | Fit within 1280 px | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.fit1920` | Fit within 1920 px | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.flip` | Flip horizontally | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.flipv` | Flip vertically | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.gif2mp4` | Animated GIF to MP4 | image | FFmpeg | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.gray` | Black and white | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.half` | Resize to 50% | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
@@ -92,6 +93,7 @@ computer, run `CtxDrop.exe deps`.
 | `image.pdf` | Convert to PDF | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.png` | Convert to PNG | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.resize` | Resize… | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
+| `image.rot180` | Rotate 180° | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.rotccw` | Rotate 90° counter-clockwise | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.rotcw` | Rotate 90° clockwise | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |
 | `image.square` | Pad to square | image | - | .png .apng .jpg .jpeg .jfif .jpe .gif .bmp .dib .tif .tiff .webp .heic .heif .avif .ico |

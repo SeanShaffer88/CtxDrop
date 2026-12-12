@@ -133,7 +133,7 @@ can do the same jobs.
 | Formatting | 8 cases (upper … kebab), strip HTML, LF/CRLF, UTF-8 | make white space the same, wrap or unwrap at N characters, add a prefix/suffix to each line, strip Markdown |
 | Analysis | word/line count, compare two texts, extract emails/URLs/IPs/numbers | reading time and top words in the count, regex find and replace |
 | Encoders and data | Base64, hex, URL encode/decode; JSON pretty/minify; CSV ↔ JSON | YAML and XML pretty/minify; CSV/JSON → Markdown table |
-| Images | resize, fit, square, trim borders, rotate 90°, flip horizontally, gray, invert, watermark text, JPG/PNG/WEBP/AVIF/ICO, compress, compress to a size, strip metadata | crop to 16:9, 9:16, 4:3; rotate 180°; flip vertically; sepia, blur, sharpen; brightness/contrast/saturation; logo watermark; main colors as hex codes; photo details (camera, lens, date) |
+| Images | resize, fit, square, trim borders, rotate 90°/180°, flip horizontally/vertically, gray, invert, watermark text, JPG/PNG/WEBP/AVIF/ICO, compress, compress to a size, strip metadata | crop to 16:9, 9:16, 4:3; sepia, blur, sharpen; brightness/contrast/saturation; logo watermark; main colors as hex codes; photo details (camera, lens, date) |
 | PDFs | merge, extract pages, split, render to images, to text, OCR, compress, images → PDF | delete, change the sequence of and rotate pages; extract embedded images; flatten forms; add/remove a password; edit title/author; watermark |
 | Documents | DOCX ↔ Markdown, Markdown ↔ HTML, conversions through LibreOffice, ebooks | Markdown → EPUB; headings as a table of contents; list all links |
 | Privacy | strip metadata | hide emails, phone numbers and numbers that look like card numbers in text (rules, not a model) |

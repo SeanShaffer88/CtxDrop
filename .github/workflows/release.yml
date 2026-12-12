@@ -30,6 +30,7 @@ jobs:
     outputs:
       artifact_id: ${{ steps.produced.outputs.artifact-id }}
       artifact_digest: ${{ steps.produced.outputs.artifact-digest }}
+      receipt_sha256: ${{ steps.packaged.outputs.receipt_sha256 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,6 +85,7 @@ jobs:
           "CRIMSONINSTALL_EXE=$(Resolve-Path artifacts/installer-tool/bin/crimsoninstall.exe)" >> $env:GITHUB_ENV
       - name: Run the unchanged stable tests and verify the three packages
         shell: pwsh
+        id: packaged
         run: |
           ./tools/package.ps1 -Version $env:VERSION -RequireInstaller
           $portable = @(Get-ChildItem -Path dist/*.paf.exe -File)
@@ -91,6 +93,8 @@ jobs:
             throw 'Expected one compiled PortableApps installer before staging.'
           }
           ./tools/prepare-release.ps1 -Version $env:VERSION -ArtifactsDirectory dist -Destination release-ready -ExpectedRevision $env:GITHUB_SHA
+          $receiptSha = (Get-FileHash -LiteralPath dist/legacy-artifacts.json).Hash.ToLowerInvariant()
+          "receipt_sha256=$receiptSha" >> $env:GITHUB_OUTPUT
       - name: Keep the exact checked producer artifacts for the fresh runner
         uses: actions/upload-artifact@v4
         id: produced
@@ -142,11 +146,18 @@ jobs:
         with:
           artifact-ids: ${{ needs.producer.outputs.artifact_id }}
           path: producer
+          merge-multiple: true
       - name: Qualify the exact candidate through registered Windows uninstall commands
         shell: pwsh
         id: candidate
+        env:
+          PRODUCER_RECEIPT_SHA: ${{ needs.producer.outputs.receipt_sha256 }}
         run: |
           . ./tools/StagedRelease.ps1
+          if ($env:PRODUCER_RECEIPT_SHA -cnotmatch '^[a-f0-9]{64}$' -or
+              (Get-CtxDropReleaseHash producer/dist/legacy-artifacts.json) -cne $env:PRODUCER_RECEIPT_SHA) {
+            throw 'The downloaded artifact does not contain the exact producer receipt.'
+          }
           ./tools/prepare-release.ps1 -Version $env:VERSION -ArtifactsDirectory producer/dist -Destination release-ready -ExpectedRevision $env:GITHUB_SHA
           $setupName = "CtxDrop-v$env:VERSION-x64-Setup.exe"
           $setupPath = Join-Path 'release-ready' $setupName

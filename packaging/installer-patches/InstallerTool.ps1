@@ -38,6 +38,8 @@ function Test-CtxDropInstallerToolRecord {
         originalBuildSourceSha256 = '2096ece9a9b510413fd18d0f45d8a4f5a46bd62cf9579880cdf819efdbbdcbac'
         patchedSourceSha256 = $expected.library
         patchedBuildSourceSha256 = $expected.build
+        originalMainSourceSha256 = 'afcc6e774c1dd75758c17b05a1423659d9558b5fba149e7a1882b3b676c653f7'
+        patchedMainSourceSha256 = $expected.main
         cargoLockSha256 = $expected.cargoLock
         target = 'x86_64-pc-windows-gnu'
         testsPassed = $true

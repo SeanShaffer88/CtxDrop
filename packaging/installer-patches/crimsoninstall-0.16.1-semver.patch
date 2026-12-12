@@ -85,3 +85,36 @@
 +        }
 +    }
 +}
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -1568,4 +1568,8 @@
+     /// Yes/No question box; true on Yes.
+     fn ask(text: &str, caption: &str) -> bool {
++        ask_with_default(text, caption, MB_DEFBUTTON1)
++    }
++
++    fn ask_with_default(text: &str, caption: &str, default_button: MESSAGEBOX_STYLE) -> bool {
+         let t = w(text);
+         let c = w(caption);
+@@ -1575,5 +1579,5 @@
+                 t.as_ptr(),
+                 c.as_ptr(),
+-                MB_YESNO | MB_ICONQUESTION,
++                MB_YESNO | MB_ICONQUESTION | default_button,
+             ) == IDYES
+         }
+@@ -1588,5 +1592,7 @@
+         let list: Vec<String> = dirs.iter().map(|d| d.display().to_string()).collect();
+         let size = super::human_size(crimsoninstall::install::data_size(dirs));
+-        ask(
++        // Keeping app data is the safe choice when the user presses Enter
++        // without moving focus away from the initial button.
++        ask_with_default(
+             &i18n::f(
+                 lang,
+@@ -1595,4 +1601,5 @@
+             ),
+             &i18n::f(lang, "uninstallTitle", &[&cfg.program_name]),
++            MB_DEFBUTTON2,
+         )
+     }

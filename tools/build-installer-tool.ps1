@@ -52,20 +52,23 @@ $lib=Join-Path $stage 'src/lib.rs';$originalHash=(Get-FileHash -LiteralPath $lib
 if($originalHash -ne 'bfcf8d272628d2fda455e457471dabf3a1cfdaaf09d3f8623d9a6bebda6fd597'){throw 'Pinned original library mismatch.'}
 $build=Join-Path $stage 'build.rs';$originalBuildHash=(Get-FileHash -LiteralPath $build).Hash.ToLowerInvariant()
 if($originalBuildHash -ne '2096ece9a9b510413fd18d0f45d8a4f5a46bd62cf9579880cdf819efdbbdcbac'){throw 'Pinned original resource build script mismatch.'}
+$main=Join-Path $stage 'src/main.rs';$originalMainHash=(Get-FileHash -LiteralPath $main).Hash.ToLowerInvariant()
+if($originalMainHash -ne 'afcc6e774c1dd75758c17b05a1423659d9558b5fba149e7a1882b3b676c653f7'){throw 'Pinned original installer entry point mismatch.'}
 $patch=Join-Path $patchRoot 'crimsoninstall-0.16.1-semver.patch'
 & git -C $stage apply --check -- $patch;if($LASTEXITCODE){throw 'Pinned source patch preflight failed.'}
 & git -C $stage apply -- $patch;if($LASTEXITCODE){throw 'Pinned source patch failed.'}
 # Git on Windows can apply the same valid patch and write CRLF. Canonicalize the
-# three patched text inputs exactly like the verified upstream files, then check
+# four patched text inputs exactly like the verified upstream files, then check
 # the pinned hashes before Cargo can build or run the new tool.
 $utf8 = [Text.UTF8Encoding]::new($false,$true)
-foreach($sourceFile in @($lib,$build,(Join-Path $stage 'src/install.rs'))){
+foreach($sourceFile in @($lib,$build,$main,(Join-Path $stage 'src/install.rs'))){
     $canonical = $utf8.GetString([IO.File]::ReadAllBytes($sourceFile)).TrimStart([char]0xFEFF).Replace([string]([char]13)+[char]10,[string][char]10)
     [IO.File]::WriteAllBytes($sourceFile,$utf8.GetBytes($canonical))
 }
 $expected=Get-Content -LiteralPath (Join-Path $patchRoot 'expected-patched-sources.json') -Raw|ConvertFrom-Json
 if((Get-FileHash -LiteralPath $lib).Hash -ne $expected.library -or
-    (Get-FileHash -LiteralPath $build).Hash -ne $expected.build){
+    (Get-FileHash -LiteralPath $build).Hash -ne $expected.build -or
+    (Get-FileHash -LiteralPath $main).Hash -ne $expected.main){
     throw 'Canonical patched sources do not match the pinned hashes.'
 }
 foreach($name in @('ctxdrop_semver.rs','ctxdrop_upgrade_tests.rs')){Copy-Item -LiteralPath (Join-Path $patchRoot $name) -Destination (Join-Path $stage "src/$name")}
@@ -123,6 +126,7 @@ Invoke-CtxDropInstallerCommand -Executable $exe -Arguments @('--help')|Set-Conte
 $record=[ordered]@{
     schema='ctxdrop.installer-tool/1';upstreamRevision='af577a671975a1a1b7698165e58e0394c63955ee';originalSourceSha256=$originalHash
     originalBuildSourceSha256=$originalBuildHash;patchedBuildSourceSha256=(Get-FileHash -LiteralPath $build).Hash.ToLowerInvariant()
+    originalMainSourceSha256=$originalMainHash;patchedMainSourceSha256=(Get-FileHash -LiteralPath $main).Hash.ToLowerInvariant()
     patchSha256=(Get-CtxDropInstallerSourceHash $patch);patchedSourceSha256=(Get-FileHash -LiteralPath $lib).Hash.ToLowerInvariant()
     semverSha256=(Get-CtxDropInstallerSourceHash (Join-Path $patchRoot 'ctxdrop_semver.rs'))
     guardTestsSha256=(Get-CtxDropInstallerSourceHash (Join-Path $patchRoot 'ctxdrop_upgrade_tests.rs'))

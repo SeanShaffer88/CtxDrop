@@ -18,6 +18,12 @@ fails on resource generation errors rather than quietly producing an installer
 without its icon, manifest or version resources. The original Rust additions and
 tests here are MIT under CtxDrop's root license. No extra Rust dependency is added.
 
+The packaged uninstaller defaults to **No** when it asks whether to remove
+settings and downloads. Enter with no other input keeps the data. Choosing
+**Yes** still removes the app data. The patch does not change any other prompt
+or the quiet uninstall default. The exact patched installer entry point is
+checked before the tool can build and is bound to its provenance receipt.
+
 Provision the pinned portable GNU tools, then use the shared builder from a
 verified original source checkout and explicit Rust toolchain:
 

@@ -1,10 +1,11 @@
 name: Tests
 
 on:
+  workflow_dispatch: {}
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, feature/complete-roadmap]
 
 permissions:
   contents: read

@@ -248,7 +248,23 @@ foreach ($case in @(
         [IO.File]::WriteAllText($file, [guid]::NewGuid().ToString())
         $markers[$file] = Get-Sha $file
     }
-    [IO.File]::WriteAllText($config, '{"language":"en","jpegQuality":71,"subfolderName":"Lifecycle fixture"}')
+    # The historical Setup always runs "language en" and saves a full config.
+    # Seed two preferences in that real canonical JSON, without altering its
+    # key order, whitespace or other fields. The same-language upgrade must
+    # preserve the full contents, not merely the two selected preferences.
+    $existing = [IO.File]::ReadAllText($config)
+    $quality = [regex]'(?m)(^  "jpegQuality": )[0-9]+(?=,?\r?$)'
+    $folder = [regex]'(?m)(^  "subfolderName": )"(?:[^"\\\r\n]|\\.)*"(?=,?\r?$)'
+    if ($quality.Matches($existing).Count -ne 1 -or $folder.Matches($existing).Count -ne 1) {
+        throw 'The stable predecessor did not write the expected canonical preference fields.'
+    }
+    $configured = $quality.Replace($existing, '${1}71')
+    $configured = $folder.Replace($configured, '${1}"Lifecycle fixture"')
+    $prefs = $configured | ConvertFrom-Json
+    if ($prefs.language -cne 'en' -or $prefs.jpegQuality -ne 71 -or $prefs.subfolderName -cne 'Lifecycle fixture') {
+        throw 'Canonical predecessor fixture does not contain the selected preferences.'
+    }
+    [IO.File]::WriteAllText($config, $configured, [Text.UTF8Encoding]::new($false))
     $beforePrefs = Get-Sha $config
     Invoke-Setup $candidate $installArgs
     $updated = Assert-Install $dir $version
@@ -306,6 +322,7 @@ foreach ($case in @(
         nativeInitialFocus = if ($case.mode -ceq 'enter') { 'No' } else { $null }
         preservedMarkerCount = if ($expectKeepData) { $markers.Count } else { 2 }
         appSettingsKept = $expectKeepData
+        canonicalConfigPreservedOnUpgrade = $true
         unregisteredHelperRemains = Test-Path -LiteralPath $uninstall
     }
 }

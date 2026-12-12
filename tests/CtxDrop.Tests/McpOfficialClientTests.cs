@@ -42,9 +42,10 @@ public class McpOfficialClientTests
         {
             Assert.Contains(client.NegotiatedProtocolVersion, McpServer.SupportedProtocolVersions);
             Assert.Equal("ctxdrop", client.ServerInfo?.Name);
-            var names = (await client.ListToolsAsync()).Select(t => t.Name).ToList();
-            Assert.Contains("ctxdrop_extract_context", names);
-            Assert.Contains("ctxdrop_run_action", names);
+            var tools = await client.ListToolsAsync();
+            var extract = Assert.Single(tools, tool => tool.Name == "ctxdrop_extract_context");
+            Assert.Contains("Review it before sharing", extract.Description);
+            Assert.Contains(tools, tool => tool.Name == "ctxdrop_run_action");
         });
 
     [Fact]

@@ -85,7 +85,6 @@ internal sealed partial class MenuForm
     {
         base.OnDpiChanged(e);
         Relayout();
-        BeginInvoke(Relayout); // after WinForms has rescaled the child controls
     }
 
 

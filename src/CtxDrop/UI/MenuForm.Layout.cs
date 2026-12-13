@@ -22,7 +22,7 @@ internal sealed partial class MenuForm
     {
         foreach (Control c in _buttons.Controls)
         {
-            c.Font = _fSmall;
+            UseFont(c, _fSmall);
             c.Margin = new Padding(S(4), S(6), S(4), S(6));
             c.Padding = new Padding(S(6), 0, S(6), 0);
         }
@@ -30,32 +30,39 @@ internal sealed partial class MenuForm
 
     void EnsureFonts()
     {
-        // Per-monitor DPI handling in WinForms can scale a font that was already made for this DPI a second
-        // time (seen at 175% after a scale change without a sign-out), so check what the controls really use.
-        if (_fontDpi == DeviceDpi && _fBody != null && FontsInPlace()) return;
+        if (_fontDpi == DeviceDpi && _fBody != null) return;
         _fontDpi = DeviceDpi;
-        _fTitle?.Dispose(); _fBody?.Dispose(); _fSmall?.Dispose(); _fSmallBold?.Dispose();
+        Font?[] old = [_fTitle, _fBody, _fSmall, _fSmallBold];
         _fTitle = new Font("Segoe UI Semibold", S(16), GraphicsUnit.Pixel);
         _fBody = new Font("Segoe UI", S(14), GraphicsUnit.Pixel);
         _fSmall = new Font("Segoe UI", S(12), GraphicsUnit.Pixel);
         _fSmallBold = new Font("Segoe UI Semibold", S(11), GraphicsUnit.Pixel);
-        _title.Font = _fTitle;
-        _sub.Font = _fSmall;
-        _filter.Font = _fBody;
-        _hint.Font = _fSmall;
-        _list.Font = _fBody;
-        _sampleFacts.Font = _fBody;
-        _playBtn.Font = _fSmall;
-        _openBtn.Font = _fSmall;
+        UseFont(_title, _fTitle);
+        UseFont(_sub, _fSmall);
+        UseFont(_filter, _fBody);
+        UseFont(_hint, _fSmall);
+        UseFont(_list, _fBody);
+        UseFont(_sampleFacts, _fBody);
+        UseFont(_playBtn, _fSmall);
+        UseFont(_openBtn, _fSmall);
         _playBtn.Margin = _openBtn.Margin = new Padding(S(4), S(4), S(4), S(4));
         _playBtn.Padding = _openBtn.Padding = new Padding(S(6), 0, S(6), 0);
         StyleFooterButtons();
         SetListItems(_list.Items.Cast<object>().ToList()); // re-measure row heights
+        foreach (var font in old) font?.Dispose();
     }
 
-    bool FontsInPlace() =>
-        _title.Font.Size == _fTitle!.Size && _sub.Font.Size == _fSmall!.Size && _filter.Font.Size == _fBody!.Size
-        && _previewStrip.Font.Size == _fSmall.Size && _list.Font.Size == _fBody.Size;
+    /// <summary>
+    /// Fonts here are already sized for the screen. WinForms scales a font once more when a control's handle
+    /// is created on a screen whose scale differs from the one at sign-in, so create the handle first. The
+    /// null assignment drops a scaled copy that an equal assignment would keep.
+    /// </summary>
+    void UseFont(Control control, Font font)
+    {
+        if (IsHandleCreated) _ = control.Handle;
+        control.Font = null!;
+        control.Font = font;
+    }
 
     void Relayout()
     {
@@ -70,7 +77,7 @@ internal sealed partial class MenuForm
         _filterWrap.SetBounds(S(12), S(64), w - S(24), S(30));
         _filter.SetBounds(S(10), (S(30) - _filter.PreferredHeight) / 2, _filterWrap.Width - S(20), _filter.PreferredHeight);
         _bar.Height = S(3);
-        _previewStrip.Height=S(52);_previewStrip.Padding=new Padding(S(12),S(4),S(12),S(4));_previewStrip.Font=_fSmall;
+        _previewStrip.Height=S(52);_previewStrip.Padding=new Padding(S(12),S(4),S(12),S(4));UseFont(_previewStrip,_fSmall);
         _previewStrip.Visible=_phase==Phase.Menu;
         LayoutFileFooter(w);
         _hint.Padding = new Padding(S(14), 0, 0, 0);
@@ -91,6 +98,7 @@ internal sealed partial class MenuForm
         int maxH = Math.Min(S(640), (int)(area.Height * 0.85));
         ClientSize = new Size(w + Padding.Horizontal, Math.Clamp(chrome + contentH, chrome + S(44), Math.Max(maxH, chrome + S(44))));
         SizeTreeItems();
+        StyleFooterButtons();
         PlaceWindow();
         Invalidate();
     }

@@ -7,7 +7,6 @@ internal sealed partial class MenuForm
     protected override async void OnShown(EventArgs e)
     {
         base.OnShown(e);
-        BeginInvoke(Relayout); // a new window on a scaled screen can get its fonts rescaled
         try
         {
             var raw = _raw;

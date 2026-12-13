@@ -177,17 +177,19 @@ public static class BackupStore
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
     }
 
-    /// <summary>True when the backup must be copied over the input's path, false when the file
-    /// there already has the original content. Throws rather than let a newer file be replaced.</summary>
-    static bool NeedsRestore(BackupBatch batch, BackupInput input)
+    enum RestoreInputAction { AlreadyOriginal, PublishNew, ReplaceExisting }
+
+    /// <summary>Checks the saved copy and decides whether Restore needs to create a file
+    /// or replace the unchanged result. Throws rather than let a newer file be replaced.</summary>
+    static RestoreInputAction CheckRestoreInput(BackupBatch batch, BackupInput input)
     {
         try
         {
             using var saved = File.OpenRead(input.BackupFile!);
-            if (!File.Exists(input.Path)) return true;
+            if (!Path.Exists(input.Path)) return RestoreInputAction.PublishNew;
             var current = Hash(input.Path);
-            if (current == Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(saved))) return false;
-            if (current == input.ResultSha256) return true;
+            if (current == Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(saved))) return RestoreInputAction.AlreadyOriginal;
+            if (current == input.ResultSha256) return RestoreInputAction.ReplaceExisting;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -298,29 +300,51 @@ public static class BackupStore
     /// Returns one plain line per thing done or deliberately left alone.
     /// Throws if a recorded original cannot be restored, before deleting any outputs.
     /// </summary>
-    public static List<string> Restore(BackupBatch batch)
+    public static List<string> Restore(BackupBatch batch) => Restore(batch, null);
+
+    // The observer is used only by tests to place a new file just before publication.
+    internal static List<string> Restore(BackupBatch batch, Action<string>? beforePublishingNewInput)
     {
         var lines = new List<string>();
         // Check every input before changing any of them. A failed or refused restore must
         // not delete the only remaining copy of a file renamed by the run.
         var inputsWithCopies = batch.Inputs.Where(input => input.BackupFile is not null).ToArray();
-        foreach (var input in inputsWithCopies) NeedsRestore(batch, input);
+        foreach (var input in inputsWithCopies) CheckRestoreInput(batch, input);
 
         foreach (var input in inputsWithCopies)
         {
             // Check again: the file can change after the first pass.
-            if (!NeedsRestore(batch, input)) { lines.Add($"already original: {input.Path}"); continue; }
+            var action = CheckRestoreInput(batch, input);
+            if (action == RestoreInputAction.AlreadyOriginal) { lines.Add($"already original: {input.Path}"); continue; }
+            bool nameTaken = false;
             try
             {
                 var dir = Path.GetDirectoryName(input.Path);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                File.Copy(input.BackupFile!, input.Path, overwrite: File.Exists(input.Path));
+                if (action == RestoreInputAction.PublishNew)
+                {
+                    // A file that appears at a name we saw as free is never approved for replacement.
+                    nameTaken = BackupCopy.SaveToNewPath(Path.GetFullPath(input.Path), stage =>
+                    {
+                        File.Copy(input.BackupFile!, stage, overwrite: true); // Only the owned stage.
+                        beforePublishingNewInput?.Invoke(input.Path);
+                    }) == BackupCopy.Result.NameTaken;
+                }
+                else
+                {
+                    File.Copy(input.BackupFile!, input.Path, overwrite: File.Exists(input.Path));
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // A copy or its destination can become unavailable after the check above.
                 // Do not reach output cleanup or mark the journal as undone.
                 throw new RestoreBlockedException(input.Path, ex);
+            }
+            if (nameTaken)
+            {
+                Hold(batch);
+                throw new RestoreBlockedException(input.Path, input.BackupFile!);
             }
             lines.Add($"restored {input.Path}");
         }

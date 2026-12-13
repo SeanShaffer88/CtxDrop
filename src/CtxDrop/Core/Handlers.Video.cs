@@ -280,10 +280,12 @@ internal static partial class Handlers
         {
             try { Directory.Delete(dir, recursive: true); } catch { /* temp cleanup is best-effort */ }
         }
-        if (new FileInfo(o.TempPath).Length > limit)
+        long written = new FileInfo(o.TempPath).Length;
+        if (written > limit)
         {
             c.Drop(o);
             c.Skip("Even the smallest copy is over the limit.");
         }
+        else c.Message = FitOutput.SizeMessage(written, limit);
     }
 }

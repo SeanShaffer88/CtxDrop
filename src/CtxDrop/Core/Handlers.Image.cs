@@ -75,7 +75,25 @@ internal static partial class Handlers
 
         if (item.Size <= limit && fmt == item.Format)
         {
+            // The drop recorded an earlier size. Hold the source open for reading and
+            // verify the copied bytes, not the old size. Use File.Copy to keep named streams.
+            using var source = File.Open(item.Path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (source.Length > limit)
+            {
+                c.Drop(o);
+                c.Skip("The file is now over the limit. Drop it again to fit its current size.");
+                return;
+            }
+            ct.ThrowIfCancellationRequested();
             File.Copy(item.Path, o.TempPath);
+            long copied = new FileInfo(o.TempPath).Length;
+            if (copied > limit)
+            {
+                c.Drop(o);
+                c.Skip("The copied file is over the limit. Drop the current file to try again.");
+                return;
+            }
+            c.Message = FitOutput.SizeMessage(copied, limit);
             return;
         }
 
@@ -109,6 +127,7 @@ internal static partial class Handlers
                 c.Drop(o);
                 c.Skip("Even the smallest copy is over the limit.");
             }
+            else c.Message = FitOutput.SizeMessage(written, limit);
         }
         finally { ImageOps.TryDelete(scratch); }
     }

@@ -57,6 +57,11 @@ public sealed class RunRecord
     /// <summary>Private inputs were deliberately omitted; this run must be started again with explicit private input.</summary>
     public bool RequiresPrivateInput { get; set; }
     public string? OutputDir { get; set; }
+    // Null means the original output policy is unknown (or a resumed run used more than one).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RunOutputRoute? OutputRoute { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool MixedOutputRoute { get; set; }
     public DateTime StartedUtc { get; set; } = DateTime.UtcNow;
     public DateTime? FinishedUtc { get; set; }
     public List<RunFileRecord> Files { get; set; } = [];
@@ -104,7 +109,11 @@ public static class RunHistory
     /// outputs and its verdict until the new result lands.
     /// </summary>
     public static void JobStarted(string runId, DropAction action, IReadOnlyDictionary<string, string> parameters,
-        string? outputDir, IReadOnlyList<InputItem> items, string? path = null)
+        string? outputDir, IReadOnlyList<InputItem> items, string? path = null) =>
+        JobStarted(runId, action, parameters, outputDir, items, outputRoute: null, path);
+
+    internal static void JobStarted(string runId, DropAction action, IReadOnlyDictionary<string, string> parameters,
+        string? outputDir, IReadOnlyList<InputItem> items, RunOutputRoute? outputRoute, string? path = null)
     {
         path ??= AppPaths.HistoryFile;
         lock (Gate)
@@ -123,9 +132,15 @@ public static class RunHistory
                         Parameters = SensitiveParameters.ForPersistence(action, parameters),
                         RequiresPrivateInput = SensitiveParameters.HasSensitiveParameters(action),
                         OutputDir = outputDir,
+                        OutputRoute = outputRoute,
                         StartedUtc = DateTime.UtcNow,
                     };
                     runs.Add(run);
+                }
+                else if (run.OutputRoute != outputRoute)
+                {
+                    run.OutputRoute = null;
+                    run.MixedOutputRoute = true;
                 }
                 foreach (var item in items)
                 {

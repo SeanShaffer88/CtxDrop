@@ -2,6 +2,9 @@ namespace CtxDrop.UI;
 
 internal sealed partial class MenuForm
 {
+    string? _resultRunId;
+    IReadOnlyList<CompletedOutputTransfer.OutputFile> _completedTransfer = [];
+
     // ── Running actions ──────────────────────────────────────────────────────────
 
     async void Execute(Row row)
@@ -89,13 +92,15 @@ internal sealed partial class MenuForm
     /// false the caller takes over when the jobs end (the sample step does); with
     /// <paramref name="append"/> the new job rows join the ones already listed
     /// (the sample's row stays for "Run the rest").</summary>
-    async Task RunJobsAsync(DropAction a, List<InputItem> targets, IReadOnlyDictionary<string, string> values, string? resumeId = null, bool finish = true, bool append = false)
+    async Task RunJobsAsync(DropAction a, List<InputItem> targets, IReadOnlyDictionary<string, string> values, string? resumeId = null, bool finish = true, bool append = false, bool allowOutputFallback = true)
     {
         // A partial resume hands over the files it held back; take them now,
         // before anything can start a second run with a stale handover.
         var remainder = _pendingRemainder;
         _pendingRemainder = null;
         if (!TryEnter(Phase.Running)) return;
+        _resultRunId = null;
+        _completedTransfer = [];
         var queued = new PendingRun
         {
             Id = resumeId ?? Guid.NewGuid().ToString("N"),
@@ -124,6 +129,8 @@ internal sealed partial class MenuForm
             {
                 Name = groups[i].Count == 1 ? groups[i][0].Name : Loc.N("count.files", groups[i].Count, "{0} file", "{0} files"),
                 Index = offset + i, InputCount = groups[i].Count, BatchTotal = groups[i].Count,
+                InputPath = groups[i].Count == 1 ? groups[i][0].Path : null,
+                RunId = queued.Id,
             });
 
         _title.Text = Loc.ActionTitle(a, targets.Count);
@@ -136,7 +143,7 @@ internal sealed partial class MenuForm
 
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
-        await Task.WhenAll(groups.Select((g, i) => RunOneAsync(a, g, values, _jobs[offset + i], ct)));
+        await Task.WhenAll(groups.Select((g, i) => RunOneAsync(a, g, values, _jobs[offset + i], ct, allowOutputFallback)));
         if (_pendingRunId is { } pendingId)
         {
             // A partial resume leaves the saved run holding exactly the files
@@ -145,11 +152,14 @@ internal sealed partial class MenuForm
             if (remainder is not null) PendingRuns.KeepOnly(pendingId, remainder);
             else PendingRuns.Remove(pendingId);
         }
+        // The result notice can use only this exact journal record, not the most
+        // recent run (another window or a watcher may finish alongside it).
+        _resultRunId = queued.Id;
         _pendingRunId = null;
         if (finish) EnterDone();
     }
 
-    async Task RunOneAsync(DropAction a, IReadOnlyList<InputItem> group, IReadOnlyDictionary<string, string> values, JobRow job, CancellationToken ct)
+    async Task RunOneAsync(DropAction a, IReadOnlyList<InputItem> group, IReadOnlyDictionary<string, string> values, JobRow job, CancellationToken ct, bool allowOutputFallback)
     {
         var progress = new Progress<double>(v =>
         {
@@ -169,7 +179,7 @@ internal sealed partial class MenuForm
             InvalidateJob(job);
             UpdateRunningSubtitle();
         });
-        var result = await _host.Runner.RunAsync(a, group, values, _settings, _tools, progress, ct, batchProgress, runId: _pendingRunId);
+        var result = await _host.Runner.RunAsync(a, group, values, _settings, _tools, progress, ct, batchProgress, _pendingRunId, allowOutputFallback);
         if (IsDisposed) return;
         job.Result = result;
         if (job.Status == JobStatus.Queued && result.Status != JobStatus.Canceled)
@@ -209,8 +219,9 @@ internal sealed partial class MenuForm
         var clip = string.Join(Environment.NewLine, _jobs.Select(j => j.Result?.ClipboardText).OfType<string>());
 
         var parts = new List<string>();
-        if (outputs.Count > 0) parts.Add(Loc.N("done.created", outputs.Count, "{0} file created", "{0} files created"));
-        else if (ok > 0) parts.Add(Loc.N("done.ok", ok, "{0} done", "{0} done"));
+        if (ok > 0) parts.Add(Loc.N("done.ok", ok, "{0} done", "{0} done"));
+        if (outputs.Count > 0 && outputs.Count != ok)
+            parts.Add(Loc.N("done.created", outputs.Count, "{0} file created", "{0} files created"));
         if (skipped > 0) parts.Add(Loc.N("count.skipped", skipped, "{0} skipped", "{0} skipped"));
         if (failed > 0) parts.Add(Loc.N("done.failed", failed, "{0} failed", "{0} failed"));
         if (canceled > 0) parts.Add(Loc.N("done.canceled", canceled, "{0} canceled", "{0} canceled"));
@@ -227,13 +238,19 @@ internal sealed partial class MenuForm
         var undoBatches = UndoNotice.BatchesForRun(_settings, _jobs.Select(j => j.Result).OfType<JobResult>());
         // Open outputs covers this run only, and only outputs a Done job left on disk.
         var openOutputs = OpenOutputsNotice.OutputsForRun(_jobs.Select(j => j.Result).OfType<JobResult>());
+        _completedTransfer = CompletedOutputTransfer.Capture(_jobs.Select(job => job.Result).OfType<JobResult>());
+        bool canRetry = failed > 0 && RetrySeedForResult() is not null;
         var buttons = new List<(string, Action)> { (Loc.T("button.close", "Close"), Close) };
         if (undoBatches.Count > 0)
             buttons.Add((Loc.T("button.undo", "&Undo"), () => UndoLastRun(undoBatches)));
         if (outputs.Count > 0)
             buttons.Add((outputs.Count == 1 ? Loc.T("button.copyPath", "Copy path") : Loc.T("button.copyPaths", "Copy paths"), CopyOutputs));
+        // When no output survived, retry is the one useful action. For a mixed
+        // result it belongs in the existing split menu, not another footer button.
+        if (canRetry && openOutputs.Count == 0)
+            buttons.Add((RetryFailedLabel(), RetryFailedResult));
         SetFooter(outputs.Count > 0 ? Loc.T("footer.done", "O folder  ·  C copy  ·  Esc close") : failed > 0 ? Loc.T("footer.failed", "Click a failed row for details") : Loc.T("footer.escClose", "Esc to close"), [.. buttons]);
-        if (openOutputs.Count > 0) AddOpenOutputsButton(openOutputs);
+        if (openOutputs.Count > 0) AddOpenOutputsButton(openOutputs, canRetry);
         _list.Invalidate();
         Relayout();
 
@@ -274,6 +291,8 @@ internal sealed partial class MenuForm
             _sub.Text = ex.Message; // the button stays, so the user can retry or use the Backups window
             return;
         }
+        _resultRunId = null;
+        _completedTransfer = [];
         _title.Text = Loc.T("done.undone", "Undone");
         _sub.Text = string.Join("  ·  ", lines);
         SetFooter(Loc.T("footer.escClose", "Esc to close"), (Loc.T("button.close", "Close"), Close));
@@ -281,22 +300,143 @@ internal sealed partial class MenuForm
         Relayout();
     }
 
-    List<string> Outputs() => _jobs.SelectMany(j => j.Result?.Outputs ?? []).ToList();
+    List<string> Outputs() => _jobs
+        .Where(job => job.Status == JobStatus.Done)
+        .SelectMany(job => job.Result?.Outputs ?? []).ToList();
+
+    static string RetryFailedLabel() => Loc.T("recent.retry", "&Retry failed files");
+    static string RetryUnavailableText() =>
+        Loc.T("done.retryUnavailable", "These files cannot be retried now. Drop the files again.");
+
+    PendingRun? RetrySeedForResult()
+    {
+        if (_resultRunId is not { } id) return null;
+        // A resumed journal can contain older failures the current menu did not
+        // run. The immediate retry may act only on failures that this result shows.
+        var shownFailures = _jobs.Where(job => job.RunId == id && job.Status == JobStatus.Failed)
+            .Select(job => job.InputPath).OfType<string>().ToHashSet(PathIdentity.Comparer);
+        if (shownFailures.Count == 0) return null;
+        var run = RunHistory.Load().FirstOrDefault(record => record.Id == id);
+        var (current, _) = SettingsStore.Load();
+        return current.LoadFailed ? null
+            : FailedRunRetry.Seed(run, _actions.FirstOrDefault(action => action.Id == run?.ActionId), current,
+                shownFailures: shownFailures);
+    }
+
+    void RetryFailedResult()
+    {
+        if (_phase != Phase.Done) return;
+        if (RetrySeedForResult() is not { } seed)
+        {
+            _sub.Text = RetryUnavailableText();
+            Announce(_sub, _sub.Text);
+            return;
+        }
+        // Respect the existing focus-loss preference. The retry is a separate
+        // run and never takes the original run's id or recovery records.
+        _host.OpenMenu(seed.Paths, null, resumeRun: seed, autoResume: true);
+    }
+
+    string[] CompletedTransferPaths() => CompletedOutputTransfer.Revalidate(_completedTransfer);
+
+    static string TransferUnavailableText() =>
+        Loc.T("done.transferUnavailable", "No completed local files are available to copy.");
+
+    void CopyCompletedFiles()
+    {
+        var paths = CompletedTransferPaths();
+        if (paths.Length == 0) { _sub.Text = TransferUnavailableText(); return; }
+        try
+        {
+            using var copy = new MemoryStream([1, 0, 0, 0]);
+            Clipboard.SetDataObject(CompletedOutputTransfer.CopyData(paths, copy), copy: true,
+                retryTimes: 10, retryDelay: 100);
+            _sub.Text = Loc.T("done.copied", "copied to clipboard");
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            _sub.Text = Loc.T("done.clipboardBusy", "the clipboard is busy, so CtxDrop did not copy");
+        }
+        Announce(_sub, _sub.Text);
+    }
+
+    void DragCompletedFiles(Control source)
+    {
+        var paths = CompletedTransferPaths();
+        if (paths.Length == 0) { _sub.Text = TransferUnavailableText(); return; }
+        var oldModal = _modal;
+        var formDrop = AllowDrop;
+        var listDrop = _list.AllowDrop;
+        _modal = true; // focus can leave the popup while a drop target accepts the files
+        try
+        {
+            AllowDrop = false; // do not feed the result notice its own outputs
+            _list.AllowDrop = false;
+            using var copy = new MemoryStream([1, 0, 0, 0]);
+            source.DoDragDrop(CompletedOutputTransfer.CopyData(paths, copy), DragDropEffects.Copy);
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            _sub.Text = TransferUnavailableText();
+        }
+        finally
+        {
+            _modal = oldModal;
+            if (!IsDisposed)
+            {
+                AllowDrop = formDrop;
+                _list.AllowDrop = listDrop;
+            }
+        }
+    }
 
     /// <summary>Adds the Open outputs button to the done footer, after SetFooter has
     /// placed the plain buttons. The button is a split button: a narrow arrow section
-    /// at its right edge opens a menu with the pinned programs, an Open With item for
-    /// a one-file run, and the items that pin or unpin a program.</summary>
-    void AddOpenOutputsButton(List<string> openOutputs)
+    /// at its right edge opens a menu for output actions and a mixed result's retry.
+    /// The main button still opens on click and can drag ordinary local outputs.</summary>
+    void AddOpenOutputsButton(List<string> openOutputs, bool canRetry)
     {
         // The footer flows right to left, so the arrow goes in first and lands at
         // the main button's right edge. Its tab stop still follows the main button.
         Button arrow = null!;
         arrow = Theme.MakeButton("▾", _fSmall ?? Font, (_, _) => ShowOpenMenu(arrow, openOutputs));
         arrow.TabIndex = _buttons.Controls.Count + 1;
-        arrow.AccessibleName = Loc.T("menu.openWith", "Open &with…").Replace("&", "");
+        arrow.AccessibleName = Loc.T("done.moreOutputActions", "More result actions");
+        if (canRetry) arrow.AccessibleDescription = RetryFailedLabel().Replace("&", "");
+        _tip.SetToolTip(arrow, canRetry ? arrow.AccessibleDescription : arrow.AccessibleName);
         _buttons.Controls.Add(arrow);
-        var main = Theme.MakeButton(Loc.T("button.openOutputs", "&Open outputs"), _fSmall ?? Font, (_, _) => OpenOutputs());
+        bool dragged = false;
+        var main = Theme.MakeButton(Loc.T("button.openOutputs", "&Open outputs"), _fSmall ?? Font, (_, _) =>
+        {
+            if (!dragged) OpenOutputs();
+        });
+        if (_completedTransfer.Count > 0)
+        {
+            main.AccessibleDescription = Loc.T("done.dragOutputs", "Drag completed files to another app, or select Open outputs.");
+            _tip.SetToolTip(main, main.AccessibleDescription);
+            Point? start = null;
+            main.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) start = e.Location; };
+            main.MouseUp += (_, _) => start = null;
+            main.MouseCaptureChanged += (_, _) => { if (!main.Capture) start = null; };
+            main.MouseMove += (_, e) =>
+            {
+                if (start is not { } down || e.Button != MouseButtons.Left) return;
+                var distance = SystemInformation.DragSize;
+                var threshold = new Rectangle(down.X - distance.Width / 2, down.Y - distance.Height / 2,
+                    distance.Width, distance.Height);
+                if (threshold.Contains(e.Location)) return;
+                start = null;
+                dragged = true;
+                main.Capture = false;
+                try { DragCompletedFiles(main); }
+                finally
+                {
+                    // OLE completes the mouse gesture. Clear the click guard after
+                    // any pending button message; keyboard activation stays intact.
+                    if (!main.IsDisposed && main.IsHandleCreated) main.BeginInvoke(() => dragged = false);
+                }
+            };
+        }
         main.TabIndex = _buttons.Controls.Count - 1;
         _buttons.Controls.Add(main);
         if (_fSmall != null) StyleFooterButtons();
@@ -310,6 +450,11 @@ internal sealed partial class MenuForm
     void ShowOpenMenu(Control anchor, List<string> outputs)
     {
         var menu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer() };
+        if (_jobs.Any(job => job.Status == JobStatus.Failed) && RetrySeedForResult() is not null)
+            menu.Items.Add(RetryFailedLabel(), null, (_, _) => RetryFailedResult());
+        if (CompletedTransferPaths().Length > 0)
+            menu.Items.Add(Loc.T("done.copyOutputFiles", "Copy completed files"), null, (_, _) => CopyCompletedFiles());
+        if (menu.Items.Count > 0) menu.Items.Add(new ToolStripSeparator());
         var pins = ProgramPins.Clean(_settings.PinnedPrograms);
         foreach (var pin in pins)
         {

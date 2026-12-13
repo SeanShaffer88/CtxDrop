@@ -170,6 +170,27 @@ public class ImageFitTests
         var output = Assert.Single(r.Outputs);
         Assert.EndsWith("_fitted.png", output);
         Assert.Equal(before, File.ReadAllBytes(output)); // already under the limit: copied, not re-encoded
+        Assert.Equal(FormattableString.Invariant($"Saved {before.Length:N0} bytes (limit 512,000 bytes)."), r.Message);
+    }
+
+    [Fact]
+    public async Task Fit_never_commits_an_over_limit_copy_when_the_dropped_file_grows()
+    {
+        using var d = new TestDir();
+        var png = d.Png("changed.png", 60, 40);
+        var atDrop = Make.Item(png, d.Path);
+        Assert.InRange(atDrop.Size, 1L, 5L * 1024);
+        var current = File.ReadAllBytes(NoisePng(d, "larger.png", 160, 160));
+        Assert.True(current.Length > 5 * 1024);
+        File.WriteAllBytes(png, current);
+
+        var r = await RunFit(atDrop, new Dictionary<string, string> { ["maxkb"] = "5", ["fitformat"] = "keep" });
+
+        Assert.Equal(JobStatus.Skipped, r.Status);
+        Assert.Contains("now over the limit", r.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(r.Outputs);
+        Assert.False(File.Exists(Path.Combine(d.Path, "changed_fitted.png")));
+        Assert.Equal(current, File.ReadAllBytes(png));
     }
 
     [Fact]
@@ -179,6 +200,8 @@ public class ImageFitTests
         var maxkb = Assert.Single(a.Params, p => p.Key == "maxkb");
         Assert.Equal(ParamKind.Int, maxkb.Kind);
         Assert.Equal("500", maxkb.Default);
+        Assert.Equal("Max size (KiB)", maxkb.Label);
+        Assert.Contains("488 KiB", maxkb.Hint);
         var fmt = Assert.Single(a.Params, p => p.Key == "fitformat");
         Assert.Equal(ParamKind.Choice, fmt.Kind);
         Assert.Equal("keep", fmt.Default);

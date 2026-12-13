@@ -46,6 +46,8 @@ internal sealed partial class MenuForm : Form
     {
         public required string Name;
         public int Index;
+        public string? InputPath;
+        public string? RunId;
         public int InputCount = 1, BatchCompleted, BatchTotal;
         public string? CurrentItem;
         public JobStatus Status { get; private set; } = JobStatus.Queued;

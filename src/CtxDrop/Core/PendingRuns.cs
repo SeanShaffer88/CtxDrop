@@ -13,6 +13,12 @@ public sealed class PendingRun
     /// <summary>An explicitly chosen output directory. Null keeps ordinary beside-source behavior.</summary>
     public string? OutputDirectory { get; set; }
     public Dictionary<string, InputOrigin> Origins { get; set; } = [];
+    // An explicit history/result retry gets these local guards only until the new menu opens.
+    // Once started, it journals as a new, ordinary run. Never put the guard in serialized data.
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal IReadOnlyDictionary<string, InputFingerprint>? RetryInputs { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal RunOutputRoute? RetryRoute { get; init; }
 }
 
 /// <summary>Small atomic journal so an interrupted action can be explicitly resumed or discarded.</summary>

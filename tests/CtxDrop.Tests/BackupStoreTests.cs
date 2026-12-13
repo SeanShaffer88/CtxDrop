@@ -118,6 +118,29 @@ public class BackupStoreTests
         Assert.Equal([fresh.Id], BackupStore.List(settings).Select(b => b.Id).ToArray());
     }
 
+    [Fact]
+    public void Prune_keeps_a_blocked_batch_until_a_restore_succeeds()
+    {
+        using var d = new TestDir();
+        var settings = SettingsFor(d);
+        settings.BackupRetentionDays = 30;
+        var original = d.File("note.txt", "before");
+        var batch = BackupStore.Begin(settings, FakeAction());
+        batch.CreatedUtc = DateTime.UtcNow.AddDays(-31);
+        BackupStore.RecordInput(batch, original, copy: true);
+        BackupStore.Save(batch);
+        File.WriteAllText(original, "newer work");
+
+        Assert.ThrowsAny<IOException>(() => BackupStore.Restore(batch));
+        BackupStore.Prune(settings);
+        Assert.Equal(batch.Id, Assert.Single(BackupStore.List(settings)).Id);
+
+        File.Delete(original);
+        BackupStore.Restore(BackupStore.Load(batch.Dir)!);
+        BackupStore.Prune(settings);
+        Assert.Empty(BackupStore.List(settings));
+    }
+
     static BackupBatch BatchWithFolder(TestDir d, Settings settings, string folder, params (string Rel, string Content)[] files)
     {
         var batch = BackupStore.Begin(settings, FakeAction());

@@ -270,7 +270,7 @@
   "backups.copyNameTaken": "Questo nome è già in uso. Scegli un altro nome. Nessun file è stato sostituito.",
   "backups.copyUnavailable": "Impossibile salvare la copia. Verifica che la copia di sicurezza sia disponibile e scegli una cartella esterna alle copie di sicurezza.",
   "backups.restoreBlocked": "Impossibile ripristinare il file originale dalla copia di sicurezza: {0}\nCtxDrop non ha rimosso alcun file di output.",
-  "backups.restoreNewer": "CtxDrop ha conservato il file attuale: {0}\nÈ cambiato dopo l’esecuzione, oppure questo backup non può dimostrare che non è cambiato.\nIl backup si trova qui: {1}\nCtxDrop non ha rimosso alcun file di output. Per ripristinare l’originale, sposta o rinomina il file attuale. Poi riprova.",
+  "backups.restoreNewer": "CtxDrop ha conservato il file attuale: {0}\nÈ cambiato dopo l’esecuzione, oppure questa copia di sicurezza non può dimostrare che non è cambiato.\nLa copia di sicurezza si trova qui: {1}\nCtxDrop non ha rimosso alcun file di output. Per ripristinare l’originale, sposta o rinomina il file attuale. Poi riprova.",
   "backups.restoreEffects": "{0}\n\nIl ripristino può sostituire i file attuali con le copie salvate. Può eliminare i file creati da questa esecuzione.",
   "backups.root": "Cartella di backup: {0}",
   "backups.title": "Backup di annullamento",

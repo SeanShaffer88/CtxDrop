@@ -66,6 +66,9 @@ public sealed class BackupBatch
     public string Status { get; set; } = "completed";
     public DateTime? UndoneUtc { get; set; }
     public string? Note { get; set; }
+    /// <summary>Restore kept a newer file, so this backup may be the only copy of the original.
+    /// Retention leaves it until a restore succeeds or the user deletes it.</summary>
+    public bool Held { get; set; }
     public List<BackupInput> Inputs { get; set; } = [];
     public List<BackupOutput> Outputs { get; set; } = [];
 
@@ -149,7 +152,7 @@ public static class BackupStore
 
     /// <summary>True when the backup must be copied over the input's path, false when the file
     /// there already has the original content. Throws rather than let a newer file be replaced.</summary>
-    static bool NeedsRestore(BackupInput input)
+    static bool NeedsRestore(BackupBatch batch, BackupInput input)
     {
         try
         {
@@ -163,7 +166,18 @@ public static class BackupStore
         {
             throw new RestoreBlockedException(input.Path, ex);
         }
+        Hold(batch);
         throw new RestoreBlockedException(input.Path, input.BackupFile!);
+    }
+
+    static void Hold(BackupBatch batch)
+    {
+        batch.Held = true;
+        try { Save(batch); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error($"Cannot mark backup {batch.Id} as kept", ex);
+        }
     }
 
     public static void RecordOutputs(BackupBatch batch, IEnumerable<OutputTarget> targets)
@@ -261,12 +275,12 @@ public static class BackupStore
         // Check every input before changing any of them. A failed or refused restore must
         // not delete the only remaining copy of a file renamed by the run.
         var inputsWithCopies = batch.Inputs.Where(input => input.BackupFile is not null).ToArray();
-        foreach (var input in inputsWithCopies) NeedsRestore(input);
+        foreach (var input in inputsWithCopies) NeedsRestore(batch, input);
 
         foreach (var input in inputsWithCopies)
         {
             // Check again: the file can change after the first pass.
-            if (!NeedsRestore(input)) { lines.Add($"already original: {input.Path}"); continue; }
+            if (!NeedsRestore(batch, input)) { lines.Add($"already original: {input.Path}"); continue; }
             try
             {
                 var dir = Path.GetDirectoryName(input.Path);
@@ -324,6 +338,7 @@ public static class BackupStore
             else { File.Delete(output.Path); lines.Add($"removed {output.Path}"); }
         }
         batch.Status = "undone";
+        batch.Held = false;
         batch.UndoneUtc = DateTime.UtcNow;
         Save(batch);
         return lines;
@@ -350,7 +365,7 @@ public static class BackupStore
             var all = List(settings);
             var cutoff = DateTime.UtcNow.AddDays(-Math.Max(1, settings.BackupRetentionDays));
             var kept = new List<BackupBatch>();
-            foreach (var b in all)
+            foreach (var b in all.Where(b => !b.Held))
             {
                 if (b.CreatedUtc < cutoff) Delete(b);
                 else kept.Add(b);

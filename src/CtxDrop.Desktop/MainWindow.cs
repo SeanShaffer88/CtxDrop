@@ -79,7 +79,7 @@ public sealed partial class MainWindow : Window
         _reveal.Click+=(_,_)=>{if(_lastOutput is not null)try{PlatformServices.Current.RevealInFileManager(_lastOutput);}catch(Exception e){_status.Text=e.Message;}};
         var commands=new StackPanel(){Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Spacing=8,Children={_reveal,_cancel,_run}};
         var content=new Grid(){RowDefinitions=new RowDefinitions("Auto,*,Auto,Auto"),RowSpacing=14,Margin=new Thickness(16),Children={At(drop,0),At(actionGrid,1),At(_status,2),At(commands,3)}};
-        _tabs.ItemsSource=new TabItem[]{new(){Header="Actions",Content=content},new(){Header="Recent Runs",Content=_history},new(){Header="Saved Runs",Content=RecoveryPanel()},new(){Header="Settings",Content=SettingsPanel()}};
+        _tabs.ItemsSource=new TabItem[]{new(){Header="Actions",Content=content},new(){Header="Recent Runs",Content=_history},new(){Header="Saved Runs",Content=RecoveryPanel()},new(){Header="Backups",Content=BackupsPanel()},new(){Header="Settings",Content=SettingsPanel()}};
         Content=_tabs;
         KeyDown+=async(_,e)=>{if(e.Key==Key.Escape){_runCancel?.Cancel();e.Handled=true;}else if(e.Key==Key.F&&e.KeyModifiers==KeyModifiers.Control){_search.Focus();_search.SelectAll();e.Handled=true;}else if(e.Key==Key.Enter&&e.KeyModifiers==KeyModifiers.Control){await RunAsync();e.Handled=true;}};
         Opened+=(_,_)=>{RestorePlacement();_surfaces=new(this,()=>_settings.Theme=="contrast",drop);Screens.Changed+=ScreensChanged;RefreshRecovery();RefreshHistory();if(PendingRuns.Load().Count>0)_tabs.SelectedIndex=2;PortablePlatformServices.ClipboardWriter=text=>Dispatcher.UIThread.Post(async()=>{if(Clipboard is {} clipboard){ var data=new DataTransfer(); data.Add(DataTransferItem.Create(DataFormat.Text,text)); try {await clipboard.SetDataAsync(data);} catch(Exception e){_status.Text="Cannot copy to clipboard: "+e.Message;} }});if(warning is not null)_status.Text=warning;};
@@ -196,7 +196,7 @@ public sealed partial class MainWindow : Window
         }
         catch(OperationCanceledException){_status.Text="Cancelled. Incomplete output was discarded.";}
         catch(Exception e){_status.Text=e.Message;Log.Error("Portable desktop action failed",e);}
-        finally{_runCancel.Dispose();_runCancel=null;_resuming=null;_cancel.IsEnabled=false;_actions.IsEnabled=true;_parameters.IsEnabled=true;RefreshPage();RefreshRecovery();if(_closeAfterRun)Close();}
+        finally{_runCancel.Dispose();_runCancel=null;_resuming=null;_cancel.IsEnabled=false;_actions.IsEnabled=true;_parameters.IsEnabled=true;RefreshPage();RefreshRecovery();RefreshBackups();if(_closeAfterRun)Close();}
     }
     public static string DescribeResult(System.Text.Json.Nodes.JsonObject result)
     {

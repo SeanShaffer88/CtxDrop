@@ -40,7 +40,11 @@ run, undo changes nothing: it keeps your file, the backup and the output files,
 and tells you where the backup is. The CLI returns `restore_blocked`, and so does
 the MCP tool. To restore the original, move or rename your file and try again.
 Backups made by older versions do not record what the run left, so undo keeps any
-file that differs from the copy. Retention still applies to the batch.
+file that differs from the copy.
+
+Retention does not delete a batch that kept a newer file. It stays until a restore
+succeeds or you delete it. In the Avalonia preview, open the **Backups** tab and
+select **Restore**.
 
 Undo restores the copies of the original files. Then it deletes the files that the
 run made, but only if those files did not change after the run. If you edited a file

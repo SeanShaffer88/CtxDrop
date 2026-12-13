@@ -664,6 +664,131 @@ function TestFirstDrop {
     }
 }
 
+# A custom action that rewrites its input, so that Undo has an original to put back.
+function WriteRewriteConfig([string]$dir) {
+    @{ language = 'en'; closeOnFocusLoss = $false; closeWhenDone = $false; customActions = @(@{
+        title = 'Rewrite fixture'; appliesTo = @('.txt'); exe = 'powershell.exe'; outputExt = ''
+        args = @('-NoProfile', '-Command', "Set-Content -LiteralPath '{input}' -Value changed") }) } |
+        ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $dir 'config.json') -Encoding utf8
+}
+
+function NewFixture {
+    $path = Join-Path $profileDir ('undo-' + [guid]::NewGuid().ToString('N') + '.txt')
+    Set-Content -LiteralPath $path -Value 'original'
+    return $path
+}
+
+function Content([string]$path) { return (Get-Content -LiteralPath $path -Raw).Trim() }
+
+function FindButtons([int]$procId, [string]$name) {
+    foreach ($w in TopWindows $procId) {
+        foreach ($el in (FindByName $w $name)) {
+            if ($el.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $el.Current.IsEnabled) { $el }
+        }
+    }
+}
+
+function FindText([int]$procId, [string]$pattern) {
+    foreach ($w in TopWindows $procId) {
+        foreach ($el in $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+            if ($el.Current.Name -like $pattern) { return $el }
+        }
+    }
+    return $null
+}
+
+# Clicks the real Undo button on the done notice, then Undo in its confirmation.
+function TestDoneNoticeUndo([bool]$editAfterRun) {
+    Write-Host "Done notice Undo: edit after run = $editAfterRun"
+    WriteRewriteConfig $profileDir
+    $file = NewFixture
+    $proc = Start-Process -FilePath $ExePath -ArgumentList ('"{0}"' -f $file) -PassThru
+    try {
+        $script:step = 'open the action picker'
+        $win = WaitFor {
+            foreach ($w in TopWindows $proc.Id) { if ((FindByName $w 'Search actions').Count -eq 1) { return $w } }
+        }
+        if (-not $win) { throw 'The action picker did not open.' }
+        [LayoutNative]::SetForegroundWindow([IntPtr]$win.Current.NativeWindowHandle) | Out-Null
+        for ($t = 0; $t -lt 8 -and -not (FirstDropFocus $proc.Id 'Search actions'); $t++) {
+            [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
+        }
+        [System.Windows.Forms.SendKeys]::SendWait('rewrite fixture')
+        Start-Sleep -Milliseconds 700
+        [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+        $script:step = 'run the rewrite action'
+        $leaf = WaitFor { FindMenuItem $proc.Id 'Rewrite fixture' } 10
+        if (-not $leaf) { throw 'The custom action was not in the menu.' }
+        ClickElement $leaf.Item
+        $run = WaitFor { FindButtons $proc.Id 'Run' | Select-Object -First 1 } 10
+        if (-not $run) { throw 'The source-change review did not appear.' }
+        ClickElement $run
+
+        $script:step = 'click Undo on the done notice'
+        $undo = WaitFor { FindButtons $proc.Id 'Undo' | Select-Object -First 1 } 30
+        if (-not $undo) { throw 'The done notice has no Undo button.' }
+        Check ((Content $file) -eq 'changed') 'the run rewrote the fixture'
+        if ($editAfterRun) { Set-Content -LiteralPath $file -Value 'my newer edit' }
+        $noticeKey = GetRuntimeKey $undo
+        ClickElement $undo
+        $confirm = WaitFor { FindButtons $proc.Id 'Undo' | Where-Object { (GetRuntimeKey $_) -ne $noticeKey } | Select-Object -First 1 } 10
+        if (-not $confirm) { throw 'The Undo confirmation did not appear.' }
+        ClickElement $confirm
+        if ($editAfterRun) {
+            $message = WaitFor { FindText $proc.Id '*kept the current file*' } 10
+            Check ($null -ne $message) 'the notice says that the newer file was kept'
+            Check ((Content $file) -eq 'my newer edit') 'Undo did not replace the newer edit'
+        } else {
+            $message = WaitFor { FindText $proc.Id 'Undone' } 10
+            Check ($null -ne $message) 'the notice reports Undone'
+            Check ((Content $file) -eq 'original') 'Undo put the original back'
+        }
+    }
+    finally {
+        if (-not $proc.HasExited) { $proc.Kill(); $proc.WaitForExit(5000) | Out-Null }
+    }
+}
+
+# The same two cases through the Avalonia preview's Backups tab.
+function TestDesktopRestore([string]$app, [bool]$editAfterRun) {
+    Write-Host "Avalonia Restore: edit after run = $editAfterRun"
+    $dir = Split-Path -Parent $app
+    $store = Join-Path $dir 'Backups'
+    if (Test-Path -LiteralPath $store) { Remove-Item -LiteralPath $store -Recurse -Force }
+    WriteRewriteConfig $dir
+    $file = NewFixture
+    $script:step = 'record a run with the desktop command line'
+    $cli = Start-Process -FilePath $app -ArgumentList ('run custom.0 "{0}"' -f $file) -PassThru -Wait
+    Check ($cli.ExitCode -eq 0 -and (Content $file) -eq 'changed') 'the run rewrote the fixture'
+    if ($editAfterRun) { Set-Content -LiteralPath $file -Value 'my newer edit' }
+    $proc = Start-Process -FilePath $app -PassThru
+    try {
+        $script:step = 'open the Backups tab'
+        $tab = WaitFor { FindText $proc.Id 'Backups' } 30
+        if (-not $tab) { throw 'The Backups tab did not appear.' }
+        ClickElement $tab
+        $script:step = 'click Restore and confirm'
+        $restore = WaitFor { FindButtons $proc.Id ('Restore' + [char]0x2026) | Select-Object -First 1 } 10
+        if (-not $restore) { throw 'The Restore button is not available.' }
+        ClickElement $restore
+        $confirm = WaitFor { FindButtons $proc.Id 'Restore' | Select-Object -First 1 } 10
+        if (-not $confirm) { throw 'The Restore confirmation did not appear.' }
+        ClickElement $confirm
+        if ($editAfterRun) {
+            $message = WaitFor { FindText $proc.Id '*kept the current file*' } 10
+            Check ($null -ne $message) 'the preview says that the newer file was kept'
+            Check ((Content $file) -eq 'my newer edit') 'Restore did not replace the newer edit'
+        } else {
+            $message = WaitFor { FindText $proc.Id 'restored *' } 10
+            Check ($null -ne $message) 'the preview reports the restored file'
+            Check ((Content $file) -eq 'original') 'Restore put the original back'
+        }
+    }
+    finally {
+        if (-not $proc.HasExited) { $proc.Kill(); $proc.WaitForExit(5000) | Out-Null }
+    }
+}
+
 if (Get-Process -Name CtxDrop -ErrorAction SilentlyContinue) {
     throw 'Close CtxDrop before the layout proof. The test must not send input to an existing app.'
 }
@@ -707,6 +832,25 @@ try {
     }
     catch {
         Write-Host "First-drop proof FAILED at '$script:step': $($_.Exception.Message)"
+        exit 1
+    }
+
+    try {
+        TestDoneNoticeUndo $false
+        TestDoneNoticeUndo $true
+
+        $script:step = 'publish the Avalonia preview'
+        $desktopDir = Join-Path $profileDir 'desktop'
+        $project = Join-Path $PSScriptRoot '..\src\CtxDrop.Desktop\CtxDrop.Desktop.csproj'
+        & dotnet publish $project -c Release -r win-x64 --self-contained true -o $desktopDir -nologo -v q
+        if ($LASTEXITCODE) { throw 'The Avalonia preview did not publish.' }
+        New-Item -ItemType File -Path (Join-Path $desktopDir 'CtxDrop.portable') -Force | Out-Null
+        $app = Join-Path $desktopDir 'CtxDrop.Desktop.exe'
+        TestDesktopRestore $app $false
+        TestDesktopRestore $app $true
+    }
+    catch {
+        Write-Host "Undo click proof FAILED at '$script:step': $($_.Exception.Message)"
         exit 1
     }
 

@@ -697,6 +697,14 @@ function FindText([int]$procId, [string]$pattern) {
     return $null
 }
 
+function DumpTree([int]$procId) {
+    foreach ($w in TopWindows $procId) {
+        foreach ($el in @($w) + @($w.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition))) {
+            try { Write-Host "  DIAG  $($el.Current.ControlType.ProgrammaticName) enabled=$($el.Current.IsEnabled) $(RectText $el.Current.BoundingRectangle) '$($el.Current.Name)'" } catch { }
+        }
+    }
+}
+
 # Clicks the real Undo button on the done notice, then Undo in its confirmation.
 function TestDoneNoticeUndo([bool]$editAfterRun) {
     Write-Host "Done notice Undo: edit after run = $editAfterRun"
@@ -723,16 +731,12 @@ function TestDoneNoticeUndo([bool]$editAfterRun) {
             if (-not $leaf) { [System.Windows.Forms.SendKeys]::SendWait('{RIGHT}') }
         }
         if (-not $leaf) {
-            foreach ($w in TopWindows $proc.Id) {
-                foreach ($el in $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
-                    Write-Host "  DIAG  $($el.Current.ControlType.ProgrammaticName) '$($el.Current.Name)'"
-                }
-            }
+            DumpTree $proc.Id
             throw 'The custom action was not in the menu.'
         }
         ClickElement $leaf.Item
         $run = WaitFor { FindButtons $proc.Id 'Run' | Select-Object -First 1 } 10
-        if (-not $run) { throw 'The source-change review did not appear.' }
+        if (-not $run) { DumpTree $proc.Id; throw 'The source-change review did not appear.' }
         ClickElement $run
 
         $script:step = 'click Undo on the done notice'

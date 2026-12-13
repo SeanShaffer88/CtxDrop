@@ -130,7 +130,9 @@ public static class Automation
     {
         var batch = BackupStore.Find(s, id)
             ?? throw new AutomationException("not_found", $"No backup batch matches '{id}'.", ExitFailed);
-        var lines = BackupStore.Restore(batch);
+        List<string> lines;
+        try { lines = BackupStore.Restore(batch); }
+        catch (BackupStore.RestoreBlockedException ex) { return Error("restore_blocked", ex.Message); }
         return new JsonObject
         {
             ["ok"] = true, ["batch"] = batch.Id,

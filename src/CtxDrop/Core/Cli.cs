@@ -334,6 +334,11 @@ public static class Cli
             Fail(ex.Code, ex.Message);
             return ex.ExitCode;
         }
+        catch (BackupStore.RestoreBlockedException ex)
+        {
+            Fail("restore_blocked", ex.Message);
+            return Automation.ExitFailed;
+        }
         catch (ToolException ex)
         {
             Fail("failed", ex.Message);

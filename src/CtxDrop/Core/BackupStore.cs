@@ -76,6 +76,9 @@ public sealed class BackupBatch
 /// </summary>
 public static class BackupStore
 {
+    internal sealed class RestoreBlockedException(string path, Exception cause) : IOException(
+        Loc.F("backups.restoreBlocked", "Cannot restore the original from its backup: {0}\nCtxDrop did not remove any output files.", path), cause);
+
     public static string Root(Settings settings) =>
         !string.IsNullOrWhiteSpace(settings.BackupDirectory)
             ? Environment.ExpandEnvironmentVariables(settings.BackupDirectory)
@@ -198,17 +201,37 @@ public static class BackupStore
     /// path now, and outputs the run created are removed — but only while they still match the
     /// fingerprint recorded when the run finished. Anything else is reported, not forced.
     /// Returns one plain line per thing done or deliberately left alone.
+    /// Throws if a recorded original cannot be restored, before deleting any outputs.
     /// </summary>
     public static List<string> Restore(BackupBatch batch)
     {
         var lines = new List<string>();
-        foreach (var input in batch.Inputs)
+        // Check all required copies before changing any originals. A failed restore must
+        // not delete the only remaining copy of a file renamed by the run.
+        var inputsWithCopies = batch.Inputs.Where(input => input.BackupFile is not null).ToArray();
+        foreach (var input in inputsWithCopies)
         {
-            if (input.BackupFile is null) continue;
-            if (!File.Exists(input.BackupFile)) { lines.Add($"backup copy missing, cannot restore {input.Path}"); continue; }
-            var dir = Path.GetDirectoryName(input.Path);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            File.Copy(input.BackupFile, input.Path, overwrite: true);
+            try { using var readable = File.OpenRead(input.BackupFile!); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new RestoreBlockedException(input.Path, ex);
+            }
+        }
+
+        foreach (var input in inputsWithCopies)
+        {
+            try
+            {
+                var dir = Path.GetDirectoryName(input.Path);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                File.Copy(input.BackupFile!, input.Path, overwrite: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // A copy or its destination can become unavailable after the check above.
+                // Do not reach output cleanup or mark the journal as undone.
+                throw new RestoreBlockedException(input.Path, ex);
+            }
             lines.Add($"restored {input.Path}");
         }
         foreach (var output in batch.Outputs)

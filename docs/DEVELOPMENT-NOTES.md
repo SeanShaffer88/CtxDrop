@@ -1,5 +1,12 @@
 # Developer notes
 
+## December 13, 2026: unavailable Undo backups
+
+- Check every recorded backup copy before restoring originals. If a copy cannot be opened, do not touch originals, outputs, or the journal. If a later copy fails, do not delete outputs or mark the batch undone. Earlier originals may already have been restored in that case; this is not an atomic rollback.
+- Do not convert a missing copy to an informational line and continue. Rename moves the original, so its output can be the only remaining copy. Test a real Rename with a missing or locked backup, then restore the backup and retry.
+- Both CLI aliases return exit 1 and JSON code `restore_blocked` when a required original cannot be restored. The MCP tool returns the same code with `isError: true`. The Backups window shows the error and keeps the batch available. Keep successful response shapes unchanged.
+- This does not protect against later edits at an original path or prove the contents of a readable backup are valid. Keep that work separate.
+
 ## December 12, 2026: first drop, line filter, and image orientation
 
 - [First-drop menu (#86)](https://github.com/SeanShaffer88/CtxDrop/pull/86): keep the full list available. Do not put disruptive actions in defaults, and do not treat partial Poppler as ready. The output preview uses the job's filename rules without reserving a path or creating a folder. Treat Enter as activation of the focused control before considering a highlighted action.

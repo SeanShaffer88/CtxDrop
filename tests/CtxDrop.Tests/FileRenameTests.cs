@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using CtxDrop.Core;
 
 namespace CtxDrop.Tests;
@@ -166,5 +167,70 @@ public class FileRenameTests
         Assert.True(File.Exists(path));
         Assert.False(File.Exists(renamed));
         Assert.Equal("body", File.ReadAllText(path));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Undo_preserves_renamed_files_when_a_required_backup_is_unavailable(bool lockCopy)
+    {
+        using var d = new TestDir();
+        var settings = Make.Settings();
+        settings.BackupDirectory = Path.Combine(d.Path, "backups");
+        var original = d.File("before.txt", new byte[] { 2, 4, 6 });
+        var result = await Run(settings, P("before", "after"), Make.Item(original, d.Path));
+        Assert.Equal(JobStatus.Done, result.Status);
+        var renamed = Assert.Single(result.Outputs);
+        var batch = BackupStore.Find(settings, result.BackupBatchId!)!;
+        var journal = Path.Combine(batch.Dir, "batch.json");
+        var before = File.ReadAllBytes(journal);
+        var unavailable = Assert.Single(batch.Inputs).BackupFile!;
+        var saved = File.ReadAllBytes(unavailable);
+        if (!lockCopy) File.Delete(unavailable);
+        using (var held = lockCopy ? File.Open(unavailable, FileMode.Open, FileAccess.Read, FileShare.None) : null)
+        {
+            var failure = Record.Exception(() => BackupStore.Restore(batch));
+
+            Assert.False(File.Exists(original));
+            Assert.Equal(saved, File.ReadAllBytes(renamed));
+            Assert.IsAssignableFrom<IOException>(failure);
+            Assert.Equal("completed", batch.Status);
+            Assert.Null(batch.UndoneUtc);
+            Assert.Equal(before, File.ReadAllBytes(journal));
+        }
+
+        if (!lockCopy) File.WriteAllBytes(unavailable, saved);
+        BackupStore.Restore(batch);
+        Assert.Equal(saved, File.ReadAllBytes(original));
+        Assert.False(File.Exists(renamed));
+        Assert.Equal("undone", BackupStore.Find(settings, batch.Id)!.Status);
+    }
+
+    [Fact]
+    public async Task Mcp_undo_reports_a_missing_copy_as_an_error_and_keeps_the_renamed_file()
+    {
+        using var d = new TestDir();
+        var settings = Make.Settings();
+        settings.BackupDirectory = Path.Combine(d.Path, "backups");
+        var original = d.File("before.txt", "the only remaining bytes");
+        var result = await Run(settings, P("before", "after"), Make.Item(original, d.Path));
+        Assert.Equal(JobStatus.Done, result.Status);
+        var renamed = Assert.Single(result.Outputs);
+        var batch = BackupStore.Find(settings, result.BackupBatchId!)!;
+        File.Delete(Assert.Single(batch.Inputs).BackupFile!);
+
+        var reply = await McpServer.HandleAsync("tools/call", new JsonObject
+        {
+            ["name"] = "ctxdrop_undo_backup",
+            ["arguments"] = new JsonObject { ["id"] = batch.Id },
+        }, settings, CancellationToken.None);
+
+        Assert.True((bool)reply["isError"]!);
+        var details = reply["structuredContent"]!;
+        Assert.False((bool)details["ok"]!);
+        Assert.Equal("restore_blocked", (string?)details["error"]!["code"]);
+        Assert.Equal("the only remaining bytes", File.ReadAllText(renamed));
+        Assert.False(File.Exists(original));
+        Assert.Equal("completed", BackupStore.Find(settings, batch.Id)!.Status);
     }
 }

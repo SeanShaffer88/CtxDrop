@@ -262,6 +262,7 @@
   "backups.listName": "Lista de copias de seguridad",
   "backups.reportName": "Informe",
   "backups.restore": "&Restaurar",
+  "backups.restoreBlocked": "No se puede restaurar el original desde su copia de seguridad: {0}\nCtxDrop no ha eliminado ningún archivo de salida.",
   "backups.restoreEffects": "{0}\n\nLa restauración puede reemplazar los archivos actuales por sus copias guardadas. También puede eliminar los archivos que creó esta ejecución.",
   "backups.root": "Carpeta de copias: {0}",
   "backups.title": "Copias de deshacer",

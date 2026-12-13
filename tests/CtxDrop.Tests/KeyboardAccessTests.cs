@@ -118,6 +118,28 @@ public class KeyboardAccessTests
 
     static string UiSource(string file) => SourceText.Read(Path.Combine(SourceDir, "UI", file));
 
+    [Theory]
+    [InlineData("MenuForm.cs", "review.heading")]
+    [InlineData("MenuForm.cs", "done.undoHeading")]
+    [InlineData("BackupsForm.cs", "backups.confirmDelete")]
+    public void Existing_file_change_confirmations_use_the_safe_dialog(string file, string headingKey)
+    {
+        Assert.Matches(
+            "FileChangeConfirmation\\.Create\\s*\\(\\s*Loc\\.T\\(\"" + Regex.Escape(headingKey) + "\"",
+            UiSource(file));
+    }
+
+    [Fact]
+    public void File_change_task_dialog_defaults_to_its_cancel_button()
+    {
+        var confirm = new System.Windows.Forms.TaskDialogButton("Change files");
+        var page = UI.FileChangeConfirmation.Create("Change files?", "Details", confirm);
+
+        Assert.Equal(2, page.Buttons.Count);
+        Assert.Same(confirm, page.Buttons[0]);
+        Assert.Same(page.Buttons[1], page.DefaultButton);
+    }
+
     [Fact]
     public void Theme_buttons_are_in_the_tab_order_with_a_focus_cue()
     {

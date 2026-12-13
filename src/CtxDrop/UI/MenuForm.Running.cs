@@ -80,14 +80,8 @@ internal sealed partial class MenuForm
             + "\n\n" + string.Join("\n", names);
         if (targets.Count > names.Count)
             text += "\n" + Loc.F("watch.previewMore", "… and {0} more files", targets.Count - names.Count);
-        var page = new TaskDialogPage
-        {
-            Caption = "CtxDrop",
-            Heading = Loc.T("review.heading", "Change the original files?"),
-            Text = text,
-            Icon = TaskDialogIcon.Warning,
-            Buttons = { run, TaskDialogButton.Cancel },
-        };
+        var page = FileChangeConfirmation.Create(
+            Loc.T("review.heading", "Change the original files?"), text, run);
         return ShowTask(page, out var clicked) && clicked == run;
     }
 
@@ -263,15 +257,10 @@ internal sealed partial class MenuForm
         var live = batches.Where(UndoNotice.CanUndo).ToList();
         if (live.Count == 0) return;
         var undo = new TaskDialogButton(Loc.T("button.undo", "&Undo"));
-        var page = new TaskDialogPage
-        {
-            Caption = "CtxDrop",
-            Heading = Loc.T("done.undoHeading", "Undo this run?"),
-            Text = Loc.F("done.undoText", "{0} · {1} in, {2} out\n\nCtxDrop restores the original files. It deletes the files that this run made.",
-                live[0].ActionTitle, live.Sum(b => b.Inputs.Count), live.Sum(b => b.Outputs.Count)),
-            Icon = TaskDialogIcon.Warning,
-            Buttons = { undo, TaskDialogButton.Cancel },
-        };
+        var page = FileChangeConfirmation.Create(
+            Loc.T("done.undoHeading", "Undo this run?"),
+            Loc.F("done.undoText", "{0} · {1} in, {2} out\n\nCtxDrop restores the original files. It deletes the files that this run made.",
+                live[0].ActionTitle, live.Sum(b => b.Inputs.Count), live.Sum(b => b.Outputs.Count)), undo);
         if (!ShowTask(page, out var clicked) || clicked != undo) return;
 
         var lines = new List<string>();

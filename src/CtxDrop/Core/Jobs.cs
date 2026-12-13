@@ -220,6 +220,7 @@ public sealed class JobRunner(int maxParallel)
                     var kept = BackupStore.Quarantine(batch, t);
                     batch.Status = "failed";
                     batch.Note = problem;
+                    BackupStore.RecordInputResults(batch);
                     BackupStore.Save(batch);
                     Log.Error($"{action.Id} output rejected for {items[0].Path}: {problem} (kept at {kept})");
                     return Finish(new JobResult(JobStatus.Failed, [],
@@ -248,7 +249,7 @@ public sealed class JobRunner(int maxParallel)
         }
         catch (Exception) when (ct.IsCancellationRequested)
         {
-            if (inputsBackedUp) { batch.Status = "failed"; batch.Note = "Canceled"; BackupStore.Save(batch); }
+            if (inputsBackedUp) { batch.Status = "failed"; batch.Note = "Canceled"; BackupStore.RecordInputResults(batch); BackupStore.Save(batch); }
             // A canceled job records no verdict: its journal entries stay uncertain,
             // so a later resume asks before it retries them.
             return Finish(JobResult.Canceled);
@@ -257,7 +258,7 @@ public sealed class JobRunner(int maxParallel)
         {
             // A run that failed after an outside program may have touched the inputs keeps
             // its batch, so the originals can still be restored from it.
-            if (inputsBackedUp) { batch.Status = "failed"; batch.Note = SensitiveParameters.Redact(Friendly(ex)); BackupStore.Save(batch); }
+            if (inputsBackedUp) { batch.Status = "failed"; batch.Note = SensitiveParameters.Redact(Friendly(ex)); BackupStore.RecordInputResults(batch); BackupStore.Save(batch); }
             Log.Error($"{action.Id} failed on {items[0].Path}", ex);
             var failure = JobFailure.FromException(ex);
             return Finish(new JobResult(JobStatus.Failed, [], failure.Message, null, failure));

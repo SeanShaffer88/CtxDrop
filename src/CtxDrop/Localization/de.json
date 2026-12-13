@@ -270,6 +270,7 @@
   "backups.copyNameTaken": "Dieser Name ist bereits vergeben. Wählen Sie einen anderen Namen. Keine Datei wurde ersetzt.",
   "backups.copyUnavailable": "Die Kopie kann nicht gespeichert werden. Prüfen Sie die Sicherung und wählen Sie einen Ordner außerhalb der Sicherungen.",
   "backups.restoreBlocked": "Das Original kann nicht aus seiner Sicherung wiederhergestellt werden: {0}\nCtxDrop hat keine Ausgabedateien entfernt.",
+  "backups.restoreNewer": "CtxDrop hat die aktuelle Datei behalten: {0}\nSie wurde nach dem Lauf geändert, oder diese Sicherung kann nicht belegen, dass sie unverändert ist.\nDie Sicherung liegt hier: {1}\nCtxDrop hat keine Ausgabedateien entfernt. Um das Original wiederherzustellen, verschieben Sie die aktuelle Datei oder benennen Sie sie um. Versuchen Sie es dann erneut.",
   "backups.restoreEffects": "{0}\n\nDie Wiederherstellung kann aktuelle Dateien durch ihre Sicherungskopien ersetzen. Sie kann Dateien löschen, die dieser Vorgang erstellt hat.",
   "backups.root": "Backup-Ordner: {0}",
   "backups.title": "Undo-Backups",

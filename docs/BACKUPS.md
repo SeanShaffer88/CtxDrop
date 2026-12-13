@@ -34,6 +34,18 @@ Select a batch. To undo the run, click **Restore**. To remove the batch, click
 **Delete**. AI tools can use the same functions: `ctxdrop_list_backups`,
 `ctxdrop_undo_backup` and `ctxdrop_delete_backup`.
 
+Undo restores the copy of an original file only when nothing is at its path, or
+when the file there is exactly as the run left it. If the file changed after the
+run, undo changes nothing: it keeps your file, the backup and the output files,
+and tells you where the backup is. The CLI returns `restore_blocked`, and so does
+the MCP tool. To restore the original, move or rename your file and try again.
+Backups made by older versions do not record what the run left, so undo keeps any
+file that differs from the copy.
+
+Retention does not delete a batch that kept a newer file. It stays until a restore
+succeeds or you delete it. In the Avalonia preview, open the **Backups** tab and
+select **Restore**.
+
 Undo restores the copies of the original files. Then it deletes the files that the
 run made, but only if those files did not change after the run. If you edited a file
 after the run, undo does not delete it, and the undo report tells you. The same rule

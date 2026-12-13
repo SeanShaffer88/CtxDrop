@@ -24,6 +24,10 @@ public sealed class BackupInput
     public required string Path { get; set; }
     public FileFingerprint? Fingerprint { get; set; }
     public string? BackupFile { get; set; }
+    /// <summary>SHA-256 of what the run left at <see cref="Path"/>. Undo replaces a different file
+    /// only while it still has this content. Null when the run left no file there, and in
+    /// journals written before this was recorded.</summary>
+    public string? ResultSha256 { get; set; }
 }
 
 /// <summary>One output a run produced. Undo removes it only while its fingerprint still matches —
@@ -62,6 +66,9 @@ public sealed class BackupBatch
     public string Status { get; set; } = "completed";
     public DateTime? UndoneUtc { get; set; }
     public string? Note { get; set; }
+    /// <summary>Restore kept a newer file, so this backup may be the only copy of the original.
+    /// Retention leaves it until a restore succeeds or the user deletes it.</summary>
+    public bool Held { get; set; }
     public List<BackupInput> Inputs { get; set; } = [];
     public List<BackupOutput> Outputs { get; set; } = [];
 
@@ -76,8 +83,15 @@ public sealed class BackupBatch
 /// </summary>
 public static class BackupStore
 {
-    internal sealed class RestoreBlockedException(string path, Exception cause) : IOException(
-        Loc.F("backups.restoreBlocked", "Cannot restore the original from its backup: {0}\nCtxDrop did not remove any output files.", path), cause);
+    internal sealed class RestoreBlockedException : IOException
+    {
+        public RestoreBlockedException(string path, Exception cause) : base(
+            Loc.F("backups.restoreBlocked", "Cannot restore the original from its backup: {0}\nCtxDrop did not remove any output files.", path), cause) { }
+
+        /// <summary>The file at <paramref name="path"/> may hold newer work than the backup.</summary>
+        public RestoreBlockedException(string path, string backup) : base(
+            Loc.F("backups.restoreNewer", "CtxDrop kept the current file: {0}\nIt changed after the run, or this backup cannot show that it did not change.\nThe backup is here: {1}\nCtxDrop did not remove any output files. To restore the original, move or rename the current file. Then try again.", path, backup)) { }
+    }
 
     public static string Root(Settings settings) =>
         !string.IsNullOrWhiteSpace(settings.BackupDirectory)
@@ -116,8 +130,59 @@ public static class BackupStore
         batch.Inputs.Add(entry);
     }
 
+    /// <summary>Records what the run left at each backed-up input's path. Call when the run ends,
+    /// whether it completed or failed. An unreadable file stays unrecorded, so undo keeps it.</summary>
+    public static void RecordInputResults(BackupBatch batch)
+    {
+        foreach (var input in batch.Inputs.Where(input => input.BackupFile is not null))
+        {
+            try { input.ResultSha256 = File.Exists(input.Path) ? Hash(input.Path) : null; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Error($"Cannot record the result of {input.Path}", ex);
+            }
+        }
+    }
+
+    static string Hash(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
+    }
+
+    /// <summary>True when the backup must be copied over the input's path, false when the file
+    /// there already has the original content. Throws rather than let a newer file be replaced.</summary>
+    static bool NeedsRestore(BackupBatch batch, BackupInput input)
+    {
+        try
+        {
+            using var saved = File.OpenRead(input.BackupFile!);
+            if (!File.Exists(input.Path)) return true;
+            var current = Hash(input.Path);
+            if (current == Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(saved))) return false;
+            if (current == input.ResultSha256) return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new RestoreBlockedException(input.Path, ex);
+        }
+        Hold(batch);
+        throw new RestoreBlockedException(input.Path, input.BackupFile!);
+    }
+
+    static void Hold(BackupBatch batch)
+    {
+        batch.Held = true;
+        try { Save(batch); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error($"Cannot mark backup {batch.Id} as kept", ex);
+        }
+    }
+
     public static void RecordOutputs(BackupBatch batch, IEnumerable<OutputTarget> targets)
     {
+        RecordInputResults(batch);
         foreach (var t in targets)
         {
             var output = new BackupOutput
@@ -197,34 +262,30 @@ public static class BackupStore
     }
 
     /// <summary>
-    /// Undoes one batch: originals that have a backup copy are restored over whatever is at their
-    /// path now, and outputs the run created are removed — but only while they still match the
-    /// fingerprint recorded when the run finished. Anything else is reported, not forced.
+    /// Undoes one batch: an original with a backup copy is restored only if its path is empty or
+    /// still holds what the run left there, and outputs the run created are removed only while they
+    /// still match the fingerprint recorded when the run finished. A newer or unprovable original
+    /// blocks the whole undo; a newer or unprovable output is left in place and reported.
     /// Returns one plain line per thing done or deliberately left alone.
     /// Throws if a recorded original cannot be restored, before deleting any outputs.
     /// </summary>
     public static List<string> Restore(BackupBatch batch)
     {
         var lines = new List<string>();
-        // Check all required copies before changing any originals. A failed restore must
+        // Check every input before changing any of them. A failed or refused restore must
         // not delete the only remaining copy of a file renamed by the run.
         var inputsWithCopies = batch.Inputs.Where(input => input.BackupFile is not null).ToArray();
-        foreach (var input in inputsWithCopies)
-        {
-            try { using var readable = File.OpenRead(input.BackupFile!); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                throw new RestoreBlockedException(input.Path, ex);
-            }
-        }
+        foreach (var input in inputsWithCopies) NeedsRestore(batch, input);
 
         foreach (var input in inputsWithCopies)
         {
+            // Check again: the file can change after the first pass.
+            if (!NeedsRestore(batch, input)) { lines.Add($"already original: {input.Path}"); continue; }
             try
             {
                 var dir = Path.GetDirectoryName(input.Path);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                File.Copy(input.BackupFile!, input.Path, overwrite: true);
+                File.Copy(input.BackupFile!, input.Path, overwrite: File.Exists(input.Path));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -251,7 +312,7 @@ public static class BackupStore
                 {
                     var full = Path.Combine(output.Path, entry.RelativePath);
                     if (!File.Exists(full)) continue;
-                    if (entry.Fingerprint is { } fp && !fp.Matches(full)) continue; // changed since the run: the user's now
+                    if (entry.Fingerprint is not { } fp || !fp.Matches(full)) continue; // changed or unprovable: keep
                     File.Delete(full);
                     removed++;
                 }
@@ -270,11 +331,14 @@ public static class BackupStore
                 }
             }
             else if (!File.Exists(output.Path)) lines.Add($"already gone: {output.Path}");
-            else if (output.Fingerprint is { } fp && !fp.Matches(output.Path))
+            else if (output.Fingerprint is not { } fp)
+                lines.Add($"left in place (cannot show it is unchanged): {output.Path}");
+            else if (!fp.Matches(output.Path))
                 lines.Add($"left in place (changed since the run): {output.Path}");
             else { File.Delete(output.Path); lines.Add($"removed {output.Path}"); }
         }
         batch.Status = "undone";
+        batch.Held = false;
         batch.UndoneUtc = DateTime.UtcNow;
         Save(batch);
         return lines;
@@ -301,7 +365,7 @@ public static class BackupStore
             var all = List(settings);
             var cutoff = DateTime.UtcNow.AddDays(-Math.Max(1, settings.BackupRetentionDays));
             var kept = new List<BackupBatch>();
-            foreach (var b in all)
+            foreach (var b in all.Where(b => !b.Held))
             {
                 if (b.CreatedUtc < cutoff) Delete(b);
                 else kept.Add(b);

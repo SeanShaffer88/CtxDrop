@@ -270,6 +270,7 @@
   "backups.copyNameTaken": "Esse nome já está em uso. Escolha outro nome. Nenhum arquivo foi substituído.",
   "backups.copyUnavailable": "Não foi possível salvar a cópia. Verifique se o backup está disponível e escolha uma pasta fora dos backups.",
   "backups.restoreBlocked": "Não foi possível restaurar o arquivo original do backup: {0}\nO CtxDrop não removeu nenhum arquivo de saída.",
+  "backups.restoreNewer": "O CtxDrop manteve o arquivo atual: {0}\nEle mudou depois da execução, ou este backup não consegue mostrar que não mudou.\nO backup está aqui: {1}\nO CtxDrop não removeu nenhum arquivo de saída. Para restaurar o original, mova ou renomeie o arquivo atual. Depois tente novamente.",
   "backups.restoreEffects": "{0}\n\nA restauração pode substituir os arquivos atuais pelas cópias salvas. Também pode excluir os arquivos criados nesta execução.",
   "backups.root": "Pasta de backup: {0}",
   "backups.title": "Backups de desfazer",

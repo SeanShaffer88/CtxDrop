@@ -1,6 +1,6 @@
 # CtxDrop
 
-![CtxDrop: Contextual File Actions for Windows. Drop a file. Get work done.](docs/images/ctxdrop-banner.png)
+![CtxDrop: Drop a file. Get work done. Contextual File Actions for Windows.](docs/images/ctxdrop-banner.png)
 
 Drop a file to see relevant tools in cascading menus: convert images, edit PDFs, process media, and extract cited context on Windows.
 

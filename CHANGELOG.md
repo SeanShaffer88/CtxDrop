@@ -5,6 +5,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Undo and Restore keep a file that you changed after the run. They stop, keep the backup and the output files, and tell you where the backup is. Older backups cannot show that a file is unchanged, so Restore also keeps any different file for them.
 - In Backups, choose **Save a copy** to recover a saved original from a one-file backup. CtxDrop keeps your current file and does not replace an existing file.
 
 - CtxDrop asks before it restores a backup. Press Enter to cancel, or select Restore to continue.

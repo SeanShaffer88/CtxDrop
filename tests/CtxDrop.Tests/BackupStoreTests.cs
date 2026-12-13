@@ -28,6 +28,7 @@ public class BackupStoreTests
         BackupStore.Save(batch);
 
         File.WriteAllText(original, "after — the outside program rewrote it");
+        BackupStore.RecordInputResults(batch);
         var lines = BackupStore.Restore(batch);
 
         Assert.Equal("before", File.ReadAllText(original));

@@ -270,6 +270,7 @@
   "backups.copyNameTaken": "Este nombre ya está en uso. Elija otro. No se reemplazó ningún archivo.",
   "backups.copyUnavailable": "No se puede guardar la copia. Compruebe que la copia de seguridad esté disponible y elija una carpeta fuera de las copias de seguridad.",
   "backups.restoreBlocked": "No se puede restaurar el original desde su copia de seguridad: {0}\nCtxDrop no ha eliminado ningún archivo de salida.",
+  "backups.restoreNewer": "CtxDrop conservó el archivo actual: {0}\nCambió después de la ejecución, o esta copia de seguridad no permite demostrar que no cambió.\nLa copia de seguridad está aquí: {1}\nCtxDrop no eliminó ningún archivo de salida. Para restaurar el original, mueva o cambie el nombre del archivo actual. Luego inténtelo de nuevo.",
   "backups.restoreEffects": "{0}\n\nLa restauración puede reemplazar los archivos actuales por sus copias guardadas. También puede eliminar los archivos que creó esta ejecución.",
   "backups.root": "Carpeta de copias: {0}",
   "backups.title": "Copias de deshacer",

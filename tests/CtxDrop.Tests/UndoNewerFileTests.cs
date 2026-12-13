@@ -30,6 +30,8 @@ public sealed class UndoNewerFileTests
         BackupStore.RecordInput(batch, original, copy: true);
         File.WriteAllText(original, "left by the run");
         BackupStore.RecordOutputs(batch, [new OutputTarget { FinalPath = output, TempPath = output }]);
+        // A journal written by an older version has no record of what the run left.
+        if (state == "older-record") batch.Inputs[0].ResultSha256 = null;
         BackupStore.Save(batch);
         // The newer edit keeps the size and time of the run's file, so only content tells.
         if (state == "newer")

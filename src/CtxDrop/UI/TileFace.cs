@@ -77,23 +77,31 @@ internal static class TileFace
         }
 
         const TextFormatFlags centered = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding;
+        void DrawGlyph(Rectangle rect)
+        {
+            if (glyph == Theme.GlyphDownload)
+                DropGateGlyph.Paint(g, rect, glyphFont.Size, colors.Glyph);
+            else
+                TextRenderer.DrawText(g, glyph, glyphFont, rect, colors.Glyph, centered);
+        }
+
         if (sideBySide && label != null)
         {
             var glyphRect = new Rectangle(bounds.X, bounds.Y, bounds.Height, bounds.Height);
-            TextRenderer.DrawText(g, glyph, glyphFont, glyphRect, colors.Glyph, centered);
+            DrawGlyph(glyphRect);
             var labelRect = new Rectangle(bounds.X + bounds.Height, bounds.Y, bounds.Width - bounds.Height, bounds.Height);
             DrawLabel(g, label, labelFont, labelRect, colors.Label, S(3));
         }
         else if (label != null)
         {
             var glyphRect = new Rectangle(bounds.X, bounds.Y + (int)Math.Round(bounds.Height * 0.15), bounds.Width, (int)Math.Round(bounds.Height * 0.43));
-            TextRenderer.DrawText(g, glyph, glyphFont, glyphRect, colors.Glyph, centered);
+            DrawGlyph(glyphRect);
             var labelRect = new Rectangle(bounds.X, bounds.Y + (int)Math.Round(bounds.Height * 0.58), bounds.Width, (int)Math.Round(bounds.Height * 0.27));
             DrawLabel(g, label, labelFont, labelRect, colors.Label, S(3));
         }
         else
         {
-            TextRenderer.DrawText(g, glyph, glyphFont, bounds, colors.Glyph, centered);
+            DrawGlyph(bounds);
         }
 
         if (locked && state != TileState.Ready)

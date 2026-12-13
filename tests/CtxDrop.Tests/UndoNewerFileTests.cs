@@ -91,6 +91,53 @@ public sealed class UndoNewerFileTests
         Assert.Equal("original", File.ReadAllText(renamed));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Restore_publishes_to_a_missing_name_only_if_it_stays_free(bool nameTaken)
+    {
+        using var d = new TestDir();
+        var settings = Make.Settings();
+        settings.BackupDirectory = Path.Combine(d.Path, "backups");
+        var original = d.File("draft.txt", "original");
+        var renamed = Path.Combine(d.Path, "final.txt");
+        var batch = BackupStore.Begin(settings, Action("test.rename"));
+        BackupStore.RecordInput(batch, original, copy: true);
+        File.Move(original, renamed);
+        BackupStore.RecordOutputs(batch, [new OutputTarget { FinalPath = renamed, TempPath = renamed }]);
+        BackupStore.Save(batch);
+        var savedCopy = batch.Inputs.Single().BackupFile!;
+
+        void BeforePublication(string path)
+        {
+            Assert.Equal(original, path);
+            Assert.False(Path.Exists(path));
+            if (nameTaken) File.WriteAllText(path, "new file at the old name");
+        }
+
+        if (nameTaken)
+        {
+            var error = Assert.Throws<BackupStore.RestoreBlockedException>(
+                () => BackupStore.Restore(batch, BeforePublication));
+            Assert.Contains(savedCopy, error.Message);
+            Assert.Equal("new file at the old name", File.ReadAllText(original));
+            Assert.Equal("original", File.ReadAllText(renamed));
+            var held = BackupStore.Load(batch.Dir)!;
+            Assert.True(held.Held);
+            Assert.Equal("completed", held.Status);
+        }
+        else
+        {
+            BackupStore.Restore(batch, BeforePublication);
+            Assert.Equal("original", File.ReadAllText(original));
+            Assert.False(File.Exists(renamed));
+            Assert.Equal("undone", BackupStore.Load(batch.Dir)!.Status);
+        }
+
+        Assert.Equal("original", File.ReadAllText(savedCopy));
+        Assert.Empty(Directory.EnumerateFiles(d.Path, "*.partial"));
+    }
+
     [Fact]
     public void Undo_keeps_outputs_that_an_older_record_cannot_prove_unchanged()
     {

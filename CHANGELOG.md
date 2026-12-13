@@ -5,21 +5,18 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
-- **Changed:** CtxDrop works offline only. It now refuses a file that is not stored on this computer, and does not download it.
-- Image actions keep the lens name and maker in JPG results. Photo details from a big-endian source (for example iPhone HEIC) keep correct numbers.
+## [0.23.0-beta.3]
+
+- CtxDrop works with files on this computer. It does not download a file that is stored only online.
+- Restore keeps newer edits. If another file takes the old name during Restore, CtxDrop keeps both files and shows where to find them.
+- On a local NTFS drive in Windows, Undo removes only outputs that CtxDrop can verify. It keeps outputs that older backups cannot identify and outputs on other drives.
+- Use **Save a copy** in Backups to recover one saved original without replacing a file. Restore asks you to confirm. Press Enter to cancel. If CtxDrop cannot restore an original, it keeps the backup and does not remove the outputs.
+- The Drop Gate icon appears on the drop box, in Windows, and in the PortableApps installer and launcher. Drop and Release work as before.
+- Retry failed files from the results. Drag or copy completed files to another app.
 - Search for an upload limit to find the image and video size actions. Results show the exact saved size.
-- Retry failed files from the results. Drag or copy completed local files to another app.
-- Drop or paste text and links without saving a file first. Choose a copy action, or save the text when you need file actions.
-
-- Added CREDITS.md and AUDIT.md, and updated the roadmap status.
-- Undo keeps an output that you edited, even when its size and time did not change. A run now reads each output one more time, so large outputs take slightly longer.
-- Retention keeps a backup after Restore leaves a newer file in place. Delete it in Backups when you no longer need it.
-- The Avalonia preview has a Backups tab with Restore.
-- Undo and Restore keep a file that you changed after the run. They stop, keep the backup and the output files, and tell you where the backup is. Older backups cannot show that a file is unchanged, so Restore also keeps any different file for them.
-- In Backups, choose **Save a copy** to recover a saved original from a one-file backup. CtxDrop keeps your current file and does not replace an existing file.
-
-- CtxDrop asks before it restores a backup. Press Enter to cancel, or select Restore to continue.
-- If CtxDrop cannot restore an original from its backup, Undo stops and keeps the files that the action made.
+- Drop or paste text and links without first saving a file. Choose a copy action, or save the text to use file actions.
+- The JPG actions keep the lens name and maker. Photo details from sources such as iPhone HEIC show the correct numbers.
+- Behind the scenes: the Avalonia preview has Restore in Backups. The project adds credits and an audit record.
 
 ## [0.23.0-beta.2] - 2026-12-12
 

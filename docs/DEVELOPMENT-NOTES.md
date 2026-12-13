@@ -6,6 +6,12 @@
 - [Mixed batch reports](https://github.com/HandBrake/HandBrake/issues/7287) and [requests to select converted files](https://github.com/Tichau/FileConverter/issues/441) support changes to the result menu, not a new queue or shelf. Retry only proven failed per-file rows whose size, date, and output route still match. Refuse unknown routing; do not choose another output folder on retry. Recheck completed paths before copy or drag. These checks are not a content hash or a lock on what a separate app later opens.
 - Take only explicit text input. Use typed Windows clipboard formats for text and web links. Decline text the source marks private. Treat URLs as text and do not open them. Reuse the ordinary clipboard so CtxDrop works alongside [TrayVault](https://github.com/SeanShaffer88/TrayVault/blob/6861f53c9cc0e50b131d7cd0b347a79087320fb4/docs/technical/clipboard-capture.md) without a dependency or another clipboard listener. No text goes to a file unless the user chooses Save. Live browser-drag, external drop targets, and Narrator need separate checks.
 
+## December 13, 2026: Drop Gate artwork
+
+- Keep the two faces in `src/CtxDrop/Assets/DropGate.svg` as the source for the drop-box mark, icon, and banner geometry. The drop box paints the two faces with the theme's existing foreground color. Keep the cut-out transparent and leave the elevated warning glyph alone.
+- Run `tools/make-icon.ps1` with Inkscape to update the seven ICO frames and the matching PortableApps 128 px PNG. The build reads the 16 and 32 px menu PNGs from the ICO. The launcher and outer installer use that same icon; do not copy a stale ICO into the PortableApps tree.
+- Export the README banner at 1072 × 312 to PNG. Export the PortableApps sidebar at 328 × 628, then save it as a 24-bit uncompressed BMP. The packaging proof reads the compiled installer back to check its bitmap and icon. Inkscape is not a runtime or release-build dependency.
+
 ## December 13, 2026: save one original without Undo
 
 - Only offer Save a copy for batches with exactly one saved original. Normal output-only entries and multi-file backups keep their existing actions.

@@ -270,6 +270,7 @@
   "backups.copyNameTaken": "Ce nom est déjà utilisé. Choisissez un autre nom. Aucun fichier n’a été remplacé.",
   "backups.copyUnavailable": "Impossible d’enregistrer la copie. Vérifiez que la sauvegarde est accessible et choisissez un dossier en dehors des sauvegardes.",
   "backups.restoreBlocked": "Impossible de restaurer le fichier d’origine depuis sa sauvegarde : {0}\nCtxDrop n’a supprimé aucun fichier de sortie.",
+  "backups.restoreHold": "Impossible de restaurer le fichier d\u2019origine : {0}\nLa sauvegarde se trouve ici : {1}\nCtxDrop a conservé le fichier déplacé ici : {2}\nCtxDrop n\u2019a supprimé aucun fichier de sortie.",
   "backups.restoreNewer": "CtxDrop a conservé le fichier actuel : {0}\nIl a changé après l’exécution, ou cette sauvegarde ne permet pas de prouver qu’il n’a pas changé.\nLa sauvegarde se trouve ici : {1}\nCtxDrop n’a supprimé aucun fichier de sortie. Pour restaurer l’original, déplacez ou renommez le fichier actuel. Puis réessayez.",
   "backups.restoreEffects": "{0}\n\nLa restauration peut remplacer les fichiers actuels par leurs copies sauvegardées. Elle peut supprimer les fichiers créés par cette exécution.",
   "backups.root": "Dossier de sauvegarde : {0}",

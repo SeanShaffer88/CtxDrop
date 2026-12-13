@@ -1,6 +1,6 @@
 # CtxDrop
 
-![CtxDrop: Drop a file. Get work done. Contextual File Actions for Windows.](docs/images/ctxdrop-banner.png)
+![CtxDrop’s Drop Gate logo: Drop a file. Get work done. Contextual File Actions for Windows.](docs/images/ctxdrop-banner.png)
 
 Drop a file to see relevant tools in cascading menus: convert images, edit PDFs, process media, and extract cited context on Windows.
 
@@ -73,7 +73,7 @@ The separate `CtxDrop-BackgroundRemoval-<version>-win-x64.zip` archive is option
 
 Drop files on CtxDrop. It shows a menu of quick actions for those files: make a GIF from a video, convert or compress images, extract audio, make a hash, make a zip file, and more.
 
-Windows 10/11 x64 · self-contained archive, installer and PortableApps package · MCP + CLI · beta candidate **0.23.0-beta.2** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows 10/11 x64 · self-contained archive, installer and PortableApps package · MCP + CLI · beta candidate **0.23.0-beta.3** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -85,7 +85,7 @@ project, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 > **Platform support:** Windows only. The native Windows host is the released interface. Shared runtime and experimental portable-host source remain available for development; their presence does not establish another supported release platform. Screen-reader use, physical display transitions and installer lifecycle retain separately documented qualification limits.
 
-## Beta candidate: 0.23.0-beta.2
+## Beta candidate: 0.23.0-beta.3
 
 The beta expands text, image, PDF, barcode and media utilities and adds cited context bundles, local search and named schema projections. Optional local engines provide speech/subtitles, alternate OCR/layout, upscaling, background removal, grammar reports and stem separation. Menus keep action variants in submenus, inspect file-type evidence, and separate universal utilities. Appearance follows Windows theme/accent by default, with saved overrides. See [context bundles](docs/CONTEXT-BUNDLES.md), [utility behavior](docs/IMAGE-PDF-MEDIA.md), and [optional engines](docs/OPTIONAL-ENGINES.md).
 The [changelog](CHANGELOG.md) lists all changes in each release. The [roadmap](ROADMAP.md) shows the plans.
@@ -311,7 +311,7 @@ The next plans are in [ROADMAP.md](ROADMAP.md).
 dotnet test CtxDrop.slnx
 ./tools/publish.ps1      # dist/CtxDrop.exe (self-contained, ~50 MB) and dist/CtxDrop-lite.exe (~0.4 MB, needs .NET 10 Desktop Runtime)
 ./tools/package.ps1      # the release: installer (needs CrimsonInstall, below), PortableApps .paf.exe and the .mcpb MCP bundle
-./tools/make-icon.ps1    # regenerates the app icon
+./tools/make-icon.ps1    # regenerates the app and PortableApps icons from DropGate.svg (needs Inkscape)
 ```
 
 You need the .NET 10 SDK (the version is set in `global.json`). The version number and metadata are in `Directory.Build.props`.

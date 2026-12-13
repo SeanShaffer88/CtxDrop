@@ -119,7 +119,7 @@ public static class ProcessRunner
         Exception? outputFailure = null;
         using var pumpStop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         Observe("wall_arm_begin");
-        using var wall = new System.Threading.Timer(_ =>
+        void OnWallDeadline()
         {
             Observe("deadline_entered");
             Interlocked.Exchange(ref deadline, 1);
@@ -128,7 +128,18 @@ public static class ProcessRunner
             Observe("cancel_begin");
             try { pumpStop.Cancel(); } catch (ObjectDisposedException) { }
             Observe("cancellation_requested");
-        }, null, limits?.WallTimeout ?? Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
+        WallClockDeadline? ArmWallDeadline()
+        {
+            if (limits is null) return null;
+            try { return new WallClockDeadline(limits.WallTimeout, OnWallDeadline); }
+            catch
+            {
+                Kill(p);
+                throw;
+            }
+        }
+        await using var wall = ArmWallDeadline();
         Observe("wall_armed");
 
         // Stall detection without polling: a one-shot timer that every line of output pushes back.
@@ -193,7 +204,7 @@ public static class ProcessRunner
         Observe("parent_wait_complete");
         await Task.WhenAll(outTask, errTask).ConfigureAwait(false);
         watchdog.Change(Timeout.Infinite, Timeout.Infinite);
-        wall.Change(Timeout.Infinite, Timeout.Infinite);
+        if (wall is not null) await wall.StopAsync().ConfigureAwait(false);
         Observe("operation_complete");
 
         ct.ThrowIfCancellationRequested();
@@ -202,6 +213,57 @@ public static class ProcessRunner
         string[] t;
         lock (tail) t = tail.ToArray();
         return new ProcessResult(p.ExitCode, t, Volatile.Read(ref stalled) == 1);
+    }
+
+    // A redirected pipe can occupy ThreadPool workers. Wait outside that pool
+    // so the deadline can cancel work even when those workers are busy.
+    internal sealed class WallClockDeadline : IAsyncDisposable
+    {
+        readonly ManualResetEvent _stop = new(false);
+        readonly TaskCompletionSource _finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public WallClockDeadline(TimeSpan timeout, Action elapsed)
+        {
+            long started = Stopwatch.GetTimestamp();
+            try
+            {
+                var thread = new Thread(() =>
+                {
+                    try
+                    {
+                        TimeSpan remaining = timeout - Stopwatch.GetElapsedTime(started);
+                        if (!_stop.WaitOne(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero))
+                            elapsed();
+                        _finished.TrySetResult();
+                    }
+                    catch (Exception ex) { _finished.TrySetException(ex); }
+                })
+                {
+                    IsBackground = true,
+                    Name = "CtxDrop process deadline",
+                };
+                thread.Start();
+            }
+            catch
+            {
+                _stop.Dispose();
+                throw;
+            }
+        }
+
+        // A cancellation callback can resume a pipe continuation inline on the
+        // deadline thread. Return a task instead of synchronously joining it.
+        public Task StopAsync()
+        {
+            _stop.Set();
+            return _finished.Task;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            try { await StopAsync().ConfigureAwait(false); }
+            finally { _stop.Dispose(); }
+        }
     }
 
     static void Kill(Process p)

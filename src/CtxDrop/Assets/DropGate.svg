@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-labelledby="title">
+  <title id="title">CtxDrop Drop Gate</title>
+  <polygon id="left-face" points="25,13 43,13 39,23 39,45 31,37 21,47 45,71 45,83 25,83 10,68 10,28" fill="#DFEDFB"/>
+  <polygon id="right-face" points="54,13 71,13 86,28 86,67 70,83 51,83 51,71 75,47 65,37 57,45 57,23" fill="#8AE4C9"/>
+  <polygon id="right-fold" points="51,71 75,47 86,56 86,67 70,83 51,83" fill="#A9C7F0"/>
+</svg>

@@ -1,6 +1,6 @@
 # CtxDrop
 
-![CtxDrop: Drop a file. Get work done. Contextual File Actions for Windows.](docs/images/ctxdrop-banner.png)
+![CtxDrop’s Drop Gate logo: Drop a file. Get work done. Contextual File Actions for Windows.](docs/images/ctxdrop-banner.png)
 
 Drop a file to see relevant tools in cascading menus: convert images, edit PDFs, process media, and extract cited context on Windows.
 
@@ -311,7 +311,7 @@ The next plans are in [ROADMAP.md](ROADMAP.md).
 dotnet test CtxDrop.slnx
 ./tools/publish.ps1      # dist/CtxDrop.exe (self-contained, ~50 MB) and dist/CtxDrop-lite.exe (~0.4 MB, needs .NET 10 Desktop Runtime)
 ./tools/package.ps1      # the release: installer (needs CrimsonInstall, below), PortableApps .paf.exe and the .mcpb MCP bundle
-./tools/make-icon.ps1    # regenerates the app icon
+./tools/make-icon.ps1    # regenerates the app and PortableApps icons from DropGate.svg (needs Inkscape)
 ```
 
 You need the .NET 10 SDK (the version is set in `global.json`). The version number and metadata are in `Directory.Build.props`.

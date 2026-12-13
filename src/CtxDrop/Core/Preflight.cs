@@ -61,6 +61,11 @@ public static class Preflight
                     return $"Not enough free space on {root}: this needs about {Fmt.Bytes(needed)}, only {Fmt.Bytes(free)} is free.";
             }
         }
+        catch (ToolException ex)
+        {
+            // A known output refusal must settle the run before its handler starts.
+            return ex.Message;
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             return $"CtxDrop cannot check the output folder: {ex.Message}";

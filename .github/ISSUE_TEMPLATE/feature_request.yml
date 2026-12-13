@@ -1,31 +1,31 @@
-name: Feature request
-description: Suggest a new action, pack, or UX improvement
+name: Suggest a workflow
+description: Tell us what you want to do and where you get stuck
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        You do not need to design a feature. Tell us what you were trying to do.
+        This issue is public. Do not attach private files, screenshots, logs, full paths, or links that contain access tokens.
   - type: textarea
     id: problem
     attributes:
-      label: What problem does this solve?
+      label: What were you trying to do?
+      description: Tell us the file types, approximate count, and what the result must do.
+      placeholder: "Example: Make a copy of each of my 20 JPG photos that is small enough to upload."
+    validations:
+      required: true
+  - type: textarea
+    id: current_steps
+    attributes:
+      label: Where did you get stuck?
+      description: Tell us which step was slow, confusing, or impossible. Mention a workaround if you have one.
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Proposed solution
+      label: What would make this easier?
+      description: A useful result is enough. You do not need to suggest a button or a new action.
     validations:
-      required: true
-  - type: dropdown
-    id: scope
-    attributes:
-      label: Which pack would this belong to?
-      options:
-        - Core (any file)
-        - Media (video/audio)
-        - Image
-        - Docs (document conversion)
-        - Text & data
-        - Archives
-        - Optional tools (new external tool)
-        - UI / shell integration
-    validations:
-      required: true
+      required: false

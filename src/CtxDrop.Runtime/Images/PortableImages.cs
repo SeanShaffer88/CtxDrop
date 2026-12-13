@@ -154,7 +154,9 @@ internal static partial class Handlers
         var found=await ImageFit.FitAsync(src.W,src.H,limit,fmt!="png",async(w,h,q)=> { await PortableImages.EncodeAsync(c,c.Item.Path,o.TempPath,$"scale={w}:{h}:flags=lanczos",fmt,q,ct); return new FileInfo(o.TempPath).Length; },ct);
         if(found is null) throw new ToolException("The image cannot fit under the requested size.");
         await PortableImages.EncodeAsync(c,c.Item.Path,o.TempPath,$"scale={found.Width}:{found.Height}:flags=lanczos",fmt,found.Quality,ct);
-        if(new FileInfo(o.TempPath).Length>limit) throw new ToolException("The image exceeds the requested size after encoding.");
+        long written=new FileInfo(o.TempPath).Length;
+        if(written>limit) throw new ToolException("The image exceeds the requested size after encoding.");
+        c.Message=FitOutput.SizeMessage(written,limit);
     }
     public static async Task StripMetadata(JobContext c,CancellationToken ct)
     {

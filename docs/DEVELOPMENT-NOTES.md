@@ -1,5 +1,11 @@
 # Developer notes
 
+## December 13, 2026: shorter workflows from user feedback
+
+- [The image size request](https://github.com/microsoft/PowerToys/issues/30883) and [the video size request](https://github.com/HandBrake/HandBrake/issues/4622) were discovery signals, not CtxDrop usage data. Reuse the existing fit actions. Keep their binary units and public parameter names. Confirm the final bytes even on the unchanged-image copy path. Search finds an action; it must not start a job or silently choose a limit.
+- [Mixed batch reports](https://github.com/HandBrake/HandBrake/issues/7287) and [requests to select converted files](https://github.com/Tichau/FileConverter/issues/441) support changes to the result menu, not a new queue or shelf. Retry only proven failed per-file rows whose size, date, and output route still match. Refuse unknown routing; do not choose another output folder on retry. Recheck completed paths before copy or drag. These checks are not a content hash or a lock on what a separate app later opens.
+- Take only explicit text input. Use typed Windows clipboard formats for text and web links. Decline text the source marks private. Treat URLs as text and do not open them. Reuse the ordinary clipboard so CtxDrop works alongside [TrayVault](https://github.com/SeanShaffer88/TrayVault/blob/6861f53c9cc0e50b131d7cd0b347a79087320fb4/docs/technical/clipboard-capture.md) without a dependency or another clipboard listener. No text goes to a file unless the user chooses Save. Live browser-drag, external drop targets, and Narrator need separate checks.
+
 ## December 13, 2026: save one original without Undo
 
 - Only offer Save a copy for batches with exactly one saved original. Normal output-only entries and multi-file backups keep their existing actions.

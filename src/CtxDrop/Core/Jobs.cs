@@ -145,11 +145,17 @@ public sealed class JobRunner(int maxParallel)
 {
     readonly SemaphoreSlim _gate = new(Math.Clamp(maxParallel, 1, 16));
 
-    public async Task<JobResult> RunAsync(DropAction action, IReadOnlyList<InputItem> items,
+    public Task<JobResult> RunAsync(DropAction action, IReadOnlyList<InputItem> items,
         IReadOnlyDictionary<string, string> parameters, Settings settings, Tools tools,
         IProgress<double> progress, CancellationToken ct,
         IProgress<(int Completed, int Total, string? Current)>? batchProgress = null,
-        string? runId = null)
+        string? runId = null) =>
+        RunAsync(action, items, parameters, settings, tools, progress, ct, batchProgress, runId, allowOutputFallback: true);
+
+    internal async Task<JobResult> RunAsync(DropAction action, IReadOnlyList<InputItem> items,
+        IReadOnlyDictionary<string, string> parameters, Settings settings, Tools tools,
+        IProgress<double> progress, CancellationToken ct,
+        IProgress<(int Completed, int Total, string? Current)>? batchProgress, string? runId, bool allowOutputFallback)
     {
         try { await _gate.WaitAsync(ct).ConfigureAwait(false); }
         catch (OperationCanceledException) { return JobResult.Canceled; }
@@ -162,7 +168,7 @@ public sealed class JobRunner(int maxParallel)
         // the job's verified result is known, so a crash mid-run leaves an accurate
         // record behind. Recording never fails a run: the store logs and moves on.
         var journalId = runId ?? Guid.NewGuid().ToString("N");
-        RunHistory.JobStarted(journalId, action, parameters, OutputDirFor(settings), items);
+        RunHistory.JobStarted(journalId, action, parameters, OutputDirFor(settings), items, RunOutputRoute.FromSettings(settings));
         JobResult Finish(JobResult result)
         {
             result = SensitiveParameters.SafeResult(result);
@@ -174,7 +180,7 @@ public sealed class JobRunner(int maxParallel)
             && new PerformanceGuard(PerformanceLimits.FromSettings(settings)).CheckItems(items) is { } warning)
             return Finish(new JobResult(JobStatus.Failed, [], warning, null));
 
-        var planner = new OutputPlanner(settings);
+        var planner = new OutputPlanner(settings, allowOutputFallback);
 
         // Pre-flight: nothing has touched a file yet, and a failed check keeps it that way.
         if (Preflight.Check(action, items, settings, tools, planner) is { } refusal)

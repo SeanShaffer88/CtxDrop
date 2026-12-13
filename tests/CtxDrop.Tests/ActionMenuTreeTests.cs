@@ -32,6 +32,21 @@ public class ActionMenuTreeTests
         Assert.Contains(Leaves(filtered),l=>l.Action.Id=="image.resize");
     }
     [Fact]
+    public void Upload_limit_search_keeps_the_applicable_fit_action_and_does_not_write()
+    {
+        using var dir = new TestDir();
+        var png = Item(dir.Png("photo.png", 32, 24));
+        var text = Item(dir.File("notes.txt", [0x68, 0x69, 0x0A]));
+        var paths = Directory.EnumerateFiles(dir.Path).Order().ToArray();
+
+        var leaf = Assert.Single(Leaves(Tree([png, text], "under 500 KB")));
+
+        Assert.Equal("image.fit", leaf.Action.Id);
+        Assert.Same(png, Assert.Single(leaf.Targets));
+        Assert.Equal(paths, Directory.EnumerateFiles(dir.Path).Order().ToArray());
+    }
+
+    [Fact]
     public void Mixed_families_keep_exact_subsets_and_complete_batch_cardinality()
     {
         using var dir=new TestDir();var pdf=Pdf(dir,"a.pdf");var pdf2=Pdf(dir,"b.pdf");var png=Item(dir.Png("photo.png",20,20));

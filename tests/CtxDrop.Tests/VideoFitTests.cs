@@ -124,6 +124,8 @@ public class VideoFitTests
         var maxmb = Assert.Single(a.Params, p => p.Key == "maxmb");
         Assert.Equal(ParamKind.Number, maxmb.Kind);
         Assert.Equal("25", maxmb.Default);
+        Assert.Equal("Max size (MiB)", maxmb.Label);
+        Assert.Contains("28.61 MiB", maxmb.Hint);
         Assert.Equal(1, maxmb.Min);
         Assert.Equal(10240, maxmb.Max);
         Assert.NotNull(maxmb.Hint);

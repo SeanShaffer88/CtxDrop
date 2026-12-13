@@ -10,12 +10,13 @@ internal sealed partial class MenuForm
         try
         {
             var raw = _raw;
+            bool retryFailed = _resumeRun?.RetryInputs is not null;
             var inspectionToken = _inspectionCancellation.Token;
             var (settings, warning, tools, ingest, evidence, capabilities, fileSelection, actions) = await Task.Run(() =>
             {
                 var (s, w) = SettingsStore.Load();
                 var t = new Tools(FfmpegLocator.Find(s), OfficeLocator.Find(s));
-                var ing = PathIngest.Ingest(raw, s.MaxFolderFiles);
+                var ing = PathIngest.Ingest(raw, s.MaxFolderFiles, expandFolders: !retryFailed);
                 var registry=ActionRegistry.Create(s);
                 Parallel.ForEach(ing.Items, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = inspectionToken }, Detector.Classify);
                 return (s, w, t, ing, MenuContentEvidence.Inspect(ing.Items, inspectionToken), new CapabilityRegistry(s,registry), ing.Items.Count > FileManagement.MaximumFiles ? new FileSelectionSnapshot([], ["File-management selection exceeds 5000 files."]) : FileManagement.Capture(ing.Items.Select(i => i.Path).ToArray(), _filePlatform, inspectionToken), registry);
@@ -185,6 +186,21 @@ internal sealed partial class MenuForm
     {
         if (_resumeRun is not { } pending || IsDisposed || _phase != Phase.Menu) return;
         var action = _actions.FirstOrDefault(a => a.Id == pending.ActionId);
+        if (pending.RetryInputs is not null)
+        {
+            // Do not fall back to the interrupted-run prompt, which can retry uncertain files.
+            _resumeRun = null;
+            var failed = FailedRunRetry.Revalidate(pending, action, _settings,
+                action is null ? [] : ActionMenuTree.Targets(action, _items, _menuEvidence));
+            if (_settings.LoadFailed || action is null || failed.Count != pending.Paths.Count)
+            {
+                _sub.Text = RetryUnavailableText();
+                Announce(_sub, _sub.Text);
+                return;
+            }
+            RunSeeded(pending, action, failed);
+            return;
+        }
         var targets = action?.Targets(_items) ?? [];
         if (action is null || targets.Count == 0 || SensitiveParameters.HasSensitiveParameters(action)) { OfferResume(); return; }
         _resumeRun = null;
@@ -204,7 +220,7 @@ internal sealed partial class MenuForm
         foreach (var (key, value) in pending.Parameters)
             if (values.ContainsKey(key)) values[key] = value;
         _pendingRemainder = remainder;
-        _ = RunJobsAsync(action, targets, values, pending.Id);
+        _ = RunJobsAsync(action, targets, values, pending.Id, allowOutputFallback: pending.RetryInputs is null);
     }
 
     string Summary()

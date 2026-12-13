@@ -769,6 +769,7 @@
   "menu.skipEmpty": "fichier vide",
   "menu.skipKind": "pas un fichier {0}",
   "menu.skippedDetails": "Ignorés : {0}",
+  "menu.skipOffline": "le fichier n’est pas sur cet ordinateur",
   "menu.skipUnreadable": "fichier illisible",
   "menu.skipUnsupported": "ce format ou cet état de fichier n’est pas pris en charge",
   "preview.output": "Dossier prévu : {0} | Exemple : {1} | Le dossier ou le nom peut changer",

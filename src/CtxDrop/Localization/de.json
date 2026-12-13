@@ -769,6 +769,7 @@
   "menu.skipEmpty": "Datei ist leer",
   "menu.skipKind": "keine {0}-Datei",
   "menu.skippedDetails": "Übersprungen: {0}",
+  "menu.skipOffline": "Datei ist nicht auf diesem Computer",
   "menu.skipUnreadable": "Datei kann nicht gelesen werden",
   "menu.skipUnsupported": "Dieses Format oder dieser Dateistand wird nicht unterstützt",
   "preview.output": "Ordner (voraussichtlich): {0} | Beispiel: {1} | Ordner oder Name kann sich ändern",

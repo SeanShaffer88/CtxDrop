@@ -174,7 +174,7 @@ Folders: the result shows the files that are in only one folder, the files that 
 - **Compress to .zip / .tar.gz**: if a different program locks a file, CtxDrop does not put that file in the archive and names it in the result. The other files go into the archive. CtxDrop includes files that are open but shared, for example a log that a program writes to.
 - After a crash or a forced exit, temporary files can stay (decoded images in `%TEMP%\CtxDrop`, LibreOffice work folders, FFmpeg downloads that did not complete). At the next start, CtxDrop deletes these files when they are older than one day.
 - When an image action writes a JPG or TIFF file, it keeps the date taken, the camera and lens, the exposure, the author, the copyright and the caption of the photo. CtxDrop reads HEIC/AVIF metadata through FFprobe when FFprobe is available. It never copies the GPS location, maker notes or serial numbers. CtxDrop applies the rotation to the pixels, so that the photo stays upright. PNG, WebP, thumbnails and combined images do not get this metadata. **Strip metadata** removes all metadata.
-- CtxDrop does not download online-only cloud files (OneDrive and similar) only to show the menu. It uses the file name to find their type.
+- CtxDrop works offline only. It does not open a file that is not stored on this computer (an online-only cloud file). Download the file first.
 
 ## FFmpeg
 

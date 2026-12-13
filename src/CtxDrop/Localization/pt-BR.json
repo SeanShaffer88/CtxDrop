@@ -769,6 +769,7 @@
   "menu.skipEmpty": "arquivo vazio",
   "menu.skipKind": "não é um arquivo {0}",
   "menu.skippedDetails": "Ignorados: {0}",
+  "menu.skipOffline": "o arquivo não está neste computador",
   "menu.skipUnreadable": "arquivo não pode ser lido",
   "menu.skipUnsupported": "este formato ou estado do arquivo não é compatível",
   "preview.output": "Pasta prevista: {0} | Exemplo: {1} | A pasta ou o nome podem mudar",

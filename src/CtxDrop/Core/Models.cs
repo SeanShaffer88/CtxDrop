@@ -21,7 +21,7 @@ public sealed class InputItem
 
     public bool Animated { get; set; }
     public bool Readable { get; set; } = true;
-    /// <summary>A cloud file (OneDrive and the like) not downloaded yet: classified by its name so the menu doesn't download it.</summary>
+    /// <summary>The data is not on this computer. CtxDrop works offline only, so the file is never opened.</summary>
     public bool CloudOnly { get; set; }
     public string? Note { get; set; }
     /// <summary>Bounded root-schema evidence for the additive context-bundle actions; execution validates the complete file.</summary>

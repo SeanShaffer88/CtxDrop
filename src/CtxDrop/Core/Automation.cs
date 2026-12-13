@@ -47,6 +47,11 @@ public static class Automation
         foreach (var item in items)
         {
             ct.ThrowIfCancellationRequested();
+            if (item.CloudOnly)
+            {
+                problems.Add($"{item.Path}: {Detector.NotOnThisComputer}");
+                continue;
+            }
             if (!item.Readable || !ContextObjects.Supports(item))
             {
                 problems.Add($"{item.Path}: CtxDrop does not have a context extractor for this file type.");

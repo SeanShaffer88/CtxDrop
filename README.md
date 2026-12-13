@@ -2,20 +2,46 @@
 
 ![CtxDrop: Drop a file. Get work done. Contextual File Actions for Windows.](docs/images/ctxdrop-banner.png)
 
-Drop a file to see relevant tools in cascading menus: convert images, edit PDFs, process media, and extract cited context on Windows.
+Drop a file onto the box to open a menu of actions for that file. [Choose a Windows x64 download](https://github.com/SeanShaffer88/CtxDrop/releases).
 
-**On this page:** [Start here](#start-here) · [Screenshots](#screenshots) · [Guide](#help-and-reference) · [Changelog](CHANGELOG.md)
+> [!WARNING]
+> With [0.22.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1) or [0.23.0-beta.2](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.23.0-beta.2), do not use **Undo** or **Restore** after **Rename**. Use File Explorer to change the name back.
 
-## Start here
+## Features
+
+- Convert or compress images and make a GIF from a video.
+- Extract audio, edit PDFs, or make a ZIP file.
+- Compare files or folders.
+- Use the desktop menu, the command line, or MCP to start an action.
+
+## Demo
+
+Drop a PDF onto CtxDrop. The menu shows PDF actions and buttons to copy, move, or rename the file. See the example below.
+
+## Screenshots
+
+![CtxDrop cascading actions and file toolbar for a dropped PDF](docs/images/menu-context-pdf.jpg)
+
+<details>
+<summary>More screenshots</summary>
+
+![CtxDrop cascading actions and file toolbar for a dropped PNG](docs/images/menu-context-png.jpg)
+
+![CtxDrop: compare images](docs/images/compare-images.png)
+
+![CtxDrop: compare text dark](docs/images/compare-text-dark.png)
+
+![CtxDrop: compare text light](docs/images/compare-text-light.png)
+
+</details>
+
+<details>
+<summary>Installation</summary>
 
 Choose a Windows x64 download:
 
 - [Stable 0.22.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1): Setup, PortableApps and the MCP bundle. This update fixes Setup and does not add app features.
 - [Beta 0.23.0-beta.2](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.23.0-beta.2): the expanded interface and action library. It also offers a standalone Windows ZIP.
-
-Open CtxDrop and drop a file onto the floating box. Choose an action and check where it will save the result. Video and audio actions need FFmpeg. Some document actions need [LibreOffice](#libreoffice).
-
-## Install
 
 > [!WARNING]
 > The old Setup uninstallers can remove files that you added to the install folder. Do not run them first.
@@ -40,57 +66,25 @@ Silent install: `CtxDrop-v<version>-x64-Setup.exe --install --silent --lang de -
 4. Run CtxDrop one time. Right-click the drop target, then select **Add to Send To menu**, **Create desktop shortcut**, or both.
 5. Video, audio, WebP and HEIC actions need FFmpeg. The first time that you choose one of these actions, CtxDrop offers a one-click download. Refer to [FFmpeg](#ffmpeg).
 
-The first time that you run the download, Windows SmartScreen can show a warning. Select **More info → Run anyway**.
+Check the download against the SHA-256 checksum on the release page before you run it.
 
 **Standalone Windows archive (beta only)**: extract `CtxDrop-<version>-win-x64.zip` and run `CtxDrop.exe`. The archive includes the CLI, required .NET runtime, notices, and a portable-state marker. Configuration and owned operation scratch stay within the documented portable boundary. External tools and native runtimes can maintain their own caches. Remove the marker before first launch to use normal per-user state instead.
 
 The separate `CtxDrop-BackgroundRemoval-<version>-win-x64.zip` archive is optional. Extract it into its own folder and configure its executable path; keep its dependencies separate from the main application's files. The Windows archive includes the standard .NET runtime. The original managed evaluator supports the documented U2netp model profile and needs separately configured FFmpeg and a local model with its expected SHA-256. It ships no model, native ONNX Runtime or VC140 redistributable DLLs. See [optional engines](docs/OPTIONAL-ENGINES.md). Linux and macOS releases are not produced.
 
-## Screenshots
-
-![CtxDrop cascading actions and file toolbar for a dropped PDF](docs/images/menu-context-pdf.jpg)
-
-![CtxDrop cascading actions and file toolbar for a dropped PNG](docs/images/menu-context-png.jpg)
-
-<details>
-<summary>More screenshots</summary>
-
-![CtxDrop: compare images](docs/images/compare-images.png)
-
-![CtxDrop: compare text dark](docs/images/compare-text-dark.png)
-
-![CtxDrop: compare text light](docs/images/compare-text-light.png)
-
 </details>
 
-## Help and reference
-
 <details>
-<summary>How to use CtxDrop, and how to solve problems</summary>
+<summary>Usage</summary>
 
-[![CI](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml/badge.svg)](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/SeanShaffer88/CtxDrop/graph/badge.svg)](https://codecov.io/gh/SeanShaffer88/CtxDrop)
+Drop a file onto the box. Select an action and check where CtxDrop will save the result. [Read the changelog](CHANGELOG.md) to see what each version includes.
 
-Drop files on CtxDrop. It shows a menu of quick actions for those files: make a GIF from a video, convert or compress images, extract audio, make a hash, make a zip file, and more.
-
-Windows 10/11 x64 · self-contained archive, installer and PortableApps package · MCP + CLI · beta candidate **0.23.0-beta.2** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
-
-<a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
-
-**Do you have a problem?** Read [Troubleshooting](docs/TROUBLESHOOTING.md) and
-[Known Issues](docs/KNOWN_ISSUES.md) before you open an issue. To help with the
-project, read [CONTRIBUTING.md](CONTRIBUTING.md).
-
-[What were you trying to do?](https://github.com/SeanShaffer88/CtxDrop/issues/new?template=feature_request.yml) Tell us what you dropped, what result you needed, and which step got in the way. You do not need to send us your files.
-
-> **Platform support:** Windows only. The native Windows host is the released interface. Shared runtime and experimental portable-host source remain available for development; their presence does not establish another supported release platform. Screen-reader use, physical display transitions and installer lifecycle retain separately documented qualification limits.
-
-## Beta candidate: 0.23.0-beta.2
+### Beta candidate: 0.23.0-beta.2
 
 The beta expands text, image, PDF, barcode and media utilities and adds cited context bundles, local search and named schema projections. Optional local engines provide speech/subtitles, alternate OCR/layout, upscaling, background removal, grammar reports and stem separation. Menus keep action variants in submenus, inspect file-type evidence, and separate universal utilities. Appearance follows Windows theme/accent by default, with saved overrides. See [context bundles](docs/CONTEXT-BUNDLES.md), [utility behavior](docs/IMAGE-PDF-MEDIA.md), and [optional engines](docs/OPTIONAL-ENGINES.md).
 The [changelog](CHANGELOG.md) lists all changes in each release. The [roadmap](ROADMAP.md) shows the plans.
 
-## How to start CtxDrop
+### How to start CtxDrop
 
 All of these methods send the files through the same steps: read the paths, find the file types, show the menu, run the action.
 
@@ -131,7 +125,7 @@ The menu shows applicable categories for the inspected file type. Convert, Resiz
 
 If a restart stops a run, CtxDrop saves the run on the computer. The next time that CtxDrop starts, it asks if you want to continue or delete each saved run. When a run continues, CtxDrop can do again some work that it completed just before the app closed.
 
-<img src="docs/images/menu-context-pdf.png" width="330" alt="PDF action categories in cascading menus, with universal file utilities separated at the bottom">
+[See the PDF action menu](#screenshots).
 
 | Type | Actions |
 |---|---|
@@ -155,7 +149,7 @@ When you select exactly two files, the menu shows **Compare images…**, **Compa
 
 Images: the result shows the first image, the different pixels in red with a box around them, and the second image. CtxDrop ignores small color changes up to the tolerance that you choose.
 
-![Two versions of a web page compared: the difference panel marks the changed text, the button whose color changed and the removed picture in red](docs/images/compare-images.png)
+See the image comparison in [Screenshots](#screenshots).
 
 Text and documents: the result is a side-by-side report that highlights the changed words. It uses the light or dark mode of Windows. You can also choose a unified `.diff` file. CtxDrop compares only the text of documents:
 
@@ -164,14 +158,11 @@ Text and documents: the result is a side-by-side report that highlights the chan
 - **Presentations**: the text on each slide. CtxDrop does not compare speaker notes.
 - **PDFs**: the text on each page, in reading order. A scanned page is a picture of text, so it has no text to compare.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/compare-text-dark.png">
-  <img src="docs/images/compare-text-light.png" alt="Two drafts of a Word document compared side by side: changed lines in red and green with the changed words highlighted, and an added line">
-</picture>
+See examples of the text report in [Screenshots](#screenshots).
 
 Folders: the result shows the files that are in only one folder, the files that changed, and the number of files that are the same. For small text files (a maximum of 100), it also shows the changed lines in sections that you can expand. CtxDrop compares files of the same size byte by byte. You can turn this off to compare only the size and the modified time. This is much faster on large folders. CtxDrop skips hidden files and system files, as it does when you drop a folder.
 
-## Output rules
+### Output rules
 
 - By default, CtxDrop writes the output next to the source file (`outputLocation`: `beside`, `subfolder`, or `folder`).
 - CtxDrop never writes over a file. If a name is in use, it adds `_2`, `_3`, and so on.
@@ -183,7 +174,12 @@ Folders: the result shows the files that are in only one folder, the files that 
 - When an image action writes a JPG or TIFF file, it keeps the date taken, the camera and lens, the exposure, the author, the copyright and the caption of the photo. CtxDrop reads HEIC/AVIF metadata through FFprobe when FFprobe is available. It never copies the GPS location, maker notes or serial numbers. CtxDrop applies the rotation to the pixels, so that the photo stays upright. PNG, WebP, thumbnails and combined images do not get this metadata. **Strip metadata** removes all metadata.
 - CtxDrop works offline only. It does not open a file that is not stored on this computer (an online-only cloud file). Download the file first.
 
-## FFmpeg
+</details>
+
+<details>
+<summary>Configuration</summary>
+
+### FFmpeg
 
 Video, audio, WebP, HEIC and AVIF actions need FFmpeg. FFmpeg is not included with CtxDrop because it is large and has its own license (GPL). Without FFmpeg, these actions still show, with the mark "needs FFmpeg". When you choose one of them (or right-click the drop target → **FFmpeg not found — install…**), CtxDrop shows these options:
 
@@ -193,7 +189,7 @@ Video, audio, WebP, HEIC and AVIF actions need FFmpeg. FFmpeg is not included wi
 
 CtxDrop looks for FFmpeg in this sequence: the path in the settings, the folder of the exe, `%LocalAppData%\CtxDrop\tools`, then PATH, WinGet, Chocolatey and Scoop. The built-in Windows GDI+ reads and writes PNG, JPG, GIF, BMP, TIFF and ICO.
 
-## LibreOffice
+### LibreOffice
 
 For document conversions, CtxDrop runs the free [LibreOffice](https://www.libreoffice.org) office program in the background. It runs without a window and with a temporary profile, so it operates also when you have LibreOffice open. LibreOffice is not included, and CtxDrop never downloads it (~350 MB). Install it yourself, for example with `winget install TheDocumentFoundation.LibreOffice`.
 
@@ -202,7 +198,7 @@ For document conversions, CtxDrop runs the free [LibreOffice](https://www.libreo
 - Images to PDF and all text and data conversions are built in. They need no other program.
 - A conversion can take 5 minutes, plus 2 minutes for each 10 MB of input (maximum one hour). After that time, CtxDrop stops LibreOffice.
 
-## Languages
+### Languages
 
 English, Español, Français, Deutsch, Italiano, Português (Brasil), Русский, 日本語, 한국어 and 简体中文. By default, CtxDrop uses the Windows display language. To change the language, use one of these methods:
 
@@ -212,17 +208,7 @@ English, Español, Français, Deutsch, Italiano, Português (Brasil), Русск
 
 The output of the command line and MCP is always English, so that scripts and AI tools can read it the same way every time.
 
-## AI tools (Claude, Codex, ChatGPT and others)
-
-You can use CtxDrop from AI assistants and by hand:
-
-- **MCP server**: `CtxDrop.exe mcp` (stdio). Claude Code: `claude mcp add ctxdrop -- "C:\path\to\CtxDrop.exe" mcp`. In the right-click menu of the drop target, **AI tools** copies the setup for Claude Code, Claude Desktop/Cursor/VS Code (JSON) and Codex (TOML), with the correct path in it.
-- **CLI with JSON output**, for agents that can run commands (Codex, ChatGPT with a shell, scripts): `CtxDrop.exe actions --json`, `CtxDrop.exe run video.gif clip.mp4 --set fps=12 --json`, `CtxDrop.exe detect --json`, `CtxDrop.exe ffmpeg status --json`, `CtxDrop.exe libreoffice --json`. The exit codes do not change between releases: 0 ok, 1 failed, 2 usage, 3 FFmpeg is necessary, 4 LibreOffice is necessary.
-- `CtxDrop.exe guide` shows the full guide for agents. It is also in [docs/AI.md](docs/AI.md).
-
-CtxDrop never writes over a file. The menu, the CLI and MCP use the same action ids, parameters and error codes.
-
-## Settings
+### Settings
 
 The settings are in `%AppData%\CtxDrop\config.json`. The file can have comments and trailing commas. If you put a file with the name `CtxDrop.portable` next to the exe, CtxDrop keeps all its files next to the exe.
 
@@ -269,7 +255,7 @@ A custom command gets an argv array (`{input} {output} {inputDir} {name} {stem} 
 
 **Check for updates** (Settings → Updates) asks GitHub for the latest release only when you click it. If that release is newer, CtxDrop shows its download page. Nothing runs in the background, and CtxDrop does not download or install anything. The request sends only `CtxDrop/<version>` as its User-Agent. Optional Umi-OCR actions also contact the configured loopback HTTP service. External tools have their own network behavior; see [optional engines](docs/OPTIONAL-ENGINES.md).
 
-## Limits
+### Limits
 
 - Explorer sends dropped files on one command line, with a maximum of 32,767 characters. With hundreds of long paths, Windows does not start CtxDrop. Drop the folder, or use the floating drop target, which does not have this limit.
 - If CtxDrop runs as administrator, Windows stops drops from Explorer. The drop target shows a warning. Use Choose files….
@@ -280,7 +266,40 @@ A custom command gets an argv array (`{input} {output} {inputDir} {name} {stem} 
 - Images: a maximum of 100 megapixels (for example 12,000 × 8,000), for the dropped image and for the new image. For a larger image, CtxDrop shows a message and does not start.
 - Comparisons: text up to 64 MB and 2 million lines. When two texts have more than 4,000 different lines, CtxDrop shows all lines between the common start and the common end as replaced. Thus the +/− counts are larger than the smallest possible counts.
 
-## Releasing
+</details>
+
+<details>
+<summary>API / Commands</summary>
+
+### AI tools (Claude, Codex, ChatGPT and others)
+
+You can use CtxDrop from AI assistants and by hand:
+
+- **MCP server**: `CtxDrop.exe mcp` (stdio). Claude Code: `claude mcp add ctxdrop -- "C:\path\to\CtxDrop.exe" mcp`. In the right-click menu of the drop target, **AI tools** copies the setup for Claude Code, Claude Desktop/Cursor/VS Code (JSON) and Codex (TOML), with the correct path in it.
+- **CLI with JSON output**, for agents that can run commands (Codex, ChatGPT with a shell, scripts): `CtxDrop.exe actions --json`, `CtxDrop.exe run video.gif clip.mp4 --set fps=12 --json`, `CtxDrop.exe detect --json`, `CtxDrop.exe ffmpeg status --json`, `CtxDrop.exe libreoffice --json`. The exit codes do not change between releases: 0 ok, 1 failed, 2 usage, 3 FFmpeg is necessary, 4 LibreOffice is necessary.
+- `CtxDrop.exe guide` shows the full guide for agents. It is also in [docs/AI.md](docs/AI.md).
+
+CtxDrop never writes over a file. The menu, the CLI and MCP use the same action ids, parameters and error codes.
+
+</details>
+
+## FAQ
+
+**Q: Where does the portable edition keep my settings?**  
+A: In the `Data` folder. Keep that folder with the portable app when you move or update it.
+
+**Q: Why is a video or audio action not available?**  
+A: Install [FFmpeg](#ffmpeg) or set its path in CtxDrop. Some document actions also need [LibreOffice](#libreoffice).
+
+**Q: What can I do if an action fails?**  
+A: Read [Troubleshooting](docs/TROUBLESHOOTING.md) and [Known Issues](docs/KNOWN_ISSUES.md). If you report a problem, tell us which action failed. Do not send private files.
+
+<details>
+<summary>Contributing</summary>
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md). [Open a request](https://github.com/SeanShaffer88/CtxDrop/issues/new?template=feature_request.yml) to describe what you were trying to do.
+
+### Releasing
 
 1. Commit the version in `Directory.Build.props` and reviewed notes in `CHANGELOG.md`. Use stable, beta or rc. Use clean `main` with passing checks and independent review.
 2. In **Actions → Release → Run workflow**, choose **stage** and enter the committed version. The run checks all five packages and uploads one `verified-release-<version>` artifact. It does not tag or publish. Use a new dispatch if a stage fails.
@@ -296,16 +315,7 @@ Layout: `Core/` (ingest, detection, actions, jobs, FFmpeg, image operations; no 
 
 The next plans are in [ROADMAP.md](ROADMAP.md).
 
-## License
-
-[MIT](LICENSE) © 2026 Sean Shaffer. FFmpeg is not included. It is a separate program with its own license (GPL for the build that CtxDrop can download). CtxDrop downloads it only when you tell it to.
-
-</details>
-
-<details>
-<summary>Build, tests and automation</summary>
-
-## Build
+### Build
 
 ```powershell
 dotnet test CtxDrop.slnx
@@ -321,3 +331,7 @@ You need the .NET 10 SDK (the version is set in `global.json`). The version numb
 The translations are in `src/CtxDrop/Localization/<code>.json`. The English text is in the code, as the fallback text. The tests fail if a language does not have a key or a `{0}` placeholder.
 
 </details>
+
+## License
+
+[MIT](LICENSE) © 2026 Sean Shaffer. FFmpeg is not included. It is a separate program with its own license (GPL for the build that CtxDrop can download). CtxDrop downloads it only when you tell it to.

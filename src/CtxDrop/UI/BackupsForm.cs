@@ -9,6 +9,7 @@ namespace CtxDrop.UI;
 internal sealed class BackupsForm : Form
 {
     readonly Settings _settings;
+    readonly Func<IWin32Window, TaskDialogPage, TaskDialogButton> _showRestoreConfirmation;
     readonly ListBox _list = new() { Dock = DockStyle.Top, Height = 190 };
     readonly TextBox _report = new()
     {
@@ -21,7 +22,7 @@ internal sealed class BackupsForm : Form
 
     /// <summary>True when hosted as a page of the Manage window: Close asks the
     /// host to hide the page (<see cref="Finished"/>) instead of closing a dialog.
-    /// Restores and deletes act at once either way; there is no save here.</summary>
+    /// Both modes ask before restoring or deleting a backup; there is no save here.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal bool Embedded { get; set; }
 
@@ -30,8 +31,14 @@ internal sealed class BackupsForm : Form
     internal event Action? Finished;
 
     public BackupsForm(Settings settings)
+        : this(settings, static (owner, page) => TaskDialog.ShowDialog(owner, page))
+    {
+    }
+
+    internal BackupsForm(Settings settings, Func<IWin32Window, TaskDialogPage, TaskDialogButton> showRestoreConfirmation)
     {
         _settings = settings;
+        _showRestoreConfirmation = showRestoreConfirmation;
         Text = Loc.T("backups.title", "Undo backups");
         Icon = Theme.AppIcon;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -124,7 +131,13 @@ internal sealed class BackupsForm : Form
 
     void RestoreSelected()
     {
-        if (Selected is not { } batch) return;
+        if (Selected is not { Status: "completed" } batch) return;
+        var restore = new TaskDialogButton(Loc.T("backups.restore", "&Restore"));
+        var page = FileChangeConfirmation.Create(
+            Loc.T("backups.confirmRestore", "Restore this backup?"),
+            Loc.F("backups.restoreEffects", "{0}\n\nRestore can replace current files with saved copies. It can delete files that this run made.", batch.ActionTitle),
+            restore);
+        if (_showRestoreConfirmation(this, page) != restore) return;
         var lines = BackupStore.Restore(batch);
         Reload(string.Join(Environment.NewLine, lines));
     }

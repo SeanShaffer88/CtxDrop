@@ -122,6 +122,7 @@ public class KeyboardAccessTests
     [InlineData("MenuForm.cs", "review.heading")]
     [InlineData("MenuForm.cs", "done.undoHeading")]
     [InlineData("BackupsForm.cs", "backups.confirmDelete")]
+    [InlineData("BackupsForm.cs", "backups.confirmRestore")]
     public void Existing_file_change_confirmations_use_the_safe_dialog(string file, string headingKey)
     {
         Assert.Matches(

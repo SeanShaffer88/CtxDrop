@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- CtxDrop asks before it restores a backup. Press Enter to cancel, or select Restore to continue.
+
 ## [0.23.0-beta.2] - 2026-12-12
 
 - The uninstaller keeps files that Setup did not add to the install folder.

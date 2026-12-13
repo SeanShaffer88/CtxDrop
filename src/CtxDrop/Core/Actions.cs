@@ -224,7 +224,7 @@ public static partial class ActionRegistry
         a.Add(Video("video.normalize", "Normalize loudness", "EBU R128 · −16 LUFS · to MP4", Handlers.NormalizeMediaVideo, LoudnessParams(),
             planned: (i, _) => PlannedName.FromSuffix(i, "_normalized", ".mp4")));
         a.Add(Video("video.fit", "Shrink to a set size…", "Writes an MP4 copy under the size limit", Handlers.FitVideo,
-            [new("maxmb", "Max size (MB)", ParamKind.Number, "25", 1, 10240, Hint: "the copy must be smaller than this size")],
+            [new("maxmb", "Max size (MiB)", ParamKind.Number, "25", 1, 10240, Hint: "1 MiB = 1,048,576 bytes. For a 30 MB limit (30,000,000 bytes), enter 28.61 MiB.")],
             planned: (i, _) => PlannedName.FromSuffix(i, "_fitted", ".mp4")));
         a.Add(new DropAction
         {
@@ -317,7 +317,7 @@ public static partial class ActionRegistry
             planned: (i, _) => PlannedName.FromSuffix(i, "_small", ".jpg")));
         a.Add(Image("image.fit", "Shrink to a set size…", "Writes a copy under the size limit", Handlers.FitImage, null,
             [
-                new("maxkb", "Max size (KB)", ParamKind.Int, "500", 5, 102400, Hint: "the copy must be smaller than this size"),
+                new("maxkb", "Max size (KiB)", ParamKind.Int, "500", 5, 102400, Hint: "1 KiB = 1,024 bytes. For a 500 KB limit (500,000 bytes), enter 488 KiB."),
                 new("fitformat", "Output format", ParamKind.Choice, "keep",
                     Choices: ["keep", "jpeg", "webp"],
                     ChoiceLabels: ["Keep format", "JPEG", "WebP"]),

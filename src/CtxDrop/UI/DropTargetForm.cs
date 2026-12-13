@@ -13,7 +13,7 @@ namespace CtxDrop.UI;
 /// The Tile design, while unlocked, resizes by its edges.
 /// Appearance lives in the Settings window; this form owns the setters it calls.
 /// </summary>
-internal sealed class DropTargetForm : Form
+internal sealed partial class DropTargetForm : Form
 {
     readonly AppHost _host;
     readonly ContextMenuStrip _menu = new();
@@ -371,7 +371,7 @@ internal sealed class DropTargetForm : Form
     {
         var text = _elevated
             ? Loc.T("target.tipAdmin", "CtxDrop runs as administrator, so Windows stops drops from Explorer.\nStart CtxDrop again without administrator rights, or right-click → Choose files…")
-            : Loc.T("target.tip", "Drop files or folders here\nRight-click for options") + (_locked ? Loc.T("target.tipLocked", " · position locked") : Loc.T("target.tipMove", " · drag to move"));
+            : Loc.T("target.tip", "Drop files, folders, or text here\nRight-click for options") + (_locked ? Loc.T("target.tipLocked", " · position locked") : Loc.T("target.tipMove", " · drag to move"));
         if (!_locked && _style == DropBoxStyle.Tile) text += Loc.T("target.tipResize", " · Ctrl + mouse wheel resizes");
         _tip.SetToolTip(this, text);
         AccessibleDescription = text.Replace("\n", " ");
@@ -385,7 +385,6 @@ internal sealed class DropTargetForm : Form
         _lockItem.Text = _locked ? Loc.T("target.unlock", "&Unlock position") : Loc.T("target.lock", "&Lock position");
         _chooseItem.Text = Loc.T("target.choose", "&Choose files…");
         _pasteItem.Text = Loc.T("target.paste", "&Paste from clipboard");
-        _pasteItem.Enabled = ClipboardHasContent();
         _manageItem.Text = Loc.T("button.manage", "&Manage…");
         _settingsItem.Text = Loc.T("target.settingsOpen", "&Settings…");
         _exitItem.Text = Loc.T("target.exit", "&Exit");
@@ -537,14 +536,17 @@ internal sealed class DropTargetForm : Form
         }
     }
 
-    // ── File drops (OLE drag-and-drop; moving the window never triggers these) ──
+    // ── Drops (OLE drag-and-drop; moving the window never triggers these) ──────────
 
     protected override void OnDragEnter(DragEventArgs e)
     {
         base.OnDragEnter(e);
-        bool files = e.Data?.GetDataPresent(DataFormats.FileDrop) == true;
-        e.Effect = files ? DragDropEffects.Copy : DragDropEffects.None;
-        SetDragOver(files);
+        bool accepts = false;
+        try { accepts = e.Data?.GetDataPresent(DataFormats.FileDrop) == true || TextTransfer.HasText(e.Data); }
+        catch (System.Runtime.InteropServices.ExternalException) { } // The source may have exited.
+        accepts &= (e.AllowedEffect & DragDropEffects.Copy) != 0;
+        e.Effect = accepts ? DragDropEffects.Copy : DragDropEffects.None;
+        SetDragOver(accepts);
     }
 
     protected override void OnDragLeave(EventArgs e)
@@ -557,8 +559,24 @@ internal sealed class DropTargetForm : Form
     {
         base.OnDragDrop(e);
         SetDragOver(false);
-        if (e.Data?.GetData(DataFormats.FileDrop) is string[] paths && paths.Length > 0)
-            BeginInvoke(() => _host.OpenMenu(paths, Bounds)); // return to Explorer first so it isn't left waiting
+        if (e.Data is not { } data || (e.AllowedEffect & DragDropEffects.Copy) == 0) return;
+        try
+        {
+            if (data.GetDataPresent(DataFormats.FileDrop))
+            {
+                if (data.GetData(DataFormats.FileDrop) is string[] paths && paths.Length > 0)
+                    BeginInvoke(() => _host.OpenMenu(paths, Bounds)); // Return to the source first.
+                return; // A real file drop always wins over the source's text representation.
+            }
+            var state = TextTransfer.Read(data, out var text);
+            var point = new Point(e.X, e.Y);
+            if (state != TextTransfer.State.Unsupported)
+                BeginInvoke(() => PresentTextTransfer(state, text, point));
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or InvalidOperationException or NotSupportedException)
+        {
+            BeginInvoke(() => TextNotice(Loc.T("target.textReadFailed", "Cannot read this item. Try again.")));
+        }
     }
 
     void SetDragOver(bool value)
@@ -762,46 +780,6 @@ internal sealed class DropTargetForm : Form
         if (result.Changed) ApplyTileSize(result.Width, result.Height, centered: true);
     }
 
-    static bool ClipboardHasContent()
-    {
-        try { return Clipboard.ContainsFileDropList() || Clipboard.ContainsImage() || Clipboard.ContainsText(); }
-        catch (System.Runtime.InteropServices.ExternalException) { return false; }
-    }
-
-    /// <summary>
-    /// Opens the action menu for what's on the clipboard: copied files as they are; a copied image or
-    /// text is saved first (as "Clipboard …" .png/.txt in Downloads) so results land somewhere findable.
-    /// </summary>
-    internal void PasteFromClipboard()
-    {
-        try
-        {
-            if (Clipboard.ContainsFileDropList())
-            {
-                var files = Clipboard.GetFileDropList().Cast<string>().Where(p => File.Exists(p) || Directory.Exists(p)).ToArray();
-                if (files.Length > 0) _host.OpenMenu(files, Visible ? Bounds : null);
-                return;
-            }
-            string? saved = null;
-            if (Clipboard.ContainsImage() && Clipboard.GetImage() is { } img)
-            {
-                using (img) { saved = ClipboardFile(".png"); img.Save(saved, System.Drawing.Imaging.ImageFormat.Png); }
-            }
-            else if (Clipboard.ContainsText() && Clipboard.GetText() is { Length: > 0 } text)
-            {
-                saved = ClipboardFile(".txt");
-                File.WriteAllText(saved, text, new System.Text.UTF8Encoding(false));
-            }
-            if (saved != null) _host.OpenMenu([saved], Visible ? Bounds : null);
-            else _tip.Show(Loc.T("target.pasteEmpty", "The clipboard has nothing that CtxDrop can use"), this, 0, -S(28), 1800);
-        }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or IOException or UnauthorizedAccessException)
-        {
-            Log.Error("Paste from clipboard", ex);
-            _tip.Show(Loc.F("target.pasteFailed", "CtxDrop cannot paste: {0}", ex.Message), this, 0, -S(28), 2500);
-        }
-    }
-
     static string ClipboardFile(string ext)
     {
         var downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
@@ -903,6 +881,7 @@ internal sealed class DropTargetForm : Form
     {
         if (disposing)
         {
+            _textMenu?.Dispose();
             _menu.Dispose();
             _tip.Dispose();
             _glyphFont?.Dispose(); _labelFont?.Dispose(); _smallGlyphFont?.Dispose();

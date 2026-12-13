@@ -8,7 +8,10 @@ public sealed record IngestResult(List<InputItem> Items, List<string> Problems, 
 /// </summary>
 public static class PathIngest
 {
-    public static IngestResult Ingest(IEnumerable<string> rawPaths, int maxFiles)
+    public static IngestResult Ingest(IEnumerable<string> rawPaths, int maxFiles) =>
+        Ingest(rawPaths, maxFiles, expandFolders: true);
+
+    internal static IngestResult Ingest(IEnumerable<string> rawPaths, int maxFiles, bool expandFolders)
     {
         var items = new List<InputItem>();
         var problems = new List<string>();
@@ -33,7 +36,7 @@ public static class PathIngest
             {
                 truncated = !Add(full, Path.GetDirectoryName(full) ?? full, null);
             }
-            else if (Directory.Exists(full))
+            else if (expandFolders && Directory.Exists(full))
             {
                 var trimmed = full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
                 var baseDir = Path.GetDirectoryName(trimmed) ?? full;

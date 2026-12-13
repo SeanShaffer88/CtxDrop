@@ -18,6 +18,7 @@ internal sealed class RecentRunsForm : Form
     readonly Button _open = new() { AutoSize = true };
     readonly Button _retry = new() { AutoSize = true };
     List<RunRecord> _runs = [];
+    IReadOnlyDictionary<string, DropAction> _actions = new Dictionary<string, DropAction>();
 
     /// <summary>True when hosted as a page of the Manage window: Close asks the
     /// host to hide the page (<see cref="Finished"/>) instead of closing a dialog.</summary>
@@ -94,6 +95,8 @@ internal sealed class RecentRunsForm : Form
     void Reload()
     {
         _runs = [.. RunHistory.Load()];
+        var (settings, _) = SettingsStore.Load();
+        _actions = ActionRegistry.Create(settings).ToDictionary(action => action.Id);
         _list.Items.Clear();
         foreach (var r in _runs) _list.Items.Add(Line(r));
         if (_runs.Count > 0) _list.SelectedIndex = 0;
@@ -104,7 +107,7 @@ internal sealed class RecentRunsForm : Form
     {
         var run = Selected;
         _open.Enabled = run is not null && OutputsFolder(run) is not null;
-        _retry.Enabled = run is not null && !run.RequiresPrivateInput && run.Files.Any(f => f.State == RunFileState.Failed);
+        _retry.Enabled = RetrySeedFor(run) is not null;
         _report.Text = run is null
             ? Loc.T("recent.empty", "There are no runs. This list shows each run that completes.")
             : Detail(run);
@@ -168,21 +171,16 @@ internal sealed class RecentRunsForm : Form
         if (Selected is { } run && OutputsFolder(run) is { } dir) ShellOps.OpenFolder(dir);
     }
 
+    PendingRun? RetrySeedFor(RunRecord? run)
+    {
+        if (run is null || !_actions.TryGetValue(run.ActionId, out var action)) return null;
+        var (current, _) = SettingsStore.Load();
+        return current.LoadFailed ? null : FailedRunRetry.Seed(run, action, current);
+    }
+
     void RetryFailed()
     {
-        if (Selected is not { } run) return;
-        if (run.RequiresPrivateInput) return;
-        var failed = run.Files.Where(f => f.State == RunFileState.Failed).Select(f => f.InputPath).ToList();
-        if (failed.Count == 0) return;
-        // A fresh pending run carries the retry: the same action, the same
-        // parameters, only the files that failed. The resumed-run path runs it,
-        // and the journal records it as its own run.
-        var seed = new PendingRun
-        {
-            ActionId = run.ActionId,
-            Paths = failed,
-            Parameters = new Dictionary<string, string>(run.Parameters),
-        };
-        RetryRequested?.Invoke(seed);
+        if (RetrySeedFor(Selected) is { } seed) RetryRequested?.Invoke(seed);
+        else UpdateDetail(); // A file may have changed after the user selected the run.
     }
 }

@@ -17,8 +17,10 @@ public sealed class OutputTarget
 /// collision, write to a temp name first, and fall back to Documents\CtxDrop Output when
 /// the source folder is read-only.
 /// </summary>
-public sealed class OutputPlanner(Settings settings)
+public sealed class OutputPlanner(Settings settings, bool allowFallback)
 {
+    public OutputPlanner(Settings settings) : this(settings, true) { }
+
     static readonly ConcurrentDictionary<string, byte> Reserved = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, bool> _writable = new(StringComparer.OrdinalIgnoreCase);
 
@@ -53,6 +55,7 @@ public sealed class OutputPlanner(Settings settings)
     {
         var dir = ConfiguredDir(sourceDir);
         if (IsWritable(dir)) return (dir, false);
+        if (!allowFallback) throw new ToolException($"CtxDrop cannot write in the original output folder: {dir}");
         if (IsWritable(FallbackDir)) return (FallbackDir, true);
         throw new ToolException($"No writable output folder (tried {dir} and {FallbackDir}).");
     }

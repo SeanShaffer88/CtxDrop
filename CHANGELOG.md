@@ -5,6 +5,10 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Search for an upload limit to find the image and video size actions. Results show the exact saved size.
+- Retry failed files from the results. Drag or copy completed local files to another app.
+- Drop or paste text and links without saving a file first. Choose a copy action, or save the text when you need file actions.
+
 - Added CREDITS.md and AUDIT.md, and updated the roadmap status.
 - Undo keeps an output that you edited, even when its size and time did not change. A run now reads each output one more time, so large outputs take slightly longer.
 - Retention keeps a backup after Restore leaves a newer file in place. Delete it in Backups when you no longer need it.

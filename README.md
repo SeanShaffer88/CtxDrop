@@ -81,6 +81,8 @@ Windows 10/11 x64 · self-contained archive, installer and PortableApps package 
 [Known Issues](docs/KNOWN_ISSUES.md) before you open an issue. To help with the
 project, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
+[What were you trying to do?](https://github.com/SeanShaffer88/CtxDrop/issues/new?template=feature_request.yml) Tell us what you dropped, what result you needed, and which step got in the way. You do not need to send us your files.
+
 > **Platform support:** Windows only. The native Windows host is the released interface. Shared runtime and experimental portable-host source remain available for development; their presence does not establish another supported release platform. Screen-reader use, physical display transitions and installer lifecycle retain separately documented qualification limits.
 
 ## Beta candidate: 0.23.0-beta.2
@@ -106,7 +108,8 @@ Only one CtxDrop process runs in each user session. When you start CtxDrop again
 - You can drag it to any position. CtxDrop saves the position in `config.json` and uses it the next time. If the saved position is not on a monitor now, the drop target goes to the bottom-right corner.
 - Right-click it for **Always on top**, **Lock position / Unlock position**, Choose files…, **Paste from clipboard**, Add to Send To, Create desktop shortcut, Open settings file, Language, **Theme**, **Window** (snap to screen edges, opacity, or **Use system tray instead**), AI tools, FFmpeg location, and **Exit**.
 - The optional tray icon stays available when the Drop-Box is visible and when it is hidden. Right-click the tray icon for Choose files, Paste, Manage, Settings, Always on top, Recent runs, Reset position, Pause/Resume watches, Show/Hide Drop-Box, and Quit. Double-click it to show the drop target again.
-- **Paste from clipboard** (or Ctrl+V on the drop target) opens the menu for the files that you copied. If you copied an image or text, CtxDrop first saves it to Downloads as `Clipboard <date>.png` or `.txt`.
+- **Paste from clipboard** (or Ctrl+V on the drop target) opens the menu for copied files. Pasted images still save to Downloads as `Clipboard <date>.png`.
+- **Drop or paste text or a link** to copy it, trim it, or format a web link as Markdown. CtxDrop can remove recognized tracking fields from some links. It does not open the link or save the text unless you choose **Save text for file actions**. It does not record clipboard history.
 - **Themes**: Choose Skeuomorphism, Flat Design, Neumorphism, Material Design, Polymorphism, or Neubrutalism for the Drop-Box and menus. **Same as Windows** still uses Windows colors, including high contrast. New profiles show only an icon on the Drop-Box. Turn on **Show label** in Settings to display **Drop**.
 - When you drag the drop target near a screen edge or corner, it moves to that edge or corner. To put it in a different position, hold Shift.
 - When the drop target is locked, you cannot drag it (a padlock shows). Drops, clicks and right-clicks continue to operate.
@@ -143,6 +146,10 @@ If a restart stops a run, CtxDrop saves the run on the computer. The next time t
 To find the file type, CtxDrop first reads the file header (magic bytes). It uses the extension only when the header does not tell the type. Thus CtxDrop finds the correct type for files that have an incorrect extension or no extension.
 
 ### Compare two files or folders
+
+**Preparing an upload?** Search for **upload limit** or a phrase such as **under 500 KB** to find the image or video size action. Search does not start the action or set the limit. The size controls use KiB or MiB. If a site means 500,000 bytes by “500 KB,” set the image limit to 488 KiB (499,712 bytes). Check the saved size in the result.
+
+**After a batch:** Use **Retry failed files** when it is available. It does not run the files that succeeded. For a small set of completed local files, drag from **Open outputs** to another app, or choose **Copy completed files** in the arrow menu. CtxDrop offers a copy, not a move.
 
 When you select exactly two files, the menu shows **Compare images…**, **Compare files…** (text) or **Compare documents…** (Word, Excel, PowerPoint, OpenDocument, RTF and PDF; needs [LibreOffice](#libreoffice)). When you drop exactly two folders, the menu shows **Compare folders…**. CtxDrop saves the result next to the first file or folder as `<first> vs <second>`, and copies a one-line summary to the clipboard.
 

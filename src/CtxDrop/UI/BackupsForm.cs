@@ -133,14 +133,8 @@ internal sealed class BackupsForm : Form
     {
         if (Selected is not { } batch) return;
         var yes = new TaskDialogButton(Loc.T("backups.delete", "&Delete"));
-        var page = new TaskDialogPage
-        {
-            Caption = "CtxDrop",
-            Heading = Loc.T("backups.confirmDelete", "Delete this backup? Then you cannot undo the run."),
-            Text = batch.ActionTitle,
-            Icon = TaskDialogIcon.Warning,
-            Buttons = { yes, TaskDialogButton.Cancel },
-        };
+        var page = FileChangeConfirmation.Create(
+            Loc.T("backups.confirmDelete", "Delete this backup? Then you cannot undo the run."), batch.ActionTitle, yes);
         if (TaskDialog.ShowDialog(this, page) != yes) return;
         BackupStore.Delete(batch);
         Reload("");

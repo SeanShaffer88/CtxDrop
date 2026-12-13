@@ -72,6 +72,7 @@ public static partial class PhotoInfo
         {
             tiff = Path.GetExtension(path).ToLowerInvariant() switch
             {
+                ".jpg" or ".jpeg" => JpegExif(File.ReadAllBytes(path)), // GDI+ doesn't surface the lens tags
                 ".png" => PngExif(File.ReadAllBytes(path)),
                 ".webp" => WebpExif(File.ReadAllBytes(path)),
                 ".heic" or ".heif" or ".avif" => ReadIsobmffExif(path),
@@ -381,10 +382,68 @@ public static partial class PhotoInfo
                 if (vo + bytes > tiff.Length) continue;
                 value = tiff.Slice((int)vo, (int)bytes).ToArray();
             }
+            if (!le) ToLittleEndian(value, type); // PropertyItem values and BuildTiff are little-endian
             if (topLevel && tag == ExifIfdPointer && bytes >= 4)
-                ReadIfd(tiff, le, U32(value, le), topLevel: false, found);
+                ReadIfd(tiff, le, U32(value, true), topLevel: false, found);
             else if (Kept.Contains(tag))
                 found.Add(MakeItem(tag, (short)type, value));
+        }
+    }
+
+    static void ToLittleEndian(Span<byte> value, int type)
+    {
+        int unit = type switch { 3 or 8 => 2, 4 or 5 or 9 or 10 or 11 => 4, 12 => 8, _ => 1 };
+        if (unit > 1) for (int i = 0; i + unit <= value.Length; i += unit) value.Slice(i, unit).Reverse();
+    }
+
+    // ── JPEG APP1 ────────────────────────────────────────────────────────────────────────────────────
+
+    static ReadOnlySpan<byte> ExifHeader => "Exif\0\0"u8;
+
+    /// <summary>The TIFF block of a JPEG's Exif segment, or null when it has none.</summary>
+    public static byte[]? JpegExif(ReadOnlySpan<byte> jpeg)
+    {
+        if (jpeg.Length < 4 || jpeg[0] != 0xFF || jpeg[1] != 0xD8) return null;
+        for (int i = 2; i + 4 <= jpeg.Length && jpeg[i] == 0xFF && jpeg[i + 1] != 0xDA;)
+        {
+            int length = BinaryPrimitives.ReadUInt16BigEndian(jpeg[(i + 2)..]);
+            if (length < 2 || i + 2 + length > jpeg.Length) return null;
+            var data = jpeg.Slice(i + 4, length - 2);
+            if (jpeg[i + 1] == 0xE1 && data.StartsWith(ExifHeader)) return data[ExifHeader.Length..].ToArray();
+            i += 2 + length;
+        }
+        return null;
+    }
+
+    /// <summary>A JPEG with its Exif segment replaced by <paramref name="tiff"/> (GDI+ drops some tags when it saves).
+    /// Returns the JPEG unchanged when the block can't be placed.</summary>
+    public static byte[] JpegWithExif(byte[] jpeg, byte[] tiff)
+    {
+        int length = 2 + ExifHeader.Length + tiff.Length;
+        if (length > 0xFFFF || jpeg.Length < 4 || jpeg[0] != 0xFF || jpeg[1] != 0xD8) return jpeg;
+        using var result = new MemoryStream();
+        result.Write(jpeg, 0, 2);
+        bool placed = false;
+        int i = 2;
+        while (i + 4 <= jpeg.Length && jpeg[i] == 0xFF && jpeg[i + 1] != 0xDA)
+        {
+            int size = BinaryPrimitives.ReadUInt16BigEndian(jpeg.AsSpan(i + 2));
+            if (size < 2 || i + 2 + size > jpeg.Length) return jpeg;
+            if (jpeg[i + 1] != 0xE0) Place();
+            if (!(jpeg[i + 1] == 0xE1 && jpeg.AsSpan(i + 4, size - 2).StartsWith(ExifHeader))) result.Write(jpeg, i, 2 + size);
+            i += 2 + size;
+        }
+        Place();
+        result.Write(jpeg, i, jpeg.Length - i);
+        return result.ToArray();
+
+        void Place()
+        {
+            if (placed) return;
+            placed = true;
+            result.Write([0xFF, 0xE1, (byte)(length >> 8), (byte)length]);
+            result.Write(ExifHeader);
+            result.Write(tiff);
         }
     }
 

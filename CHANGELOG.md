@@ -5,6 +5,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Image actions keep the lens name and maker in JPG results. Photo details from a big-endian source (for example iPhone HEIC) keep correct numbers.
 - Added CREDITS.md and AUDIT.md, and updated the roadmap status.
 - Undo keeps an output that you edited, even when its size and time did not change. A run now reads each output one more time, so large outputs take slightly longer.
 - Retention keeps a backup after Restore leaves a newer file in place. Delete it in Backups when you no longer need it.

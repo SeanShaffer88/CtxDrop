@@ -31,9 +31,12 @@
   <ellipse cx="273" cy="199" rx="100" ry="66" fill="url(#landing)"/>
 
   <!-- Sean's linked C and T share one uninterrupted top stroke. -->
-  <path d="M364 90H111v124h165M274 90v62" fill="none" stroke="#081019" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 5)" opacity=".7"/>
-  <path d="M364 90H111v124h165M274 90v62" fill="none" stroke="url(#rail)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M364 90H111v124h165M274 90v73" fill="none" stroke="#081019" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 5)" opacity=".7"/>
+  <path d="M364 90H111v124h165M274 90v73" fill="none" stroke="url(#rail)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M351 88H113v106m159-99v51" fill="none" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="1.3" stroke-linecap="round"/>
+
+  <path d="m262 158 12 12 12-12" fill="none" stroke="#081019" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 3)" opacity=".7"/>
+  <path d="m262 158 12 12 12-12" fill="none" stroke="#A0D4E2" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round"/>
 
   <!-- X marks a landing point rather than a close control. -->
   <circle cx="275" cy="214" r="28" fill="none" stroke="#79E8CB" stroke-opacity=".45" stroke-width="1.4" stroke-dasharray="3 7"/>

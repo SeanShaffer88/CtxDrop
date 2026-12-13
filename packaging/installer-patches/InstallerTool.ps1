@@ -26,8 +26,8 @@ function Test-CtxDropInstallerToolRecord {
     $expected=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'expected-patched-sources.json') -Raw|ConvertFrom-Json
     $binding = [ordered]@{
         schema = 'ctxdrop.installer-tool/1'
-        upstreamRevision = 'af577a671975a1a1b7698165e58e0394c63955ee'
-        originalSourceSha256 = 'bfcf8d272628d2fda455e457471dabf3a1cfdaaf09d3f8623d9a6bebda6fd597'
+        upstreamRevision = '4528d418700153e959eda10ba49123bf7f8187c5'
+        originalSourceSha256 = 'cf361458b9c669133958325f6cff344fc2d6d63ac4698be3a89e537746d8fe1d'
         patchSha256 = Get-CtxDropInstallerSourceHash (Join-Path $PSScriptRoot 'crimsoninstall-0.16.1-semver.patch')
         semverSha256 = Get-CtxDropInstallerSourceHash (Join-Path $PSScriptRoot 'ctxdrop_semver.rs')
         guardTestsSha256 = Get-CtxDropInstallerSourceHash (Join-Path $PSScriptRoot 'ctxdrop_upgrade_tests.rs')
@@ -38,7 +38,7 @@ function Test-CtxDropInstallerToolRecord {
         originalBuildSourceSha256 = '2096ece9a9b510413fd18d0f45d8a4f5a46bd62cf9579880cdf819efdbbdcbac'
         patchedSourceSha256 = $expected.library
         patchedBuildSourceSha256 = $expected.build
-        originalMainSourceSha256 = 'afcc6e774c1dd75758c17b05a1423659d9558b5fba149e7a1882b3b676c653f7'
+        originalMainSourceSha256 = '258c37bb3ee63d484f0a65a0da5a7f61fabb8cd4a0aa3a979dc57eae829253ad'
         patchedMainSourceSha256 = $expected.main
         cargoLockSha256 = $expected.cargoLock
         target = 'x86_64-pc-windows-gnu'

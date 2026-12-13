@@ -10,19 +10,22 @@ internal sealed class BackupsForm : Form
 {
     readonly Settings _settings;
     readonly Func<IWin32Window, TaskDialogPage, TaskDialogButton> _showRestoreConfirmation;
+    readonly Func<IWin32Window, string, string?> _pickCopyPath;
     readonly ListBox _list = new() { Dock = DockStyle.Top, Height = 190 };
     readonly TextBox _report = new()
     {
         Dock = DockStyle.Fill, Multiline = true, ReadOnly = true,
         ScrollBars = ScrollBars.Vertical, WordWrap = true,
     };
+    readonly Button _saveCopy = new() { AutoSize = true };
     readonly Button _restore = new() { AutoSize = true };
     readonly Button _delete = new() { AutoSize = true };
     List<BackupBatch> _batches = [];
+    bool _copying;
 
     /// <summary>True when hosted as a page of the Manage window: Close asks the
     /// host to hide the page (<see cref="Finished"/>) instead of closing a dialog.
-    /// Both modes ask before restoring or deleting a backup; there is no save here.</summary>
+    /// Both modes ask before restoring or deleting a backup.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal bool Embedded { get; set; }
 
@@ -35,10 +38,12 @@ internal sealed class BackupsForm : Form
     {
     }
 
-    internal BackupsForm(Settings settings, Func<IWin32Window, TaskDialogPage, TaskDialogButton> showRestoreConfirmation)
+    internal BackupsForm(Settings settings, Func<IWin32Window, TaskDialogPage, TaskDialogButton> showRestoreConfirmation,
+        Func<IWin32Window, string, string?>? pickCopyPath = null)
     {
         _settings = settings;
         _showRestoreConfirmation = showRestoreConfirmation;
+        _pickCopyPath = pickCopyPath ?? PickCopyPath;
         Text = Loc.T("backups.title", "Undo backups");
         Icon = Theme.AppIcon;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -69,14 +74,18 @@ internal sealed class BackupsForm : Form
         _report.AccessibleName = Loc.T("backups.reportName", "Report");
         _report.TabIndex = 3;
 
+        _saveCopy.Text = Loc.T("backups.saveCopy", "Save a copy…");
+        _saveCopy.AccessibleDescription = Loc.T("backups.copyKeepsCurrent", "Your current file stays unchanged.");
+        _saveCopy.TabIndex = 0;
+        _saveCopy.Click += async (_, _) => await SaveCopySelectedAsync();
         _restore.Text = Loc.T("backups.restore", "&Restore");
         _restore.Tag = "primary"; // the window's main action wears the accent
-        _restore.TabIndex = 0;
+        _restore.TabIndex = 1;
         _restore.Click += (_, _) => RestoreSelected();
         _delete.Text = Loc.T("backups.delete", "&Delete");
-        _delete.TabIndex = 1;
+        _delete.TabIndex = 2;
         _delete.Click += (_, _) => DeleteSelected();
-        var close = new Button { Text = Loc.T("backups.close", "&Close"), AutoSize = true, DialogResult = DialogResult.Cancel, TabIndex = 2 };
+        var close = new Button { Text = Loc.T("backups.close", "&Close"), AutoSize = true, DialogResult = DialogResult.Cancel, TabIndex = 3 };
         close.Click += (_, _) => { if (Embedded) Finished?.Invoke(); };
         CancelButton = close;
 
@@ -88,6 +97,7 @@ internal sealed class BackupsForm : Form
         buttons.Controls.Add(close);
         buttons.Controls.Add(_delete);
         buttons.Controls.Add(_restore);
+        buttons.Controls.Add(_saveCopy);
 
         Controls.Add(_report);
         Controls.Add(buttons);
@@ -122,16 +132,55 @@ internal sealed class BackupsForm : Form
     void UpdateButtons()
     {
         var batch = Selected;
-        _restore.Enabled = batch is { Status: "completed" };
-        _delete.Enabled = batch is not null;
+        _saveCopy.Enabled = !_copying && BackupCopy.SingleOriginal(batch) is not null;
+        _restore.Enabled = !_copying && batch is { Status: "completed" };
+        _delete.Enabled = !_copying && batch is not null;
     }
 
     BackupBatch? Selected => _list.SelectedIndex >= 0 && _list.SelectedIndex < _batches.Count
         ? _batches[_list.SelectedIndex] : null;
 
+    async Task SaveCopySelectedAsync()
+    {
+        if (_copying || Selected is not { } batch || BackupCopy.SingleOriginal(batch) is not { } original) return;
+        var name = Path.GetFileName(original.Path);
+        var suffix = Loc.T("backups.copySuffix", " (backup)");
+        var suggested = OutputPlanner.SafeStem(Path.GetFileNameWithoutExtension(name) + suffix) + Path.GetExtension(name);
+        var destination = _pickCopyPath(this, suggested);
+        if (destination is null) return;
+
+        _copying = true;
+        UpdateButtons();
+        _report.Text = Loc.T("backups.copyProgress", "Saving a backup copy…");
+        var result = await Task.Run(() => BackupCopy.Save(batch, destination));
+        _copying = false;
+        if (IsDisposed) return;
+        _report.Text = result switch
+        {
+            BackupCopy.Result.Saved => Loc.F("backups.copySaved", "Saved a copy to {0}. Your current file stayed unchanged.", destination),
+            BackupCopy.Result.NameTaken => Loc.T("backups.copyNameTaken", "That name is in use. Choose a different name. No file was replaced."),
+            _ => Loc.T("backups.copyUnavailable", "Cannot save a copy. Check that the backup is available and choose a folder outside Backups."),
+        };
+        UpdateButtons();
+    }
+
+    static string? PickCopyPath(IWin32Window owner, string suggested)
+    {
+        using var picker = new SaveFileDialog
+        {
+            Title = Loc.T("backups.copyKeepsCurrent", "Your current file stays unchanged."),
+            FileName = suggested,
+            AddExtension = false,
+            CheckPathExists = true,
+            OverwritePrompt = false, // The copy never replaces an existing file.
+            RestoreDirectory = true,
+        };
+        return picker.ShowDialog(owner) == DialogResult.OK ? picker.FileName : null;
+    }
+
     void RestoreSelected()
     {
-        if (Selected is not { Status: "completed" } batch) return;
+        if (_copying || Selected is not { Status: "completed" } batch) return;
         var restore = new TaskDialogButton(Loc.T("backups.restore", "&Restore"));
         var page = FileChangeConfirmation.Create(
             Loc.T("backups.confirmRestore", "Restore this backup?"),
@@ -152,7 +201,7 @@ internal sealed class BackupsForm : Form
 
     void DeleteSelected()
     {
-        if (Selected is not { } batch) return;
+        if (_copying || Selected is not { } batch) return;
         var yes = new TaskDialogButton(Loc.T("backups.delete", "&Delete"));
         var page = FileChangeConfirmation.Create(
             Loc.T("backups.confirmDelete", "Delete this backup? Then you cannot undo the run."), batch.ActionTitle, yes);

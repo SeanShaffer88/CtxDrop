@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- In Backups, choose **Save a copy** to recover a saved original from a one-file backup. CtxDrop keeps your current file and does not replace an existing file.
+
 - CtxDrop asks before it restores a backup. Press Enter to cancel, or select Restore to continue.
 - If CtxDrop cannot restore an original from its backup, Undo stops and keeps the files that the action made.
 

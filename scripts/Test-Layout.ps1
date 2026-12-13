@@ -708,6 +708,31 @@ function DumpTree([int]$procId) {
     }
 }
 
+# A setting changed while config.json has an error: the app says that it did not save it,
+# and leaves the file as it is.
+function TestSettingNotSaved {
+    Write-Host 'Setting that cannot be saved'
+    $config = Join-Path $profileDir 'config.json'
+    Set-Content -LiteralPath $config -Value '{ not json' -Encoding ascii
+    $proc = Start-Process -FilePath $ExePath -PassThru
+    try {
+        $script:step = 'change a setting from the drop box menu'
+        $tile = WaitFor { FindTopWindow $proc.Id 'CtxDrop' } 30
+        if (-not $tile) { throw 'the drop box window never appeared' }
+        if (-not (OpenTileMenu $proc.Id $tile @{ SettingsItem = 'Settings…' })) { throw 'the drop box menu did not open' }
+        $lock = FindMenuItem $proc.Id 'Lock position'
+        if (-not $lock) { DumpTree $proc.Id; throw 'the Lock position item is not in the menu' }
+        ClickElement $lock.Item
+        $notice = WaitFor { FindText $proc.Id 'CtxDrop did not save this change' } 10
+        if (-not $notice) { DumpTree $proc.Id }
+        Check ($null -ne $notice) 'the notice says that the change was not saved'
+        Check ((Content $config) -eq '{ not json') 'the file with the error stays as it was'
+    }
+    finally {
+        if (-not $proc.HasExited) { $proc.Kill(); $proc.WaitForExit(5000) | Out-Null }
+    }
+}
+
 # Clicks the real Undo button on the done notice, then Undo in its confirmation.
 function TestDoneNoticeUndo([bool]$editAfterRun) {
     Write-Host "Done notice Undo: edit after run = $editAfterRun"
@@ -850,6 +875,14 @@ try {
     }
     catch {
         Write-Host "First-drop proof FAILED at '$script:step': $($_.Exception.Message)"
+        exit 1
+    }
+
+    try {
+        TestSettingNotSaved
+    }
+    catch {
+        Write-Host "Unsaved-setting proof FAILED at '$script:step': $($_.Exception.Message)"
         exit 1
     }
 

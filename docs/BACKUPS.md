@@ -42,6 +42,8 @@ the MCP tool. To restore the original, move or rename your file and try again.
 Backups made by older versions do not record what the run left, so undo keeps any
 file that differs from the copy.
 
+For each output, undo compares the content, not only the size and the time.
+
 Retention does not delete a batch that kept a newer file. It stays until a restore
 succeeds or you delete it. In the Avalonia preview, open the **Backups** tab and
 select **Restore**.

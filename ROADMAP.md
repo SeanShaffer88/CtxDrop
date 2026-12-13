@@ -2,6 +2,22 @@
 
 This file shows the next work for CtxDrop, approximately in sequence of priority. When work is complete, it moves to the [changelog](CHANGELOG.md).
 
+## Status — December 13, 2026
+
+The latest releases are the Windows pre-releases 0.23.0-beta.1 and 0.23.0-beta.2. The current stable release is 0.22.1. The requested implementation is complete for the Windows beta. The sections below this one are history.
+
+Before a stable 0.23.0:
+
+| Work | Needs |
+|---|---|
+| Native-speaker check of the new messages | A speaker of each language |
+| Narrator announcements | A person |
+| OneDrive online-only drop | A OneDrive account and a person |
+| LibreOffice time limit (5 minutes or more) | A person |
+| Photo details from real camera photos | Real photos |
+| Physical held-click, other monitor and DPI setups, installer lifecycle | A person with the hardware |
+| Quick Actions strip (prototype, optional) | A decision and an approved mockup |
+
 ## Verified Beta Delivery — December 12, 2026
 
 [CtxDrop 0.23.0-beta.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.23.0-beta.1) is published for Windows x64 from `a51b54bff4d8a62b3e0fdebf8520e78cccb64284`. All 1,312 tests passed; the exact-source [CI](https://github.com/SeanShaffer88/CtxDrop/actions/runs/48996997668), [Windows and alternate-language tests](https://github.com/SeanShaffer88/CtxDrop/actions/runs/48996997691), and [reusable modules/packages](https://github.com/SeanShaffer88/CtxDrop/actions/runs/48996997701) passed. Independent review verified all five packages plus SHA256SUMS after download, the exact tag target and Unicode release notes.

@@ -141,6 +141,33 @@ public class BackupStoreTests
         Assert.Empty(BackupStore.List(settings));
     }
 
+    [Fact]
+    public void Undo_keeps_outputs_edited_without_a_change_of_size_or_time()
+    {
+        using var d = new TestDir();
+        var settings = SettingsFor(d);
+        var folder = Path.Combine(d.Path, "pages");
+        var inFolder = d.File("pages/a.txt", "from the run");
+        var file = d.File("made.txt", "from the run");
+        var batch = BackupStore.Begin(settings, FakeAction());
+        BackupStore.RecordOutputs(batch,
+        [
+            new OutputTarget { FinalPath = file, TempPath = file },
+            new OutputTarget { FinalPath = folder, TempPath = folder, IsFolder = true },
+        ]);
+        foreach (var path in new[] { file, inFolder })
+        {
+            var time = File.GetLastWriteTimeUtc(path);
+            File.WriteAllText(path, "my own edit!");
+            File.SetLastWriteTimeUtc(path, time);
+        }
+
+        BackupStore.Restore(batch);
+
+        Assert.Equal("my own edit!", File.ReadAllText(file));
+        Assert.Equal("my own edit!", File.ReadAllText(inFolder));
+    }
+
     static BackupBatch BatchWithFolder(TestDir d, Settings settings, string folder, params (string Rel, string Content)[] files)
     {
         var batch = BackupStore.Begin(settings, FakeAction());

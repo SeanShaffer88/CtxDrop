@@ -37,6 +37,8 @@ public sealed class BackupOutput
     public required string Path { get; set; }
     public bool IsFolder { get; set; }
     public FileFingerprint? Fingerprint { get; set; }
+    /// <summary>SHA-256 of a file output. Null for folders and in journals written before this.</summary>
+    public string? Sha256 { get; set; }
 
     /// <summary>For a folder output, the files the run put in it — path relative to the folder,
     /// with the fingerprint each had when the run finished. Undo removes exactly these, and only
@@ -52,6 +54,7 @@ public sealed class BackupFileEntry
 {
     public required string RelativePath { get; set; }
     public FileFingerprint? Fingerprint { get; set; }
+    public string? Sha256 { get; set; }
 }
 
 /// <summary>The journal of one run: what it read, what it made, and (where a copy exists) how to
@@ -144,6 +147,30 @@ public static class BackupStore
         }
     }
 
+    static string? TryHash(string path)
+    {
+        try { return File.Exists(path) ? Hash(path) : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error($"Cannot record the content of {path}", ex);
+            return null;
+        }
+    }
+
+    /// <summary>True only when undo can show that a file is still the one the run made. Journals
+    /// without a hash rely on size and time.</summary>
+    static bool Untouched(string path, FileFingerprint? fingerprint, string? sha256)
+    {
+        if (fingerprint is null || !fingerprint.Matches(path)) return false;
+        if (sha256 is null) return true;
+        try { return Hash(path) == sha256; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error($"Cannot check {path}; undo keeps it", ex);
+            return false;
+        }
+    }
+
     static string Hash(string path)
     {
         using var stream = File.OpenRead(path);
@@ -190,6 +217,7 @@ public static class BackupStore
                 Path = t.FinalPath,
                 IsFolder = t.IsFolder,
                 Fingerprint = t.IsFolder ? null : FileFingerprint.Of(t.FinalPath),
+                Sha256 = t.IsFolder ? null : TryHash(t.FinalPath),
             };
             if (t.IsFolder && Directory.Exists(t.FinalPath))
                 foreach (var f in Directory.EnumerateFiles(t.FinalPath, "*", SearchOption.AllDirectories)
@@ -198,6 +226,7 @@ public static class BackupStore
                     {
                         RelativePath = Path.GetRelativePath(t.FinalPath, f),
                         Fingerprint = FileFingerprint.Of(f),
+                        Sha256 = TryHash(f),
                     });
             batch.Outputs.Add(output);
         }
@@ -312,7 +341,7 @@ public static class BackupStore
                 {
                     var full = Path.Combine(output.Path, entry.RelativePath);
                     if (!File.Exists(full)) continue;
-                    if (entry.Fingerprint is not { } fp || !fp.Matches(full)) continue; // changed or unprovable: keep
+                    if (!Untouched(full, entry.Fingerprint, entry.Sha256)) continue; // changed or unprovable: keep
                     File.Delete(full);
                     removed++;
                 }
@@ -331,9 +360,9 @@ public static class BackupStore
                 }
             }
             else if (!File.Exists(output.Path)) lines.Add($"already gone: {output.Path}");
-            else if (output.Fingerprint is not { } fp)
+            else if (output.Fingerprint is null)
                 lines.Add($"left in place (cannot show it is unchanged): {output.Path}");
-            else if (!fp.Matches(output.Path))
+            else if (!Untouched(output.Path, output.Fingerprint, output.Sha256))
                 lines.Add($"left in place (changed since the run): {output.Path}");
             else { File.Delete(output.Path); lines.Add($"removed {output.Path}"); }
         }

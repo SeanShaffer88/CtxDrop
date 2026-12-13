@@ -683,7 +683,10 @@ function Content([string]$path) { return (Get-Content -LiteralPath $path -Raw).T
 function FindButtons([int]$procId, [string]$name) {
     foreach ($w in TopWindows $procId) {
         foreach ($el in (FindByName $w $name)) {
-            if ($el.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $el.Current.IsEnabled) { $el }
+            # Windows PowerShell reports task dialog buttons as panes.
+            $type = $el.Current.ControlType
+            if (($type -eq [System.Windows.Automation.ControlType]::Button -or
+                 $type -eq [System.Windows.Automation.ControlType]::Pane) -and $el.Current.IsEnabled) { $el }
         }
     }
 }

@@ -10,7 +10,7 @@
 
 ## Action menu header at 175% scale
 
-In 0.23.0-beta.2, after a change of display scale from 100% to 175% without a sign-out, the header of the action menu overlaps and is cut off, also after a restart of CtxDrop. A session that starts at 175% was not tested.
+If you change the Windows scale to 175% and do not sign out, text in the action menu is too large and the header lines overlap. Positions are correct; only drawn text is scaled a second time. The text box is not affected. Three font-handling changes did not correct it on screen (December 13, 2026). The next step is to log the font sizes that the running app uses. A session that starts at 175% was not tested.
 
 ## Not in scope (intentional)
 

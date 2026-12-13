@@ -122,7 +122,7 @@ internal sealed partial class MenuForm
             if (root) item.Image = TreeGlyph(branch.Id);
             foreach (var child in branch.Children) item.DropDownItems.Add(TreeItem(child));
             item.DropDown.Renderer = new PaletteMenuRenderer();
-            UseFont(item.DropDown, _fBody ?? Font);
+            item.DropDown.Font = _fBody ?? Font;
             item.DropDown.BackColor = Theme.Surface;
             item.DropDown.ForeColor = Theme.Text;
             if (root) TrackTreeDropDown(item);
@@ -171,7 +171,7 @@ internal sealed partial class MenuForm
 
     void SizeTreeItems()
     {
-        UseFont(_treeMenu, _fBody ?? Font);
+        _treeMenu.Font = _fBody ?? Font;
         _treeMenu.ImageScalingSize = new Size(S(18), S(18));
         _treeMenu.Padding = new Padding(S(7), S(6), S(7), S(6));
         int width = Math.Max(S(120), ClientSize.Width - S(18));
@@ -185,7 +185,7 @@ internal sealed partial class MenuForm
 
     void SizeDropDownFonts(ToolStripMenuItem item)
     {
-        UseFont(item.DropDown, _fBody ?? Font);
+        item.DropDown.Font = _fBody ?? Font;
         foreach (var child in item.DropDownItems.OfType<ToolStripMenuItem>()) SizeDropDownFonts(child);
     }
 

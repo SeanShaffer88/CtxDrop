@@ -30,7 +30,9 @@ internal sealed partial class MenuForm
 
     void EnsureFonts()
     {
-        if (_fontDpi == DeviceDpi && _fBody != null) return;
+        // Per-monitor DPI handling in WinForms can scale a font that was already made for this DPI a second
+        // time (seen at 175% after a scale change without a sign-out), so check what the controls really use.
+        if (_fontDpi == DeviceDpi && _fBody != null && FontsInPlace()) return;
         _fontDpi = DeviceDpi;
         _fTitle?.Dispose(); _fBody?.Dispose(); _fSmall?.Dispose(); _fSmallBold?.Dispose();
         _fTitle = new Font("Segoe UI Semibold", S(16), GraphicsUnit.Pixel);
@@ -50,6 +52,10 @@ internal sealed partial class MenuForm
         StyleFooterButtons();
         SetListItems(_list.Items.Cast<object>().ToList()); // re-measure row heights
     }
+
+    bool FontsInPlace() =>
+        _title.Font.Size == _fTitle!.Size && _sub.Font.Size == _fSmall!.Size && _filter.Font.Size == _fBody!.Size
+        && _previewStrip.Font.Size == _fSmall.Size && _list.Font.Size == _fBody.Size;
 
     void Relayout()
     {

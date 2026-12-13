@@ -113,6 +113,23 @@ public class ProcessLimitsTests
     }
 
     [Fact]
+    public async Task Wall_deadline_callback_can_request_stop_without_joining_itself()
+    {
+        var ready = new TaskCompletionSource<ProcessRunner.WallClockDeadline>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopRequested = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var deadline = new ProcessRunner.WallClockDeadline(TimeSpan.FromMilliseconds(1), () =>
+        {
+            Task stop = ready.Task.GetAwaiter().GetResult().StopAsync();
+            stopRequested.TrySetResult(stop);
+        });
+        ready.SetResult(deadline);
+        TimeSpan watchdog = TimeSpan.FromSeconds(5);
+        Task requested = await stopRequested.Task.WaitAsync(watchdog);
+        await requested.WaitAsync(watchdog);
+        await deadline.DisposeAsync().AsTask().WaitAsync(watchdog);
+    }
+
+    [Fact]
     public async Task Wall_deadline_also_bounds_pipe_drain_after_parent_exit()
     {
         using var directory = new TestDir();

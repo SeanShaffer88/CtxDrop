@@ -8,6 +8,10 @@
 | 4 | External packs can add only external-CLI actions | A pack cannot add native handlers. This is intentional | Refer to docs/PACKS.md for the contract |
 | 5 | The counts in `docs/COVERAGE.md` are for the default settings | Custom actions add more | Make the file again with `tools/CoverageGen` |
 
+## Action menu header at 175% scale
+
+In 0.23.0-beta.2, after a change of display scale from 100% to 175% without a sign-out, the header of the action menu overlaps and is cut off, also after a restart of CtxDrop. A session that starts at 175% was not tested.
+
 ## Not in scope (intentional)
 
 - **Content with DRM**: CtxDrop does not remove or go around DRM, and it never will.

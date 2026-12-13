@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="312" viewBox="0 0 1200 312" role="img" aria-labelledby="title desc">
+  <title id="title">CtxDrop: Drop a file. See what you can do.</title>
+  <desc id="desc">A file tile lands on a mark formed by the linked strokes of C, T, and X.</desc>
+  <defs>
+    <linearGradient id="surface" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#182637"/><stop offset="1" stop-color="#0D1523"/>
+    </linearGradient>
+    <linearGradient id="inset" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#111B2A"/><stop offset="1" stop-color="#19283A"/>
+    </linearGradient>
+    <linearGradient id="rail" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#E1F5FF"/><stop offset=".62" stop-color="#8BBEDF"/>
+      <stop offset="1" stop-color="#62CDBC"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#F7FCFF"/><stop offset="1" stop-color="#AACDEA"/>
+    </linearGradient>
+    <radialGradient id="landing">
+      <stop stop-color="#6FEDCA" stop-opacity=".25"/><stop offset="1" stop-color="#6FEDCA" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#80A1BD" opacity=".27"/>
+    </pattern>
+  </defs>
+  <rect x="1" y="1" width="1198" height="310" rx="23" fill="url(#surface)" stroke="#344D65" stroke-width="2"/>
+  <path d="M27 13h1138" fill="none" stroke="#D5EFFF" stroke-opacity=".11" stroke-linecap="round"/>
+  <rect x="26" y="27" width="432" height="258" rx="20" fill="#08111D" opacity=".5"/>
+  <rect x="26" y="25" width="432" height="258" rx="20" fill="url(#inset)" stroke="#3C536B"/>
+  <rect x="40" y="39" width="404" height="230" rx="13" fill="url(#dots)" opacity=".66"/>
+  <path d="M56 71v-16h16m340 16v-16h-16M56 236v16h16m340-16v16h-16" fill="none" stroke="#7A9AB5" stroke-opacity=".42" stroke-width="1.5" stroke-linecap="round"/>
+  <ellipse cx="273" cy="199" rx="100" ry="66" fill="url(#landing)"/>
+
+  <!-- Sean's linked C and T share one uninterrupted top stroke. -->
+  <path d="M364 90H111v124h165M274 90v62" fill="none" stroke="#081019" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 5)" opacity=".7"/>
+  <path d="M364 90H111v124h165M274 90v62" fill="none" stroke="url(#rail)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M351 88H113v106m159-99v51" fill="none" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="1.3" stroke-linecap="round"/>
+
+  <!-- X marks a landing point rather than a close control. -->
+  <circle cx="275" cy="214" r="28" fill="none" stroke="#79E8CB" stroke-opacity=".45" stroke-width="1.4" stroke-dasharray="3 7"/>
+  <path d="m244 187 62 54m-62 0 62-54" fill="none" stroke="#B7F6E6" stroke-width="6" stroke-linecap="round"/>
+  <path d="M311 162q-16 10-26 31" fill="none" stroke="#9DF2DF" stroke-opacity=".8" stroke-width="2" stroke-dasharray="2 8" stroke-linecap="round"/>
+  <g transform="translate(335 150) rotate(13)">
+    <path d="M-23-36h29l16 16v46a7 7 0 0 1-7 7h-38a7 7 0 0 1-7-7v-55a7 7 0 0 1 7-7Z" fill="#081824" opacity=".62" transform="translate(4 6)"/>
+    <path d="M-23-36h29l16 16v46a7 7 0 0 1-7 7h-38a7 7 0 0 1-7-7v-55a7 7 0 0 1 7-7Z" fill="url(#paper)" stroke="#EDFAFF" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M6-35v13a3 3 0 0 0 3 3h12Z" fill="#81A9CB" stroke="#82AED1" stroke-linejoin="round"/>
+    <path d="M-18-6h29M-18 4H8m-26 10h16" fill="none" stroke="#325675" stroke-width="2.9" stroke-linecap="round"/>
+    <rect x="-18" y="20" width="14" height="4" rx="2" fill="#186658"/>
+  </g>
+
+  <g font-family="'Segoe UI',Arial,sans-serif">
+    <rect x="509" y="65" width="24" height="4" rx="2" fill="#77E5C6"/>
+    <text x="546" y="74" fill="#BFCEE0" font-size="20" font-weight="650" letter-spacing="2">FILE ACTIONS FOR WINDOWS</text>
+    <text x="500" y="174" fill="#F5FAFF" font-size="100" font-weight="700" letter-spacing="-4">Ctx<tspan fill="#8AEBD1">Drop</tspan></text>
+    <text x="509" y="237" fill="#E1EDF8" font-size="36" font-weight="500" letter-spacing="-.45">Drop a file. See what you can do.</text>
+  </g>
+</svg>

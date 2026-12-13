@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- The Drop Gate icon now appears on the drop box, in Windows, and in the PortableApps installer and launcher. Drop and Release work as before.
+
 - Added CREDITS.md and AUDIT.md, and updated the roadmap status.
 - Undo keeps an output that you edited, even when its size and time did not change. A run now reads each output one more time, so large outputs take slightly longer.
 - Retention keeps a backup after Restore leaves a newer file in place. Delete it in Backups when you no longer need it.

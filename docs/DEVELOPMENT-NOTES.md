@@ -1,5 +1,11 @@
 # Developer notes
 
+## December 13, 2026: Drop Gate artwork
+
+- Keep the two faces in `src/CtxDrop/Assets/DropGate.svg` as the source for the drop-box mark, icon, and banner geometry. The drop box paints the two faces with the theme's existing foreground color. Keep the cut-out transparent and leave the elevated warning glyph alone.
+- Run `tools/make-icon.ps1` with Inkscape to update the seven ICO frames and the matching PortableApps 128 px PNG. The build reads the 16 and 32 px menu PNGs from the ICO. The launcher and outer installer use that same icon; do not copy a stale ICO into the PortableApps tree.
+- Export the README banner at 1072 × 312 to PNG. Export the PortableApps sidebar at 328 × 628, then save it as a 24-bit uncompressed BMP. The packaging proof reads the compiled installer back to check its bitmap and icon. Inkscape is not a runtime or release-build dependency.
+
 ## December 13, 2026: save one original without Undo
 
 - Only offer Save a copy for batches with exactly one saved original. Normal output-only entries and multi-file backups keep their existing actions.

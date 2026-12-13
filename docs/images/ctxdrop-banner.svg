@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="312" viewBox="0 0 1200 312" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1072" height="312" viewBox="0 0 1072 312" role="img" aria-labelledby="title desc">
   <title id="title">CtxDrop: Drop a file. Get work done.</title>
   <desc id="desc">A file tile lands on a mark formed by the linked strokes of C, T, and X.</desc>
   <defs>
@@ -22,8 +22,8 @@
       <circle cx="1" cy="1" r="1" fill="#80A1BD" opacity=".27"/>
     </pattern>
   </defs>
-  <rect x="1" y="1" width="1198" height="310" rx="23" fill="url(#surface)" stroke="#344D65" stroke-width="2"/>
-  <path d="M27 13h1138" fill="none" stroke="#D5EFFF" stroke-opacity=".11" stroke-linecap="round"/>
+  <rect x="1" y="1" width="1070" height="310" rx="23" fill="url(#surface)" stroke="#344D65" stroke-width="2"/>
+  <path d="M27 13h1018" fill="none" stroke="#D5EFFF" stroke-opacity=".11" stroke-linecap="round"/>
   <rect x="26" y="27" width="432" height="258" rx="20" fill="#08111D" opacity=".5"/>
   <rect x="26" y="25" width="432" height="258" rx="20" fill="url(#inset)" stroke="#3C536B"/>
   <rect x="40" y="39" width="404" height="230" rx="13" fill="url(#dots)" opacity=".66"/>

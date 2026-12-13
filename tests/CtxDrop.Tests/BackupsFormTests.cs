@@ -92,4 +92,84 @@ public sealed class BackupsFormTests
         await completion.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.True(thread.Join(1000));
     }
+
+    [Theory]
+    [InlineData("cancel")]
+    [InlineData("save")]
+    [InlineData("name taken")]
+    [InlineData("no saved copy")]
+    public async Task Save_copy_uses_a_separate_picker_and_never_requests_restore(string mode)
+    {
+        using var d = new TestDir();
+        var settings = Make.Settings();
+        settings.BackupDirectory = Path.Combine(d.Path, "backups");
+        var original = d.File("note.txt", "recorded original");
+        var output = d.File("made.txt", "the run's output");
+        var target = Path.Combine(d.Path, "new copy.txt");
+        var batch = BackupStore.Begin(settings, new DropAction
+        {
+            Id = "test.copy-action", Title = "Copy fixture", Section = Sections.File,
+            Run = (_, _) => Task.CompletedTask,
+        });
+        BackupStore.RecordInput(batch, original, copy: mode != "no saved copy");
+        BackupStore.RecordOutputs(batch, [new OutputTarget { FinalPath = output, TempPath = output }]);
+        BackupStore.Save(batch);
+        var journal = Path.Combine(batch.Dir, "batch.json");
+        var journalBytes = File.ReadAllBytes(journal);
+        File.WriteAllText(original, "current edit");
+        if (mode == "name taken") File.WriteAllText(target, "already there");
+
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                using var form = new BackupsForm(settings, (_, _) => throw new InvalidOperationException("Save a copy must not confirm Restore."),
+                    (_, name) =>
+                    {
+                        Assert.StartsWith("note", name);
+                        Assert.EndsWith(".txt", name);
+                        return mode == "cancel" ? null : target;
+                    }) { Embedded = true };
+                var panel = form.Controls.OfType<FlowLayoutPanel>().Single();
+                var save = panel.Controls.OfType<Button>().Single(b => b.Text == Loc.T("backups.saveCopy", "Save a copy…"));
+                var report = form.Controls.OfType<TextBox>().Single();
+                if (mode == "no saved copy") Assert.False(save.Enabled);
+                else
+                {
+                    Assert.True(save.Enabled);
+                    typeof(Button).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!
+                        .Invoke(save, [EventArgs.Empty]);
+                    var timer = System.Diagnostics.Stopwatch.StartNew();
+                    while (!save.Enabled && timer.Elapsed < TimeSpan.FromSeconds(5))
+                    {
+                        Application.DoEvents();
+                        Thread.Sleep(5);
+                    }
+                    Assert.True(save.Enabled);
+                }
+                if (mode == "save")
+                {
+                    Assert.Equal("recorded original", File.ReadAllText(target));
+                    Assert.Contains(target, report.Text);
+                }
+                else if (mode == "name taken")
+                {
+                    Assert.Equal("already there", File.ReadAllText(target));
+                    Assert.Equal(Loc.T("backups.copyNameTaken", "That name is in use. Choose a different name. No file was replaced."), report.Text);
+                }
+                else Assert.False(File.Exists(target));
+
+                Assert.Equal("current edit", File.ReadAllText(original));
+                Assert.Equal("the run's output", File.ReadAllText(output));
+                Assert.Equal(journalBytes, File.ReadAllBytes(journal));
+                completion.SetResult();
+            }
+            catch (Exception error) { completion.SetException(error); }
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        await completion.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(thread.Join(1000));
+    }
 }

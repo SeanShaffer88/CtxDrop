@@ -452,8 +452,9 @@ public class KeyboardAccessTests
         Assert.Contains("backups.close", form);
         Assert.Contains("_list.TabIndex = 1", form);
         Assert.Contains("_report.TabIndex = 3", form);
-        Assert.Contains("_restore.TabIndex = 0", form);
-        Assert.Contains("_delete.TabIndex = 1", form);
+        Assert.Contains("_saveCopy.TabIndex = 0", form);
+        Assert.Contains("_restore.TabIndex = 1", form);
+        Assert.Contains("_delete.TabIndex = 2", form);
     }
 
     [Fact]

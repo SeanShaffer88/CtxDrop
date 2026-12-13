@@ -1,5 +1,11 @@
 # Developer notes
 
+## December 13, 2026: save one original without Undo
+
+- Only offer Save a copy for batches with exactly one saved original. Normal output-only entries and multi-file backups keep their existing actions.
+- Keep the save path separate from Restore. Read the recorded ordinary file directly in the batch's files directory. Copy it to an exclusively created partial file beside the requested destination, which keeps final publication on the same volume. Allow empty files and publish with overwrite disabled. Use the Windows file copy so NTFS download marks survive; hold the copy if a recorded mark cannot be preserved.
+- Do not trust a successful name check to reserve the path. The test that occupies the destination during copying must still keep the intervening file. A blocked or canceled save leaves the original, output, backup and journal alone. This does not verify backup contents or change Undo behavior.
+
 ## December 13, 2026: unavailable Undo backups
 
 - Check every recorded backup copy before restoring originals. If a copy cannot be opened, do not touch originals, outputs, or the journal. If a later copy fails, do not delete outputs or mark the batch undone. Earlier originals may already have been restored in that case; this is not an atomic rollback.

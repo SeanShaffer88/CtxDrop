@@ -6,6 +6,7 @@ The release workflow copies the section matching the tag into the GitHub release
 ## [Unreleased]
 
 - CtxDrop asks before it restores a backup. Press Enter to cancel, or select Restore to continue.
+- If CtxDrop cannot restore an original from its backup, Undo stops and keeps the files that the action made.
 
 ## [0.23.0-beta.2] - 2026-12-12
 

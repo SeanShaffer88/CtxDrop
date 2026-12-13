@@ -6,11 +6,13 @@ namespace CtxDrop.Tests;
 public sealed class BackupsFormTests
 {
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public async Task Restore_routes_only_change_files_after_explicit_confirmation(bool doubleClick, bool confirm)
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public async Task Restore_routes_only_change_files_after_explicit_confirmation(bool doubleClick, bool confirm, bool missingBackup)
     {
         using var directory = new TestDir();
         var settings = Make.Settings();
@@ -26,6 +28,7 @@ public sealed class BackupsFormTests
         File.WriteAllText(original, "after");
         BackupStore.RecordOutputs(batch, [new OutputTarget { FinalPath = output, TempPath = output }]);
         BackupStore.Save(batch);
+        if (missingBackup) File.Delete(Assert.Single(batch.Inputs).BackupFile!);
         var journal = Path.Combine(batch.Dir, "batch.json");
         var originalBytes = File.ReadAllBytes(original);
         var outputBytes = File.ReadAllBytes(output);
@@ -66,7 +69,14 @@ public sealed class BackupsFormTests
                 control.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!
                     .Invoke(control, [EventArgs.Empty]);
                 Assert.Equal(1, calls);
-                if (confirm)
+                if (missingBackup)
+                {
+                    AssertUnchanged();
+                    Assert.True(restore.Enabled);
+                    Assert.Contains(original, form.Controls.OfType<TextBox>().Single().Text);
+                    Assert.Equal("completed", BackupStore.Find(settings, batch.Id)!.Status);
+                }
+                else if (confirm)
                 {
                     Assert.Equal("before", File.ReadAllText(original));
                     Assert.False(File.Exists(output));

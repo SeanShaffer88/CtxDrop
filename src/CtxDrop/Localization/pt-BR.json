@@ -262,6 +262,7 @@
   "backups.listName": "Lista de backups",
   "backups.reportName": "Relatório",
   "backups.restore": "&Restaurar",
+  "backups.restoreBlocked": "Não foi possível restaurar o arquivo original do backup: {0}\nO CtxDrop não removeu nenhum arquivo de saída.",
   "backups.restoreEffects": "{0}\n\nA restauração pode substituir os arquivos atuais pelas cópias salvas. Também pode excluir os arquivos criados nesta execução.",
   "backups.root": "Pasta de backup: {0}",
   "backups.title": "Backups de desfazer",

@@ -262,6 +262,7 @@
   "backups.listName": "Elenco dei backup",
   "backups.reportName": "Rapporto",
   "backups.restore": "&Ripristina",
+  "backups.restoreBlocked": "Impossibile ripristinare il file originale dalla copia di sicurezza: {0}\nCtxDrop non ha rimosso alcun file di output.",
   "backups.restoreEffects": "{0}\n\nIl ripristino può sostituire i file attuali con le copie salvate. Può eliminare i file creati da questa esecuzione.",
   "backups.root": "Cartella di backup: {0}",
   "backups.title": "Backup di annullamento",

@@ -57,6 +57,31 @@ public class BackupStoreTests
     }
 
     [Fact]
+    public void Restore_checks_all_required_backups_before_changing_any_original()
+    {
+        using var d = new TestDir();
+        var batch = BackupStore.Begin(SettingsFor(d), FakeAction());
+        var first = d.File("first.txt", "first saved version");
+        var second = d.File("second.txt", "second saved version");
+        BackupStore.RecordInput(batch, first, copy: true);
+        BackupStore.RecordInput(batch, second, copy: true);
+        var output = d.File("output.txt", "output from the run");
+        batch.Outputs.Add(new BackupOutput { Path = output, Fingerprint = FileFingerprint.Of(output) });
+        BackupStore.Save(batch);
+        File.WriteAllText(first, "first current version");
+        File.WriteAllText(second, "second current version");
+        File.Delete(batch.Inputs[1].BackupFile!);
+
+        var failure = Record.Exception(() => BackupStore.Restore(batch));
+
+        Assert.IsAssignableFrom<IOException>(failure);
+        Assert.Equal("first current version", File.ReadAllText(first));
+        Assert.Equal("second current version", File.ReadAllText(second));
+        Assert.Equal("output from the run", File.ReadAllText(output));
+        Assert.Equal("completed", BackupStore.Load(batch.Dir)!.Status);
+    }
+
+    [Fact]
     public void List_is_newest_first_and_delete_removes_the_folder()
     {
         using var d = new TestDir();

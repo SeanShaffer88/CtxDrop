@@ -138,8 +138,16 @@ internal sealed class BackupsForm : Form
             Loc.F("backups.restoreEffects", "{0}\n\nRestore can replace current files with saved copies. It can delete files that this run made.", batch.ActionTitle),
             restore);
         if (_showRestoreConfirmation(this, page) != restore) return;
-        var lines = BackupStore.Restore(batch);
-        Reload(string.Join(Environment.NewLine, lines));
+        try
+        {
+            var lines = BackupStore.Restore(batch);
+            Reload(string.Join(Environment.NewLine, lines));
+        }
+        catch (BackupStore.RestoreBlockedException ex)
+        {
+            Log.Error("Restore from Backups stopped", ex);
+            Reload(ex.Message);
+        }
     }
 
     void DeleteSelected()

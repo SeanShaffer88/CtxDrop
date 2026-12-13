@@ -262,6 +262,7 @@
   "backups.listName": "Liste des sauvegardes",
   "backups.reportName": "Rapport",
   "backups.restore": "&Restaurer",
+  "backups.restoreBlocked": "Impossible de restaurer le fichier d’origine depuis sa sauvegarde : {0}\nCtxDrop n’a supprimé aucun fichier de sortie.",
   "backups.restoreEffects": "{0}\n\nLa restauration peut remplacer les fichiers actuels par leurs copies sauvegardées. Elle peut supprimer les fichiers créés par cette exécution.",
   "backups.root": "Dossier de sauvegarde : {0}",
   "backups.title": "Sauvegardes d'annulation",

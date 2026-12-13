@@ -262,6 +262,7 @@
   "backups.listName": "备份列表",
   "backups.reportName": "报告",
   "backups.restore": "还原 (&R)",
+  "backups.restoreBlocked": "无法从备份还原原始文件：{0}\nCtxDrop 未删除任何输出文件。",
   "backups.restoreEffects": "{0}\n\n恢复可能会用已保存的副本替换当前文件，也可能删除此次操作生成的文件。",
   "backups.root": "备份文件夹：{0}",
   "backups.title": "撤销备份",

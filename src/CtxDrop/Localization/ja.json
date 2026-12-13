@@ -262,6 +262,7 @@
   "backups.listName": "バックアップ一覧",
   "backups.reportName": "レポート",
   "backups.restore": "復元 (&R)",
+  "backups.restoreBlocked": "バックアップから元のファイルを復元できません: {0}\nCtxDrop は出力ファイルを削除していません。",
   "backups.restoreEffects": "{0}\n\n復元すると、現在のファイルが保存済みのコピーで置き換えられることがあります。この処理で作成されたファイルが削除されることもあります。",
   "backups.root": "バックアップ フォルダー: {0}",
   "backups.title": "元に戻すバックアップ",

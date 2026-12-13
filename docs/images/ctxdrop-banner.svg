@@ -52,7 +52,7 @@
 
   <g font-family="'Segoe UI',Arial,sans-serif">
     <rect x="509" y="65" width="24" height="4" rx="2" fill="#77E5C6"/>
-    <text x="546" y="74" fill="#BFCEE0" font-size="20" font-weight="650" letter-spacing="2">FILE ACTIONS FOR WINDOWS</text>
+    <text x="546" y="74" fill="#BFCEE0" font-size="20" font-weight="650" letter-spacing="1.6" style="text-transform:uppercase">Contextual File Actions for Windows</text>
     <text x="500" y="174" fill="#F5FAFF" font-size="100" font-weight="700" letter-spacing="-4">Ctx<tspan fill="#8AEBD1">Drop</tspan></text>
     <text x="509" y="237" fill="#E1EDF8" font-size="36" font-weight="500" letter-spacing="-.45">Drop a file. See what you can do.</text>
   </g>

@@ -1,7 +1,7 @@
 # Installer Build Patch
 
-CtxDrop builds its installer stub from [CrimsonInstall 0.16.1](https://github.com/SeanShaffer88/CrimsonInstall/releases/tag/v0.16.1), commit
-`af577a671975a1a1b7698165e58e0394c63955ee` (MIT; see [LICENSE-CrimsonInstall](LICENSE-CrimsonInstall)).
+CtxDrop builds its installer stub from [CrimsonInstall 0.17.0](https://github.com/SeanShaffer88/CrimsonInstall/releases/tag/v0.17.0), commit
+`4528d418700153e959eda10ba49123bf7f8187c5` (MIT; see [LICENSE-CrimsonInstall](LICENSE-CrimsonInstall)).
 This version uses the installed file list during removal instead of sweeping the app folder.
 The checked-in manifest binds every copied original input; text inputs use UTF-8
 without BOM and LF line endings. Additional files in an input checkout are not copied.
@@ -40,7 +40,7 @@ $gnu = ./tools/provision-installer-toolchain.ps1 `
 
 The destination must be new. The builder copies and verifies original inputs,
 applies the hash-bound patch, runs the comparison, upgrade-guard and upstream uninstall ownership
-tests, builds the x64 GNU executable, checks direct and delay imports and required
+tests and the upstream install-scope tests. It builds the x64 GNU executable and checks direct and delay imports and required
 resource types, and records compiler, source, patch and output hashes in
 `bin/ctxdrop-installer-tool.json`. Environment overrides apply only to child build
 operations and are restored afterward. It does not install software, change a

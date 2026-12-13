@@ -8,6 +8,10 @@
 | 4 | External packs can add only external-CLI actions | A pack cannot add native handlers. This is intentional | Refer to docs/PACKS.md for the contract |
 | 5 | The counts in `docs/COVERAGE.md` are for the default settings | Custom actions add more | Make the file again with `tools/CoverageGen` |
 
+## Action menu header at 175% scale
+
+If you change the Windows scale to 175% and do not sign out, text in the action menu is too large and the header lines overlap. Positions are correct; only drawn text is scaled a second time. The text box is not affected. Three font-handling changes did not correct it on screen (December 13, 2026). The next step is to log the font sizes that the running app uses. A session that starts at 175% was not tested.
+
 ## Not in scope (intentional)
 
 - **Content with DRM**: CtxDrop does not remove or go around DRM, and it never will.

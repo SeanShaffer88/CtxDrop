@@ -236,7 +236,13 @@ public static partial class ImageOps
                 {
                     PhotoInfo.Apply(flat, info);
                     ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)Math.Clamp(jpegQuality, 1, 100));
-                    flat.Save(fs, Codec("image/jpeg"), ep);
+                    if (info is { Count: > 0 })
+                    {
+                        using var ms = new MemoryStream();
+                        flat.Save(ms, Codec("image/jpeg"), ep);
+                        fs.Write(PhotoInfo.JpegWithExif(ms.ToArray(), PhotoInfo.BuildTiff(info)));
+                    }
+                    else flat.Save(fs, Codec("image/jpeg"), ep);
                 }
                 break;
             case "png":

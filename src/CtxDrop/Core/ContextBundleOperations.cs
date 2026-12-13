@@ -46,6 +46,11 @@ public static class ContextBundleOperations
             var frozen = Path.Combine(root, index.ToString(System.Globalization.CultureInfo.InvariantCulture) + extension);
             try
             {
+                if (depth == 0 && Detector.IsCloudOnly(File.GetAttributes(source))) // copying it would download it
+                {
+                    files.Add(new JsonObject { ["path"] = logical, ["error"] = Detector.NotOnThisComputer });
+                    return;
+                }
                 long remaining = precharged ? options.MaxEntryBytes : options.MaxTotalBytes - budget.Bytes;
                 if (remaining <= 0) { budget.Truncated = true; return; }
                 long copied = await ContextObjects.CopyBoundedAsync(source, frozen, depth == 0 ? remaining : Math.Min(options.MaxEntryBytes, remaining), ct).ConfigureAwait(false);

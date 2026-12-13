@@ -761,6 +761,7 @@
   "menu.skipEmpty": "빈 파일",
   "menu.skipKind": "{0} 파일이 아님",
   "menu.skippedDetails": "건너뜀: {0}",
+  "menu.skipOffline": "파일이 이 컴퓨터에 없습니다",
   "menu.skipUnreadable": "파일을 읽을 수 없음",
   "menu.skipUnsupported": "이 형식 또는 파일 상태는 지원되지 않음",
   "preview.output": "예상 폴더: {0} | 예: {1} | 실제 폴더나 이름은 달라질 수 있습니다",

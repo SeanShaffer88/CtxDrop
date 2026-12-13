@@ -761,6 +761,7 @@
   "menu.skipEmpty": "文件为空",
   "menu.skipKind": "不是 {0} 文件",
   "menu.skippedDetails": "已跳过：{0}",
+  "menu.skipOffline": "文件不在此计算机上",
   "menu.skipUnreadable": "无法读取文件",
   "menu.skipUnsupported": "不支持此格式或文件状态",
   "preview.output": "预计文件夹：{0} | 示例：{1} | 实际文件夹或名称可能会变更",

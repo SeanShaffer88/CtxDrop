@@ -786,6 +786,7 @@
   "menu.skipEmpty": "el archivo está vacío",
   "menu.skipKind": "no es un archivo {0}",
   "menu.skippedDetails": "Omitidos: {0}",
+  "menu.skipOffline": "el archivo no está en este equipo",
   "menu.skipUnreadable": "no se puede leer el archivo",
   "menu.skipUnsupported": "este formato o estado no es compatible",
   "preview.output": "Carpeta prevista: {0} | Ejemplo: {1} | La carpeta o el nombre pueden cambiar",

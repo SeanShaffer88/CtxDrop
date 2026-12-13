@@ -811,6 +811,7 @@
   "menu.skipEmpty": "файл пуст",
   "menu.skipKind": "не файл типа {0}",
   "menu.skippedDetails": "Пропущено: {0}",
+  "menu.skipOffline": "файла нет на этом компьютере",
   "menu.skipUnreadable": "файл не читается",
   "menu.skipUnsupported": "формат или состояние файла не поддерживается",
   "preview.output": "Предполагаемая папка: {0} | Пример: {1} | Папка или имя могут измениться",

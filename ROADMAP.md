@@ -12,10 +12,7 @@ Before a stable 0.23.0:
 |---|---|
 | Native-speaker check of the new messages | A speaker of each language |
 | Narrator announcements | A person |
-| OneDrive online-only drop | A OneDrive account and a person |
-| LibreOffice time limit (5 minutes or more) | A person |
-| Photo details from real camera photos | Real photos |
-| Physical held-click, other monitor and DPI setups, installer lifecycle | A person with the hardware |
+| Physical held-click, other monitor and DPI setups | A person with the hardware |
 | Quick Actions strip (prototype, optional) | A decision and an approved mockup |
 
 ## Verified Beta Delivery — December 12, 2026
@@ -304,14 +301,6 @@ Tier 3 tools are worth an optional download.
 Tests cover these changes, but nobody tried them in these real conditions. Each check needs something that
 the development computer does not have:
 
-- Drop a real OneDrive online-only file (the tests set the Offline attribute). Needs OneDrive.
-- A LibreOffice conversion that gets to its time limit (a minimum of 5 minutes). Needs a document that is
-  that slow.
-- The "CtxDrop did not save this change" notice on the drop target, on the screen (the CLI side is checked).
-  Put an error in the `config.json` of a portable copy. Then change the theme from the menu of the drop
-  target.
-- Photo details that CtxDrop copies from real camera and phone photos, checked in the file properties of
-  Windows (the tests use a generated photo). Needs a real photo with camera details.
 - The spoken announcements in Narrator (Ctrl+Win+Enter): in the action menu, type in the search box and
   push Down. Narrator must read each action, and it must read the sizes in the sample step. The
   announcement calls are in the code, and the other parts were checked through UI Automation (below). A

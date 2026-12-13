@@ -72,6 +72,36 @@ public class PhotoInfoTests
     static string Text(byte[] v) => Encoding.ASCII.GetString(v).TrimEnd('\0');
 
     [Fact]
+    public async Task A_resized_jpg_keeps_the_lens_of_the_source()
+    {
+        using var d = new TestDir();
+        var source = Photo(d);
+        File.WriteAllBytes(source, PhotoInfo.JpegWithExif(File.ReadAllBytes(source), PhotoInfo.BuildTiff(
+        [
+            Ascii(Model, "iPhone 6"), Ascii(0xA433, "Apple"), Ascii(0xA434, "iPhone 6 back camera"),
+        ])));
+
+        var result = await Run("image.half", Make.Item(source, d.Path));
+
+        Assert.Equal(JobStatus.Done, result.Status);
+        var exif = PhotoInfo.JpegExif(File.ReadAllBytes(result.Outputs[0]));
+        var tags = PhotoInfo.ParseTiff(exif!).ToDictionary(p => p.Id, p => Text(p.Value!));
+        Assert.Equal("Apple", tags[0xA433]);
+        Assert.Equal("iPhone 6 back camera", tags[0xA434]);
+    }
+
+    [Fact]
+    public void Numbers_in_a_big_endian_block_are_read_correctly()
+    {
+        // "MM": IFD0 at 8 with one tag, ISO (0x8827), SHORT, 1 value: 100.
+        byte[] tiff = [0x4D, 0x4D, 0, 42, 0, 0, 0, 8, 0, 1, 0x88, 0x27, 0, 3, 0, 0, 0, 1, 0, 100, 0, 0, 0, 0, 0, 0];
+
+        var tag = Assert.Single(PhotoInfo.ParseTiff(tiff));
+
+        Assert.Equal(100, BitConverter.ToUInt16(tag.Value!));
+    }
+
+    [Fact]
     public void The_test_photo_really_has_gps_and_a_serial_number()
     {
         using var d = new TestDir();

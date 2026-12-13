@@ -86,9 +86,11 @@ public static class Detector
         return d;
     }
 
-    // Windows file attributes that mark a file whose data isn't on this PC. Reading even its first bytes makes
-    // OneDrive (and other cloud providers) download the whole file.
+    // Windows file attributes that mark a file whose data isn't on this PC. Reading even its first bytes would
+    // download it, and CtxDrop works offline only, so such a file is never opened.
     const int Offline = 0x1000, RecallOnOpen = 0x40000, RecallOnDataAccess = 0x400000;
+
+    public const string NotOnThisComputer = "CtxDrop works offline only. Download the file first, then drop it again.";
 
     public static bool IsCloudOnly(FileAttributes a) => ((int)a & (Offline | RecallOnOpen | RecallOnDataAccess)) != 0;
 
@@ -101,10 +103,10 @@ public static class Detector
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         if (IsCloudOnly(attrs))
         {
-            // Opening the menu shouldn't download every dropped file. The action the user picks downloads what it needs.
             item.CloudOnly = true;
+            item.Readable = false; // no action may open it
             (item.Kind, item.Format) = ByExt.TryGetValue(ext, out var known) ? known : (FileKind.Other, ext.TrimStart('.'));
-            item.Note = "Online-only file, not downloaded yet; its type is judged from its name";
+            item.Note = "This file is not on this computer. " + NotOnThisComputer;
             return;
         }
 

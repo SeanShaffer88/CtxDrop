@@ -19,6 +19,7 @@ public static class Preflight
         foreach (var item in items)
         {
             if (!File.Exists(item.Path)) return $"The file no longer exists: {Path.GetFileName(item.Path)}";
+            if (item.CloudOnly) return $"{Path.GetFileName(item.Path)} is not on this computer. {Detector.NotOnThisComputer}";
             if (!item.Readable) return $"CtxDrop cannot read {Path.GetFileName(item.Path)} (locked or access denied).";
         }
 

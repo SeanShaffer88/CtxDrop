@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- **Changed:** CtxDrop works offline only. It now refuses a file that is not stored on this computer, and does not download it.
+- Image actions keep the lens name and maker in JPG results. Photo details from a big-endian source (for example iPhone HEIC) keep correct numbers.
 - Search for an upload limit to find the image and video size actions. Results show the exact saved size.
 - Retry failed files from the results. Drag or copy completed local files to another app.
 - Drop or paste text and links without saving a file first. Choose a copy action, or save the text when you need file actions.

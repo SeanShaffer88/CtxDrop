@@ -25,8 +25,28 @@ public class CloudOnlyTests
             Detector.Classify(cloud);
             Assert.True(cloud.CloudOnly);
             Assert.Equal(FileKind.Text, cloud.Kind); // never opened, so only the name was used
-            Assert.True(cloud.Readable);              // its actions still run (and download it then)
-            Assert.StartsWith("Online-only file", cloud.Note);
+            Assert.False(cloud.Readable);             // no action opens it: CtxDrop works offline only
+            Assert.EndsWith(Detector.NotOnThisComputer, cloud.Note);
+        }
+        finally { File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.Offline); }
+    }
+
+    [Fact]
+    public async Task A_run_refuses_a_file_that_is_not_on_this_computer()
+    {
+        using var d = new TestDir();
+        var path = d.File("notes.txt", "text");
+        File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.Offline);
+        try
+        {
+            var item = Item(path);
+            Detector.Classify(item);
+            var hash = ActionRegistry.Create(Make.Settings()).Single(a => a.Id == "file.hash");
+
+            var result = await new JobRunner(1).RunAsync(hash, [item], Make.NoParams, Make.Settings(), new Tools(null), new Recorder(), CancellationToken.None);
+
+            Assert.Equal(JobStatus.Failed, result.Status);
+            Assert.Contains(Detector.NotOnThisComputer, result.Message);
         }
         finally { File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.Offline); }
     }

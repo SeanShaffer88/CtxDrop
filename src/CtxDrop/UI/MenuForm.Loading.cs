@@ -285,6 +285,7 @@ internal sealed partial class MenuForm
 
     static string SkipReason(DropAction action, InputItem item)
     {
+        if (item.CloudOnly) return Loc.T("menu.skipOffline", "file is not on this computer");
         if (!item.Readable) return Loc.T("menu.skipUnreadable", "CtxDrop cannot read the file");
         if (item.Size <= 0) return Loc.T("menu.skipEmpty", "file is empty");
         if (Sections.KindOf(action.Section) is { } kind && item.Kind != kind)

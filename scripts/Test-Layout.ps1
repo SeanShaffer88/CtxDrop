@@ -717,8 +717,19 @@ function TestDoneNoticeUndo([bool]$editAfterRun) {
         Start-Sleep -Milliseconds 700
         [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
         $script:step = 'run the rewrite action'
-        $leaf = WaitFor { FindMenuItem $proc.Id 'Rewrite fixture' } 10
-        if (-not $leaf) { throw 'The custom action was not in the menu.' }
+        $leaf = $null
+        for ($level = 0; $level -lt 3 -and -not $leaf; $level++) {
+            $leaf = WaitFor { FindMenuItem $proc.Id 'Rewrite fixture' } 4
+            if (-not $leaf) { [System.Windows.Forms.SendKeys]::SendWait('{RIGHT}') }
+        }
+        if (-not $leaf) {
+            foreach ($w in TopWindows $proc.Id) {
+                foreach ($el in $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+                    Write-Host "  DIAG  $($el.Current.ControlType.ProgrammaticName) '$($el.Current.Name)'"
+                }
+            }
+            throw 'The custom action was not in the menu.'
+        }
         ClickElement $leaf.Item
         $run = WaitFor { FindButtons $proc.Id 'Run' | Select-Object -First 1 } 10
         if (-not $run) { throw 'The source-change review did not appear.' }

@@ -3,9 +3,8 @@ using System.Text.Json.Serialization;
 
 namespace CtxDrop.Core;
 
-/// <summary>A file's identity for change detection: size + last-write time. Cheap (no hashing),
-/// and enough to tell "the run's output, untouched since" from "the user edited it".</summary>
-public sealed record FileFingerprint(long Size, long LastWriteUtcTicks)
+/// <summary>Basic file stamp for change detection: size and last-write time. It does not prove identity.</summary>
+public sealed record FileFingerprint(long Size, long LastWriteUtcTicks, long? ChangeTime = null)
 {
     public static FileFingerprint? Of(string path)
     {
@@ -28,6 +27,8 @@ public sealed class BackupInput
     /// only while it still has this content. Null when the run left no file there, and in
     /// journals written before this was recorded.</summary>
     public string? ResultSha256 { get; set; }
+    public FileIdentity? ResultIdentity { get; set; }
+    public FileFingerprint? ResultFingerprint { get; set; }
 }
 
 /// <summary>One output a run produced. Undo removes it only while its fingerprint still matches —
@@ -46,6 +47,8 @@ public sealed class BackupOutput
     /// alive. Empty for journals written before folder contents were tracked: undo leaves
     /// those folders in place and says so, because their contents can't be told apart.</summary>
     public List<BackupFileEntry> Files { get; set; } = [];
+    public FileIdentity? Identity { get; set; }
+    public List<BackupDirectoryEntry> Directories { get; set; } = [];
 }
 
 /// <summary>One file inside a folder output, recorded so undo can remove the run's own files
@@ -55,7 +58,13 @@ public sealed class BackupFileEntry
     public required string RelativePath { get; set; }
     public FileFingerprint? Fingerprint { get; set; }
     public string? Sha256 { get; set; }
+    public FileIdentity? Identity { get; set; }
 }
+
+public sealed record BackupDirectoryEntry(string RelativePath, FileIdentity Identity);
+
+/// <summary>A checked file moved aside until its backed-up original is in place.</summary>
+public sealed record BackupRestoreHold(string InputPath, string HeldPath);
 
 /// <summary>The journal of one run: what it read, what it made, and (where a copy exists) how to
 /// put the originals back. One folder per batch under the backup root, with batch.json inside.</summary>
@@ -74,6 +83,7 @@ public sealed class BackupBatch
     public bool Held { get; set; }
     public List<BackupInput> Inputs { get; set; } = [];
     public List<BackupOutput> Outputs { get; set; } = [];
+    public List<BackupRestoreHold> RestoreHolds { get; set; } = [];
 
     [JsonIgnore] public string Dir { get; set; } = "";
 }
@@ -94,6 +104,9 @@ public static class BackupStore
         /// <summary>The file at <paramref name="path"/> may hold newer work than the backup.</summary>
         public RestoreBlockedException(string path, string backup) : base(
             Loc.F("backups.restoreNewer", "CtxDrop kept the current file: {0}\nIt changed after the run, or this backup cannot show that it did not change.\nThe backup is here: {1}\nCtxDrop did not remove any output files. To restore the original, move or rename the current file. Then try again.", path, backup)) { }
+
+        public RestoreBlockedException(string path, string backup, string heldPath, Exception cause) : base(
+            Loc.F("backups.restoreHold", "Cannot restore the original: {0}\nThe backup is here: {1}\nCtxDrop kept the file it moved aside here: {2}\nCtxDrop did not remove any output files.", path, backup, heldPath), cause) { }
     }
 
     public static string Root(Settings settings) =>
@@ -139,35 +152,83 @@ public static class BackupStore
     {
         foreach (var input in batch.Inputs.Where(input => input.BackupFile is not null))
         {
-            try { input.ResultSha256 = File.Exists(input.Path) ? Hash(input.Path) : null; }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                Log.Error($"Cannot record the result of {input.Path}", ex);
-            }
+            var evidence = CaptureFile(input.Path);
+            input.ResultSha256 = evidence.Sha256;
+            input.ResultIdentity = evidence.Identity;
+            input.ResultFingerprint = evidence.Fingerprint;
         }
     }
 
-    static string? TryHash(string path)
+    static (string? Sha256, FileIdentity? Identity, FileFingerprint? Fingerprint) CaptureFile(string path)
     {
-        try { return File.Exists(path) ? Hash(path) : null; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        if (!File.Exists(path)) return default;
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                using var opened = WindowsRestoreHandle.Open(Path.GetFullPath(path), forRemoval: false);
+                return (opened.ContentSha256(), opened.Identity(), opened.Fingerprint());
+            }
+            return (Hash(path), null, FileFingerprint.Of(path));
+        }
+        catch (Exception ex) when (IsRestoreFileError(ex))
         {
             Log.Error($"Cannot record the content of {path}", ex);
+            return default;
+        }
+    }
+
+    static FileIdentity? CaptureDirectory(string path)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        try
+        {
+            using var opened = WindowsRestoreHandle.Open(Path.GetFullPath(path), directory: true, forRemoval: false);
+            return opened.Identity();
+        }
+        catch (Exception ex) when (IsRestoreFileError(ex))
+        {
+            Log.Error($"Cannot record the folder {path}", ex);
             return null;
         }
     }
 
-    /// <summary>True only when undo can show that a file is still the one the run made. Journals
-    /// without a hash rely on size and time.</summary>
-    static bool Untouched(string path, FileFingerprint? fingerprint, string? sha256)
+    static bool IsRestoreFileError(Exception ex)
+        => ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException
+            or System.Security.SecurityException;
+
+    static bool TryRemoveOutput(string path, FileFingerprint? fingerprint, string? sha256, FileIdentity? identity)
     {
-        if (fingerprint is null || !fingerprint.Matches(path)) return false;
-        if (sha256 is null) return true;
-        try { return Hash(path) == sha256; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Log.Error($"Cannot check {path}; undo keeps it", ex);
+        // A size and time alone do not establish that a legacy output is safe to remove.
+        if (!OperatingSystem.IsWindows() || fingerprint is null || sha256 is null || identity is null)
             return false;
+        try
+        {
+            using var opened = WindowsRestoreHandle.Open(Path.GetFullPath(path));
+            if (opened.Identity() != identity || opened.Fingerprint() != fingerprint ||
+                opened.ContentSha256() != sha256) return false;
+            opened.Remove();
+            return true;
+        }
+        catch (Exception ex) when (IsRestoreFileError(ex))
+        {
+            Log.Error($"Cannot remove the checked output {path}; Restore keeps it", ex);
+            return false;
+        }
+    }
+
+    static bool TryRemoveDirectory(string path, FileIdentity identity)
+    {
+        try
+        {
+            using var opened = WindowsRestoreHandle.Open(Path.GetFullPath(path), directory: true);
+            if (opened.Identity() != identity) return false;
+            opened.Remove(); // Windows checks emptiness on this handle.
+            return true;
+        }
+        catch (Exception ex) when (IsRestoreFileError(ex))
+        {
+            return false; // A changed, busy or non-empty folder stays in place.
         }
     }
 
@@ -183,16 +244,20 @@ public static class BackupStore
     /// or replace the unchanged result. Throws rather than let a newer file be replaced.</summary>
     static RestoreInputAction CheckRestoreInput(BackupBatch batch, BackupInput input)
     {
+        bool backupOpened = false;
         try
         {
             using var saved = File.OpenRead(input.BackupFile!);
+            backupOpened = true;
             if (!Path.Exists(input.Path)) return RestoreInputAction.PublishNew;
             var current = Hash(input.Path);
             if (current == Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(saved))) return RestoreInputAction.AlreadyOriginal;
             if (current == input.ResultSha256) return RestoreInputAction.ReplaceExisting;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (IsRestoreFileError(ex))
         {
+            // A missing or unreadable backup must leave the original, outputs, and journal alone.
+            if (backupOpened) Hold(batch);
             throw new RestoreBlockedException(input.Path, ex);
         }
         Hold(batch);
@@ -214,22 +279,33 @@ public static class BackupStore
         RecordInputResults(batch);
         foreach (var t in targets)
         {
+            var evidence = t.IsFolder ? default : CaptureFile(t.FinalPath);
             var output = new BackupOutput
             {
                 Path = t.FinalPath,
                 IsFolder = t.IsFolder,
-                Fingerprint = t.IsFolder ? null : FileFingerprint.Of(t.FinalPath),
-                Sha256 = t.IsFolder ? null : TryHash(t.FinalPath),
+                Fingerprint = evidence.Fingerprint,
+                Sha256 = evidence.Sha256,
+                Identity = t.IsFolder ? CaptureDirectory(t.FinalPath) : evidence.Identity,
             };
             if (t.IsFolder && Directory.Exists(t.FinalPath))
-                foreach (var f in Directory.EnumerateFiles(t.FinalPath, "*", SearchOption.AllDirectories)
-                             .OrderBy(x => x, StringComparer.Ordinal))
+            {
+                var walk = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+                foreach (var f in Directory.EnumerateFiles(t.FinalPath, "*", walk).OrderBy(x => x, StringComparer.Ordinal))
+                {
+                    var child = CaptureFile(f);
                     output.Files.Add(new BackupFileEntry
                     {
                         RelativePath = Path.GetRelativePath(t.FinalPath, f),
-                        Fingerprint = FileFingerprint.Of(f),
-                        Sha256 = TryHash(f),
+                        Fingerprint = child.Fingerprint,
+                        Sha256 = child.Sha256,
+                        Identity = child.Identity,
                     });
+                }
+                foreach (var folder in Directory.EnumerateDirectories(t.FinalPath, "*", walk))
+                    if (CaptureDirectory(folder) is { } identity)
+                        output.Directories.Add(new BackupDirectoryEntry(Path.GetRelativePath(t.FinalPath, folder), identity));
+            }
             batch.Outputs.Add(output);
         }
     }
@@ -250,8 +326,28 @@ public static class BackupStore
     {
         if (batch.Note is not null) batch.Note = SensitiveParameters.Redact(batch.Note);
         Directory.CreateDirectory(batch.Dir);
-        var json = JsonSerializer.Serialize(batch, SettingsStore.Options);
-        File.WriteAllText(Path.Combine(batch.Dir, "batch.json"), json);
+        var journal = Path.Combine(batch.Dir, "batch.json");
+        var stage = Path.Combine(batch.Dir, $".batch-{Guid.NewGuid():N}.partial");
+        bool staged = false;
+        try
+        {
+            using (var stream = new FileStream(stage, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                staged = true;
+                JsonSerializer.Serialize(stream, batch, SettingsStore.Options);
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(stage, journal, overwrite: true); // App-owned journal, never a work file.
+            staged = false;
+        }
+        finally
+        {
+            if (staged)
+            {
+                try { File.Delete(stage); }
+                catch (Exception ex) when (IsRestoreFileError(ex)) { Log.Error("Cannot remove the unfinished backup journal", ex); }
+            }
+        }
     }
 
     public static BackupBatch? Load(string dir)
@@ -302,99 +398,211 @@ public static class BackupStore
     /// </summary>
     public static List<string> Restore(BackupBatch batch) => Restore(batch, null);
 
-    // The observer is used only by tests to place a new file just before publication.
-    internal static List<string> Restore(BackupBatch batch, Action<string>? beforePublishingNewInput)
+    // Observers let tests coordinate ordinary file changes at exact operation boundaries.
+    internal static List<string> Restore(BackupBatch batch, Action<string>? beforePublishingInput,
+        Action<string>? beforeCheckingExistingInput = null, Action<string>? beforeCheckingOutput = null)
     {
         var lines = new List<string>();
-        // Check every input before changing any of them. A failed or refused restore must
-        // not delete the only remaining copy of a file renamed by the run.
+        // Check every required backup before any change. Refusals never trigger output cleanup.
         var inputsWithCopies = batch.Inputs.Where(input => input.BackupFile is not null).ToArray();
         foreach (var input in inputsWithCopies) CheckRestoreInput(batch, input);
 
         foreach (var input in inputsWithCopies)
         {
-            // Check again: the file can change after the first pass.
             var action = CheckRestoreInput(batch, input);
             if (action == RestoreInputAction.AlreadyOriginal) { lines.Add($"already original: {input.Path}"); continue; }
-            bool nameTaken = false;
             try
             {
-                var dir = Path.GetDirectoryName(input.Path);
-                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                var target = Path.GetFullPath(input.Path);
+                var dir = Path.GetDirectoryName(target) ?? throw new IOException("A destination folder is required.");
                 if (action == RestoreInputAction.PublishNew)
                 {
-                    // A file that appears at a name we saw as free is never approved for replacement.
-                    nameTaken = BackupCopy.SaveToNewPath(Path.GetFullPath(input.Path), stage =>
+                    Directory.CreateDirectory(dir);
+                    var parents = OperatingSystem.IsWindows() ? WindowsRestoreHandle.PinParent(target) : null;
+                    try
                     {
-                        File.Copy(input.BackupFile!, stage, overwrite: true); // Only the owned stage.
-                        beforePublishingNewInput?.Invoke(input.Path);
-                    }) == BackupCopy.Result.NameTaken;
+                        var result = BackupCopy.SaveToNewPath(target, stage =>
+                        {
+                            File.Copy(input.BackupFile!, stage, overwrite: true); // The app-owned stage only.
+                            beforePublishingInput?.Invoke(input.Path);
+                        });
+                        if (result != BackupCopy.Result.Saved)
+                        {
+                            Hold(batch);
+                            throw new RestoreBlockedException(input.Path, input.BackupFile!);
+                        }
+                    }
+                    finally
+                    {
+                        if (parents is not null) WindowsRestoreHandle.DisposeParents(parents);
+                    }
                 }
                 else
                 {
-                    File.Copy(input.BackupFile!, input.Path, overwrite: File.Exists(input.Path));
+                    beforeCheckingExistingInput?.Invoke(input.Path);
+                    if (!OperatingSystem.IsWindows())
+                    {
+                        Hold(batch);
+                        throw new RestoreBlockedException(input.Path, input.BackupFile!);
+                    }
+                    ReplaceCheckedInput(batch, input, target, dir, lines, beforePublishingInput);
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // A copy or its destination can become unavailable after the check above.
-                // Do not reach output cleanup or mark the journal as undone.
-                throw new RestoreBlockedException(input.Path, ex);
-            }
-            if (nameTaken)
+            catch (Exception ex) when (ex is not RestoreBlockedException && IsRestoreFileError(ex))
             {
                 Hold(batch);
-                throw new RestoreBlockedException(input.Path, input.BackupFile!);
+                throw new RestoreBlockedException(input.Path, ex);
             }
             lines.Add($"restored {input.Path}");
         }
+
+        var inputNames = batch.Inputs.Select(input => Path.GetFullPath(input.Path)).ToHashSet(PathIdentity.Comparer);
         foreach (var output in batch.Outputs)
         {
+            if (inputNames.Contains(Path.GetFullPath(output.Path)))
+            {
+                lines.Add($"left in place (also a batch input): {output.Path}");
+                continue;
+            }
             if (output.IsFolder)
             {
-                if (!Directory.Exists(output.Path)) { lines.Add($"already gone: {output.Path}"); continue; }
-                if (output.Files.Count == 0)
+                if (!Directory.Exists(output.Path))
                 {
-                    // Recorded before folder contents were tracked: the run's files can't be
-                    // told apart from the user's, so the folder stays. Never delete blind.
-                    lines.Add($"left in place (recorded before folder contents were tracked): {output.Path}");
+                    lines.Add($"already gone: {output.Path}");
                     continue;
                 }
+                if (!OperatingSystem.IsWindows() || output.Identity is null)
+                {
+                    lines.Add($"left in place (cannot safely check this folder): {output.Path}");
+                    continue;
+                }
+                // The folder we inspect must be the one the run recorded. Keep its handle from
+                // that check through file cleanup; release it before requesting folder deletion.
+                bool useFolder = false;
                 int removed = 0;
-                foreach (var entry in output.Files)
+                string root = Path.GetFullPath(output.Path);
+                try
                 {
-                    var full = Path.Combine(output.Path, entry.RelativePath);
-                    if (!File.Exists(full)) continue;
-                    if (!Untouched(full, entry.Fingerprint, entry.Sha256)) continue; // changed or unprovable: keep
-                    File.Delete(full);
-                    removed++;
+                    using var folder = WindowsRestoreHandle.Open(root, directory: true, forRemoval: false);
+                    useFolder = folder.Identity() == output.Identity;
+                    if (useFolder)
+                    {
+                        foreach (var entry in output.Files)
+                        {
+                            if (ContainedPath(root, entry.RelativePath) is not { } full || inputNames.Contains(full) ||
+                                !File.Exists(full)) continue;
+                            beforeCheckingOutput?.Invoke(full);
+                            if (TryRemoveOutput(full, entry.Fingerprint, entry.Sha256, entry.Identity)) removed++;
+                        }
+                        foreach (var child in output.Directories.OrderByDescending(d => d.RelativePath.Length))
+                            if (ContainedPath(root, child.RelativePath) is { } full)
+                                TryRemoveDirectory(full, child.Identity);
+                    }
                 }
-                foreach (var sub in Directory.EnumerateDirectories(output.Path, "*", SearchOption.AllDirectories)
-                             .OrderByDescending(p => p.Length))
-                    if (!Directory.EnumerateFileSystemEntries(sub).Any()) Directory.Delete(sub);
-                if (!Directory.EnumerateFileSystemEntries(output.Path).Any())
+                catch (Exception ex) when (IsRestoreFileError(ex))
                 {
-                    Directory.Delete(output.Path);
+                    Log.Error($"Cannot check the folder output {output.Path}; Restore keeps it", ex);
+                    useFolder = false;
+                }
+                if (useFolder && TryRemoveDirectory(root, output.Identity))
                     lines.Add($"removed folder {output.Path}");
-                }
                 else
-                {
-                    var left = Directory.EnumerateFiles(output.Path, "*", SearchOption.AllDirectories).Count();
-                    lines.Add($"removed {removed} file(s) the run made in {output.Path}; folder left in place — it holds {left} file(s) added or changed since the run");
-                }
+                    lines.Add($"removed {removed} file(s) the run made; folder left in place: {output.Path}");
             }
             else if (!File.Exists(output.Path)) lines.Add($"already gone: {output.Path}");
-            else if (output.Fingerprint is null)
-                lines.Add($"left in place (cannot show it is unchanged): {output.Path}");
-            else if (!Untouched(output.Path, output.Fingerprint, output.Sha256))
-                lines.Add($"left in place (changed since the run): {output.Path}");
-            else { File.Delete(output.Path); lines.Add($"removed {output.Path}"); }
+            else
+            {
+                beforeCheckingOutput?.Invoke(output.Path);
+                if (TryRemoveOutput(output.Path, output.Fingerprint, output.Sha256, output.Identity))
+                    lines.Add($"removed {output.Path}");
+                else
+                    lines.Add($"left in place (changed or cannot safely check): {output.Path}");
+            }
         }
         batch.Status = "undone";
-        batch.Held = false;
+        batch.Held = batch.RestoreHolds.Count != 0;
         batch.UndoneUtc = DateTime.UtcNow;
         Save(batch);
         return lines;
+    }
+
+    static string? ContainedPath(string root, string relative)
+    {
+        if (Path.IsPathRooted(relative) ||
+            relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(p => p is "." or ".."))
+            return null;
+        var full = Path.GetFullPath(Path.Combine(root, relative));
+        var prefix = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
+        return full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? full : null;
+    }
+
+    static void ReplaceCheckedInput(BackupBatch batch, BackupInput input, string target, string parent,
+        List<string> lines, Action<string>? beforePublishingInput)
+    {
+        using var existing = WindowsRestoreHandle.Open(target);
+        if (existing.ContentSha256() != input.ResultSha256 ||
+            (input.ResultIdentity is not null && existing.Identity() != input.ResultIdentity) ||
+            (input.ResultFingerprint is not null && existing.Fingerprint() != input.ResultFingerprint))
+        {
+            Hold(batch);
+            throw new RestoreBlockedException(input.Path, input.BackupFile!);
+        }
+
+        // The name holds a verified, locked result. Stage first so a copy failure cannot remove it.
+        // Move it aside by its verified handle; publish by the staged handle with no replacement.
+        string readyPath = Path.Combine(parent, $".ctxdrop-restore-{Guid.NewGuid():N}.partial");
+        string heldPath = Path.Combine(parent, $"CtxDrop recovery {Guid.NewGuid():N}{Path.GetExtension(target)}");
+        if (BackupCopy.SaveToNewPath(readyPath, temp => File.Copy(input.BackupFile!, temp, overwrite: true)) != BackupCopy.Result.Saved)
+            throw new IOException("Cannot stage the saved original for Restore.");
+        using var staged = WindowsRestoreHandle.Open(readyPath);
+        var hold = new BackupRestoreHold(target, heldPath);
+        bool moved = false, published = false;
+        try
+        {
+            // Permanent evidence before the former name can disappear. Pruning must keep a
+            // batch with a hold, including after an interruption between the two renames.
+            batch.RestoreHolds.Add(hold);
+            batch.Held = true;
+            Save(batch);
+            existing.Rename(heldPath);
+            moved = true;
+            beforePublishingInput?.Invoke(input.Path);
+            staged.Rename(target);
+            published = true;
+
+            try
+            {
+                existing.Remove();
+                batch.RestoreHolds.Remove(hold);
+            }
+            catch (IOException)
+            {
+                lines.Add($"left the former output for recovery: {heldPath}");
+            }
+        }
+        catch (Exception ex) when (IsRestoreFileError(ex))
+        {
+            if (moved && !published)
+            {
+                // A file may have arrived at the original name. Roll back only if it is free.
+                try { existing.Rename(target); moved = false; }
+                catch (IOException rollback)
+                {
+                    Log.Error($"Restore kept the former output at {heldPath}", rollback);
+                    throw new RestoreBlockedException(input.Path, input.BackupFile!, heldPath, ex);
+                }
+            }
+            if (!moved) batch.RestoreHolds.Remove(hold);
+            throw;
+        }
+        finally
+        {
+            if (!published)
+            {
+                try { staged.Remove(); }
+                catch (IOException ex) { Log.Error("Cannot remove the unused Restore stage", ex); }
+            }
+        }
     }
 
     public static void Delete(BackupBatch batch)

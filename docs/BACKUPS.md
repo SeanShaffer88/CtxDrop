@@ -5,8 +5,8 @@ which files the run read and which files it made. For actions that give a file t
 external program, the batch also holds a copy of the original file from before the run.
 
 Built-in actions never change your original files. They only write new files, and
-the new files show only after CtxDrop checks the result. For these runs, undo
-deletes the files that the run made.
+the new files show only after CtxDrop checks the result. For these runs, Undo
+can remove the files that the run made.
 
 ## Where the backups are
 
@@ -34,27 +34,25 @@ Select a batch. To undo the run, click **Restore**. To remove the batch, click
 **Delete**. AI tools can use the same functions: `ctxdrop_list_backups`,
 `ctxdrop_undo_backup` and `ctxdrop_delete_backup`.
 
-Undo restores the copy of an original file only when nothing is at its path, or
-when the file there is exactly as the run left it. If the file changed after the
-run, undo changes nothing: it keeps your file, the backup and the output files,
-and tells you where the backup is. The CLI returns `restore_blocked`, and so does
-the MCP tool. To restore the original, move or rename your file and try again.
-Backups made by older versions do not record what the run left, so undo keeps any
-file that differs from the copy.
+Restore does not replace a file that appeared where a file was missing. If an
+original file is present, Restore checks it before it replaces it. If the file
+changed or another program has it open for writing, CtxDrop keeps it. If any
+original cannot be restored, CtxDrop does not remove output files. It can have
+restored earlier files in the same batch. The CLI and MCP return `restore_blocked`.
+To recover one original without changing the current file, use **Save a copy**
+for a one-file backup. For other batches, open the `files` folder.
 
-For each output, undo compares the content, not only the size and the time.
+On a local NTFS drive in Windows, CtxDrop removes only files and empty folders
+that it can show the run made. It keeps files that changed and folders that you
+added. Older output records do not have all the necessary file information.
+CtxDrop leaves those outputs for you to review. It also leaves outputs on other
+drives and in the Linux and macOS previews. The previews can restore a missing
+original, but do not replace an existing one.
 
-Retention does not delete a batch that kept a newer file. It stays until a restore
-succeeds or you delete it. In the Avalonia preview, open the **Backups** tab and
-select **Restore**.
-
-Undo restores the copies of the original files. Then it deletes the files that the
-run made, but only if those files did not change after the run. If you edited a file
-after the run, undo does not delete it, and the undo report tells you. The same rule
-applies in a folder that a run made (for example an extraction or a set of page
-images). Undo deletes the files of the run one by one. It deletes the folder only
-when none of your files are in it. If you added or changed files, the folder stays,
-and the report tells you why.
+If a replacement cannot finish, CtxDrop can keep the file it moved aside in the
+same folder, under a name that starts with `CtxDrop recovery`. Check the path in
+the report and keep the file until you confirm you have the correct version.
+Retention keeps batches with a recovery copy or a blocked Restore.
 
 ## Retention
 

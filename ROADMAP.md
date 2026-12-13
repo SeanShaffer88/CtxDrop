@@ -12,7 +12,6 @@ Before a stable 0.23.0:
 |---|---|
 | Native-speaker check of the new messages | A speaker of each language |
 | Narrator announcements | A person |
-| OneDrive online-only drop | A OneDrive account and a person |
 | Physical held-click, other monitor and DPI setups | A person with the hardware |
 | Quick Actions strip (prototype, optional) | A decision and an approved mockup |
 
@@ -302,7 +301,6 @@ Tier 3 tools are worth an optional download.
 Tests cover these changes, but nobody tried them in these real conditions. Each check needs something that
 the development computer does not have:
 
-- Drop a real OneDrive online-only file (the tests set the Offline attribute). Needs OneDrive.
 - The spoken announcements in Narrator (Ctrl+Win+Enter): in the action menu, type in the search box and
   push Down. Narrator must read each action, and it must read the sizes in the sample step. The
   announcement calls are in the code, and the other parts were checked through UI Automation (below). A

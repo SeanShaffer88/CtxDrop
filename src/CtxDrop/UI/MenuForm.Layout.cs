@@ -59,10 +59,15 @@ internal sealed partial class MenuForm
     /// </summary>
     void UseFont(Control control, Font font)
     {
+        // Once per control and font: assigning again would rebuild menus and break screen readers mid-use.
+        if (_appliedFonts.TryGetValue(control, out var applied) && ReferenceEquals(applied, font)) return;
         if (IsHandleCreated) _ = control.Handle;
         control.Font = null!;
         control.Font = font;
+        if (control.IsHandleCreated) _appliedFonts.AddOrUpdate(control, font);
     }
+
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control, Font> _appliedFonts = new();
 
     void Relayout()
     {

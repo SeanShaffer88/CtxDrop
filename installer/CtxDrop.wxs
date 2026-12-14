@@ -4,7 +4,9 @@
            ProductCode="$(var.ProductCode)" UpgradeCode="{F51CA19B-5416-4797-997C-469361059388}"
            Scope="perUser" InstallerVersion="500">
     <MediaTemplate EmbedCab="yes" />
-    <MajorUpgrade Schedule="afterInstallInitialize"
+    <!-- Keep the installed version until the replacement files pass InstallExecute.
+         Keep component GUIDs and key paths stable across MSI versions. -->
+    <MajorUpgrade Schedule="afterInstallExecute"
                   DowngradeErrorMessage="A newer CtxDrop MSI is installed." />
     <Icon Id="CtxDropIcon" SourceFile="$(var.AppIcon)" />
     <Property Id="ARPPRODUCTICON" Value="CtxDropIcon" />

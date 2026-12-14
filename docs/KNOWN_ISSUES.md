@@ -8,9 +8,9 @@
 | 4 | External packs can add only external-CLI actions | A pack cannot add native handlers. This is intentional | Refer to docs/PACKS.md for the contract |
 | 5 | The counts in `docs/COVERAGE.md` are for the default settings | Custom actions add more | Make the file again with `tools/CoverageGen` |
 
-## Action menu header at 175% scale
+## Action menu after a change to 175% scale
 
-If you change the Windows scale to 175% and do not sign out, text in the action menu is too large and the header lines overlap. Positions are correct; only drawn text is scaled a second time. The text box is not affected. Three font-handling changes did not correct it on screen (December 13, 2026). The next step is to log the font sizes that the running app uses. A session that starts at 175% was not tested.
+In 0.23.0-beta.3, the menu title and preview can overlap after you change Windows display scale to 175% without signing out. The 1.0 source includes a fix. A Windows 11 VM test kept the menu readable from 100% to 175% and back to 100%. That test did not use two physical displays.
 
 ## Not in scope (intentional)
 

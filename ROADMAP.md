@@ -2,18 +2,20 @@
 
 This file shows the next work for CtxDrop, approximately in sequence of priority. When work is complete, it moves to the [changelog](CHANGELOG.md).
 
-## Status — December 13, 2026
+## Current release work
 
-The latest releases are the Windows pre-releases 0.23.0-beta.1 and 0.23.0-beta.2. The current stable release is 0.22.1. The requested implementation is complete for the Windows beta. The sections below this one are history.
+The published beta at this checkpoint is [0.23.0-beta.3](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.23.0-beta.3). The published stable release at this checkpoint is [0.22.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1).
 
-Before a stable 0.23.0:
+The Windows features planned for 1.0 are in the source. Do not add features until 1.0 is stable. Quick Actions and the experimental Avalonia interface are not release requirements. The sections below this one are history.
 
-| Work | Needs |
+| Check | Proof needed |
 |---|---|
-| Native-speaker check of the new messages | A speaker of each language |
-| Narrator announcements | A person |
-| Physical held-click, other monitor and DPI setups | A person with the hardware |
-| Quick Actions strip (prototype, optional) | A decision and an approved mockup |
+| Menu and input | Readable text after display scale changes, physical mixed-DPI displays, keyboard navigation, Narrator, and a physical hold-and-click gesture. |
+| Translated text | Review warnings and recovery prompts with native speakers. |
+| Packages | Test the exact Windows 11 Setup, PortableApps update and move, standalone ZIP, and MCP bundle. A published beta test does not prove a new package. |
+| Files and tools | Verify behavior on a second drive and when a file or optional tool is not available. |
+| Platform support | Qualify Windows 11 x64 only. Windows 10 is not a release requirement. |
+| Release | Verify checksums and update the release notes. Publish only after the required checks pass. |
 
 ## Verified Beta Delivery — December 12, 2026
 

@@ -5,6 +5,14 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [1.0.0]
+
+- The action menu text stays readable when you change the Windows display scale. The search box shows one hint.
+- Drop a file to see tools that apply to it. Search, favorites, and recent actions keep the category names.
+- Restore keeps newer edits. If CtxDrop cannot safely put the original file back, it keeps the backup.
+- Use Setup, PortableApps, the standalone Windows ZIP, or the MCP bundle. The optional background-removal engine has a separate download.
+- This release supports Windows 11 x64. The experimental Avalonia interface is not part of this release.
+
 ## [0.23.0-beta.3]
 
 - CtxDrop works with files on this computer. It does not download a file that is stored only online.

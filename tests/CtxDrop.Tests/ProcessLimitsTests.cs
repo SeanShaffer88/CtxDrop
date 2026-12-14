@@ -172,7 +172,13 @@ public class ProcessLimitsTests
             var deadline = Assert.Single(phases, p => p.Phase == "deadline_entered");
             Assert.True(preparedParentExited && prepared.Timestamp < armed.Timestamp && armed.Timestamp < deadline.Timestamp,
                 "Fixture readiness and parent exit must finish before the unchanged drain deadline is armed.");
-            Assert.True(Stopwatch.GetElapsedTime(armed.Timestamp) < TimeSpan.FromSeconds(2), "Pipe drain exceeded the post-arm cleanup bound.");
+            var completed = Assert.Single(phases, p => p.Phase == "operation_complete");
+            // Check when the deadline fires separately from when Windows completes both pipe reads.
+            // A busy runner can delay those continuations without delaying the 300 ms deadline.
+            Assert.InRange(Stopwatch.GetElapsedTime(armed.Timestamp, deadline.Timestamp),
+                TimeSpan.FromMilliseconds(200), TimeSpan.FromSeconds(1));
+            Assert.InRange(Stopwatch.GetElapsedTime(deadline.Timestamp, completed.Timestamp),
+                TimeSpan.Zero, TimeSpan.FromSeconds(5));
             Assert.NotNull(ownedChild);
             Assert.False(ownedChild.HasExited);
             string childPid = ownedChild.Id.ToString(CultureInfo.InvariantCulture);

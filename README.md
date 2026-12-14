@@ -14,20 +14,25 @@ Open CtxDrop and drop a file onto the floating box. Choose an action and check w
 
 ## Install
 
-> [!WARNING]
-> The old Setup uninstallers can remove files that you added to the install folder. Do not run them first.
-> Update Setup 0.22.0 with [0.22.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1).
-> Update Setup 0.23.0-beta.1 with [0.23.0-beta.2](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.23.0-beta.2).
-> Run the new Setup over your current install.
+**Standard installer (1.0 or later):** open `CtxDrop-v<version>-x64-Setup.msi`. It installs CtxDrop for your account. It adds Start and desktop shortcuts. Open **CtxDrop (Installed)** from Start after the installer closes. The installer does not download tools. CtxDrop offers to set up FFmpeg when you use an action that needs it.
 
-**Installer**: download `CtxDrop-v<version>-x64-Setup.exe` from [Releases](https://github.com/SeanShaffer88/CtxDrop/releases/latest) and run it. The installer:
+<details>
+<summary>Move from the older EXE installer</summary>
 
-- Installs CtxDrop for your account only. It does not need administrator rights.
-- Adds shortcuts and an uninstaller.
-- Asks for your language and sets CtxDrop to that language.
-- Offers to download FFmpeg if the PC does not have it.
+1. Back up your projects and settings. Check the old install folder for files that you added. Copy those files to a different folder.
+2. If you have 0.22.0, install [0.22.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1) over it first. If you have 0.23.0-beta.1, install [0.23.0-beta.3](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.23.0-beta.3) over it first. The older uninstallers can remove files that you added.
+3. Close CtxDrop. In **Settings > Apps > Installed apps**, uninstall the old CtxDrop. Choose **No** when the old uninstaller asks to remove your data.
+4. Open the MSI. It uses a different program folder and reads the same settings. If the old folder still has files, keep it until you check your backup. Do not remove it as part of this procedure.
 
-Silent install: `CtxDrop-v<version>-x64-Setup.exe --install --silent --lang de --optional all`. To skip the FFmpeg download, use `--optional none`.
+</details>
+
+<details>
+<summary>Install or remove the MSI without prompts</summary>
+
+Run `msiexec /i "CtxDrop-v<version>-x64-Setup.msi" /qn /norestart` to install. Run `msiexec /x "CtxDrop-v<version>-x64-Setup.msi" /qn /norestart` to remove it. The MSI keeps your data when it removes CtxDrop. Close CtxDrop before you update or remove it.
+
+</details>
+
 
 **Portable**:
 
@@ -307,13 +312,14 @@ The next plans are in [ROADMAP.md](ROADMAP.md).
 ```powershell
 dotnet test CtxDrop.slnx
 ./tools/publish.ps1      # dist/CtxDrop.exe (self-contained, ~50 MB) and dist/CtxDrop-lite.exe (~0.4 MB, needs .NET 10 Desktop Runtime)
-./tools/package.ps1      # the release: installer (needs CrimsonInstall, below), PortableApps .paf.exe and the .mcpb MCP bundle
+./tools/package.ps1 -Wix C:\tools\wix.exe -RequireInstaller
 ./tools/make-icon.ps1    # regenerates the app and PortableApps icons from DropGate.svg (needs Inkscape)
 ```
 
 You need the .NET 10 SDK (the version is set in `global.json`). The version number and metadata are in `Directory.Build.props`.
 
-[CrimsonInstall](https://github.com/SeanShaffer88/CrimsonInstall) (v0.10.0 or later) makes the installer from `installer/installer.toml`. `package.ps1` uses `-CrimsonInstall <exe>`, `%CRIMSONINSTALL_EXE%`, or a CrimsonInstall build in the `..\CrimsonInstall` folder. If it finds none, it shows a warning and does not make the installer. A local CrimsonInstall build made without `windres` has no resource section. For that build, add `-NoStamp`. The installer then keeps the icon and version information of the stub.
+Use WiX 5.0.2 to build the standard MSI from `installer/CtxDrop.wxs`. The MSI accepts stable versions with three numeric parts. Do not use a beta or release-candidate version as a stable MSI version. Without `-Wix`, `package.ps1` makes only the PortableApps package and MCP bundle. The source for the old EXE stays in the repository for migration tests.
+
 
 The translations are in `src/CtxDrop/Localization/<code>.json`. The English text is in the code, as the fallback text. The tests fail if a language does not have a key or a `{0}` placeholder.
 

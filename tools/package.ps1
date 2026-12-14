@@ -1,34 +1,17 @@
-# Builds the release: the PortableApps portable installer (packaging/make-portable.ps1,
-# on the shared DevTools build), an MCP
-# bundle, and a CrimsonInstall installer (installer/installer.toml) when a CrimsonInstall
-# exe is available.
-#
-#   ./tools/package.ps1                  # version from Directory.Build.props
-#   ./tools/package.ps1 -Version 0.2.0   # what the release workflow runs
-#   ./tools/package.ps1 -CrimsonInstall C:\path\crimsoninstall.exe -RequireInstaller
-#
-# Output (dist/):
-#   CtxDropPortable_<version>.paf.exe   # PortableApps portable installer (payload in App\CtxDrop)
-#   CtxDrop-<version>-mcp.mcpb          # MCP bundle (manifest.json + server/CtxDrop.exe)
-#   CtxDrop-v<version>-x64-Setup.exe    # installer (CrimsonInstall v0.10.0+)
-#   release-notes.md                    # changelog section + SHA-256 checksums
-#
-# The CrimsonInstall exe is both the pack tool and the installer stub. Looked up in order:
-# -CrimsonInstall, $env:CRIMSONINSTALL_EXE, then a sibling ..\CrimsonInstall checkout's build output.
+# Builds the standard MSI, PortableApps package, and MCP bundle.
+#   ./tools/package.ps1 -Wix C:\tools\wix.exe -RequireInstaller
+# Payload read-back does not replace the native Windows lifecycle tests.
 param(
     [string]$Version,
-    [string]$Runtime = 'win-x64',
+    [ValidateSet('win-x64')][string]$Runtime = 'win-x64',
     [switch]$SkipTests,
-    [string]$CrimsonInstall,
+    [string]$Wix,
     [switch]$RequireInstaller,
-    # Skip stamping the installer's icon/version (for local CrimsonInstall builds made without windres).
-    [switch]$NoStamp,
     # Skip the PortableApps portable installer (it needs 7-Zip and downloads the pinned
     # PortableApps tools unless they are already on this machine).
     [switch]$SkipPortable
 )
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '../packaging/installer-patches/InstallerTool.ps1')
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 $proj = Join-Path $root 'src\CtxDrop\CtxDrop.csproj'
 $dist = Join-Path $root 'dist'
@@ -58,6 +41,10 @@ if (-not $Version) {
     $Version = ([xml](Get-Content (Join-Path $root 'Directory.Build.props'))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
 }
 if ($Version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Version '$Version' isn't semantic (e.g. 1.2.3 or 1.2.3-beta.1)." }
+
+. (Join-Path $PSScriptRoot 'MsiVersion.ps1')
+if ($RequireInstaller -and !$Wix) { throw 'Pass -Wix with the pinned wix.exe to build the MSI.' }
+if ($Wix) { Assert-CtxDropMsiVersion $Version }
 
 if (-not $SkipTests) {
     dotnet test (Join-Path $root 'CtxDrop.slnx') -c Release -nologo
@@ -125,85 +112,24 @@ try {
     try { if (($reader.ReadToEnd() | ConvertFrom-Json).version -ne $Version) { throw 'MCP bundle version mismatch.' } } finally { $reader.Dispose() }
 } finally { $mcpCheck.Dispose() }
 
-# Installer: pack CtxDrop.exe with CrimsonInstall, then verify the result.
-# crimsoninstall.exe is a GUI-subsystem exe, so PowerShell's & neither waits for it reliably nor sets
-# $LASTEXITCODE; run it through Process instead.
-function Invoke-Tool([string]$Exe, [string[]]$ArgList) {
-    $psi = [Diagnostics.ProcessStartInfo]::new($Exe)
-    foreach ($a in $ArgList) { $psi.ArgumentList.Add($a) }
-    $psi.UseShellExecute = $false
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $p = [Diagnostics.Process]::Start($psi)
-    $out = $p.StandardOutput.ReadToEndAsync()
-    $err = $p.StandardError.ReadToEnd()
-    $p.WaitForExit()
-    [pscustomobject]@{ Code = $p.ExitCode; Out = $out.Result; Err = $err.Trim() }
-}
-$ci = @(
-    $CrimsonInstall,
-    $env:CRIMSONINSTALL_EXE,
-    (Join-Path $root '..\CrimsonInstall\target\x86_64-pc-windows-gnu\release\crimsoninstall.exe'),
-    (Join-Path $root '..\CrimsonInstall\target\release\crimsoninstall.exe')
-) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+# Keep the same read-back payload for all three package types.
 $setup = $null
-$installerTool = $null
-if (-not $ci) {
-    if ($RequireInstaller) { throw 'CrimsonInstall not found: pass -CrimsonInstall or set CRIMSONINSTALL_EXE.' }
-    Write-Warning 'CrimsonInstall not found; skipping the installer.'
+if ($Wix) {
+    $built = & (Join-Path $PSScriptRoot 'build-msi.ps1') -Version $Version -PayloadDir $stage -Wix $Wix -OutputDir (Join-Path $stage 'msi')
+    $setup = Join-Path $dist "CtxDrop-v$Version-x64-Setup.msi"
+    Copy-Item -LiteralPath $built -Destination $setup
+    if ((Get-FileHash -LiteralPath $built).Hash -cne (Get-FileHash -LiteralPath $setup).Hash) { throw 'MSI copy differs.' }
 } else {
-    $ci = (Resolve-Path $ci).Path
-    $installerTool = Read-CtxDropInstallerTool $ci
-    $r = Invoke-Tool $ci @('inspect', $ci, '--json')
-    if ($r.Code -or ($r.Out | ConvertFrom-Json).bundle) { throw "$ci can't be used as a stub: $($r.Err)$($r.Out)" }
-    $payload = Join-Path $stage 'payload'
-    New-Item -ItemType Directory $payload | Out-Null
-    Copy-Item $exe $payload
-    Copy-Item (Join-Path $stage 'THIRD-PARTY-NOTICES.txt') $payload
-    $setup = Join-Path $dist "CtxDrop-v$Version-x64-Setup.exe"
-    $packArgs = @('pack', '--manifest', (Join-Path $root 'installer\installer.toml'), '--payload', $payload,
-        '--stub', $ci, '--out', $setup, '--version', $Version, '--json')
-    if ($NoStamp) { $packArgs += '--no-stamp' }
-    $r = Invoke-Tool $ci $packArgs
-    if ($r.Code) { throw "CrimsonInstall pack failed ($($r.Code)): $($r.Err)" }
-    $r = Invoke-Tool $ci @('inspect', $setup, '--json')
-    if ($r.Code) { throw "CrimsonInstall inspect failed: $($r.Err)" }
-    $info = $r.Out | ConvertFrom-Json
-    $files = @($info.payload)
-    if (-not $info.bundle -or -not $info.crc_ok) { throw 'Installer bundle is missing or corrupt.' }
-    if ($info.program_name -ne 'CtxDrop' -or $info.version -ne $Version -or $info.exe_name -ne 'CtxDrop.exe') {
-        throw "Installer config is wrong: $($r.Out)"
-    }
-    # The notice is a payload file, not just a publish-side document.
-    $installerFiles = 'CtxDrop.exe', 'THIRD-PARTY-NOTICES.txt'
-    if ($files.Count -ne $installerFiles.Count) { throw 'Installer payload file count is wrong.' }
-    foreach ($name in $installerFiles) {
-        $entries = @($files | Where-Object { $_.path -ceq $name })
-        $source = Join-Path $payload $name
-        if ($entries.Count -ne 1 -or $entries[0].size -ne (Get-Item -LiteralPath $source).Length) {
-            throw "Installer payload is missing or has the wrong size: $name"
-        }
-    }
-    $check = Join-Path $stage 'verify-setup'
-    $r = Invoke-Tool $ci @('extract', $setup, '--to', $check, '--json')
-    if ($r.Code) { throw "Installer extraction failed ($($r.Code)): $($r.Err)" }
-    foreach ($name in $installerFiles) {
-        $source = (Get-FileHash -LiteralPath (Join-Path $payload $name) -Algorithm SHA256).Hash
-        $extracted = (Get-FileHash -LiteralPath (Join-Path $check $name) -Algorithm SHA256).Hash
-        if ($extracted -ne $source) { throw "Installer payload round-trip mismatch: $name" }
-    }
+    Write-Warning 'No WiX path supplied. Skipping the standard MSI.'
 }
-
-# Producer provenance binds every legacy artifact to the same source and read-back payload.
 $producer = @($paf,$setup,$mcpb | Where-Object { $_ } | ForEach-Object {
     $artifact = Get-Item -LiteralPath $_
-    [ordered]@{ schema='ctxdrop.legacy-artifact/1'; name=$artifact.Name; revision=$revision; version=$Version; runtime=$Runtime; dirty=$sourceDirty;
+    [ordered]@{ schema='ctxdrop.windows-artifact/2'; name=$artifact.Name; revision=$revision; version=$Version; runtime=$Runtime; dirty=$sourceDirty;
         bytes=$artifact.Length; sha256=(Get-FileHash -LiteralPath $artifact.FullName).Hash.ToLowerInvariant();
         payloadVerified=$true; payloadVersion=$fileVersion; exeSha256=$expected.ToLowerInvariant(); noticesSha256=$noticesHash.ToLowerInvariant();
-        installerTool=$(if($artifact.Name -ceq "CtxDrop-v$Version-x64-Setup.exe"){$installerTool}else{$null}) }
+        format=$(switch -Wildcard ($artifact.Name) {'*.msi' {'windows-installer'} '*.paf.exe' {'portableapps'} '*.mcpb' {'mcpb'}}) }
 })
-$producer | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $dist 'legacy-artifacts.json') -Encoding utf8NoBOM
-
+$producer | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $dist 'windows-artifacts.json') -Encoding utf8NoBOM
 # Release notes: this version's CHANGELOG section plus checksums.
 $changelog = Get-Content (Join-Path $root 'CHANGELOG.md') -Raw
 $section = [regex]::Match($changelog, "(?ms)^## \[$([regex]::Escape($Version))\][^\n]*\n(.*?)(?=^## \[|\z)").Groups[1].Value.Trim()
@@ -214,12 +140,11 @@ $section
 
 ### Download
 
-**Installer** (``CtxDrop-v$Version-x64-Setup.exe``): installs for your account (no admin needed), asks for your
-language (10 languages) and offers to set up FFmpeg for video and audio. It downloads the tools only if needed.
-
+**Installer** (``CtxDrop-v$Version-x64-Setup.msi``): for your account on Windows 11 x64. Open CtxDrop from Start.
+Before you remove an older EXE install, see [the migration steps](https://github.com/SeanShaffer88/CtxDrop#install).
 **Portable** (``CtxDropPortable_$Version.paf.exe``): a PortableApps.com package. Run it and pick a folder;
 CtxDrop unpacks there and keeps its settings in the package's ``Data`` folder, which upgrades preserve.
-Self-contained, Windows 10/11 x64. Video/audio actions also need FFmpeg; CtxDrop offers to download it
+Self-contained, Windows 11 x64. Video/audio actions also need FFmpeg; CtxDrop offers to download it
 the first time.
 
 **AI tools**: ``CtxDrop.exe mcp`` is an MCP server for Claude Code, Claude Desktop, Codex and others; see

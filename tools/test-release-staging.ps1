@@ -77,6 +77,23 @@ Must-Refuse 'Stage receipt does not match' {
 }
 [IO.File]::WriteAllText($receiptPath, $receiptText)
 
+# An earlier EXE proof and a renamed archive cannot qualify the new MSI.
+$legacySetup = Join-Path $root "CtxDrop-v$version-x64-Setup.exe"
+[IO.File]::WriteAllText($legacySetup, 'Synthetic legacy EXE asset, not executable.')
+$legacyHash = Get-CtxDropReleaseHash $legacySetup
+Must-Refuse 'exact Setup approved' {
+    Expand-CtxDropVerifiedRelease $archive (Join-Path $root 'legacy-hash') $version $revision $runId $digest $legacyHash
+}
+$legacyZip = New-Archive 'legacy-setup-entry.zip'
+$zip = [IO.Compression.ZipFile]::Open($legacyZip,[IO.Compression.ZipArchiveMode]::Update)
+try {
+    $zip.GetEntry("CtxDrop-v$version-x64-Setup.msi").Delete()
+    [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$legacySetup,(Split-Path $legacySetup -Leaf))
+} finally { $zip.Dispose() }
+Must-Refuse 'unexpected, duplicate or oversized' {
+    Expand-CtxDropVerifiedRelease $legacyZip (Join-Path $root 'legacy-entry') $version $revision $runId (Get-CtxDropReleaseHash $legacyZip) $setup
+}
+
 $notePath = Join-Path $ready 'release-notes.md'
 [IO.File]::WriteAllText($notePath, $notes.Replace('Release','Changed'))
 $badNotes = New-Archive 'changed-notes.zip'

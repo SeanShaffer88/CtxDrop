@@ -8,7 +8,7 @@ The release workflow copies the section matching the tag into the GitHub release
 ## [1.0.0]
 
 - The action menu text stays readable when you change the Windows display scale. The search box shows one hint.
-- The PortableApps launcher opens CtxDrop on Windows 11. An invalid Windows version setting no longer stops it.
+- The PortableApps launcher opens CtxDrop on Windows 11. Invalid launcher settings no longer show an error. The launcher does not ask for administrator rights.
 - Drop a file to see tools that apply to it. Search, favorites, and recent actions keep the category names.
 - Restore keeps newer edits. If CtxDrop cannot safely put the original file back, it keeps the backup.
 - Use Setup, PortableApps, the standalone Windows ZIP, or the MCP bundle. The optional background-removal engine has a separate download.

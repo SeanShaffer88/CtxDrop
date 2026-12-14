@@ -14,7 +14,7 @@ The Windows features planned for 1.0 are in the source. Do not add features unti
 | Translated text | Review warnings and recovery prompts with native speakers. |
 | Packages | Test the exact Windows 11 Setup, PortableApps update and move, standalone ZIP, and MCP bundle. A published beta test does not prove a new package. |
 | Files and tools | Verify behavior on a second drive and when a file or optional tool is not available. |
-| Platform support | Verify the Windows versions in the release notes. Do not claim Windows 10 support from a Windows 11 test. |
+| Platform support | Qualify Windows 11 x64 only. Windows 10 is not a release requirement. |
 | Release | Verify checksums and update the release notes. Publish only after the required checks pass. |
 
 ## Verified Beta Delivery — December 12, 2026

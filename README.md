@@ -8,10 +8,7 @@ Drop a file to see relevant tools in cascading menus: convert images, edit PDFs,
 
 ## Start here
 
-Choose a Windows x64 download:
-
-- [Stable 0.22.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1): Setup, PortableApps and the MCP bundle. This update fixes Setup and does not add app features.
-- [Beta 0.23.0-beta.2](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.23.0-beta.2): the expanded interface and action library. It also offers a standalone Windows ZIP.
+Choose a Windows x64 download from [Releases](https://github.com/SeanShaffer88/CtxDrop/releases). Use [the latest stable release](https://github.com/SeanShaffer88/CtxDrop/releases/latest) for everyday use. Do not install a test package over work you depend on.
 
 Open CtxDrop and drop a file onto the floating box. Choose an action and check where it will save the result. Video and audio actions need FFmpeg. Some document actions need [LibreOffice](#libreoffice).
 
@@ -42,7 +39,7 @@ Silent install: `CtxDrop-v<version>-x64-Setup.exe --install --silent --lang de -
 
 The first time that you run the download, Windows SmartScreen can show a warning. Select **More info → Run anyway**.
 
-**Standalone Windows archive (beta only)**: extract `CtxDrop-<version>-win-x64.zip` and run `CtxDrop.exe`. The archive includes the CLI, required .NET runtime, notices, and a portable-state marker. Configuration and owned operation scratch stay within the documented portable boundary. External tools and native runtimes can maintain their own caches. Remove the marker before first launch to use normal per-user state instead.
+**Standalone Windows archive**: extract `CtxDrop-<version>-win-x64.zip` and run `CtxDrop.exe`. The archive includes the CLI, required .NET runtime, notices, and a portable-state marker. Configuration and owned operation scratch stay within the documented portable boundary. External tools and native runtimes can maintain their own caches. Remove the marker before first launch to use normal per-user state instead.
 
 The separate `CtxDrop-BackgroundRemoval-<version>-win-x64.zip` archive is optional. Extract it into its own folder and configure its executable path; keep its dependencies separate from the main application's files. The Windows archive includes the standard .NET runtime. The original managed evaluator supports the documented U2netp model profile and needs separately configured FFmpeg and a local model with its expected SHA-256. It ships no model, native ONNX Runtime or VC140 redistributable DLLs. See [optional engines](docs/OPTIONAL-ENGINES.md). Linux and macOS releases are not produced.
 
@@ -50,10 +47,10 @@ The separate `CtxDrop-BackgroundRemoval-<version>-win-x64.zip` archive is option
 
 ![CtxDrop cascading actions and file toolbar for a dropped PDF](docs/images/menu-context-pdf.jpg)
 
-![CtxDrop cascading actions and file toolbar for a dropped PNG](docs/images/menu-context-png.jpg)
-
 <details>
 <summary>More screenshots</summary>
+
+![CtxDrop cascading actions and file toolbar for a dropped PNG](docs/images/menu-context-png.jpg)
 
 ![CtxDrop: compare images](docs/images/compare-images.png)
 
@@ -73,7 +70,7 @@ The separate `CtxDrop-BackgroundRemoval-<version>-win-x64.zip` archive is option
 
 Drop files on CtxDrop. It shows a menu of quick actions for those files: make a GIF from a video, convert or compress images, extract audio, make a hash, make a zip file, and more.
 
-Windows 10/11 x64 · self-contained archive, installer and PortableApps package · MCP + CLI · beta candidate **0.23.0-beta.3** ([changelog](CHANGELOG.md)) · [MIT License](LICENSE)
+Windows x64. See [Known Issues](docs/KNOWN_ISSUES.md) for the current support limits. [Command line and MCP](docs/AI.md) · [Changelog](CHANGELOG.md) · [MIT License](LICENSE).
 
 <a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 
@@ -85,9 +82,9 @@ project, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 > **Platform support:** Windows only. The native Windows host is the released interface. Shared runtime and experimental portable-host source remain available for development; their presence does not establish another supported release platform. Screen-reader use, physical display transitions and installer lifecycle retain separately documented qualification limits.
 
-## Beta candidate: 0.23.0-beta.3
+## Features
 
-The beta expands text, image, PDF, barcode and media utilities and adds cited context bundles, local search and named schema projections. Optional local engines provide speech/subtitles, alternate OCR/layout, upscaling, background removal, grammar reports and stem separation. Menus keep action variants in submenus, inspect file-type evidence, and separate universal utilities. Appearance follows Windows theme/accent by default, with saved overrides. See [context bundles](docs/CONTEXT-BUNDLES.md), [utility behavior](docs/IMAGE-PDF-MEDIA.md), and [optional engines](docs/OPTIONAL-ENGINES.md).
+Use CtxDrop for text, images, PDF files, barcodes, and media. Make context bundles with citations. Search the bundles on your computer. Optional local engines provide speech/subtitles, alternate OCR/layout, upscaling, background removal, grammar reports and stem separation. Menus keep action variants in submenus, inspect file-type evidence, and separate universal utilities. Appearance follows Windows theme/accent by default, with saved overrides. See [context bundles](docs/CONTEXT-BUNDLES.md), [utility behavior](docs/IMAGE-PDF-MEDIA.md), and [optional engines](docs/OPTIONAL-ENGINES.md).
 The [changelog](CHANGELOG.md) lists all changes in each release. The [roadmap](ROADMAP.md) shows the plans.
 
 ## How to start CtxDrop

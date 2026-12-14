@@ -77,6 +77,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+. (Join-Path $PSScriptRoot 'PortableLauncherPolicy.ps1')
+$launcherIni = Join-Path $PSScriptRoot 'paf/App/AppInfo/Launcher/CtxDropPortable.ini'
+Assert-CtxDropPortableLauncherPolicy (Get-Content -LiteralPath $launcherIni)
+
 
 function Sha256([string]$path) {
     return (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLowerInvariant()

@@ -26,3 +26,16 @@ foreach($value in @('0.23.0-beta','0.23.0-beta.1','0.23.0-beta.2','0.23.0-rc','0
     if($current -le $prior){throw "Package ordering failed: $value"};$prior=$current;$checks++
 }
 Write-Output "$checks package-version checks passed."
+
+. (Join-Path $PSScriptRoot '../packaging/PortableLauncherPolicy.ps1')
+$launcher = Join-Path $PSScriptRoot '../packaging/paf/App/AppInfo/Launcher/CtxDropPortable.ini'
+Assert-CtxDropPortableLauncherPolicy (Get-Content -LiteralPath $launcher)
+Assert-CtxDropPortableLauncherPolicy @('[Launch]', ';MinOS=10', 'SupportsUNC=warn', '[RunLocally]', 'MinOS=10')
+foreach ($invalidGate in @('MinOS=10', 'mInOs = 11', 'MaxOS=Win10', 'RunAsAdmin=false', 'RunAsAdmin=force', 'SupportsUNC=true')) {
+    $refused = $false
+    try {
+        Assert-CtxDropPortableLauncherPolicy @('[Launch]', $invalidGate)
+    } catch { $refused = $true }
+    if (!$refused) { throw "OS gate was accepted in launcher configuration: $invalidGate" }
+}
+Write-Output '8 PortableApps launcher policy checks passed.'

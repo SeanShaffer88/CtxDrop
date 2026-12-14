@@ -21,18 +21,18 @@ $inputVersion=Field (Field (Field $triggers 'workflow_dispatch') 'inputs') 'vers
 if((Field $inputVersion 'required').Value -cne 'true'){throw 'Release version input must remain required.'}
 if((Field (Field $release 'permissions') 'contents').Value -cne 'read'){throw 'Release root permissions changed.'}
 $jobs=Field $release 'jobs'
-foreach($job in @('resolve_version','windows_legacy','portable_packages','stage','publish')){[void](Field $jobs $job)}
+foreach($job in @('resolve_version','windows_packages','portable_packages','stage','publish')){[void](Field $jobs $job)}
 $inputs=Field (Field $triggers 'workflow_dispatch') 'inputs'
 if((Field (Field $inputs 'operation') 'default').Value -cne 'stage' -or
    (Field (Field $inputs 'windows_settings_verified') 'default').Value -cne 'false') {
     throw 'A dispatch must default to read-only stage with no Settings attestation.'
 }
-foreach($job in @('windows_legacy','portable_packages','stage')){
+foreach($job in @('windows_packages','portable_packages','stage')){
     if((Field (Field $jobs $job) 'if').Value -cne "inputs.operation == 'stage'"){throw "$job must not run on promotion."}
 }
 $stage=Field $jobs 'stage'
 $needs=(Field $stage 'needs').Children.Value
-if(@($needs).Count -ne 3 -or @('resolve_version','windows_legacy','portable_packages'|Where-Object{$_ -cnotin $needs}).Count){
+if(@($needs).Count -ne 3 -or @('resolve_version','windows_packages','portable_packages'|Where-Object{$_ -cnotin $needs}).Count){
     throw 'Stage must depend on version, Windows package and portable package gates.'
 }
 $stageSteps=(Field $stage 'steps').ToString()
@@ -54,8 +54,13 @@ if((Field (Field $publish 'permissions') 'contents').Value -cne 'write' -or
 if(!$publishSteps.Contains('-ResumeOnly:($env:GITHUB_RUN_ATTEMPT -ne ''1'')')){
     throw 'A retried promotion must resume an existing release, not create a draft.'
 }
-$legacySteps=(Field (Field $jobs 'windows_legacy') 'steps').ToString()
-if(!$legacySteps.Contains('provision-installer-toolchain.ps1') -or !$legacySteps.Contains('build-installer-tool.ps1') -or !$legacySteps.Contains('Test-InstallerTool.ps1')){throw 'Release does not use the shared verified installer pipeline.'}
+$windowsSteps=(Field (Field $jobs 'windows_packages') 'steps').ToString()
+if(!$windowsSteps.Contains('dotnet tool install wix --version 5.0.2') -or
+   !$windowsSteps.Contains('-Wix $env:CTXDROP_WIX -RequireInstaller') -or
+   !$windowsSteps.Contains('*-Setup.msi') -or
+   $windowsSteps.Contains('CrimsonInstall') -or $windowsSteps.Contains('*-Setup.exe')){
+    throw 'Release must build the pinned MSI, not the retired EXE installer.'
+}
 $ci=Read-Workflow (Join-Path $PSScriptRoot '../.github/workflows/ci.yml')
 $ciJobs=Field $ci 'jobs'
 [void](Field $ciJobs 'build-test')

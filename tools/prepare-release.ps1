@@ -1,16 +1,16 @@
 param([Parameter(Mandatory)][string]$Version,[Parameter(Mandatory)][string]$ArtifactsDirectory,[Parameter(Mandatory)][string]$Destination,[Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{40}$')][string]$ExpectedRevision)
 $ErrorActionPreference='Stop'
-. (Join-Path $PSScriptRoot '../packaging/installer-patches/InstallerTool.ps1')
+. (Join-Path $PSScriptRoot 'MsiVersion.ps1')
 . (Join-Path $PSScriptRoot 'ReleaseSource.ps1')
 $repo=[IO.Path]::GetFullPath((Split-Path $PSScriptRoot -Parent))
 $output=[IO.Path]::GetFullPath($Destination)
 if(Test-Path -LiteralPath $output){throw 'Release destination must be new.'}
-if($Version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(beta|rc)(\.\d+)?)?$'){throw 'Only stable, beta or rc semantic releases are supported.'}
+Assert-CtxDropMsiVersion $Version
 $revision=(& git -C $repo rev-parse HEAD).Trim();if($LASTEXITCODE -or $revision -ne $ExpectedRevision){throw 'Checkout HEAD differs from expected release revision.'}
 $committedProps=Get-CtxDropReleaseSourceText -Repository $repo -Revision $ExpectedRevision -Path 'Directory.Build.props'
 $sourceVersion=([xml]$committedProps).Project.PropertyGroup.Version
 if($sourceVersion -ne $Version){throw 'Requested release differs from the committed source version.'}
-$required=@("CtxDropPortable_$Version.paf.exe","CtxDrop-v$Version-x64-Setup.exe","CtxDrop-$Version-mcp.mcpb",
+$required=@("CtxDropPortable_$Version.paf.exe","CtxDrop-v$Version-x64-Setup.msi","CtxDrop-$Version-mcp.mcpb",
     "CtxDrop-$Version-win-x64.zip","CtxDrop-BackgroundRemoval-$Version-win-x64.zip")
 $available=@(Get-ChildItem -LiteralPath ([IO.Path]::GetFullPath($ArtifactsDirectory)) -File -Recurse)
 $selected=@{}
@@ -71,20 +71,18 @@ foreach($name in $required|Where-Object{$_ -match '\.(zip|tar\.gz)$'}){
     $kind=if($name -match 'BackgroundRemoval'){'background-removal'}else{'desktop'}
     if($manifest.schema -ne 'ctxdrop.package/1' -or $manifest.version -ne $Version -or $manifest.revision -ne $revision -or $manifest.dirty -ne $false -or $manifest.runtime -ne $rid -or $manifest.kind -ne $kind){throw "Package source/version identity mismatch: $name"}
 }
-$legacyRecords=@($available|Where-Object Name -EQ 'legacy-artifacts.json'|ForEach-Object{Get-Content -LiteralPath $_.FullName -Raw|ConvertFrom-Json})
+$windowsRecords=@($available|Where-Object Name -EQ 'windows-artifacts.json'|ForEach-Object{Get-Content -LiteralPath $_.FullName -Raw|ConvertFrom-Json})
 foreach($name in $required|Where-Object{$_ -notmatch '\.zip$'}){
-    $artifact=$selected[$name];$record=@($legacyRecords|Where-Object name -EQ $name)
-    if($record.Count -ne 1 -or $record[0].schema -ne 'ctxdrop.legacy-artifact/1' -or $record[0].revision -ne $revision -or
+    $artifact=$selected[$name];$record=@($windowsRecords|Where-Object name -EQ $name)
+    if($record.Count -ne 1 -or $record[0].schema -ne 'ctxdrop.windows-artifact/2' -or $record[0].revision -ne $revision -or
         $record[0].version -ne $Version -or $record[0].runtime -ne 'win-x64' -or $record[0].dirty -ne $false -or $record[0].payloadVerified -ne $true -or
         ($record[0].payloadVersion -split '\+',2)[0] -ne $Version -or $record[0].exeSha256 -notmatch '^[0-9a-f]{64}$' -or
         $record[0].noticesSha256 -notmatch '^[0-9a-f]{64}$' -or $record[0].bytes -ne $artifact.Length -or
-        $record[0].sha256 -ne (Get-FileHash -LiteralPath $artifact.FullName).Hash){throw "Legacy producer provenance mismatch: $name"}
-    if($name -ceq "CtxDrop-v$Version-x64-Setup.exe"){
-        if(!$record[0].installerTool){throw 'Setup lacks patched installer-tool provenance.'}
-        Test-CtxDropInstallerToolRecord $record[0].installerTool
-    }
+        $record[0].sha256 -ne (Get-FileHash -LiteralPath $artifact.FullName).Hash){throw "Windows producer provenance mismatch: $name"}
+    $format=switch -Wildcard ($name) { '*.msi' {'windows-installer'} '*.paf.exe' {'portableapps'} '*.mcpb' {'mcpb'} }
+    if($record[0].format -cne $format){throw "Wrong Windows package format: $name"}
 }
-if(@($legacyRecords|Select-Object -ExpandProperty exeSha256 -Unique).Count -ne 1 -or @($legacyRecords|Select-Object -ExpandProperty noticesSha256 -Unique).Count -ne 1){throw 'Legacy artifacts do not share one verified payload.'}
+if(@($windowsRecords|Select-Object -ExpandProperty exeSha256 -Unique).Count -ne 1 -or @($windowsRecords|Select-Object -ExpandProperty noticesSha256 -Unique).Count -ne 1){throw 'Windows artifacts do not share one verified payload.'}
 $changelog=Get-CtxDropReleaseSourceText -Repository $repo -Revision $ExpectedRevision -Path 'CHANGELOG.md'
 $section=[regex]::Match($changelog,"(?ms)^## \[$([regex]::Escape($Version))\][^\n]*\n(.*?)(?=^## \[|\z)").Groups[1].Value.Trim()
 if(!$section){throw 'A reviewed changelog section is required before release.'}
@@ -97,11 +95,11 @@ $section
 
 ## Packages
 
-Windows x64: PortableApps package, per-user installer, MCP bundle, and native Windows desktop archive with a separate cli subfolder. The archive contains the self-contained .NET runtime. Extract to a writable folder; included markers enable portable state. GUI and CLI keep separate Data folders. Avalonia remains development-only. No Linux or macOS packages are released.
+Windows 11 x64: PortableApps package, per-user MSI, MCP bundle, and desktop archive with a separate CLI folder. Before you remove an older EXE install, follow [the migration steps](https://github.com/SeanShaffer88/CtxDrop#install). They explain which versions to update first and how to keep your data. The MSI does not start CtxDrop or download FFmpeg. The archive contains the self-contained .NET runtime. Extract to a writable folder; included markers enable portable state. GUI and CLI keep separate Data folders. Avalonia remains development-only. No Linux or macOS packages are released.
 
 BackgroundRemoval is a separate optional Windows x64 module using an original bounded managed CPU evaluator for its documented U2netp-compatible ONNX profile. Models and external tools are not bundled. The self-contained Windows archive includes the standard .NET runtime; framework-dependent builds and NuGet consumers require .NET 10. No ONNX Runtime, WinML or VC140 redistributable is shipped. Review model trust, license and resource requirements before use.
 
-Source: $revision. Archive build manifests and all producer hash records were checked against this source/version. Legacy producers verified payload and version by extracting their packages without running an installer. Installer upgrade/lifecycle claims require separately recorded checks.
+Source: $revision. Archive build manifests and all producer hash records were checked against this source/version. The Windows packaging job checked the files inside the MSI, PortableApps package, and MCP bundle without running them. Installer upgrade/lifecycle claims require separately recorded checks.
 
 ## SHA-256
 

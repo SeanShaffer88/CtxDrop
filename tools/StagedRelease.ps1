@@ -1,7 +1,7 @@
 # The release handoff is a fixed flat inventory. The stage job runs the existing
 # source/producer verification before it makes a receipt. Promotion never builds.
 function Get-CtxDropStagedPackageNames([string]$Version) {
-    @("CtxDropPortable_$Version.paf.exe", "CtxDrop-v$Version-x64-Setup.exe", "CtxDrop-$Version-mcp.mcpb",
+    @("CtxDropPortable_$Version.paf.exe", "CtxDrop-v$Version-x64-Setup.msi", "CtxDrop-$Version-mcp.mcpb",
       "CtxDrop-$Version-win-x64.zip", "CtxDrop-BackgroundRemoval-$Version-win-x64.zip")
 }
 
@@ -33,11 +33,11 @@ function Get-CtxDropReleaseInventory([string]$Directory,[string]$Version) {
 
 function Write-CtxDropStagedReleaseReceipt([string]$Directory,[string]$Version,[string]$Revision,[string]$RunId) {
     $inventory = @(Get-CtxDropReleaseInventory $Directory $Version)
-    $receipt = [ordered]@{ schema = 'ctxdrop.staged-release/1'; operation = 'stage'; revision = $Revision
+    $receipt = [ordered]@{ schema = 'ctxdrop.staged-release/2'; operation = 'stage'; revision = $Revision
         version = $Version; stageRunId = $RunId; files = $inventory }
     $file = Join-Path $Directory 'stage-receipt.json'
     [IO.File]::WriteAllText($file, ($receipt | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
-    ($inventory | Where-Object name -CEQ "CtxDrop-v$Version-x64-Setup.exe").sha256
+    ($inventory | Where-Object name -CEQ "CtxDrop-v$Version-x64-Setup.msi").sha256
 }
 
 function Find-CtxDropTrustedReleaseStage($Run,$ArtifactList,[string]$RunId,[string]$Revision,[string]$Version,[string]$ArchiveSha) {
@@ -89,7 +89,7 @@ function Expand-CtxDropVerifiedRelease([string]$Archive,[string]$Directory,[stri
             if ($stream.ReadByte() -ne -1) { throw 'Stage receipt exceeds its recorded length.' }
             $receipt = [Text.UTF8Encoding]::new($false,$true).GetString($buffer) | ConvertFrom-Json -Depth 8
         } finally { $stream.Dispose() }
-        if ($receipt.schema -cne 'ctxdrop.staged-release/1' -or $receipt.operation -cne 'stage' -or
+        if ($receipt.schema -cne 'ctxdrop.staged-release/2' -or $receipt.operation -cne 'stage' -or
             $receipt.version -cne $Version -or $receipt.revision -cne $Revision -or $receipt.stageRunId -cne $RunId -or
             @($receipt.files).Count -ne $names.Count) { throw 'Stage receipt does not match the approved source/run/version.' }
         $records = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -100,7 +100,7 @@ function Expand-CtxDropVerifiedRelease([string]$Archive,[string]$Directory,[stri
                 ($file.name -cin @('SHA256SUMS','release-notes.md') -and $file.bytes -gt 512KB) -or
                 ($total += $entries[$file.name].Length) -gt 2GB) { throw 'Stage receipt has an invalid file record.' }
         }
-        if ($records["CtxDrop-v$Version-x64-Setup.exe"].sha256 -cne $TestedSetupSha) {
+        if ($records["CtxDrop-v$Version-x64-Setup.msi"].sha256 -cne $TestedSetupSha) {
             throw 'The staged Setup is not the exact Setup approved by the Windows Settings check.'
         }
         [void][IO.Directory]::CreateDirectory($Directory)

@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="CtxDrop" Manufacturer="Sean Shaffer" Version="$(var.Version)"
+           ProductCode="$(var.ProductCode)" UpgradeCode="{F51CA19B-5416-4797-997C-469361059388}"
+           Scope="perUser" InstallerVersion="500">
+    <MediaTemplate EmbedCab="yes" />
+    <!-- Keep the installed version until the replacement files pass InstallExecute.
+         Keep component GUIDs and key paths stable across MSI versions. -->
+    <MajorUpgrade Schedule="afterInstallExecute"
+                  DowngradeErrorMessage="A newer CtxDrop MSI is installed." />
+    <Icon Id="CtxDropIcon" SourceFile="$(var.AppIcon)" />
+    <Property Id="ARPPRODUCTICON" Value="CtxDropIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/SeanShaffer88/CtxDrop" />
+    <Property Id="CTX_WINBUILD">
+      <RegistrySearch Id="WindowsBuild" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+                      Name="CurrentBuildNumber" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="CTX_LEGACYUSER64">
+      <RegistrySearch Id="LegacyUser64" Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\CtxDrop"
+                      Name="DisplayName" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="CTX_LEGACYUSER32">
+      <RegistrySearch Id="LegacyUser32" Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\CtxDrop"
+                      Name="DisplayName" Type="raw" Bitness="always32" />
+    </Property>
+    <Property Id="CTX_LEGACYMACHINE64">
+      <RegistrySearch Id="LegacyMachine64" Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\CtxDrop"
+                      Name="DisplayName" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="CTX_LEGACYMACHINE32">
+      <RegistrySearch Id="LegacyMachine32" Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\CtxDrop"
+                      Name="DisplayName" Type="raw" Bitness="always32" />
+    </Property>
+    <Property Id="CTX_UNOWNEDEXE">
+      <DirectorySearch Id="CheckTargetExe" Path="[LocalAppDataFolder]CtxDrop-Installed" Depth="0">
+        <FileSearch Id="ExistingExe" Name="CtxDrop.exe" />
+      </DirectorySearch>
+    </Property>
+    <Property Id="CTX_UNOWNEDNOTICES">
+      <DirectorySearch Id="CheckTargetNotices" Path="[LocalAppDataFolder]CtxDrop-Installed" Depth="0">
+        <FileSearch Id="ExistingNotices" Name="THIRD-PARTY-NOTICES.txt" />
+      </DirectorySearch>
+    </Property>
+    <Property Id="CTX_PORTABLEMARKER">
+      <DirectorySearch Id="CheckPortableMarker" Path="[LocalAppDataFolder]CtxDrop-Installed" Depth="0">
+        <FileSearch Id="ExistingPortableMarker" Name="CtxDrop.portable" />
+      </DirectorySearch>
+    </Property>
+    <Launch Condition='Installed OR (VersionNT64 AND MsiNTProductType = 1 AND CTX_WINBUILD &gt;= 22000)'
+            Message="CtxDrop requires Windows 11 x64." />
+    <Launch Condition="Installed OR (NOT CTX_LEGACYUSER64 AND NOT CTX_LEGACYUSER32 AND NOT CTX_LEGACYMACHINE64 AND NOT CTX_LEGACYMACHINE32)"
+            Message="An earlier CtxDrop EXE install is present. Read the migration steps in the CtxDrop README before you remove it. Keep your CtxDrop data." />
+    <Launch Condition="Installed OR (NOT CTX_PORTABLEMARKER AND (WIX_UPGRADE_DETECTED OR (NOT CTX_UNOWNEDEXE AND NOT CTX_UNOWNEDNOTICES)))"
+            Message="The CtxDrop MSI folder has files that Setup does not own. Back up the files. Then move the files out of that folder and open this MSI again." />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="CtxDropFiles" Name="CtxDrop-Installed">
+        <Component Id="AppFiles" Guid="{9974AB68-6365-42CC-8A3F-7BECFF891C48}" Bitness="always64">
+          <File Id="CtxDropExe" Source="$(var.PayloadDir)\CtxDrop.exe" />
+          <File Id="CtxDropNotices" Source="$(var.PayloadDir)\THIRD-PARTY-NOTICES.txt" />
+          <RegistryValue Root="HKCU" Key="Software\CtxDrop\WindowsInstaller" Name="AppFiles"
+                         Type="integer" Value="1" KeyPath="yes" />
+          <RemoveFolder Id="RemoveEmptyAppFolder" On="uninstall" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartLink" Guid="{1E02B34B-B490-40B4-85E5-3EA4C6836B29}" Bitness="always64">
+        <Shortcut Id="CtxDropStart" Name="CtxDrop (Installed)" Target="[CtxDropFiles]CtxDrop.exe"
+                  WorkingDirectory="CtxDropFiles" Icon="CtxDropIcon" />
+        <RegistryValue Root="HKCU" Key="Software\CtxDrop\WindowsInstaller" Name="StartShortcut"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="DesktopLink" Guid="{B43642A1-3C5D-4893-8F77-86C152AB9A56}" Bitness="always64">
+        <Shortcut Id="CtxDropDesktop" Name="CtxDrop (Installed)" Target="[CtxDropFiles]CtxDrop.exe"
+                  WorkingDirectory="CtxDropFiles" Icon="CtxDropIcon" />
+        <RegistryValue Root="HKCU" Key="Software\CtxDrop\WindowsInstaller" Name="DesktopShortcut"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <Feature Id="CtxDrop" Title="CtxDrop">
+      <ComponentRef Id="AppFiles" />
+      <ComponentRef Id="StartLink" />
+      <ComponentRef Id="DesktopLink" />
+    </Feature>
+  </Package>
+</Wix>

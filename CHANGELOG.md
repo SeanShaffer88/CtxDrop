@@ -11,7 +11,7 @@ The release workflow copies the section matching the tag into the GitHub release
 - The PortableApps launcher opens CtxDrop on Windows 11. Invalid launcher settings no longer show an error. The launcher does not ask for administrator rights.
 - Drop a file to see tools that apply to it. Search, favorites, and recent actions keep the category names.
 - Restore keeps newer edits. If CtxDrop cannot safely put the original file back, it keeps the backup.
-- Use Setup, PortableApps, the standalone Windows ZIP, or the MCP bundle. The optional background-removal engine has a separate download.
+- Use the per-user MSI, PortableApps, the standalone Windows ZIP, or the MCP bundle. The MSI keeps your settings and files when you remove CtxDrop. The optional background-removal engine has a separate download.
 - This release supports Windows 11 x64. The experimental Avalonia interface is not part of this release.
 
 ## [0.23.0-beta.3]

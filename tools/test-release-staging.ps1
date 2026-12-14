@@ -7,7 +7,7 @@ $root = [IO.Path]::GetFullPath($Destination)
 if (Test-Path -LiteralPath $root) { throw 'Test directory must be new.' }
 $ready = Join-Path $root 'ready'
 [void][IO.Directory]::CreateDirectory($ready)
-$version = '1.2.3-beta.1'
+$version = '1.2.3'
 $revision = 'a' * 40
 $runId = '456789'
 $repo = 'SeanShaffer88/CtxDrop'
@@ -67,6 +67,32 @@ Must-Refuse 'metadata or manually entered digest' { Find-CtxDropTrustedReleaseSt
 Must-Refuse 'approved digest' { Expand-CtxDropVerifiedRelease $archive (Join-Path $root 'wrong-zip-hash') $version $revision $runId ('0' * 64) $setup }
 Must-Refuse 'exact Setup approved' { Expand-CtxDropVerifiedRelease $archive (Join-Path $root 'wrong-setup-hash') $version $revision $runId $digest ('0' * 64) }
 Must-Refuse 'approved source/run/version' { Expand-CtxDropVerifiedRelease $archive (Join-Path $root 'wrong-stage-id') $version $revision '456788' $digest $setup }
+
+$receiptPath = Join-Path $ready 'stage-receipt.json'
+$receiptText = [IO.File]::ReadAllText($receiptPath)
+[IO.File]::WriteAllText($receiptPath, $receiptText.Replace('ctxdrop.staged-release/2','ctxdrop.staged-release/1'))
+$old = New-Archive 'old-receipt.zip'
+Must-Refuse 'Stage receipt does not match' {
+    Expand-CtxDropVerifiedRelease $old (Join-Path $root 'old-receipt') $version $revision $runId (Get-CtxDropReleaseHash $old) $setup
+}
+[IO.File]::WriteAllText($receiptPath, $receiptText)
+
+# An earlier EXE proof and a renamed archive cannot qualify the new MSI.
+$legacySetup = Join-Path $root "CtxDrop-v$version-x64-Setup.exe"
+[IO.File]::WriteAllText($legacySetup, 'Synthetic legacy EXE asset, not executable.')
+$legacyHash = Get-CtxDropReleaseHash $legacySetup
+Must-Refuse 'exact Setup approved' {
+    Expand-CtxDropVerifiedRelease $archive (Join-Path $root 'legacy-hash') $version $revision $runId $digest $legacyHash
+}
+$legacyZip = New-Archive 'legacy-setup-entry.zip'
+$zip = [IO.Compression.ZipFile]::Open($legacyZip,[IO.Compression.ZipArchiveMode]::Update)
+try {
+    $zip.GetEntry("CtxDrop-v$version-x64-Setup.msi").Delete()
+    [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$legacySetup,(Split-Path $legacySetup -Leaf))
+} finally { $zip.Dispose() }
+Must-Refuse 'unexpected, duplicate or oversized' {
+    Expand-CtxDropVerifiedRelease $legacyZip (Join-Path $root 'legacy-entry') $version $revision $runId (Get-CtxDropReleaseHash $legacyZip) $setup
+}
 
 $notePath = Join-Path $ready 'release-notes.md'
 [IO.File]::WriteAllText($notePath, $notes.Replace('Release','Changed'))

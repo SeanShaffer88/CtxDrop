@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)][ValidatePattern('^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(beta|rc)(\.\d+)?)?$')][string]$Version,
+    [Parameter(Mandatory)][ValidatePattern('^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$')][string]$Version,
     [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{40}$')][string]$ExpectedRevision,
     [Parameter(Mandatory)][ValidatePattern('^[1-9][0-9]{0,18}$')][string]$StageRunId,
     [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{64}$')][string]$ArchiveSha256,
@@ -10,6 +10,8 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 . (Join-Path $PSScriptRoot 'NativeUtf8.ps1')
 . (Join-Path $PSScriptRoot 'StagedRelease.ps1')
+. (Join-Path $PSScriptRoot 'MsiVersion.ps1')
+Assert-CtxDropMsiVersion $Version
 $repo = 'SeanShaffer88/CtxDrop'
 if ($env:GITHUB_ACTIONS -cne 'true' -or $env:GITHUB_REPOSITORY -cne $repo -or
     $env:GITHUB_REF -cne 'refs/heads/main' -or $env:GITHUB_SHA -cne $ExpectedRevision -or

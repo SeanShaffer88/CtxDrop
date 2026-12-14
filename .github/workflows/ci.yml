@@ -65,6 +65,10 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Test release preparation against synthetic inputs
+        shell: pwsh
+        run: ./tools/test-prepare-release.ps1 -Destination artifacts/stage-entry-test
+
       - name: Restore
         run: dotnet restore CtxDrop.slnx
 

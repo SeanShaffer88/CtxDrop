@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Committed stable/beta/rc version; no alpha releases'
+        description: 'Committed stable version for the MSI'
         required: true
       operation:
-        description: 'Stage all files first. Promote only the exact Setup that passed Windows Settings.'
+        description: 'Stage all files first. Promote only the exact MSI that passed Windows Settings.'
         type: choice
         options: [stage, promote]
         default: stage
@@ -18,10 +18,10 @@ on:
         description: 'Promote only: staged archive SHA-256, without the sha256: prefix'
         required: false
       tested_setup_sha256:
-        description: 'Promote only: SHA-256 of the Setup tested through Windows Settings'
+        description: 'Promote only: SHA-256 of the MSI tested through Windows Settings'
         required: false
       windows_settings_verified:
-        description: 'Promote only: the exact Setup passed the Windows 11 Settings uninstall check'
+        description: 'Promote only: the exact MSI passed the Windows 11 Settings uninstall check'
         type: boolean
         default: false
 
@@ -29,7 +29,6 @@ permissions:
   contents: read
 
 env:
-  CRIMSONINSTALL_REF: 4528d418700153e959eda10ba49123bf7f8187c5
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 
 concurrency:
@@ -61,18 +60,19 @@ jobs:
             throw 'Start a new stage run instead of rerunning an existing stage.'
           }
           if ($env:OPERATION -ceq 'promote' -and $env:SETTINGS_VERIFIED -cne 'true') {
-            throw 'Promotion requires the Windows 11 Settings check for the exact Setup.'
+            throw 'Promotion requires the Windows 11 Settings check for the exact MSI.'
           }
           $v = $env:INPUT_VERSION.Trim()
           if ($v.StartsWith('v')) { $v = $v.Substring(1) }
-          if ($v -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(beta|rc)(\.\d+)?)?$') { throw 'Only stable, beta or rc semantic releases are allowed; alpha builds are blocked.' }
+          . ./tools/MsiVersion.ps1
+          Assert-CtxDropMsiVersion $v
           $source = ([xml]((& git show "${env:GITHUB_SHA}:Directory.Build.props") -join "`n")).Project.PropertyGroup.Version
           if ($v -ne $source) { throw "Release '$v' differs from committed source '$source'." }
           if (!(((& git show "${env:GITHUB_SHA}:CHANGELOG.md") -join "`n") -match "(?m)^## \[$([regex]::Escape($v))\]")) { throw 'Commit reviewed release notes before releasing.' }
           "version=$v" >> $env:GITHUB_OUTPUT
           "prerelease=$($v.Contains('-').ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
-  windows_legacy:
+  windows_packages:
     if: inputs.operation == 'stage'
     needs: resolve_version
     runs-on: windows-latest
@@ -82,47 +82,32 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-      - name: Check out pinned CrimsonInstall source
-        uses: actions/checkout@v4
-        with:
-          repository: SeanShaffer88/CrimsonInstall
-          ref: ${{ env.CRIMSONINSTALL_REF }}
-          path: _crimsoninstall
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: '1.99.1'
-          targets: x86_64-pc-windows-gnu
-      - name: Build and verify patched CrimsonInstall GNU installer packer
+      - name: Provision the pinned WiX build tool
         shell: pwsh
         run: |
           ./scripts/Test-PackageVersions.ps1
-          ./scripts/Test-ToolchainArchive.ps1
+          ./scripts/Test-MsiVersion.ps1
           New-Item -ItemType Directory artifacts -Force | Out-Null
           ./tools/test-release-source.ps1 -Destination artifacts/release-source-fixture
           ./tools/test-native-utf8.ps1 -Destination artifacts/native-utf8-fixture
-          $gnu = ./tools/provision-installer-toolchain.ps1 -Destination artifacts/installer-toolchain -SevenZip 'C:/Program Files/7-Zip/7z.exe'
-          $rust = Split-Path (Get-Command rustc.exe -CommandType Application | Select-Object -First 1 -ExpandProperty Source)
-          ./tools/build-installer-tool.ps1 -SourceDirectory _crimsoninstall -Destination artifacts/installer-tool -RustBinDirectory $rust -GnuBinDirectory $gnu
-          if ($LASTEXITCODE) { throw 'Patched CrimsonInstall build failed' }
-          ./scripts/Test-InstallerTool.ps1 -Executable artifacts/installer-tool/bin/crimsoninstall.exe -Destination artifacts/installer-smoke
-          ./scripts/Test-InstallerToolchain.ps1 -Destination artifacts/toolchain-guards -SevenZip 'C:/Program Files/7-Zip/7z.exe' -PositiveProvisionDirectory artifacts/installer-toolchain
-          ./scripts/Test-InstallerToolGuards.ps1 -Executable artifacts/installer-tool/bin/crimsoninstall.exe -SourceDirectory _crimsoninstall -RustBinDirectory $rust -GnuBinDirectory $gnu -Destination artifacts/installer-guards
-          "CRIMSONINSTALL_EXE=$(Resolve-Path artifacts/installer-tool/bin/crimsoninstall.exe)" >> $env:GITHUB_ENV
+          dotnet tool install wix --version 5.0.2 --tool-path artifacts/wix
+          if ($LASTEXITCODE) { throw 'Cannot provision WiX 5.0.2.' }
+          "CTXDROP_WIX=$(Resolve-Path artifacts/wix/wix.exe)" >> $env:GITHUB_ENV
       - uses: actions/setup-python@v5
       - name: Test and package Windows installer, PortableApps and MCP
         shell: pwsh
         env:
           VERSION: ${{ needs.resolve_version.outputs.version }}
-        run: ./tools/package.ps1 -Version $env:VERSION -RequireInstaller
+        run: ./tools/package.ps1 -Version $env:VERSION -Wix $env:CTXDROP_WIX -RequireInstaller
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-legacy-${{ needs.resolve_version.outputs.version }}
+          name: windows-packages-${{ needs.resolve_version.outputs.version }}
           path: |
             dist/*.paf.exe
-            dist/*-Setup.exe
+            dist/*-Setup.msi
             dist/*.mcpb
             dist/release-notes.md
-            dist/legacy-artifacts.json
+            dist/windows-artifacts.json
           if-no-files-found: error
 
   portable_packages:
@@ -136,7 +121,7 @@ jobs:
 
   stage:
     if: inputs.operation == 'stage'
-    needs: [resolve_version, windows_legacy, portable_packages]
+    needs: [resolve_version, windows_packages, portable_packages]
     runs-on: windows-latest
     permissions:
       contents: read
@@ -173,7 +158,7 @@ jobs:
         run: |
           $archive = $env:ARCHIVE_SHA -replace '^sha256:', ''
           if ($archive -cnotmatch '^[a-f0-9]{64}$' -or $env:SETUP_SHA -cnotmatch '^[a-f0-9]{64}$') {
-            throw 'The staged archive or Setup digest is missing.'
+            throw 'The staged archive or MSI digest is missing.'
           }
           @(
             '## Staged CtxDrop release (not published)',
@@ -181,8 +166,8 @@ jobs:
             "Stage run ID: $env:GITHUB_RUN_ID",
             "Source revision: $env:GITHUB_SHA",
             "Archive SHA-256: $archive",
-            "Setup SHA-256: $env:SETUP_SHA",
-            'Test this exact Setup through Windows 11 Settings before promoting.'
+            "MSI SHA-256: $env:SETUP_SHA",
+            'Test this exact MSI through Windows 11 Settings before promoting.'
           ) >> $env:GITHUB_STEP_SUMMARY
 
   publish:

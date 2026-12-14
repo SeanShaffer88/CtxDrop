@@ -21,6 +21,7 @@ internal static class Program
         if (broker.TryForward(args)) return 0; // the running instance took over
 
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        MenuTypography.CaptureGdiSystemDpi();
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);

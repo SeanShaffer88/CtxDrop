@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- The action menu text stays readable when you change the Windows display scale. The search box shows one hint.
+
 ## [0.23.0-beta.3]
 
 - CtxDrop works with files on this computer. It does not download a file that is stored only online.

@@ -141,7 +141,7 @@ internal sealed partial class MenuForm : Form
     readonly Label _title = new() { AutoEllipsis = true, UseMnemonic = false };
     readonly Label _sub = new() { AutoEllipsis = true, UseMnemonic = false };
     readonly Panel _filterWrap = new();
-    readonly TextBox _filter = new() { BorderStyle = BorderStyle.None, PlaceholderText = Loc.T("menu.search", "Search actions…") };
+    readonly TextBox _filter = new() { BorderStyle = BorderStyle.None };
     readonly ThinBar _bar = new() { Dock = DockStyle.Top, Visible = false };
     readonly ListBox _list = new()
     {
@@ -181,7 +181,7 @@ internal sealed partial class MenuForm : Form
         FlowDirection = FlowDirection.RightToLeft, WrapContents = false,
     };
     readonly ToolTip _tip = new();
-    Font _fTitle = null!, _fBody = null!, _fSmall = null!, _fSmallBold = null!;
+    Font _fTitle = null!, _fBody = null!, _fSmall = null!, _fSmallBold = null!, _fFilter = null!;
 
     public MenuForm(AppHost host, IReadOnlyList<string> rawPaths, Rectangle? anchor, string? preferredActionId = null, PendingRun? resumeRun = null, bool autoResume = false, Point? capturedPoint = null)
     {

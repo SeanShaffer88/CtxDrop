@@ -106,7 +106,7 @@ internal sealed partial class MenuForm
             _player?.Dispose();
             _samplePic.Image?.Dispose();
             _tip.Dispose();
-            _fTitle?.Dispose(); _fBody?.Dispose(); _fSmall?.Dispose(); _fSmallBold?.Dispose();
+            _fTitle?.Dispose(); _fBody?.Dispose(); _fSmall?.Dispose(); _fSmallBold?.Dispose(); _fFilter?.Dispose();
         }
         base.Dispose(disposing);
     }

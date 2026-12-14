@@ -32,14 +32,16 @@ internal sealed partial class MenuForm
     {
         if (_fontDpi == DeviceDpi && _fBody != null) return;
         _fontDpi = DeviceDpi;
-        _fTitle?.Dispose(); _fBody?.Dispose(); _fSmall?.Dispose(); _fSmallBold?.Dispose();
-        _fTitle = new Font("Segoe UI Semibold", S(16), GraphicsUnit.Pixel);
-        _fBody = new Font("Segoe UI", S(14), GraphicsUnit.Pixel);
-        _fSmall = new Font("Segoe UI", S(12), GraphicsUnit.Pixel);
-        _fSmallBold = new Font("Segoe UI Semibold", S(11), GraphicsUnit.Pixel);
+        _fTitle?.Dispose(); _fBody?.Dispose(); _fSmall?.Dispose(); _fSmallBold?.Dispose(); _fFilter?.Dispose();
+        _fTitle = MenuTypography.GdiFont("Segoe UI Semibold", S(16));
+        _fBody = MenuTypography.GdiFont("Segoe UI", S(14));
+        _fSmall = MenuTypography.GdiFont("Segoe UI", S(12));
+        _fSmallBold = MenuTypography.GdiFont("Segoe UI Semibold", S(11));
         _title.Font = _fTitle;
         _sub.Font = _fSmall;
-        _filter.Font = _fBody;
+        // The native edit box uses a different font path; keep its device-pixel size.
+        _fFilter = new Font("Segoe UI", S(14), GraphicsUnit.Pixel);
+        _filter.Font = _fFilter;
         _hint.Font = _fSmall;
         _list.Font = _fBody;
         _sampleFacts.Font = _fBody;

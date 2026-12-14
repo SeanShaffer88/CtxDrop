@@ -5,7 +5,8 @@ $ErrorActionPreference='Stop'
 $repo=[IO.Path]::GetFullPath((Split-Path $PSScriptRoot -Parent))
 $output=[IO.Path]::GetFullPath($Destination)
 if(Test-Path -LiteralPath $output){throw 'Release destination must be new.'}
-Assert-CtxDropMsiVersion $revision=(& git -C $repo rev-parse HEAD).Trim();if($LASTEXITCODE -or $revision -ne $ExpectedRevision){throw 'Checkout HEAD differs from expected release revision.'}
+Assert-CtxDropMsiVersion $Version
+$revision=(& git -C $repo rev-parse HEAD).Trim();if($LASTEXITCODE -or $revision -ne $ExpectedRevision){throw 'Checkout HEAD differs from expected release revision.'}
 $committedProps=Get-CtxDropReleaseSourceText -Repository $repo -Revision $ExpectedRevision -Path 'Directory.Build.props'
 $sourceVersion=([xml]$committedProps).Project.PropertyGroup.Version
 if($sourceVersion -ne $Version){throw 'Requested release differs from the committed source version.'}

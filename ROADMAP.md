@@ -106,6 +106,10 @@ The implementation, exact-source CI, artifact verification and publication gates
 
 - **Glass (Windows) — implemented:** New profiles use Windows light/dark colors and accent with native glass around solid content. Existing saved themes and custom accents remain unchanged. Background Opacity controls the glass tint from 40–95% (default 80%); the saved whole-tile opacity stays separate. Windows transparency off, high contrast, unsupported systems and native failures use a solid fallback. High contrast uses Windows colors. Project mockups and an owned native composition proof guide the implementation.
 
+## Compact Settings navigation
+
+- **Implemented and locally verified:** Six icon-and-text sidebar pages separate Appearance, Drop Box, Shortcuts, Tools, Files and Updates. Appearance keeps separate Menus & Windows and Drop Box Theme pickers with one shared live preview. Outlined groups and measured compact subpages keep controls and Close reachable without a main scrollbar. Existing immediate-save behavior, hover rollback, cached FFmpeg discovery and click-only actions remain in place. A native matrix covered ten locales, 784×500 and 784×430 windows, and long status text at DPI 96 without clipping or navigation writes. Physical DPI/monitor transitions and screen-reader announcements remain separate checks.
+
 ## Historical Roadmap and Research Scope
 
 The sections below retain the original requirements and references. Their future-tense descriptions and former cross-platform plans are historical; use the current tracker above for completion state and Windows-only delivery scope.

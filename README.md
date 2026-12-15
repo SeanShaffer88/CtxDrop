@@ -226,6 +226,8 @@ CtxDrop never writes over a file. The menu, the CLI and MCP use the same action 
 
 ## Settings
 
+Use the icon-and-text sidebar for **Appearance**, **Drop Box**, **Shortcuts**, **Tools**, **Files** and **Updates**. The selected page uses the current accent and settings sit in outlined groups. Close stays visible. Compact windows use labeled subpages instead of scrolling through every setting. Appearance has separate **Menus & Windows** and **Drop Box Theme** pickers, with the existing Idle/Ready preview beside them. Drop Box keeps size, style and whole-tile opacity together. Changes still apply immediately; switching pages does not save a setting or run a setup action.
+
 The settings are in `%AppData%\CtxDrop\config.json`. The file can have comments and trailing commas. If you put a file with the name `CtxDrop.portable` next to the exe, CtxDrop keeps all its files next to the exe.
 
 If the settings file has errors, CtxDrop never writes over it. CtxDrop uses the default settings and shows this in the menu. While the file has errors, or while CtxDrop cannot write to it, a setting that you change applies until CtxDrop closes, but CtxDrop does not save it:

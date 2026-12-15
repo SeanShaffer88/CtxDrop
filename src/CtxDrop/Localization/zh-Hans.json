@@ -617,8 +617,6 @@
   "settings.accentCustom": "自定义颜色 (&C)",
   "settings.accentMatch": "与 Windows 相同 (&W)",
   "settings.appearance": "外观",
-  "settings.integrations": "集成",
-  "settings.logs": "日志和文件",
   "settings.noLog": "尚无日志文件",
   "settings.notSaved": "此更改不会保存",
   "settings.notSavedText": "在关闭 CtxDrop 之前有效。{0}",
@@ -1086,5 +1084,18 @@
   "menu.needsTools": "需要 {0}",
   "preview.actionOutput": "操作预览",
   "preview.representative": "{0} 个文件中 1 个的示例",
-  "preview.prompt": "高亮操作以查看其效果。"
+  "preview.prompt": "高亮操作以查看其效果。",
+  "settings.menusWindows": "菜单和窗口",
+  "settings.dropBoxTheme": "拖放框主题",
+  "settings.styles": "样式",
+  "settings.color": "颜色",
+  "settings.dropBox": "拖放框",
+  "settings.behavior": "行为",
+  "settings.shortcuts": "快捷键",
+  "settings.keyboard": "键盘",
+  "settings.windowsShortcuts": "Windows 快捷方式",
+  "settings.tools": "工具",
+  "settings.files": "文件",
+  "settings.tray": "系统托盘",
+  "settings.pages": "设置页面"
 }

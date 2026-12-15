@@ -663,8 +663,6 @@
   "settings.accentCustom": "&Свой цвет",
   "settings.accentMatch": "Как в &Windows",
   "settings.appearance": "Внешний вид",
-  "settings.integrations": "Интеграции",
-  "settings.logs": "Журналы и файлы",
   "settings.noLog": "Файла журнала пока нет",
   "settings.notSaved": "Это изменение не сохраняется",
   "settings.notSavedText": "Оно действует, пока CtxDrop не будет закрыт. {0}",
@@ -1136,5 +1134,18 @@
   "menu.needsTools": "Требуется {0}",
   "preview.actionOutput": "Предпросмотр действия",
   "preview.representative": "Пример для 1 из {0} файлов",
-  "preview.prompt": "Выделите действие, чтобы увидеть его эффект."
+  "preview.prompt": "Выделите действие, чтобы увидеть его эффект.",
+  "settings.menusWindows": "Меню и окна",
+  "settings.dropBoxTheme": "Тема области перетаскивания",
+  "settings.styles": "Стили",
+  "settings.color": "Цвет",
+  "settings.dropBox": "Область перетаскивания",
+  "settings.behavior": "Поведение",
+  "settings.shortcuts": "Сочетания клавиш",
+  "settings.keyboard": "Клавиатура",
+  "settings.windowsShortcuts": "Ярлыки Windows",
+  "settings.tools": "Инструменты",
+  "settings.files": "Файлы",
+  "settings.tray": "Область уведомлений",
+  "settings.pages": "Страницы настроек"
 }

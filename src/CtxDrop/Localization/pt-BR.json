@@ -640,8 +640,6 @@
   "settings.accentCustom": "Cor &personalizada",
   "settings.accentMatch": "Igual ao &Windows",
   "settings.appearance": "Aparência",
-  "settings.integrations": "Integrações",
-  "settings.logs": "Registros e arquivos",
   "settings.noLog": "Nenhum arquivo de log ainda",
   "settings.notSaved": "Esta alteração não é salva",
   "settings.notSavedText": "Ela vale até o CtxDrop ser fechado. {0}",
@@ -1111,5 +1109,18 @@
   "menu.needsTools": "Requer {0}",
   "preview.actionOutput": "Prévia da ação",
   "preview.representative": "Exemplo de 1 de {0} arquivos",
-  "preview.prompt": "Destaque uma ação para ver seu efeito."
+  "preview.prompt": "Destaque uma ação para ver seu efeito.",
+  "settings.menusWindows": "Menus e janelas",
+  "settings.dropBoxTheme": "Tema da caixa de destino",
+  "settings.styles": "Estilos",
+  "settings.color": "Cor",
+  "settings.dropBox": "Caixa de destino",
+  "settings.behavior": "Comportamento",
+  "settings.shortcuts": "Atalhos",
+  "settings.keyboard": "Teclado",
+  "settings.windowsShortcuts": "Atalhos do Windows",
+  "settings.tools": "Ferramentas",
+  "settings.files": "Arquivos",
+  "settings.tray": "Bandeja do sistema",
+  "settings.pages": "Páginas de configurações"
 }

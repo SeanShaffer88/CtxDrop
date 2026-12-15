@@ -5,6 +5,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Organize Settings into six icon-and-text sidebar pages with outlined groups, compact subpages and a Close button that stays visible. Keep theme previews, immediate changes and existing shortcut/tool actions.
 - Add a controlled Windows test tool for Explorer and actual Desktop hold-and-click checks. Test results distinguish injected input from physical gestures.
 - Add Glass (Windows) for new profiles. It follows Windows colors and accent, keeps text opaque, and uses a solid background when Windows effects are off or unavailable.
 - Add Background Opacity (40–95%) for the glass tint. Saved themes, custom accents and the separate tile opacity remain available. The settings contract adds `glassBackgroundOpacity`.

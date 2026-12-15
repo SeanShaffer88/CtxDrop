@@ -26,7 +26,7 @@ public class LayoutTests
         }
     }
 
-    static string UiSource(string file) => File.ReadAllText(Path.Combine(SourceDir, "UI", file));
+    static string UiSource(string file) => SourceText.Read(Path.Combine(SourceDir, "UI", file));
 
     static Dictionary<string, string> LoadFile(string code) =>
         JsonSerializer.Deserialize<Dictionary<string, string>>(
@@ -42,43 +42,30 @@ public class LayoutTests
         code == "en" ? LocalizationTests.EnglishKeys().Simple : LoadFile(code);
 
     [Fact]
-    public void Settings_sections_scroll_under_a_pinned_close_row()
+    public void Settings_pages_keep_navigation_and_close_outside_the_content_host()
     {
         var form = UiSource("SettingsForm.cs");
-        // The sections sit in a scrolling panel; the button row is the root's
-        // fixed second row, outside the scroll area, so Close never scrolls away.
-        Assert.Contains("AutoScroll = true", form);
-        Assert.Contains("_scroll.Controls.Add(_sections)", form);
-        Assert.Contains("root.Controls.Add(_scroll, 0, 0)", form);
+        Assert.Contains("AutoScroll = false", form);
+        Assert.DoesNotContain("AutoScroll = true", form);
+        Assert.Contains("root.Controls.Add(_navigation, 0, 0)", form);
         Assert.Contains("root.Controls.Add(buttons, 0, 1)", form);
-        // The window sizes itself to its content, capped at the working area —
-        // it no longer grows past the screen, and it is not shrink-wrapped by
-        // the old AutoSize, which had no cap at all.
-        Assert.Contains("FitToWorkingArea", form);
+        Assert.Contains("FitNavigationToWorkingArea", form);
         Assert.Contains("WorkingArea", form);
-        Assert.DoesNotContain("GrowAndShrink", form);
-        // Close stays the cancel button at the end of the tab order.
         Assert.Contains("CancelButton = close", form);
         Assert.Contains("TabIndex = 90", form);
     }
 
     [Fact]
-    public void Settings_scroll_range_is_stated_not_inferred()
+    public void Settings_measures_pages_and_preserves_every_group_on_reachable_subpages()
     {
         var form = UiSource("SettingsForm.cs");
-        // The scroll range is the sections' preferred size, stated outright
-        // as the panel's minimum scroll size: AutoScroll's inference from
-        // an AutoSize TableLayoutPanel child's bounds left the range no
-        // taller than the panel on the layout proof's small screen, and
-        // the panel never scrolled.
-        Assert.Contains("_scroll.AutoScrollMinSize", form);
-        Assert.Contains("_sections.GetPreferredSize(Size.Empty)", form);
-        // The range is restated when the sections change size and once the
-        // window is up, so it cannot go stale after the layout settles.
-        Assert.Contains("_sections.SizeChanged += (_, _) => RefreshScrollRange()", form);
-        Assert.Contains("Shown += (_, _) => RefreshScrollRange()", form);
+        Assert.Contains("GetPreferredSize(new Size(width, 0))", form);
+        Assert.Contains("PartitionSettingsGroups", form);
+        Assert.Contains("_pageTabs.Visible = _slices.Count > 1", form);
+        Assert.Contains("group.Content.Visible = false", form);
+        Assert.Contains("RestoreTransientPreview()", form);
+        Assert.DoesNotContain("AutoScrollMinSize", form);
     }
-
     [Fact]
     public void Settings_inputs_carry_spoken_names()
     {

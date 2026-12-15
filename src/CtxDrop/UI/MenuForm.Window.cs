@@ -101,6 +101,7 @@ internal sealed partial class MenuForm
     {
         if (disposing)
         {
+            _glass.Dispose();
             _cts?.Dispose();
             _playTimer.Dispose();
             _player?.Dispose();

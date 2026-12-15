@@ -42,7 +42,7 @@ public sealed class ThemeDesignTests
     public void Custom_toolbar_surfaces_honor_six_designs_and_high_contrast_is_solid(double scale)
     {
         var surfaces = new HashSet<string>(); var highContrast = new HashSet<string>();
-        foreach (var (id, _) in Theme.Names.Skip(1))
+        foreach (var (id, _) in Theme.Names.Where(n => n.Id is not "system" and not "glass"))
         {
             var palette = Theme.For(id, false) with { Bg = 0x303030, Surface = 0x3D4249, Border = 0x829092, IsDark = true };
             foreach (bool hc in new[] { false, true })
@@ -68,7 +68,7 @@ public sealed class ThemeDesignTests
     public void Offers_six_surface_designs_with_readable_palette_text()
     {
         var ids = new[] { "skeuomorphism", "flat", "neumorphism", "material", "polymorphism", "neubrutalism" };
-        Assert.Equal(ids, Theme.Names.Skip(1).Select(n => n.Id));
+        Assert.Equal(ids, Theme.Names.Where(n => n.Id is not "system" and not "glass").Select(n => n.Id));
         var designs = new HashSet<SurfaceDesign>();
         foreach (var id in ids)
         {
@@ -148,7 +148,7 @@ public sealed class ThemeDesignTests
         foreach (var (id, _) in Theme.Names.Skip(1))
         {
             var palette = Theme.For(id, highContrast: false);
-            var accents = new[] { Theme.RgbOf(palette.Accent!.Value), Color.White, Color.Black, Color.Gray };
+            var accents = new[] { Theme.AccentFor(palette), Color.White, Color.Black, Color.Gray };
             foreach (var accent in accents)
             foreach (var state in Enum.GetValues<TileState>())
             {

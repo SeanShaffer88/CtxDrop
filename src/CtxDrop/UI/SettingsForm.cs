@@ -28,6 +28,12 @@ namespace CtxDrop.UI;
 internal sealed partial class SettingsForm : Form
 {
     readonly DropTargetForm _target;
+    readonly WindowsGlassSurface? _glass;
+    string? _previewPopupTheme;
+    readonly FlowLayoutPanel _glassOptions = new() { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+    readonly TrackBar _glassOpacity = new() { Minimum = 40, Maximum = 95, Value = 80, Width = 180, Height = 30, AutoSize = false, TickStyle = TickStyle.None, SmallChange = 1, LargeChange = 5, AccessibleName = Loc.T("settings.backgroundOpacity", "Background Opacity") };
+    readonly Label _glassOpacityValue = new() { AutoSize = true };
+    readonly Label _glassStatus = new() { AutoSize = true, MaximumSize = new Size(420, 0), UseMnemonic = false };
     readonly AppHost _host;
     bool _loading = true;
 
@@ -114,7 +120,7 @@ internal sealed partial class SettingsForm : Form
             var themeId = id;
             var radio = new RadioButton { Text = Loc.T("theme." + id, english), AutoSize = true };
             radio.MouseEnter += (_, _) => { _target.PreviewTileTheme(themeId); _hoverTileTheme = themeId; RefreshPreview(); };
-            radio.MouseLeave += (_, _) => { _hoverTileTheme = null; RefreshPreview(); };
+            radio.MouseLeave += (_, _) => { _hoverTileTheme = null; _target.RestoreAppearance(); RefreshPreview(); };
             radio.CheckedChanged += (_, _) =>
             {
                 if (!radio.Checked) return;
@@ -135,7 +141,7 @@ internal sealed partial class SettingsForm : Form
         {
             var themeId = id;
             var radio = new RadioButton { Text = Loc.T("theme." + id, english), AutoSize = true };
-            radio.MouseEnter += (_, _) => PaintSelf(Theme.For(themeId));
+            radio.MouseEnter += (_, _) => PaintSelf(Theme.For(themeId), themeId);
             radio.MouseLeave += (_, _) => PaintSelf(Theme.For(Theme.Current));
             radio.CheckedChanged += (_, _) =>
             {
@@ -152,7 +158,7 @@ internal sealed partial class SettingsForm : Form
             var styleId = id;
             var radio = new RadioButton { Text = Loc.T("style." + id, english), AutoSize = true };
             radio.MouseEnter += (_, _) => { _target.PreviewStyle(styleId); _hoverStyle = styleId; RefreshPreview(); };
-            radio.MouseLeave += (_, _) => { _hoverStyle = null; RefreshPreview(); };
+            radio.MouseLeave += (_, _) => { _hoverStyle = null; _target.RestoreAppearance(); RefreshPreview(); };
             radio.CheckedChanged += (_, _) =>
             {
                 if (!radio.Checked) return;
@@ -238,7 +244,7 @@ internal sealed partial class SettingsForm : Form
         preview.Controls.Add(readyLabel, 1, 1);
 
         foreach (var pct in Opacities) _opacity.Items.Add($"{pct} %");
-        _opacity.AccessibleName = PlainLabel("target.opacity", "&Opacity");
+        _opacity.AccessibleName = Loc.T("target.opacity", "&Opacity").Replace("&", "");
         _opacity.SelectedIndex = Math.Max(0, Array.IndexOf(Opacities, _target.OpacityPct));
         _opacity.SelectedIndexChanged += (_, _) =>
         {
@@ -274,10 +280,18 @@ internal sealed partial class SettingsForm : Form
         switches.Controls.Add(_snap);
         switches.Controls.Add(_showLabel);
 
-        var appearanceGrid = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = 8 };
+        _glassOpacity.Value = _target.GlassBackgroundOpacity;
+        _glassOpacity.ValueChanged += (_, _) => { if (!_loading) { _target.SetGlassBackgroundOpacity(_glassOpacity.Value); _glass?.Refresh(); } UpdateGlassOptions(); };
+        var glassOpacityRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        glassOpacityRow.Controls.Add(new Label { Text = Loc.T("settings.backgroundOpacity", "Background Opacity"), AutoSize = true, Padding = new Padding(0, 6, 0, 0) });
+        glassOpacityRow.Controls.Add(_glassOpacity); glassOpacityRow.Controls.Add(_glassOpacityValue);
+        _glassOptions.Controls.Add(glassOpacityRow);
+        _glassOptions.Controls.Add(new Label { Text = Loc.T("settings.glassHint", "Tint strength over Windows glass; text stays opaque."), AutoSize = true });
+        _glassOptions.Controls.Add(_glassStatus);
+        var appearanceGrid = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = 9 };
         appearanceGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         appearanceGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        for (int r = 0; r < 8; r++) appearanceGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (int r = 0; r < 9; r++) appearanceGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         appearanceGrid.Controls.Add(RowLabel(Loc.T("settings.tileTheme", "&Tile theme"), 0), 0, 0);
         appearanceGrid.Controls.Add(tileThemePanel, 1, 0);
         appearanceGrid.Controls.Add(RowLabel(Loc.T("settings.popupTheme", "&Popup theme"), 1), 0, 1);
@@ -288,12 +302,14 @@ internal sealed partial class SettingsForm : Form
         appearanceGrid.Controls.Add(sizeRow, 1, 3);
         appearanceGrid.Controls.Add(accentRow, 0, 4);
         appearanceGrid.SetColumnSpan(accentRow, 2);
-        appearanceGrid.Controls.Add(RowLabel(Loc.T("target.opacity", "&Opacity"), 4), 0, 5);
+        appearanceGrid.Controls.Add(RowLabel(Loc.T("target.tileOpacity", "Tile &Opacity"), 4), 0, 5);
         appearanceGrid.Controls.Add(_opacity, 1, 5);
         appearanceGrid.Controls.Add(RowLabel(Loc.T("target.language", "L&anguage"), 5), 0, 6);
         appearanceGrid.Controls.Add(_language, 1, 6);
         appearanceGrid.Controls.Add(switches, 0, 7);
         appearanceGrid.SetColumnSpan(switches, 2);
+        appearanceGrid.Controls.Add(_glassOptions, 0, 8);
+        appearanceGrid.SetColumnSpan(_glassOptions, 2);
 
         var appearanceBody = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = 1 };
         appearanceBody.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -472,6 +488,9 @@ internal sealed partial class SettingsForm : Form
         // box restores its own picked look (RestoreAppearance).
         FormClosing += (_, _) => PaintSelf(Theme.For(Theme.Current));
         FormClosed += (_, _) => _target.RestoreAppearance();
+        _glass = new WindowsGlassSurface(this, () => _previewPopupTheme ?? Theme.Current,
+            () => _target.GlassBackgroundOpacity, () => Theme.RgbOf(Theme.For(_previewPopupTheme ?? Theme.Current).Bg),
+            logicalRim: 14, refreshed: () => { Theme.PaintTree(this, Theme.For(_previewPopupTheme ?? Theme.Current)); UpdateGlassOptions(); });
         RefreshPreview();
         _loading = false;
     }
@@ -526,7 +545,20 @@ internal sealed partial class SettingsForm : Form
 
     /// <summary>Paints this window's whole tree with a palette, without applying
     /// or saving it: the popup theme's hover preview, and its restore.</summary>
-    void PaintSelf(Theme.Palette palette) => Theme.PaintTree(this, palette);
+    void PaintSelf(Theme.Palette palette, string? previewTheme = null)
+    {
+        _previewPopupTheme = previewTheme;
+        Theme.PaintTree(this, palette);
+        _glass?.Refresh(); UpdateGlassOptions();
+    }
+
+    void UpdateGlassOptions()
+    {
+        _glassOptions.Visible = (_previewPopupTheme ?? Theme.Current) == "glass" || (_hoverTileTheme ?? _selTileTheme) == "glass";
+        _glassOpacityValue.Text = $"{_glassOpacity.Value}%";
+        _glassStatus.Text = (_previewPopupTheme ?? Theme.Current) == "glass" ? _glass?.Description ?? "" : _target.GlassDescription;
+        _opacity.Enabled = (_hoverTileTheme ?? _selTileTheme) != "glass";
+    }
 
     /// <summary>The size boxes hand their value to the box's own setter, the
     /// same save the drag resize makes; the preview follows at once.</summary>
@@ -548,6 +580,7 @@ internal sealed partial class SettingsForm : Form
 
     void RefreshPreview()
     {
+        UpdateGlassOptions();
         int w = (int)_sizeW.Value, h = (int)_sizeH.Value;
         double scale = Math.Min(132.0 / w, 132.0 / h);
         var swatchSize = new Size(
@@ -616,6 +649,8 @@ internal sealed partial class SettingsForm : Form
     {
         if (disposing)
         {
+            _glass?.Dispose();
+            _target.RestoreAppearance();
             _swatchGlyphFont.Dispose();
             _swatchLabelFont.Dispose();
             _swatchLockFont.Dispose();

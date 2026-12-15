@@ -46,6 +46,10 @@ internal sealed partial class DropTargetForm : Form
     bool _showLabel;
     int _logicalW = DropBoxStyle.DefaultSize, _logicalH = DropBoxStyle.DefaultSize;
     double _baseOpacity = 1.0;
+    readonly WindowsGlassSurface _glass;
+    int _glassBackgroundOpacity = 80;
+    internal int GlassBackgroundOpacity => _glassBackgroundOpacity;
+    internal string GlassDescription => _glass.Description;
 
     public DropTargetForm(AppHost host)
     {
@@ -99,10 +103,14 @@ internal sealed partial class DropTargetForm : Form
         _logicalW = settings.DropTarget.Width;
         _logicalH = settings.DropTarget.Height;
         _baseOpacity = settings.DropTarget.Opacity / 100.0;
+        _glassBackgroundOpacity = settings.GlassBackgroundOpacity;
         UpdateOpacity();
         KeyPreview = true;
         RestorePosition(settings.DropTarget);
         UpdateTooltip();
+        _glass = new WindowsGlassSurface(this, () => _tileTheme, () => _glassBackgroundOpacity,
+            () => Theme.RgbOf(Theme.For(_tileTheme).Bg), logicalRim: 5,
+            refreshed: () => { UpdateOpacity(); Invalidate(); });
     }
 
     int S(double v) => (int)Math.Round(v * DeviceDpi / 96.0);
@@ -615,6 +623,7 @@ internal sealed partial class DropTargetForm : Form
         _tileTheme = NormalizeTileThemeId(id);
         SettingsNotice.Remember(this, s => s.TileTheme = _tileTheme);
         _savedTileTheme = _tileTheme;
+        UpdateOpacity(); _glass.Refresh();
         Invalidate();
     }
 
@@ -622,6 +631,7 @@ internal sealed partial class DropTargetForm : Form
     internal void PreviewTileTheme(string id)
     {
         _tileTheme = NormalizeTileThemeId(id);
+        UpdateOpacity(); _glass.Refresh();
         Invalidate();
     }
 
@@ -640,6 +650,13 @@ internal sealed partial class DropTargetForm : Form
         Invalidate();
     }
 
+    internal void SetGlassBackgroundOpacity(int value)
+    {
+        _glassBackgroundOpacity = GlassAppearancePolicy.BackgroundOpacity(value);
+        SettingsNotice.Remember(this, s => s.GlassBackgroundOpacity = _glassBackgroundOpacity);
+        _glass.Refresh();
+    }
+
     void PaintTheme(string id)
     {
         Theme.Apply(id);
@@ -656,8 +673,9 @@ internal sealed partial class DropTargetForm : Form
     /// </summary>
     internal void RestoreAppearance()
     {
+        if (IsDisposed || Disposing) return;
         if (Theme.Current != _savedTheme) PaintTheme(_savedTheme);
-        if (_tileTheme != _savedTileTheme) { _tileTheme = _savedTileTheme; Invalidate(); }
+        if (_tileTheme != _savedTileTheme) { _tileTheme = _savedTileTheme; UpdateOpacity(); _glass.Refresh(); Invalidate(); }
         if (_style != _savedStyle)
         {
             _style = _savedStyle;
@@ -710,7 +728,7 @@ internal sealed partial class DropTargetForm : Form
     /// </summary>
     void UpdateOpacity()
     {
-        double target = _baseOpacity;
+        double target = GlassAppearancePolicy.WindowOpacity(_tileTheme, (int)Math.Round(_baseOpacity * 100));
         if (Math.Abs(Opacity - target) > 0.001) Opacity = target;
     }
 
@@ -881,6 +899,7 @@ internal sealed partial class DropTargetForm : Form
     {
         if (disposing)
         {
+            _glass.Dispose();
             _textMenu?.Dispose();
             _menu.Dispose();
             _tip.Dispose();

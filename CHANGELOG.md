@@ -5,6 +5,9 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Add a controlled Windows test tool for Explorer and actual Desktop hold-and-click checks. Test results distinguish injected input from physical gestures.
+- Plan an optional glass/transparent appearance theme.
+
 ## [1.0.0]
 
 - The action menu text stays readable when you change the Windows display scale. The search box shows one hint.

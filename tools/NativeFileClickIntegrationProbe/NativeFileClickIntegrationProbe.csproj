@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PlatformTarget>x64</PlatformTarget>
+    <NoWarn>$(NoWarn);SYSLIB1054;CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Consume the controller's immutable application snapshot, never a substitute resolver. -->
+    <Reference Include="CtxDrop"><HintPath>$(HostDirectory)/CtxDrop.dll</HintPath></Reference>
+    <Reference Include="CtxDrop.Domain"><HintPath>$(HostDirectory)/CtxDrop.Domain.dll</HintPath></Reference>
+  </ItemGroup>
+  <Target Name="RequireHostSnapshot" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(HostDirectory)/CtxDrop.dll') Or !Exists('$(HostDirectory)/CtxDrop.Domain.dll')" Text="Supply -p:HostDirectory pointing to the reviewed native application's managed snapshot." />
+  </Target>
+</Project>

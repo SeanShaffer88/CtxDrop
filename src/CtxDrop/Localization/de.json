@@ -640,8 +640,6 @@
   "settings.accentCustom": "&Eigene Farbe",
   "settings.accentMatch": "Wie &Windows",
   "settings.appearance": "Darstellung",
-  "settings.integrations": "Integrationen",
-  "settings.logs": "Protokolle und Dateien",
   "settings.noLog": "Noch keine Logdatei",
   "settings.notSaved": "Diese Änderung wird nicht gespeichert",
   "settings.notSavedText": "Sie gilt, bis CtxDrop geschlossen wird. {0}",
@@ -1111,5 +1109,18 @@
   "menu.needsTools": "Benötigt {0}",
   "preview.actionOutput": "Aktionsvorschau",
   "preview.representative": "Beispiel für 1 von {0} Dateien",
-  "preview.prompt": "Markieren Sie eine Aktion, um ihre Wirkung zu sehen."
+  "preview.prompt": "Markieren Sie eine Aktion, um ihre Wirkung zu sehen.",
+  "settings.menusWindows": "Menüs und Fenster",
+  "settings.dropBoxTheme": "Design der Ablagebox",
+  "settings.styles": "Stile",
+  "settings.color": "Farbe",
+  "settings.dropBox": "Ablagebox",
+  "settings.behavior": "Verhalten",
+  "settings.shortcuts": "Tastenkürzel",
+  "settings.keyboard": "Tastatur",
+  "settings.windowsShortcuts": "Windows-Verknüpfungen",
+  "settings.tools": "Werkzeuge",
+  "settings.files": "Dateien",
+  "settings.tray": "Infobereich",
+  "settings.pages": "Einstellungsseiten"
 }

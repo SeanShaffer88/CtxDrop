@@ -617,8 +617,6 @@
   "settings.accentCustom": "사용자 지정 색상 (&C)",
   "settings.accentMatch": "Windows와 동일 (&W)",
   "settings.appearance": "모양",
-  "settings.integrations": "연동",
-  "settings.logs": "로그 및 파일",
   "settings.noLog": "아직 로그 파일이 없습니다",
   "settings.notSaved": "이 변경 내용은 저장되지 않습니다",
   "settings.notSavedText": "CtxDrop을 닫을 때까지 적용됩니다. {0}",
@@ -1086,5 +1084,18 @@
   "menu.needsTools": "{0} 필요",
   "preview.actionOutput": "작업 미리 보기",
   "preview.representative": "파일 {0}개 중 1개의 예",
-  "preview.prompt": "작업을 강조 표시하면 효과를 볼 수 있습니다."
+  "preview.prompt": "작업을 강조 표시하면 효과를 볼 수 있습니다.",
+  "settings.menusWindows": "메뉴 및 창",
+  "settings.dropBoxTheme": "드롭 상자 테마",
+  "settings.styles": "스타일",
+  "settings.color": "색상",
+  "settings.dropBox": "드롭 상자",
+  "settings.behavior": "동작",
+  "settings.shortcuts": "바로 가기",
+  "settings.keyboard": "키보드",
+  "settings.windowsShortcuts": "Windows 바로 가기",
+  "settings.tools": "도구",
+  "settings.files": "파일",
+  "settings.tray": "시스템 트레이",
+  "settings.pages": "설정 페이지"
 }

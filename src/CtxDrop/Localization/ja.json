@@ -617,8 +617,6 @@
   "settings.accentCustom": "カスタムカラー (&C)",
   "settings.accentMatch": "Windows と同じ (&W)",
   "settings.appearance": "外観",
-  "settings.integrations": "連携",
-  "settings.logs": "ログとファイル",
   "settings.noLog": "ログファイルはまだありません",
   "settings.notSaved": "この変更は保存されません",
   "settings.notSavedText": "CtxDrop を閉じるまで有効です。{0}",
@@ -1086,5 +1084,18 @@
   "menu.needsTools": "{0} が必要",
   "preview.actionOutput": "操作のプレビュー",
   "preview.representative": "{0} 個のファイルのうち 1 個の例",
-  "preview.prompt": "操作にフォーカスを当てると、その効果を確認できます。"
+  "preview.prompt": "操作にフォーカスを当てると、その効果を確認できます。",
+  "settings.menusWindows": "メニューとウィンドウ",
+  "settings.dropBoxTheme": "ドロップボックスのテーマ",
+  "settings.styles": "スタイル",
+  "settings.color": "色",
+  "settings.dropBox": "ドロップボックス",
+  "settings.behavior": "動作",
+  "settings.shortcuts": "ショートカット",
+  "settings.keyboard": "キーボード",
+  "settings.windowsShortcuts": "Windows ショートカット",
+  "settings.tools": "ツール",
+  "settings.files": "ファイル",
+  "settings.tray": "通知領域",
+  "settings.pages": "設定ページ"
 }

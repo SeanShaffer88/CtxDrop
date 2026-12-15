@@ -3,34 +3,16 @@ using System.Drawing.Drawing2D;
 namespace CtxDrop.UI;
 
 /// <summary>
-/// The settings window: everything that is setup, in one place, apart from the
-/// work. Three sections — Appearance (the tile theme, the popup theme, the
-/// accent, box style, size, opacity, language, and the box's switches),
-/// Integrations (shortcuts, the hotkey, FFmpeg, the AI tools, the tray switch),
-/// and Logs and files. The sections are compact: a bold title and spacing do
-/// the work a group box outline used to do, and the window is only as tall as
-/// its content — capped at the screen's working area, where the sections
-/// scroll and the Close row stays pinned below them. In Appearance the
-/// controls sit on the left and a live preview
-/// of the tile — at rest and ready for a drop — sits on the right and follows
-/// every control, the size included. Every control applies at once through
-/// the drop box's own setters, so what the window shows is what the box does.
-/// Hovering a tile theme or a style row previews it on the box; hovering a
-/// popup theme row previews it on this window's whole tree; if the window
-/// closes without a pick, both surfaces go back to the picked look. The whole
-/// tree is painted from the palette by Theme.PaintTree — stock controls do
-/// not follow a form's colors on their own (v0.20.0 shipped white lists and
-/// unreadable captions here before the painter existed). The window paints
-/// before it probes: the FFmpeg lookup walks the disk and the PATH, so it
-/// runs after the window is up, and later windows reuse its result (see
-/// RefreshFfmpeg).
+/// Compact settings pages share one set of controls and immediate-save handlers.
+/// Navigation only changes visibility. Theme hovers remain transient, and the
+/// FFmpeg lookup is deferred until the window paints, with its result cached.
 /// </summary>
 internal sealed partial class SettingsForm : Form
 {
     readonly DropTargetForm _target;
     readonly WindowsGlassSurface? _glass;
     string? _previewPopupTheme;
-    readonly FlowLayoutPanel _glassOptions = new() { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+    readonly List<Control> _glassRows = [];
     readonly TrackBar _glassOpacity = new() { Minimum = 40, Maximum = 95, Value = 80, Width = 180, Height = 30, AutoSize = false, TickStyle = TickStyle.None, SmallChange = 1, LargeChange = 5, AccessibleName = Loc.T("settings.backgroundOpacity", "Background Opacity") };
     readonly Label _glassOpacityValue = new() { AutoSize = true };
     readonly Label _glassStatus = new() { AutoSize = true, MaximumSize = new Size(420, 0), UseMnemonic = false };
@@ -76,12 +58,6 @@ internal sealed partial class SettingsForm : Form
     readonly Label _aiStatus = new() { AutoSize = true, UseMnemonic = false };
     readonly Button _log = new() { AutoSize = true };
     readonly Label _noLog = new() { AutoSize = true, UseMnemonic = false };
-
-    // The sections stack and the panel that scrolls it. Fields, not
-    // constructor locals: the scroll range is restated as the content
-    // settles (RefreshScrollRange), long after the constructor returns.
-    readonly TableLayoutPanel _sections = new() { AutoSize = true, ColumnCount = 1, RowCount = 4 };
-    readonly Panel _scroll = new() { Dock = DockStyle.Fill, AutoScroll = true };
 
     static readonly int[] Opacities = [100, 85, 70, 50, 35];
 
@@ -285,39 +261,10 @@ internal sealed partial class SettingsForm : Form
         var glassOpacityRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         glassOpacityRow.Controls.Add(new Label { Text = Loc.T("settings.backgroundOpacity", "Background Opacity"), AutoSize = true, Padding = new Padding(0, 6, 0, 0) });
         glassOpacityRow.Controls.Add(_glassOpacity); glassOpacityRow.Controls.Add(_glassOpacityValue);
-        _glassOptions.Controls.Add(glassOpacityRow);
-        _glassOptions.Controls.Add(new Label { Text = Loc.T("settings.glassHint", "Tint strength over Windows glass; text stays opaque."), AutoSize = true });
-        _glassOptions.Controls.Add(_glassStatus);
-        var appearanceGrid = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = 9 };
-        appearanceGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        appearanceGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        for (int r = 0; r < 9; r++) appearanceGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        appearanceGrid.Controls.Add(RowLabel(Loc.T("settings.tileTheme", "&Tile theme"), 0), 0, 0);
-        appearanceGrid.Controls.Add(tileThemePanel, 1, 0);
-        appearanceGrid.Controls.Add(RowLabel(Loc.T("settings.popupTheme", "&Popup theme"), 1), 0, 1);
-        appearanceGrid.Controls.Add(popupThemePanel, 1, 1);
-        appearanceGrid.Controls.Add(RowLabel(Loc.T("target.style", "Drop &box style"), 2), 0, 2);
-        appearanceGrid.Controls.Add(stylePanel, 1, 2);
-        appearanceGrid.Controls.Add(RowLabel(Loc.T("settings.size", "Si&ze"), 3), 0, 3);
-        appearanceGrid.Controls.Add(sizeRow, 1, 3);
-        appearanceGrid.Controls.Add(accentRow, 0, 4);
-        appearanceGrid.SetColumnSpan(accentRow, 2);
-        appearanceGrid.Controls.Add(RowLabel(Loc.T("target.tileOpacity", "Tile &Opacity"), 4), 0, 5);
-        appearanceGrid.Controls.Add(_opacity, 1, 5);
-        appearanceGrid.Controls.Add(RowLabel(Loc.T("target.language", "L&anguage"), 5), 0, 6);
-        appearanceGrid.Controls.Add(_language, 1, 6);
-        appearanceGrid.Controls.Add(switches, 0, 7);
-        appearanceGrid.SetColumnSpan(switches, 2);
-        appearanceGrid.Controls.Add(_glassOptions, 0, 8);
-        appearanceGrid.SetColumnSpan(_glassOptions, 2);
-
-        var appearanceBody = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = 1 };
-        appearanceBody.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        appearanceBody.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        appearanceBody.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        appearanceBody.Controls.Add(appearanceGrid, 0, 0);
-        appearanceBody.Controls.Add(preview, 1, 0);
-        var appearanceBox = Section(Loc.T("settings.appearance", "Appearance"), appearanceBody);
+        _glassRows.AddRange([glassOpacityRow,
+            new Label { Text = Loc.T("settings.glassHint", "Tint strength over Windows glass; text stays opaque."), AutoSize = true }, _glassStatus]);
+        var appearance = BuildAppearance(popupThemePanel, tileThemePanel, accentRow, preview);
+        var dropBox = BuildDropBox(stylePanel, sizeRow, switches);
 
         // ── Integrations ────────────────────────────────────────────────────
         var sendTo = new Button { Text = Loc.T("target.sendTo", "Add to &Send To menu"), AutoSize = true };
@@ -358,11 +305,6 @@ internal sealed partial class SettingsForm : Form
         var aiJson = AiButton(Loc.T("target.aiJson", "Copy &MCP config (Claude Desktop, Cursor…)"), () => CopyNotify(AiSetup.McpJson(exe)));
         var aiCodex = AiButton(Loc.T("target.aiCodex", "Copy Code&x config"), () => CopyNotify(AiSetup.CodexToml(exe)));
         var aiGuide = AiButton(Loc.T("target.aiGuide", "&Open AI guide"), () => ShellOps.OpenUrl(AiSetup.GuideUrl));
-        var aiRow = new FlowLayoutPanel { AutoSize = true };
-        aiRow.Controls.Add(aiClaude);
-        aiRow.Controls.Add(aiJson);
-        aiRow.Controls.Add(aiCodex);
-        aiRow.Controls.Add(aiGuide);
 
         _trayEnabled.Text = Loc.T("target.showTray", "Keep tray icon visible");
         var dropTargetSettings = SettingsStore.Load().Settings.DropTarget;
@@ -371,30 +313,9 @@ internal sealed partial class SettingsForm : Form
         var tray = new Button { Text = Loc.T("target.useTray", "&Use system tray instead"), AutoSize = true };
         tray.Click += (_, _) => { Close(); _host.UseSystemTray(); };
 
-        var integrations = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, RowCount = 9 };
-        integrations.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        integrations.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        for (int r = 0; r < 9; r++) integrations.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        integrations.Controls.Add(shortcutRow, 0, 0);
-        integrations.SetColumnSpan(shortcutRow, 2);
-        integrations.Controls.Add(RowLabel(Loc.T("target.hotkey", "&Hotkey"), 20), 0, 1);
-        integrations.Controls.Add(_hotkey, 1, 1);
-        integrations.Controls.Add(_hotkeyNote, 0, 2);
-        integrations.SetColumnSpan(_hotkeyNote, 2);
-        integrations.Controls.Add(RowLabel("FFmpeg", 22), 0, 3);
-        integrations.Controls.Add(_ffmpeg, 1, 3);
-        integrations.Controls.Add(RowLabel(Loc.T("target.ai", "A&I tools"), 23), 0, 4);
-        integrations.Controls.Add(aiRow, 1, 4);
-        integrations.Controls.Add(_aiStatus, 0, 5);
-        integrations.SetColumnSpan(_aiStatus, 2);
-        integrations.Controls.Add(_trayEnabled, 0, 6);
-        integrations.SetColumnSpan(_trayEnabled, 2);
-        integrations.Controls.Add(tray, 0, 7);
-        integrations.SetColumnSpan(tray, 2);
-        var fileClick = MakeFileClickControls();
-        integrations.Controls.Add(fileClick, 0, 8);
-        integrations.SetColumnSpan(fileClick, 2);
-        var integrationsBox = Section(Loc.T("settings.integrations", "Integrations"), integrations);
+        dropBox.Add(Loc.T("settings.tray", "System Tray"), _trayEnabled, tray);
+        var shortcuts = BuildShortcuts(shortcutRow, MakeFileClickControls());
+        var tools = BuildTools(aiClaude, aiJson, aiCodex, aiGuide);
 
         // ── Logs and files ──────────────────────────────────────────────────
         // No log yet is a fact to state, not a dead button to offer.
@@ -415,7 +336,7 @@ internal sealed partial class SettingsForm : Form
         logsRow.Controls.Add(_log);
         logsRow.Controls.Add(_noLog);
         logsRow.Controls.Add(settingsFile);
-        var logsBox = Section(Loc.T("settings.logs", "Logs and files"), logsRow);
+
 
         // ── Updates ─────────────────────────────────────────────────────────
         // The only network request CtxDrop makes on its own account, and only on this click.
@@ -436,7 +357,7 @@ internal sealed partial class SettingsForm : Form
         updatesRow.Controls.Add(check);
         updatesRow.SetFlowBreak(check, true); // the note goes on its own line, so it does not make the window wider
         updatesRow.Controls.Add(updateNote);
-        var updatesBox = Section(Loc.T("settings.updates", "Updates"), updatesRow);
+
 
         // ── Root ────────────────────────────────────────────────────────────
         var close = new Button
@@ -452,34 +373,9 @@ internal sealed partial class SettingsForm : Form
         };
         buttons.Controls.Add(close);
 
-        _sections.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        for (int r = 0; r < 4; r++) _sections.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        _sections.Controls.Add(appearanceBox, 0, 0);
-        _sections.Controls.Add(integrationsBox, 0, 1);
-        _sections.Controls.Add(logsBox, 0, 2);
-        _sections.Controls.Add(updatesBox, 0, 3);
-
-        // The sections scroll; the button row does not. On a small or scaled
-        // screen — or under a language with long words — the content can be
-        // taller than the window, and Close must stay on screen while the
-        // sections move under it.
-        _scroll.Controls.Add(_sections);
-
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.Controls.Add(_scroll, 0, 0);
-        root.Controls.Add(buttons, 0, 1);
-
-        Controls.Add(root);
-        FitToWorkingArea(_sections, buttons);
-
-        // The scroll range is stated, not inferred (RefreshScrollRange):
-        // restated whenever the sections change size, and once the window
-        // is up, when the layout has settled at the window's real DPI.
-        _sections.SizeChanged += (_, _) => RefreshScrollRange();
-        Shown += (_, _) => RefreshScrollRange();
+        BuildNavigation(appearance, dropBox, shortcuts, tools,
+            new SettingsPage(Loc.T("settings.files", "Files")).Add(Loc.T("settings.files", "Files"), logsRow),
+            new SettingsPage(Loc.T("settings.updates", "Updates")).Add(Loc.T("settings.updates", "Updates"), updatesRow), buttons);
 
         PaintSelf(Theme.For(Theme.Current));
 
@@ -490,48 +386,9 @@ internal sealed partial class SettingsForm : Form
         FormClosed += (_, _) => _target.RestoreAppearance();
         _glass = new WindowsGlassSurface(this, () => _previewPopupTheme ?? Theme.Current,
             () => _target.GlassBackgroundOpacity, () => Theme.RgbOf(Theme.For(_previewPopupTheme ?? Theme.Current).Bg),
-            logicalRim: 14, refreshed: () => { Theme.PaintTree(this, Theme.For(_previewPopupTheme ?? Theme.Current)); UpdateGlassOptions(); });
+            logicalRim: 14, refreshed: () => { var palette = Theme.For(_previewPopupTheme ?? Theme.Current); Theme.PaintTree(this, palette); PaintSettingsNavigation(palette); UpdateGlassOptions(); });
         RefreshPreview();
         _loading = false;
-    }
-
-    /// <summary>
-    /// Sizes the window to its content, capped at the working area of the
-    /// screen the drop box sits on: the window never opens larger than the
-    /// screen, and any height the screen cannot give goes to the scroll area
-    /// instead of off the edge. The working area is in screen pixels; this
-    /// window's sizes are logical pixels, scaled by the box's display when
-    /// the window opens, so the area is converted by the box's DPI first.
-    /// </summary>
-    void FitToWorkingArea(Control content, Control buttons)
-    {
-        var contentSize = content.GetPreferredSize(Size.Empty);
-        var buttonSize = buttons.GetPreferredSize(new Size(contentSize.Width, int.MaxValue));
-        double scale = _target.DeviceDpi / 96.0;
-        var area = Screen.FromRectangle(_target.Bounds).WorkingArea;
-        int width = Math.Min(contentSize.Width + Padding.Horizontal, (int)(area.Width / scale));
-        int height = Math.Min(contentSize.Height + buttonSize.Height + Padding.Vertical,
-            (int)(area.Height / scale));
-        ClientSize = new Size(width, height);
-    }
-
-    /// <summary>
-    /// States the sections' preferred size as the scroll panel's minimum
-    /// scroll size. Left unstated, AutoScroll infers the range from the
-    /// child control's current bounds — and the sections are an AutoSize
-    /// TableLayoutPanel, whose bounds are whatever the last layout pass
-    /// left: the layout proof's small screen got an inferred range no
-    /// taller than the panel itself, and the panel reported nothing to
-    /// scroll while most of the content sat below the fold. The preferred
-    /// size is the content's true size — the same measure FitToWorkingArea
-    /// sizes the window by — so the range is right by construction. A
-    /// no-op when the range already matches, so the size-changed wiring
-    /// cannot feed back into itself.
-    /// </summary>
-    void RefreshScrollRange()
-    {
-        var size = _sections.GetPreferredSize(Size.Empty);
-        if (_scroll.AutoScrollMinSize != size) _scroll.AutoScrollMinSize = size;
     }
 
     static TableLayoutPanel RadioGrid()
@@ -549,12 +406,14 @@ internal sealed partial class SettingsForm : Form
     {
         _previewPopupTheme = previewTheme;
         Theme.PaintTree(this, palette);
+        PaintSettingsNavigation(palette);
         _glass?.Refresh(); UpdateGlassOptions();
     }
 
     void UpdateGlassOptions()
     {
-        _glassOptions.Visible = (_previewPopupTheme ?? Theme.Current) == "glass" || (_hoverTileTheme ?? _selTileTheme) == "glass";
+        bool showGlass = (_previewPopupTheme ?? Theme.Current) == "glass" || (_hoverTileTheme ?? _selTileTheme) == "glass";
+        foreach (var row in _glassRows) row.Visible = showGlass;
         _glassOpacityValue.Text = $"{_glassOpacity.Value}%";
         _glassStatus.Text = (_previewPopupTheme ?? Theme.Current) == "glass" ? _glass?.Description ?? "" : _target.GlassDescription;
         _opacity.Enabled = (_hoverTileTheme ?? _selTileTheme) != "glass";
@@ -582,7 +441,14 @@ internal sealed partial class SettingsForm : Form
     {
         UpdateGlassOptions();
         int w = (int)_sizeW.Value, h = (int)_sizeH.Value;
-        double scale = Math.Min(132.0 / w, 132.0 / h);
+        int previewLimit = 132;
+        if (_sharedPreview is not null && _previewColumn.Height > 0)
+        {
+            int captions = _sharedPreview.Controls.OfType<Label>().Sum(label => label.GetPreferredSize(Size.Empty).Height + label.Margin.Vertical);
+            int margins = _swatchIdle.Margin.Vertical + _swatchReady.Margin.Vertical;
+            previewLimit = Math.Clamp((_previewColumn.ClientSize.Height - captions - margins) / 2, 30, 132);
+        }
+        double scale = Math.Min((double)previewLimit / w, (double)previewLimit / h);
         var swatchSize = new Size(
             Math.Max(30, (int)Math.Round(w * scale)), Math.Max(30, (int)Math.Round(h * scale)));
         if (_swatchIdle.Size != swatchSize) { _swatchIdle.Size = swatchSize; _swatchReady.Size = swatchSize; }

@@ -10,6 +10,10 @@ Drop a file to see relevant tools in cascading menus: convert images, edit PDFs,
 
 Choose a Windows 11 x64 download from [Releases](https://github.com/SeanShaffer88/CtxDrop/releases). Use [the latest stable release](https://github.com/SeanShaffer88/CtxDrop/releases/latest) for everyday use. Do not install a test package over work you depend on.
 
+Version 1.0 is being qualified. Its current source includes the Windows features below; staged packages are not published releases. Exact-package lifecycle, physical input and Narrator remain release gates tracked in [the roadmap](ROADMAP.md#current-release-work). The release support policy covers the tested single-display setup; physical mixed-DPI monitor transitions remain unqualified. A separate virtual-display test tool is being prepared; its results will be identified as virtual, not physical monitor qualification.
+
+English is the supported language for 1.0. The nine other translations remain available as community previews; native-speaker review of their warnings and recovery prompts is pending. Their layout checks do not establish translation accuracy.
+
 Open CtxDrop and drop a file onto the floating box. Choose an action and check where it will save the result. Video and audio actions need FFmpeg. Some document actions need [LibreOffice](#libreoffice).
 
 ## Install

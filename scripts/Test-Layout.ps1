@@ -1,55 +1,25 @@
 ﻿<#
 .SYNOPSIS
-Layout proof: drives the real CtxDrop window through UI Automation and checks
-the small-screen behavior of the Settings window in English and in German.
+Proves the real Settings sidebar and contextual action menu in an owned,
+disposable portable application. English and German use 784x500 and 784x430.
 
 .DESCRIPTION
-After the Settings checks, it opens a synthetic text file in the real action
-picker. It checks category roots and the five file buttons, uses Tab and Enter
-to open Settings, inspects a read-only output preview, then runs a ZIP leaf.
-It does not run Narrator.
+Settings checks select all six native sidebar pages and every actual visible
+subpage selector. They retain theme names, distinct Width/Height accessibility,
+Files log/no-log state, contained controls, no active scrolling, pinned Close,
+Tab access and real dismissal. No Windows theme or display setting is changed.
 
-What it checks:
-The script stages the published single-file EXE as a disposable portable
-copy. For each language it sets the language through the app's own settings
-file, with no test hooks in the app:
-  1. The app starts and its drop box window appears.
-  2. The Settings window opens from the drop box's own menu (a right-click
-     on the tile, then the Settings item). Opening it is layered — legacy
-     default action, then a hovered mouse click, then the keyboard —
-     because a modal dialog hangs or swallows some activation routes;
-     the first route that opens the window wins, and a total failure
-     dumps the desktop state into the log before the run fails.
-  3. Forced to 682x400 pixels, the window's Close button stays fully inside
-     the window, enabled, and on screen.
-  4. The tile size's width and height fields expose their own distinct
-     accessible names ("Width"/"Height", "Breite"/"Höhe") — they share one
-     visible label, so the names are all a screen reader gets.
-  5. The last section ("Logs and files") starts out of reach and becomes
-     visible after the sections panel scrolls — while Close stays put.
-     The scroll evidence is native (see below): the panel window's style
-     bits and scroll range, then a real mouse-wheel scroll.
-  6. Tab alone reaches the Close button.
+The remaining proof retains contextual roots, file buttons, footer Enter,
+read-only ZIP output preview, explicit ZIP execution, original-file hashing,
+unsaved-setting notice and Undo/Restore behavior. It does not run Narrator.
 
-The scroll check rests on native window facts, not on UI Automation
-patterns. A WinForms Panel's scroll bars are native bars on the panel's
-own window handle, and the panel exposes neither a ScrollPattern nor
-scrollbar elements to UI Automation — a pattern search finds nothing
-even while the panel scrolls. So the check reads the panel window's
-style bits (WS_VSCROLL) and its scroll range (GetScrollInfo: the range
-must exceed the page), then proves the scroll itself with the mouse
-wheel over the panel, watching the last section move up into view. A
-ScrollPattern, when some element does offer one, is a bonus route for
-the same move — never the gate.
+Known transient UIA reads after window transitions may reacquire the owned
+process root at most three times, with a two-second recovery scheduling budget.
+This cannot cancel a blocked COM call; the outer CI deadline remains in force.
+Actions, assertions and other errors are not retried by this read recovery.
 
-What it does not check:
-It does not switch Windows high contrast or run Narrator. Same as Windows
-can use system high-contrast colors, but this proof checks the names and
-layout without changing the machine's theme.
-
-UI Automation needs an STA thread: started any other way, the script
-relaunches itself once in Windows PowerShell 5.1 with -STA (the same
-isolation the DevTools Test-WindowsUi helper uses for its UIA worker).
+UIA requires STA. A non-STA invocation retains the existing Windows PowerShell
+5.1 -STA child route. Do not run this interactive proof on the user's desktop.
 #>
 [CmdletBinding()]
 param(
@@ -348,29 +318,6 @@ function OpenSettings([int]$procId, [hashtable]$text) {
     throw 'the Settings window never appeared'
 }
 
-# The sections element is the window's tallest descendant — its full
-# height is the content height — and the scroll panel is its parent.
-function FindSectionsElement($win) {
-    $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-        [System.Windows.Automation.Condition]::TrueCondition)
-    $sectionsEl = $null
-    $sectionsH = -1
-    foreach ($el in $all) {
-        try {
-            $h = $el.Current.BoundingRectangle.Height
-            if ($h -gt $sectionsH) { $sectionsH = $h; $sectionsEl = $el }
-        } catch { }
-    }
-    return $sectionsEl
-}
-
-function FindScrollPanel($win) {
-    $sectionsEl = FindSectionsElement $win
-    if (-not $sectionsEl) { return $null }
-    try { return [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($sectionsEl) }
-    catch { return $null }
-}
-
 # The panel's native scroll state, read from its own window handle:
 # the WS_VSCROLL (0x00200000) / WS_HSCROLL (0x00100000) style bits and
 # each bar's GetScrollInfo range and page. This is the ground truth
@@ -392,179 +339,242 @@ function GetNativeScrollFacts($el) {
     }
 }
 
-# A failed scroll check must explain itself before the FAIL line: how
-# big the window, the sections and the scroll panel are, whether any
-# element in the window offers a ScrollPattern at all (and what its
-# scrollable flags say), whether a scrollbar element exists in the
-# control view or the raw view, and the scroll panel's native state —
-# style bits and scroll ranges — read from its window handle.
-function DumpScrollFacts($win, $logs) {
-    Write-Host '  DIAG  the sections panel cannot scroll; dumping the scroll facts'
-    Write-Host "  DIAG  window: $(RectText $win.Current.BoundingRectangle)"
-    $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-        [System.Windows.Automation.Condition]::TrueCondition)
-    $patternCount = 0
-    $barCount = 0
-    $sectionsEl = $null
-    $sectionsH = -1
-    foreach ($el in $all) {
+# Read recovery is limited to known transient provider failures after a window
+# transition. Every attempt reacquires the owned root. No action or assertion
+# is executed by this helper; a blocked COM call remains under the CI deadline.
+function ReadOwnedTransition([int]$procId, [scriptblock]$read, [string]$context) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $lastFailure = $null
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        if ($attempt -gt 1 -and $clock.ElapsedMilliseconds -ge 2000) { throw $lastFailure }
+        $owned = [Diagnostics.Process]::GetProcessById($procId)
         try {
-            $sp = $null
-            if ($el.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$sp) -and $sp) {
-                $patternCount++
-                Write-Host "  DIAG  ScrollPattern: name='$($el.Current.Name)' class='$($el.Current.ClassName)' rect=$(RectText $el.Current.BoundingRectangle) vertical=$($sp.Current.VerticallyScrollable) horizontal=$($sp.Current.HorizontallyScrollable)"
-            }
-            if ($el.Current.ControlType -eq [System.Windows.Automation.ControlType]::ScrollBar) {
-                $barCount++
-                Write-Host "  DIAG  scrollbar element: name='$($el.Current.Name)' class='$($el.Current.ClassName)' rect=$(RectText $el.Current.BoundingRectangle) orientation=$($el.Current.Orientation)"
-            }
-            $h = $el.Current.BoundingRectangle.Height
-            if ($h -gt $sectionsH) { $sectionsH = $h; $sectionsEl = $el }
-        } catch { }
-    }
-    Write-Host "  DIAG  elements with a ScrollPattern: $patternCount; scrollbar elements: $barCount"
-    if ($sectionsEl) {
-        Write-Host "  DIAG  sections element (tallest descendant): name='$($sectionsEl.Current.Name)' class='$($sectionsEl.Current.ClassName)' rect=$(RectText $sectionsEl.Current.BoundingRectangle)"
-        try {
-            $parent = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($sectionsEl)
-            if ($parent) {
-                Write-Host "  DIAG  scroll panel element (its parent): name='$($parent.Current.Name)' class='$($parent.Current.ClassName)' rect=$(RectText $parent.Current.BoundingRectangle)"
-                Write-Host "  DIAG  scroll panel UIA: controlType='$($parent.Current.ControlType.ProgrammaticName)' frameworkId='$($parent.Current.FrameworkId)'"
-                $nf = GetNativeScrollFacts $parent
-                if ($nf) {
-                    Write-Host "  DIAG  scroll panel native: style=0x$([Convert]::ToString($nf.Style, 16)) WS_VSCROLL=$($nf.VBit) WS_HSCROLL=$($nf.HBit)"
-                    Write-Host "  DIAG  scroll panel native: vertical bar info=$($nf.VInfo) range=$($nf.VRange) page=$($nf.VPage); horizontal bar info=$($nf.HInfo) range=$($nf.HRange) page=$($nf.HPage)"
-                } else {
-                    Write-Host '  DIAG  scroll panel native: no window handle to read'
-                }
-            }
-        } catch { Write-Host "  DIAG  scroll panel element: the parent walk failed ($($_.Exception.Message))" }
-    }
-    try {
-        $raw = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-            [System.Windows.Automation.Automation]::RawViewCondition)
-        $rawBars = 0
-        foreach ($el in $raw) {
-            try {
-                if ($el.Current.ControlType -eq [System.Windows.Automation.ControlType]::ScrollBar) {
-                    $rawBars++
-                    Write-Host "  DIAG  raw-view scrollbar element: name='$($el.Current.Name)' class='$($el.Current.ClassName)' rect=$(RectText $el.Current.BoundingRectangle)"
-                }
-            } catch { }
+            if ($owned.HasExited -or $owned.MainModule.FileName -ne $ExePath) { throw 'The owned process exited or its executable changed.' }
         }
-        Write-Host "  DIAG  raw-view scrollbar elements: $rawBars (of $($raw.Count) raw descendants)"
-    } catch { Write-Host "  DIAG  raw-view search failed: $($_.Exception.Message)" }
-    if ($logs.Count -ge 1) {
-        Write-Host "  DIAG  Logs and files element: rect=$(RectText $logs[0].Current.BoundingRectangle) offscreen=$($logs[0].Current.IsOffscreen)"
+        finally { $owned.Dispose() }
+        if ($attempt -gt 1 -and $clock.ElapsedMilliseconds -ge 2000) { throw $lastFailure }
+        try { return (& $read) }
+        catch {
+            $lastFailure = $_
+            $cause = $_.Exception.GetBaseException()
+            $transient = $cause -is [System.Windows.Automation.ElementNotAvailableException] -or
+                ($cause -is [Runtime.InteropServices.COMException] -and
+                    ($cause.HResult -eq -2147220991 -or $cause.HResult -eq -2147467259))
+            if (-not $transient -or $attempt -ge 3 -or $clock.ElapsedMilliseconds -ge 2000) { throw }
+            Write-Host ("  READ  {0}: fresh-root retry {1}/3, HRESULT=0x{2:X8}" -f $context, ($attempt + 1), $cause.HResult)
+            Start-Sleep -Milliseconds 100
+        }
     }
+}
+
+function GetSettingsState([int]$procId, [hashtable]$text) {
+    return ReadOwnedTransition $procId {
+        $window = FindSettingsWindow $procId $text.SettingsTitle
+        if (-not $window) { throw 'The owned Settings window is absent.' }
+        if ($window.Current.ProcessId -ne $procId) { throw 'Settings belongs to another process.' }
+        return @{ Window = $window; All = @($window.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition)) }
+    } 'Settings transition'
+}
+
+function GetActionState([int]$procId, [string]$requiredTreeItem = '') {
+    return ReadOwnedTransition $procId {
+        foreach ($window in TopWindows $procId) {
+            if ($window.Current.ProcessId -ne $procId) { throw 'Action window ownership changed.' }
+            $search = FindByName $window 'Search actions'
+            $trees = FindByName $window 'Contextual actions'
+            if ($search.Count -eq 1 -and $trees.Count -eq 1) {
+                if ($requiredTreeItem -and (FindByName $trees[0] $requiredTreeItem).Count -ne 1) { return $null }
+                return @{ Window = $window; Tree = $trees[0] }
+            }
+        }
+        return $null
+    } 'action-picker transition'
+}
+
+function VisibleNamed($state, [string]$name) {
+    return @($state.All | Where-Object {
+        $_.Current.Name -eq $name -and -not $_.Current.IsOffscreen -and
+        $_.Current.BoundingRectangle.Width -gt 0 -and $_.Current.BoundingRectangle.Height -gt 0
+    })
+}
+
+function Inside($inner, $outer) {
+    return $inner.X -ge $outer.X -and $inner.Y -ge $outer.Y -and
+        $inner.X + $inner.Width -le $outer.X + $outer.Width + 1 -and
+        $inner.Y + $inner.Height -le $outer.Y + $outer.Height + 1
+}
+
+function SettingsNavigation($state, [hashtable]$text) {
+    $lists = @(VisibleNamed $state $text.Pages | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::List })
+    if ($lists.Count -ne 1) { throw 'The named Settings sidebar is missing or ambiguous.' }
+    $items = @($lists[0].FindAll([System.Windows.Automation.TreeScope]::Children,
+        [System.Windows.Automation.Condition]::TrueCondition) | Where-Object {
+            $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem })
+    if ($items.Count -ne 6) { throw 'The Settings sidebar does not expose exactly six pages.' }
+    for ($index = 0; $index -lt 6; $index++) {
+        if ($items[$index].Current.Name -ne $text.PageNames[$index]) { throw 'Settings page order or localization differs.' }
+        if ($items[$index].Current.IsOffscreen -or -not (Inside $items[$index].Current.BoundingRectangle $lists[0].Current.BoundingRectangle)) {
+            throw 'A Settings sidebar page is clipped or off screen.'
+        }
+    }
+    return $items
+}
+
+function SelectSettingsPage([int]$procId, [hashtable]$text, [int]$index) {
+    $state = GetSettingsState $procId $text
+    $items = @(SettingsNavigation $state $text)
+    $selection = $null
+    if (-not $items[$index].TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$selection)) {
+        throw 'A sidebar page lacks native selection semantics.'
+    }
+    $selection.Select() # one action, outside read recovery
+    Start-Sleep -Milliseconds 100 # allow the posted WinForms layout to settle
+    $state = GetSettingsState $procId $text
+    $items = @(SettingsNavigation $state $text)
+    $selected = $null
+    if (-not $items[$index].TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$selected) -or -not $selected.Current.IsSelected) {
+        throw 'The requested Settings page was not selected.'
+    }
+    return $state
+}
+
+function SettingsSlices($state) {
+    $items = @($state.All | Where-Object {
+        $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::RadioButton -and
+        -not $_.Current.IsOffscreen -and $_.Current.BoundingRectangle.Width -gt 0 -and
+        $_.Current.Name -match '\((\d+)/(\d+)\)$'
+    })
+    if ($items.Count -eq 0) { return @() }
+    $ordered = @($items | Sort-Object { [int]([regex]::Match($_.Current.Name, '\((\d+)/(\d+)\)$').Groups[1].Value) })
+    $parentKey = ''
+    for ($index = 0; $index -lt $ordered.Count; $index++) {
+        $match = [regex]::Match($ordered[$index].Current.Name, '\((\d+)/(\d+)\)$')
+        if ([int]$match.Groups[1].Value -ne $index + 1 -or [int]$match.Groups[2].Value -ne $ordered.Count) {
+            throw 'The visible subpage selector is incomplete or ambiguous.'
+        }
+        $key = GetRuntimeKey ([System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($ordered[$index]))
+        if (-not $key -or ($parentKey -and $key -ne $parentKey)) { throw 'Subpage selector parent is ambiguous.' }
+        $parentKey = $key
+    }
+    return $ordered
+}
+
+function CheckSettingsSurface($state, [int]$procId, [hashtable]$text, [string]$context) {
+    $windowRect = $state.Window.Current.BoundingRectangle
+    $close = @(VisibleNamed $state $text.Close | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button })
+    Check ($close.Count -eq 1) "$context has exactly one visible Close button"
+    if ($close.Count -eq 1) { Check ($close[0].Current.IsEnabled -and (Inside $close[0].Current.BoundingRectangle $windowRect)) "$context keeps Close enabled and contained" }
+    $scrolling = @(); $clipped = @(); $nativePanels = 0
+    foreach ($element in $state.All) {
+        if ($element.Current.ProcessId -ne $procId) { throw 'A Settings descendant belongs to another process.' }
+        $rect = $element.Current.BoundingRectangle
+        if ($element.Current.IsOffscreen -or $rect.Width -le 0 -or $rect.Height -le 0) { continue }
+        $type = $element.Current.ControlType
+        if ($type -eq [System.Windows.Automation.ControlType]::ScrollBar) { $scrolling += $element.Current.Name }
+        # Native WinForms panels, not closed combo/edit/spinner internals.
+        if ($element.Current.ClassName -like 'WindowsForms10.Window*') {
+            $facts = GetNativeScrollFacts $element
+            if ($facts) { $nativePanels++ }
+            if ($facts -and ($facts.VBit -or $facts.HBit -or
+                ($facts.VInfo -and $facts.VPage -gt 0 -and $facts.VRange -gt $facts.VPage) -or
+                ($facts.HInfo -and $facts.HPage -gt 0 -and $facts.HRange -gt $facts.HPage))) { $scrolling += $element.Current.Name }
+        }
+        if ($type -in @([System.Windows.Automation.ControlType]::Button, [System.Windows.Automation.ControlType]::RadioButton,
+            [System.Windows.Automation.ControlType]::CheckBox, [System.Windows.Automation.ControlType]::ComboBox,
+            [System.Windows.Automation.ControlType]::Edit, [System.Windows.Automation.ControlType]::Spinner,
+            [System.Windows.Automation.ControlType]::Text)) {
+            if (-not (Inside $rect $windowRect)) { $clipped += $element.Current.Name }
+            $parent = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($element)
+            if ($parent -and $parent.Current.ClassName -like 'WindowsForms10.Window*' -and
+                -not (Inside $rect $parent.Current.BoundingRectangle)) { $clipped += $element.Current.Name }
+        }
+    }
+    Check ($scrolling.Count -eq 0) "$context has no active horizontal or vertical scroll range"
+    Check ($nativePanels -gt 0) "$context reads native panel scroll facts"
+    Check ($clipped.Count -eq 0) "$context keeps visible controls contained ($($clipped -join ', '))"
 }
 
 function TestLanguage([string]$code, [hashtable]$text) {
     Write-Host "Language: $code"
     @{ language = $code } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $profileDir 'config.json') -Encoding utf8
-
     $proc = Start-Process -FilePath $ExePath -PassThru
     try {
         $script:step = 'open Settings from the drop box menu'
-        $win = OpenSettings $proc.Id $text
-        $hwnd = [IntPtr]$win.Current.NativeWindowHandle
+        $window = OpenSettings $proc.Id $text
+        $hwnd = [IntPtr]$window.Current.NativeWindowHandle
         [LayoutNative]::SetForegroundWindow($hwnd) | Out-Null
-
-        $script:step = 'check the theme names'
-        foreach ($name in $text.ThemeNames) {
-            $themeItems = FindByName $win $name
-            Check ($themeItems.Count -ge 1) "a theme option exposes the name '$name'"
-        }
-
-        $script:step = 'shrink the window and check the Close button'
-        # Shrink the window to the small-screen case and let it settle.
-        [LayoutNative]::SetWindowPos($hwnd, [IntPtr]::Zero, 40, 40, 682, 400, 0x0004) | Out-Null
-        Start-Sleep -Milliseconds 700
-        $winRect = $win.Current.BoundingRectangle
-
-        $close = FindByName $win $text.Close
-        Check ($close.Count -eq 1) 'exactly one Close button'
-        if ($close.Count -eq 1) {
-            $c = $close[0]
-            $r = $c.Current.BoundingRectangle
-            Check ($c.Current.IsEnabled) 'Close is enabled at 682x400'
-            Check (-not $c.Current.IsOffscreen) 'Close is on screen at 682x400'
-            Check ($r.X -ge $winRect.X -and $r.Y -ge $winRect.Y -and
-                   $r.X + $r.Width -le $winRect.X + $winRect.Width -and
-                   $r.Y + $r.Height -le $winRect.Y + $winRect.Height) 'Close sits fully inside the window at 682x400'
-        }
-
-        $script:step = 'check the size field spoken names'
-        $widths = FindByName $win $text.Width
-        $heights = FindByName $win $text.Height
-        Check ($widths.Count -ge 1) "a field carries the spoken name '$($text.Width)'"
-        Check ($heights.Count -ge 1) "a field carries the spoken name '$($text.Height)'"
-        Check ($text.Width -ne $text.Height) 'the width and height spoken names differ'
-
-        $script:step = 'check the scrolling sections'
-        # The last section starts below the fold; scrolling the sections
-        # panel must bring it into view while Close stays where it was.
-        # The gate is the panel's native state (see the header): a
-        # WinForms Panel offers UI Automation no ScrollPattern and no
-        # scrollbar elements, so the pattern search below is only a
-        # bonus route for the move, never the verdict.
-        $logs = FindByName $win $text.LogsSection
-        Check ($logs.Count -ge 1) 'the Logs and files section exists'
-        $panel = FindScrollPanel $win
-        $facts = if ($panel) { GetNativeScrollFacts $panel } else { $null }
-        $nativeOk = $null -ne $facts -and $facts.VBit -and $facts.VInfo -and ($facts.VRange -gt $facts.VPage)
-        $scroller = $null
-        $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-            [System.Windows.Automation.Condition]::TrueCondition)
-        foreach ($el in $all) {
-            $sp = $null
-            if ($el.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$sp) -and
-                $sp.Current.VerticallyScrollable) { $scroller = $sp; break }
-        }
-        if (-not $nativeOk) { DumpScrollFacts $win $logs }
-        Check $nativeOk 'the sections panel can scroll (native bar: style bit set, range beyond page)'
-        if (($nativeOk -or $scroller) -and $logs.Count -ge 1) {
-            $beforeY = $logs[0].Current.BoundingRectangle.Y
-            if ($scroller) {
-                $scroller.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 100)
-                Start-Sleep -Milliseconds 700
-            } else {
-                # The real user route: the wheel over the panel. Several
-                # bursts, then a poll — the section's screen Y must move up.
-                $pr = $panel.Current.BoundingRectangle
-                [LayoutNative]::SetCursorPos([int]($pr.X + $pr.Width / 2), [int]($pr.Y + $pr.Height / 2)) | Out-Null
-                Start-Sleep -Milliseconds 200
-                for ($b = 0; $b -lt 3; $b++) {
-                    [LayoutNative]::MouseWheel(-600)
-                    Start-Sleep -Milliseconds 200
+        foreach ($size in @(@(784, 500), @(784, 430))) {
+            $script:step = "check six Settings pages at $($size[0])x$($size[1])"
+            $positioned = [LayoutNative]::SetWindowPos($hwnd, [IntPtr]::Zero, 40, 40, $size[0], $size[1], 0x0004)
+            Check $positioned 'the owned Settings window accepts the supported test size'
+            Start-Sleep -Milliseconds 300
+            $resized = GetSettingsState $proc.Id $text
+            $bounds = $resized.Window.Current.BoundingRectangle
+            Check ([Math]::Abs($bounds.Width - $size[0]) -le 1 -and [Math]::Abs($bounds.Height - $size[1]) -le 1) "actual Settings bounds are $($size[0])x$($size[1])"
+            $widthSeen = $false; $heightSeen = $false; $filesSeen = $false; $themesSeen = @{}
+            for ($page = 0; $page -lt 6; $page++) {
+                $state = SelectSettingsPage $proc.Id $text $page
+                $sliceNames = @((SettingsSlices $state) | ForEach-Object { $_.Current.Name })
+                if ($sliceNames.Count -eq 0) { $sliceNames = @('') }
+                foreach ($sliceName in $sliceNames) {
+                    if ($sliceName) {
+                        $state = GetSettingsState $proc.Id $text
+                        $matches = @((SettingsSlices $state) | Where-Object { $_.Current.Name -eq $sliceName })
+                        if ($matches.Count -ne 1) { throw 'A requested subpage is missing or ambiguous.' }
+                        ClickElement $matches[0] # once; do not replay actions on a read failure
+                        Start-Sleep -Milliseconds 100
+                    }
+                    $state = GetSettingsState $proc.Id $text
+                    if ($sliceName) {
+                        $current = @((SettingsSlices $state) | Where-Object { $_.Current.Name -eq $sliceName })
+                        $selected = $null
+                        if ($current.Count -ne 1 -or -not $current[0].TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$selected) -or -not $selected.Current.IsSelected) {
+                            throw 'The requested native subpage was not selected.'
+                        }
+                    }
+                    CheckSettingsSurface $state $proc.Id $text "$($text.PageNames[$page]) $sliceName at $($size[0])x$($size[1])"
+                    if ($page -eq 0) {
+                        foreach ($name in $text.ThemeNames) { if (@(VisibleNamed $state $name).Count -ge 1) { $themesSeen[$name] = $true } }
+                    }
+                    if ($page -eq 1) {
+                        foreach ($field in @(@{ Name = $text.Width; Kind = 'width' }, @{ Name = $text.Height; Kind = 'height' })) {
+                            $hits = @(VisibleNamed $state $field.Name | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Spinner })
+                            if ($hits.Count -gt 1) { throw 'A spoken size field is ambiguous.' }
+                            if ($hits.Count -eq 1) {
+                                Check ($hits[0].Current.IsEnabled -and (Inside $hits[0].Current.BoundingRectangle $state.Window.Current.BoundingRectangle)) "the $($field.Kind) field is visible, enabled and contained"
+                                if ($field.Kind -eq 'width') { $widthSeen = $true } else { $heightSeen = $true }
+                            }
+                        }
+                    }
+                    if ($page -eq 4) {
+                        $open = @(VisibleNamed $state $text.OpenSettingsFile | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $_.Current.IsEnabled })
+                        $log = @(VisibleNamed $state $text.OpenLog | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button })
+                        $noLog = @(VisibleNamed $state $text.NoLog | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Text })
+                        if ($open.Count -eq 1 -and (($log.Count -eq 1 -and $noLog.Count -eq 0) -or ($log.Count -eq 0 -and $noLog.Count -eq 1))) { $filesSeen = $true }
+                    }
                 }
             }
-            $moved = WaitFor { try { $logs[0].Current.BoundingRectangle.Y -lt ($beforeY - 20) } catch { $false } } 5
-            Check ($null -ne $moved) 'scrolling moves the Logs and files section up'
-            Check (-not $logs[0].Current.IsOffscreen) 'Logs and files is visible after scrolling'
-            if ($close.Count -eq 1) {
-                $r2 = $close[0].Current.BoundingRectangle
-                Check (-not $close[0].Current.IsOffscreen -and
-                       $r2.Y + $r2.Height -le $win.Current.BoundingRectangle.Y + $win.Current.BoundingRectangle.Height) `
-                    'Close is still on screen after scrolling'
-            }
+            foreach ($name in $text.ThemeNames) { Check ($themesSeen.ContainsKey($name)) "Appearance exposes the theme '$name'" }
+            Check ($widthSeen -and $heightSeen -and $text.Width -ne $text.Height) 'Drop Box exposes distinct width and height spoken names on reachable subpages'
+            Check $filesSeen 'Files exposes log/no-log state and Open Settings File without scrolling'
         }
-
         $script:step = 'tab to the Close button'
-        # Keyboard only: Tab from the first field must reach Close.
-        [LayoutNative]::SetForegroundWindow($hwnd) | Out-Null
+        $state = GetSettingsState $proc.Id $text
+        [LayoutNative]::SetForegroundWindow([IntPtr]$state.Window.Current.NativeWindowHandle) | Out-Null
         $reached = $false
-        for ($i = 0; $i -lt 90 -and -not $reached; $i++) {
+        for ($index = 0; $index -lt 90 -and -not $reached; $index++) {
             [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
             Start-Sleep -Milliseconds 60
             $focused = $UI::FocusedElement
-            if ($focused -and $focused.Current.Name -eq $text.Close -and
-                $focused.Current.ProcessId -eq $proc.Id) { $reached = $true }
+            if ($focused -and $focused.Current.Name -eq $text.Close -and $focused.Current.ProcessId -eq $proc.Id) { $reached = $true }
         }
         Check $reached 'Tab alone reaches the Close button'
-
         $script:step = 'close the Settings window'
-        if ($close.Count -eq 1) { ClickElement $close[0] }
+        $state = GetSettingsState $proc.Id $text
+        $close = @(VisibleNamed $state $text.Close | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button })
+        if ($close.Count -ne 1) { throw 'Close is missing or ambiguous.' }
+        ClickElement $close[0]
         $gone = WaitFor { if (FindSettingsWindow $proc.Id $text.SettingsTitle) { $null } else { $true } } 10
         Check ($null -ne $gone) 'Close closes the Settings window'
     }
@@ -573,6 +583,7 @@ function TestLanguage([string]$code, [hashtable]$text) {
         Start-Sleep -Milliseconds 500
     }
 }
+
 
 function FirstDropFocus([int]$procId, [string]$name) {
     try {
@@ -592,13 +603,10 @@ function TestFirstDrop {
     $proc = Start-Process -FilePath $ExePath -ArgumentList ('"{0}"' -f $file) -PassThru
     try {
         $script:step = 'open the contextual hierarchy for a text file'
-        $win = WaitFor {
-            foreach ($w in TopWindows $proc.Id) {
-                if ((FindByName $w 'Search actions').Count -eq 1 -and (FindByName $w 'Contextual actions').Count -eq 1) { return $w }
-            }
-        }
-        if (-not $win) { throw 'The action picker did not open.' }
-        $tree = (FindByName $win 'Contextual actions')[0]
+        $actionState = WaitFor { GetActionState $proc.Id }
+        if (-not $actionState) { throw 'The action picker did not open.' }
+        $win = $actionState.Window
+        $tree = $actionState.Tree
         $roots = @($tree.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) |
             Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::MenuItem })
         Check ($roots.Count -gt 1) 'category roots are exposed by the native hierarchy'
@@ -627,13 +635,23 @@ function TestFirstDrop {
         [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
         if (-not (WaitFor { -not (FindSettingsWindow $proc.Id 'Settings') } 10)) { throw 'Esc did not close Settings.' }
 
+        # Settings dismissal may recreate accessibility providers. Never reuse
+        # the pre-modal window/tree across this expected transition.
+        $actionState = WaitFor { GetActionState $proc.Id }
+        if (-not $actionState) { throw 'The action picker did not return after Settings closed.' }
+        $win = $actionState.Window
+        $tree = $actionState.Tree
+
         $script:step = 'filter the same hierarchy and open the File category with Enter'
         for ($t = 0; $t -lt 8 -and -not (FirstDropFocus $proc.Id 'Search actions'); $t++) {
             [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
         }
         if (-not (FirstDropFocus $proc.Id 'Search actions')) { throw 'Tab did not reach Search actions again.' }
         [System.Windows.Forms.SendKeys]::SendWait('compress to .zip')
-        if (-not (WaitFor { (FindByName $tree 'File').Count -eq 1 } 10)) { throw 'Search did not preserve the File ancestor.' }
+        $actionState = WaitFor { GetActionState $proc.Id 'File' } 10
+        if (-not $actionState) { throw 'Search did not preserve the File ancestor.' }
+        $win = $actionState.Window
+        $tree = $actionState.Tree
         [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
         $compress = WaitFor { FindMenuItem $proc.Id 'Compress' } 10
         if (-not $compress) { throw 'Enter did not open the category cascade.' }
@@ -850,13 +868,17 @@ try {
     $languages = @(
         @{ Code = 'en'; Text = @{
             SettingsItem = 'Settings…'; SettingsTitle = 'Settings'; Close = 'Close'
-            Width = 'Width'; Height = 'Height'; LogsSection = 'Logs and files'
-            ThemeNames = @('Skeuomorphism', 'Flat Design', 'Neumorphism', 'Material Design', 'Polymorphism', 'Neubrutalism')
+            Width = 'Width'; Height = 'Height'; Pages = 'Settings Pages'
+            PageNames = @('Appearance', 'Drop Box', 'Shortcuts', 'Tools', 'Files', 'Updates')
+            NoLog = 'There is no log file'; OpenLog = 'Open log file'; OpenSettingsFile = 'Open settings file'
+            ThemeNames = @('Same as Windows', 'Glass (Windows)', 'Skeuomorphism', 'Flat Design', 'Neumorphism', 'Material Design', 'Polymorphism', 'Neubrutalism')
         } }
         @{ Code = 'de'; Text = @{
             SettingsItem = 'Einstellungen…'; SettingsTitle = 'Einstellungen'; Close = 'Schließen'
-            Width = 'Breite'; Height = 'Höhe'; LogsSection = 'Protokolle und Dateien'
-            ThemeNames = @('Skeuomorphismus', 'Flaches Design', 'Neumorphismus', 'Material Design', 'Polymorphismus', 'Neubrutalismus')
+            Width = 'Breite'; Height = 'Höhe'; Pages = 'Einstellungsseiten'
+            PageNames = @('Darstellung', 'Ablagebox', 'Tastenkürzel', 'Werkzeuge', 'Dateien', 'Updates')
+            NoLog = 'Noch keine Logdatei'; OpenLog = 'Protokolldatei öffnen'; OpenSettingsFile = 'Einstellungsdatei öffnen'
+            ThemeNames = @('Wie Windows', 'Glas (Windows)', 'Skeuomorphismus', 'Flaches Design', 'Neumorphismus', 'Material Design', 'Polymorphismus', 'Neubrutalismus')
         } }
     )
     foreach ($lang in $languages) {

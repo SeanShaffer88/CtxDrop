@@ -12,7 +12,7 @@ namespace CtxDrop.UI;
 internal static class Theme
 {
     public sealed record Palette(bool IsDark, int Bg, int Surface, int Hover, int Text, int SubText, int Border,
-        int Danger, int Success, int Warning, int? Accent, SurfaceDesign Design = SurfaceDesign.Flat);
+        int Danger, int Success, int Warning, int? Accent, SurfaceDesign Design = SurfaceDesign.Flat, bool IgnoreCustomAccent = false);
 
     static readonly Palette LightP = new(false, 0xF9F9F9, 0xFFFFFF, 0xEDEDED, 0x1B1B1B, 0x5F5F5F, 0xD2D2D2, 0xC42B1C, 0x0F7B0F, 0x9D5D00, null);
     static readonly Palette DarkP = new(true, 0x202020, 0x2C2C2C, 0x383838, 0xF3F3F3, 0xA6A6A6, 0x454545, 0xFF7A7A, 0x6CCB5F, 0xF2C14E, null);
@@ -29,6 +29,7 @@ internal static class Theme
     public static readonly IReadOnlyList<(string Id, string English)> Names =
     [
         ("system", "Same as Windows"),
+        ("glass", "Glass (Windows)"),
         ("skeuomorphism", "Skeuomorphism"), ("flat", "Flat Design"), ("neumorphism", "Neumorphism"),
         ("material", "Material Design"), ("polymorphism", "Polymorphism"), ("neubrutalism", "Neubrutalism"),
     ];
@@ -54,6 +55,8 @@ internal static class Theme
     /// </summary>
     internal static Palette For(string? id, bool highContrast) => id switch
     {
+        "glass" when highContrast => FromSystemColors() with { IgnoreCustomAccent = true },
+        "glass" => ReadDark() ? DarkP : LightP,
         "system" or null or "" when highContrast => FromSystemColors(),
         "skeuomorphism" => new(true, 0x282B30, 0x3D4249, 0x454E55, 0xF0F3F8, 0xCBD6DA, 0x829092, 0xFF9E91, 0xA1DAB3, 0xF5CF78, 0x8FCDC9, SurfaceDesign.Skeuomorphic),
         "flat" => new(false, 0xF3F6FA, 0xFFFFFF, 0xE5ECF6, 0x182632, 0x425770, 0x94A5BC, 0xA32020, 0x146638, 0x795400, 0x2563C5),
@@ -108,7 +111,7 @@ internal static class Theme
 
     /// <summary>The accent a palette paints with: the custom accent while one is set,
     /// else the palette's own accent — or the Windows accent where the palette has none.</summary>
-    public static Color AccentFor(Palette p) => _accentOverride ?? (p.Accent is { } a ? Rgb(a) : ReadAccent());
+    public static Color AccentFor(Palette p) => (!p.IgnoreCustomAccent ? _accentOverride : null) ?? (p.Accent is { } a ? Rgb(a) : ReadAccent());
 
     static Color? ParseHex(string? hex)
     {

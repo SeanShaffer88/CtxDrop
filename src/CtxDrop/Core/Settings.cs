@@ -26,6 +26,8 @@ public sealed class Settings
     /// <summary>UI look for the drop target only: system (the default), graphite or any of the app themes.
     /// Empty = unset; Normalize settles an unset or unknown value on system.</summary>
     public string TileTheme { get; set; } = "";
+    /// <summary>Background tint opacity over Windows glass, from 40 to 95 percent. Text remains opaque.</summary>
+    public int GlassBackgroundOpacity { get; set; } = 80;
     /// <summary>Custom accent color as "#RRGGBB"; empty = no custom accent, so each theme
     /// paints with its own accent (the Windows accent where a theme carries none).</summary>
     public string Accent { get; set; } = "";
@@ -141,6 +143,7 @@ public sealed class Settings
         Language = Loc.Normalize(Language) ?? "auto";
         Theme = string.IsNullOrWhiteSpace(Theme) ? "system" : Theme.Trim().ToLowerInvariant();
         TileTheme = NormalizeTileTheme(TileTheme);
+        GlassBackgroundOpacity = Math.Clamp(GlassBackgroundOpacity, 40, 95);
         Accent = NormalizeAccent(Accent);
         DropTarget.Opacity = Math.Clamp(DropTarget.Opacity, 25, 100);
         DropTarget.Style = DropBoxStyle.Normalize(DropTarget.Style);
@@ -153,7 +156,7 @@ public sealed class Settings
     /// <summary>The tile theme ids: graphite plus the app themes (Theme.Names in the UI layer;
     /// KeyboardAccessTests pins the two lists together).</summary>
     static readonly HashSet<string> TileThemeIds = new(StringComparer.Ordinal)
-        { "graphite", "system", "skeuomorphism", "flat", "neumorphism", "material", "polymorphism", "neubrutalism",
+        { "graphite", "system", "glass", "skeuomorphism", "flat", "neumorphism", "material", "polymorphism", "neubrutalism",
             "light", "dark", "amoled", "neon", "industrial", "contrast" };
 
     /// <summary>Settles a saved tile theme: an unset or unknown value follows the system theme and colors.</summary>
@@ -335,7 +338,7 @@ public static class SettingsStore
         {
             if (!File.Exists(path))
             {
-                var fresh = new Settings();
+                var fresh = new Settings { Theme = "glass", TileTheme = "glass" };
                 TrySave(fresh, path);
                 return (fresh, null);
             }

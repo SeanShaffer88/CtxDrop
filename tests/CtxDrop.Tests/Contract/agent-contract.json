@@ -2001,6 +2001,7 @@
     "fileClick.enabled",
     "fileClick.modifiers",
     "fileClick.virtualKey",
+    "glassBackgroundOpacity",
     "hiddenActions",
     "hiddenMoveDefaults",
     "hotkey",

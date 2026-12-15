@@ -112,7 +112,7 @@ Only one CtxDrop process runs in each user session. When you start CtxDrop again
 - The optional tray icon stays available when the Drop-Box is visible and when it is hidden. Right-click the tray icon for Choose files, Paste, Manage, Settings, Always on top, Recent runs, Reset position, Pause/Resume watches, Show/Hide Drop-Box, and Quit. Double-click it to show the drop target again.
 - **Paste from clipboard** (or Ctrl+V on the drop target) opens the menu for copied files. Pasted images still save to Downloads as `Clipboard <date>.png`.
 - **Drop or paste text or a link** to copy it, trim it, or format a web link as Markdown. CtxDrop can remove recognized tracking fields from some links. It does not open the link or save the text unless you choose **Save text for file actions**. It does not record clipboard history.
-- **Themes**: Choose Skeuomorphism, Flat Design, Neumorphism, Material Design, Polymorphism, or Neubrutalism for the Drop-Box and menus. **Same as Windows** still uses Windows colors, including high contrast. New profiles show only an icon on the Drop-Box. Turn on **Show label** in Settings to display **Drop**.
+- **Themes**: New profiles use **Glass (Windows)**, following Windows light/dark colors and accent. Existing saved themes and custom accents stay as saved. In **Settings → Appearance**, choose Glass for the tile or popup, then adjust **Background Opacity** (40–95%, default 80%). This controls the tint over Windows glass; text and controls stay opaque. **Tile Opacity** is the separate saved setting used by other tile themes. Glass keeps text and controls opaque while adjusting only the background tint. Windows transparency off, high contrast, unsupported systems or a native failure use a solid background. Native glass requires Windows 11 build 22621 or later. **Same as Windows** and all six named designs remain available. New profiles show only an icon on the Drop-Box; turn on **Show label** to display **Drop**.
 - When you drag the drop target near a screen edge or corner, it moves to that edge or corner. To put it in a different position, hold Shift.
 - When the drop target is locked, you cannot drag it (a padlock shows). Drops, clicks and right-clicks continue to operate.
 - Hold **Ctrl** and use the wheel over the tile to resize it. CtxDrop preserves its proportions, clamps it to the working area, and remembers logical dimensions. Locking also prevents resizing; Edge and Minimal styles keep their own sizes.
@@ -250,7 +250,9 @@ If the settings file has errors, CtxDrop never writes over it. CtxDrop uses the 
   "maxParallelJobs": 2,
   "jpegQuality": 90,
   "maxFolderFiles": 2000,
-  "theme": "system",                 // system, skeuomorphism, flat, neumorphism, material, polymorphism, neubrutalism (unreleased; old ids still work)
+  "theme": "glass",                  // glass, system, skeuomorphism, flat, neumorphism, material, polymorphism, neubrutalism (saved old ids still work)
+  "tileTheme": "glass",
+  "glassBackgroundOpacity": 80,       // 40–95%; glass tint only, separate from dropTarget.opacity
   "dropTarget": { "x": 1700, "y": 900, "locked": false, "alwaysOnTop": true, "useSystemTray": false, "opacity": 100, "snapToEdges": true },
   "pinnedActions": [],               // action ids shown first, e.g. ["image.compress"]
   "hiddenActions": [],               // action ids left out of the menu

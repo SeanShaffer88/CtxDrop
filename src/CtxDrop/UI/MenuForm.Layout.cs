@@ -55,6 +55,8 @@ internal sealed partial class MenuForm
 
     void Relayout()
     {
+        var padding = new Padding(Theme.Current == "glass" ? S(8) : Native.IsWindows11 ? 0 : 1);
+        if (Padding != padding) Padding = padding;
         EnsureFonts();
         int w = S(440);
         bool showFilter = _phase == Phase.Menu && _items.Count > 0;
@@ -88,6 +90,7 @@ internal sealed partial class MenuForm
         ClientSize = new Size(w + Padding.Horizontal, Math.Clamp(chrome + contentH, chrome + S(44), Math.Max(maxH, chrome + S(44))));
         SizeTreeItems();
         PlaceWindow();
+        _glass?.Refresh();
         Invalidate();
     }
 

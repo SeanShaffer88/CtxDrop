@@ -6,7 +6,8 @@ The release workflow copies the section matching the tag into the GitHub release
 ## [Unreleased]
 
 - Add a controlled Windows test tool for Explorer and actual Desktop hold-and-click checks. Test results distinguish injected input from physical gestures.
-- Plan an optional glass/transparent appearance theme.
+- Add Glass (Windows) for new profiles. It follows Windows colors and accent, keeps text opaque, and uses a solid background when Windows effects are off or unavailable.
+- Add Background Opacity (40–95%) for the glass tint. Saved themes, custom accents and the separate tile opacity remain available. The settings contract adds `glassBackgroundOpacity`.
 
 ## [1.0.0]
 

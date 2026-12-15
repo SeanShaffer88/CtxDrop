@@ -181,6 +181,7 @@ internal sealed partial class MenuForm : Form
         FlowDirection = FlowDirection.RightToLeft, WrapContents = false,
     };
     readonly ToolTip _tip = new();
+    readonly WindowsGlassSurface _glass;
     Font _fTitle = null!, _fBody = null!, _fSmall = null!, _fSmallBold = null!, _fFilter = null!;
 
     public MenuForm(AppHost host, IReadOnlyList<string> rawPaths, Rectangle? anchor, string? preferredActionId = null, PendingRun? resumeRun = null, bool autoResume = false, Point? capturedPoint = null)
@@ -204,7 +205,7 @@ internal sealed partial class MenuForm : Form
         TopMost = anchor.HasValue; // stay above the always-on-top drop target it was opened from
         BackColor = Theme.Bg;
         ForeColor = Theme.Text;
-        Padding = new Padding(Native.IsWindows11 ? 0 : 1);
+        Padding = new Padding(Theme.Current == "glass" ? S(8) : Native.IsWindows11 ? 0 : 1);
 
         _header.Dock = DockStyle.Top;
         _header.BackColor = Theme.Bg;
@@ -310,6 +311,11 @@ internal sealed partial class MenuForm : Form
         };
 
         SetListItems([new Row { Info = Loc.N("menu.inspecting", _raw.Count, "CtxDrop examines {0} item…", "CtxDrop examines {0} items…") }]);
+        _glass = new WindowsGlassSurface(this, () => Theme.Current, () => _settings.GlassBackgroundOpacity,
+            () => Theme.Bg, refreshed: () => { Theme.PaintTree(this, Theme.CurrentPalette); _header.Invalidate(); Invalidate(); }, headerBottom: () => _header.Bottom);
+        _header.Paint += (_, e) => _glass.PaintHeader(e.Graphics, _header.ClientRectangle,
+            new[] { _title, _sub, (Control)_filterWrap }.Where(control => control.Visible).Select(control => control.Bounds));
+        _glass.SealOpaqueControls(_title, _sub, _filterWrap, _filter);
     }
 
     int S(double v) => (int)Math.Round(v * DeviceDpi / 96.0);

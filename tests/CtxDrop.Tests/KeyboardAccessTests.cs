@@ -217,7 +217,7 @@ public class KeyboardAccessTests
         // (Settings.cs and Theme.cs) cannot drift apart silently.
         var theme = UiSource("Theme.cs");
         var ids = Regex.Matches(theme, "\\(\"(\\w+)\",\\s*\"").Select(m => m.Groups[1].Value).ToList();
-        Assert.Equal(7, ids.Count); // the app themes in Names
+        Assert.Equal(8, ids.Count); // system, Windows glass and the six named designs in Names
         foreach (var id in ids.Append("graphite"))
         {
             var s = new Settings { TileTheme = id };

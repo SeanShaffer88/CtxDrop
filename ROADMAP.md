@@ -102,6 +102,10 @@ The implementation, exact-source CI, artifact verification and publication gates
 - Unperformed real-world checks remain explicit: OneDrive placeholders, unusually slow LibreOffice, real-camera metadata, Narrator listening, physical gesture/display transitions and installer lifecycle are not proven by mocks, screenshots or static checks.
 - Every progress update includes estimated percentage and remaining ETA. Report 100% only after requested work and applicable verification are complete. Recheck actual source/HEAD and tracker on resume.
 
+## Planned appearance option
+
+- **Optional glass/transparent theme — planned:** Add a Windows theme with user-controlled transparency, system light/dark colors and accent, and restrained raised surfaces. Keep text and controls readable; respect Windows transparency preferences and use an opaque fallback when effects are unavailable or high contrast is enabled. Preserve saved theme choices and review project mockups before implementation.
+
 ## Historical Roadmap and Research Scope
 
 The sections below retain the original requirements and references. Their future-tense descriptions and former cross-platform plans are historical; use the current tracker above for completion state and Windows-only delivery scope.

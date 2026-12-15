@@ -8,10 +8,12 @@ The published beta at this checkpoint is [0.23.0-beta.3](https://github.com/Sean
 
 The Windows features planned for 1.0 are in the source. Do not add features until 1.0 is stable. Quick Actions and the experimental Avalonia interface are not release requirements. The sections below this one are history.
 
+Current preparation uses version 1.0.0 without changing published tags or assets. The reviewed Settings/glass implementation and controlled Explorer/Desktop input matrices are qualified for their recorded contexts. Injected input and geometry checks do not replace physical gestures, mixed-DPI transitions or Narrator listening. Historical installer receipts do not qualify new staged MSI bytes; native-speaker approvals must identify the reviewed warning/recovery strings.
+
 | Check | Proof needed |
 |---|---|
-| Menu and input | Readable text after display scale changes, physical mixed-DPI displays, keyboard navigation, Narrator, and a physical hold-and-click gesture. |
-| Translated text | Review warnings and recovery prompts with native speakers. |
+| Menu and input | Qualify the tested single-display setup under the user's approved 1.0 policy. Physical mixed-DPI transitions remain unqualified; build a separate virtual-display/DPI test tool and label its eventual results as virtual. Keyboard navigation, Narrator and physical hold-and-click checks remain applicable. |
+| Language support | English is supported for 1.0. Keep all nine other languages available as community previews; native-speaker review of their warning/recovery wording remains pending and is not a 1.0 release gate under the user's explicit policy. |
 | Packages | Test the exact Windows 11 Setup, PortableApps update and move, standalone ZIP, and MCP bundle. A published beta test does not prove a new package. |
 | Files and tools | Verify behavior on a second drive and when a file or optional tool is not available. |
 | Platform support | Qualify Windows 11 x64 only. Windows 10 is not a release requirement. |
@@ -25,7 +27,7 @@ The requested implementation is complete for this Windows beta. Physical held-cl
 
 ## Current Requests and Resume Handoff — December 12, 2026
 
-This section is the authoritative current tracker. It incorporates the user's latest changes and supersedes conflicting platform/design plans in the historical roadmap below. **Requested implementation is complete in the verified beta candidate. Final CI, artifact and publication status must be checked against GitHub and the verification report; source review alone is not release qualification.** Keep this tracker current before ending or handing off the task.
+This historical tracker records the beta implementation scope and supersedes older conflicting platform/design plans below. The Current release work section above governs 1.0 qualification. **Source review and earlier beta checks do not qualify new release artifacts.**
 
 ### Delivery Scope
 

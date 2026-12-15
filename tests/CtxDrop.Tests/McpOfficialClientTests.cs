@@ -12,25 +12,121 @@ namespace CtxDrop.Tests;
 /// speaks the modern per-request revision and retained initialization revisions. These tests prove real SDK
 /// discovery/negotiation, listing and tool calls rather than a simulated client.
 /// </summary>
-public class McpOfficialClientTests
+public class McpOfficialClientTests(Xunit.Abstractions.ITestOutputHelper output)
 {
-    static async Task WithClient(string? protocolVersion, Func<McpClient, Task> body)
+    [Fact]
+    public async Task Negotiation_capture_forwards_fragmented_bytes_without_recording_payloads()
+    {
+        const string request = "{\"id\":1,\"method\":\"server/discover\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientInfo\":{\"name\":\"private-é-value\"},\"unknown-secret\":\"private-value\"},\"arguments\":\"private-arguments\"}}\n";
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(request);
+        using var capture = new McpNegotiationCapture();
+        using var underlying = new MemoryStream(bytes);
+        using (var stream = capture.Wrap(underlying, 0))
+        {
+            using var received = new MemoryStream();
+            var fragment = new byte[1];
+            while (true)
+            {
+                int count = await stream.ReadAsync(fragment.AsMemory());
+                if (count == 0) break;
+                received.Write(fragment, 0, count);
+            }
+            Assert.Equal(bytes, received.ToArray());
+        }
+        Assert.True(underlying.CanRead); // wrapper never owns the pipe
+        string metadata = capture.Describe();
+        Assert.Contains("server/discover", metadata);
+        Assert.Contains("2026-07-28", metadata);
+        Assert.Contains("Object", metadata);
+        Assert.DoesNotContain("private", metadata);
+        Assert.DoesNotContain("unknown-secret", metadata);
+        Assert.DoesNotContain("arguments", metadata);
+    }
+
+    [Fact]
+    public async Task Capture_limits_never_truncate_forwarded_streams()
+    {
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(new string('x', 32768));
+        using var capture = new McpNegotiationCapture();
+        using var underlying = new MemoryStream();
+        using (var stream = capture.Wrap(underlying, 1))
+        {
+            await stream.WriteAsync(bytes.AsMemory());
+            await stream.FlushAsync();
+        }
+        Assert.Equal(bytes, underlying.ToArray());
+        Assert.Contains("\"bytes\":16384", capture.Describe());
+        Assert.Contains("\"stopped\":true", capture.Describe());
+        Assert.DoesNotContain("xxxx", capture.Describe());
+        using var frameLimit = new McpNegotiationCapture();
+        frameLimit.Observe(0, System.Text.Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat("{\"method\":\"notifications/initialized\"}\n", 20))));
+        Assert.Contains("\"frames\":16", frameLimit.Describe());
+        Assert.Contains("\"stopped\":true", frameLimit.Describe());
+    }
+
+    async Task WithClient(string? protocolVersion, Func<McpClient, Task> body)
     {
         // Two one-way pipes: client → server and server → client.
         using var toServer = new AnonymousPipeServerStream(PipeDirection.Out);
         using var serverIn = new AnonymousPipeClientStream(PipeDirection.In, toServer.ClientSafePipeHandle);
         using var toClient = new AnonymousPipeServerStream(PipeDirection.Out);
         using var clientIn = new AnonymousPipeClientStream(PipeDirection.In, toClient.ClientSafePipeHandle);
-        using var stop = new CancellationTokenSource();
-        var server = Task.Run(() => McpServer.RunAsync(serverIn, toClient, new Settings(), stop.Token));
+        var stop = new CancellationTokenSource();
+        using var capture = new McpNegotiationCapture();
+        using var recordedInput = capture.Wrap(serverIn, 0);
+        using var recordedOutput = capture.Wrap(toClient, 1);
+        var server = Task.Run(() => McpServer.RunAsync(recordedInput, recordedOutput, new Settings(), stop.Token));
 
         var transport = new StreamClientTransport(toServer, clientIn);
-        await using (var client = await McpClient.CreateAsync(transport, new McpClientOptions { ProtocolVersion = protocolVersion }))
+        McpClient? client = null;
+        Exception? primary = null;
+        try
+        {
+            client = await McpClient.CreateAsync(transport, new McpClientOptions { ProtocolVersion = protocolVersion });
             await body(client);
-
-        stop.Cancel();
-        toServer.Dispose();
-        await Task.WhenAny(server, Task.Delay(5000));
+        }
+        catch (Exception error) { primary = error; throw; }
+        finally
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var cleanupErrors = new List<string>();
+            void Attempt(Action action) { try { action(); } catch (Exception error) { cleanupErrors.Add(error.GetType().Name); } }
+            Attempt(stop.Cancel);
+            // Closing both directions also unblocks server writes that deliberately
+            // use CancellationToken.None. Cancellation alone is insufficient.
+            foreach (var pipe in new Stream[] { toServer, serverIn, toClient, clientIn }) Attempt(pipe.Dispose);
+            async Task ObserveServer()
+            {
+                try { await server; }
+                catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+            }
+            var cleanup = new List<Task> { ObserveServer() };
+            try
+            {
+                if (client is not null) cleanup.Add(client.DisposeAsync().AsTask());
+                else if ((object)transport is IAsyncDisposable asyncTransport) cleanup.Add(asyncTransport.DisposeAsync().AsTask());
+                else if ((object)transport is IDisposable disposableTransport) cleanup.Add(Task.Run(disposableTransport.Dispose));
+            }
+            catch (Exception error) { cleanupErrors.Add(error.GetType().Name); }
+            try
+            {
+                var all = Task.WhenAll(cleanup);
+                try { await all.WaitAsync(TimeSpan.FromMilliseconds(Math.Max(1, 5000 - clock.ElapsedMilliseconds))); }
+                finally { if (!all.IsCompleted) _ = all.ContinueWith(task => { _ = task.Exception; }, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously); }
+            }
+            catch (Exception error) { cleanupErrors.Add(error.GetType().Name); }
+            finally
+            {
+                if (server.IsCompleted) stop.Dispose();
+                else _ = server.ContinueWith(task => { _ = task.Exception; stop.Dispose(); }, TaskContinuationOptions.ExecuteSynchronously);
+            }
+            if (primary is not null || cleanupErrors.Count > 0)
+            {
+                try { output.WriteLine(capture.Describe()); output.WriteLine("Cleanup: " + string.Join(",", cleanupErrors)); }
+                catch (Exception error) { cleanupErrors.Add("DiagnosticOutput:" + error.GetType().Name); }
+            }
+            if (primary is null && cleanupErrors.Count > 0) throw new InvalidOperationException("MCP fixture cleanup failed: " + string.Join(",", cleanupErrors));
+        }
     }
 
     [Theory]

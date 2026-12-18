@@ -49,6 +49,21 @@ public sealed class FileClickGestureTests
         Assert.False(FileClickGesture.Valid(2, 0));
         Assert.False(FileClickGesture.Valid(1, 0));
     }
+    [Fact] public void New_profiles_enable_file_click_without_changing_existing_profiles()
+    {
+        using var dir = new TestDir();
+        var newPath = Path.Combine(dir.Path, "new.json");
+        var (fresh, warning) = SettingsStore.Load(newPath);
+        Assert.Null(warning);
+        Assert.True(fresh.FileClick.Enabled);
+        Assert.True(SettingsStore.Load(newPath).Settings.FileClick.Enabled);
+
+        var optedOut = dir.File("opted-out.json", """{"fileClick":{"enabled":false,"modifiers":3,"virtualKey":0}}""");
+        var oldProfile = dir.File("old.json", "{}");
+        Assert.False(SettingsStore.Load(optedOut).Settings.FileClick.Enabled);
+        Assert.False(SettingsStore.Load(oldProfile).Settings.FileClick.Enabled);
+    }
+
     [Fact] public void InvalidSavedChordDisablesRatherThanActivatingFallback()
     {
         var value = new FileClickSettings { Enabled = true, Modifiers = 8, VirtualKey = 0x46 };

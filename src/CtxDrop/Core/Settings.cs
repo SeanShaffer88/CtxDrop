@@ -338,7 +338,7 @@ public static class SettingsStore
         {
             if (!File.Exists(path))
             {
-                var fresh = new Settings { Theme = "glass", TileTheme = "glass" };
+                var fresh = new Settings { Theme = "glass", TileTheme = "glass", FileClick = new() { Enabled = true } };
                 TrySave(fresh, path);
                 return (fresh, null);
             }

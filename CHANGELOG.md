@@ -5,21 +5,27 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
-## [1.0.0]
+## [1.0.0] - 2026-12-18
 
-- English is supported for 1.0. The nine other translations remain available as community previews, with native-speaker review pending.
-- Display support covers the tested single-display setup. Physical mixed-DPI monitor transitions remain unqualified; virtual-display tooling is separate qualification work.
-- Organize Settings into six icon-and-text sidebar pages with outlined groups, compact subpages and a Close button that stays visible. Keep theme previews, immediate changes and existing shortcut/tool actions.
-- Add a controlled Windows test tool for Explorer and actual Desktop hold-and-click checks. Test results distinguish injected input from physical gestures.
+### Added
+
 - Add Glass (Windows) for new profiles. It follows Windows colors and accent, keeps text opaque, and uses a solid background when Windows effects are off or unavailable.
-- Add Background Opacity (40–95%) for the glass tint. Saved themes, custom accents and the separate tile opacity remain available. The settings contract adds `glassBackgroundOpacity`.
+- Add Background Opacity (40-95%) for the glass tint. Saved themes, custom accents, and the separate tile opacity remain available. The settings contract adds the glassBackgroundOpacity key.
+- Add a controlled Windows test tool for Explorer and Desktop hold-and-click checks. The results distinguish injected input from physical gestures.
 
-- The action menu text stays readable when you change the Windows display scale. The search box shows one hint.
-- The PortableApps launcher opens CtxDrop on Windows 11. Invalid launcher settings no longer show an error. The launcher does not ask for administrator rights.
+### Changed
+
+- Organize Settings into six sidebar pages with grouped controls, compact subpages, and a Close button that stays visible. Keep theme previews and existing shortcuts and tool actions.
 - Drop a file to see tools that apply to it. Search, favorites, and recent actions keep the category names.
-- Restore keeps newer edits. If CtxDrop cannot safely put the original file back, it keeps the backup.
-- Use the per-user MSI, PortableApps, the standalone Windows ZIP, or the MCP bundle. The MSI keeps your settings and files when you remove CtxDrop. The optional background-removal engine has a separate download.
-- This release supports Windows 11 x64. The experimental Avalonia interface is not part of this release.
+- Use the per-user MSI, PortableApps, standalone Windows ZIP, or MCP bundle. The MSI keeps your settings and files when you remove CtxDrop. The optional background-removal engine has a separate download.
+- Support Windows 11 x64 on the tested single-display setup. Physical mixed-DPI monitor transitions remain unqualified. The experimental Avalonia interface is not part of this release.
+- Support English for 1.0. The nine other translations remain available as community previews, with native-speaker review pending.
+
+### Fixed
+
+- Keep action menu text readable when you change Windows display scale. Show one hint in the search box.
+- Open CtxDrop from the PortableApps launcher on Windows 11 without a launcher settings error or an administrator prompt.
+- Keep newer edits when you use Restore. If CtxDrop cannot safely put the original file back, it keeps the backup.
 
 ## [0.23.0-beta.3]
 

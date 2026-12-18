@@ -9,6 +9,8 @@ The Text menu, CLI `run` command and MCP `ctxdrop_run_action` tool use the same 
 | `text.format` | Normalize white space, wrap, unwrap or add line text | `format=space/wrap/unwrap/affix`, `width=10..1000`, `prefix`, `suffix` |
 | `text.regex.replace` | Regex replacement | `find`, `replace`, `ignorecase` |
 | `text.stripmarkdown` | Common Markdown to text | None |
+| `text.txt.md` | Plain TXT to literal Markdown | None |
+| `text.txt.rtf`, `text.txt.docx` | Plain TXT to editable RTF or Word | None |
 | `text.xml.pretty`, `text.xml.min` | Format or minify XML | None |
 | `text.yaml.pretty`, `text.yaml.min` | Block or compact YAML | None |
 | `text.table.markdown` | CSV or JSON objects to Markdown table | None |
@@ -22,6 +24,10 @@ These in-memory utilities accept at most 4,194,304 UTF-16 characters. Expanding 
 Regex uses the .NET nonbacktracking subset, up to 256 pattern characters and 4096 replacement characters. The engine timeout is 250 ms. Filtering and replacement have a five-second operation budget. Pattern lookaround and backreferences are rejected. Replacement capture references such as `$1`, `${name}`, `$&`, `$$`, `$+`, `$_`, `$\u0060` and `$'` follow .NET substitution rules, with incremental output bounds. See [Microsoft regex guidance](https://learn.microsoft.com/en-us/dotnet/standard/base-types/best-practices-regex).
 
 XML prohibits DTDs, external entities and nesting beyond 128 levels. It preserves mixed content and `xml:space`; minify removes indentation between elements. YAML uses pinned YamlDotNet 18.1.1 parsing events, not object deserialization. Its limits are 100,000 events and 64 nesting levels. It preserves scalar text and quoting and removes comments. Anchors, aliases and custom tags fail with a clear message; they are never silently expanded or discarded. See [YamlDotNet event APIs](https://github.com/YamlDotNet/YamlDotNet/tree/v18.1.1/YamlDotNet/Core/Events).
+
+Plain TXT to Markdown uses a [CommonMark fenced block](https://spec.commonmark.org/0.31.2/#fenced-code-blocks). Characters such as brackets, asterisks, and HTML stay literal. This action accepts TXT files up to 4 MiB in UTF-8 or BOM-marked UTF-16. The new file uses UTF-8 without a BOM and LF line endings. If the source has no final line break, the action adds one before the closing fence. The source remains unchanged. Malformed text and unsupported control characters do not produce an output. This action does not need LibreOffice or Pandoc.
+
+The same input rules apply to the native RTF and DOCX routes. They keep plain text, blank lines and tabs as editable text. They normalize CR, LF and CRLF as paragraph boundaries and cannot infer styles, pagination, or other document layout. They do not require an Office program. The DOCX action validates the staged Word package before it publishes the output.
 
 Markdown helpers support common headings, links, lists, emphasis and fenced code. They are not a full Markdown parser. Relative link destinations are listed as text and never opened. Table cells escape markup and pad ragged rows. JSON tables reuse the existing JSON-to-CSV contract for arrays of objects.
 

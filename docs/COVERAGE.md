@@ -12,7 +12,7 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (207 actions with the default settings)
+## Packs (210 actions with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
@@ -20,7 +20,7 @@ are on by default**._
 | Media (video & audio) | `media` | 59 | FFmpeg (some actions) |
 | Image | `image` | 41 | FFmpeg (some actions) |
 | Documents | `docs` | 32 | LibreOffice (some actions) |
-| Text & data | `text` | 34 | FFmpeg (some actions) |
+| Text & data | `text` | 37 | FFmpeg (some actions) |
 | Archives | `archives` | 4 | - |
 | Optional tools | `optional` | 16 | ImageMagick, 7-Zip, Pandoc, Tesseract OCR, ExifTool, Poppler (pdftotext/pdftoppm), Calibre (ebook tools), Ghostscript |
 
@@ -234,6 +234,9 @@ computer, run `CtxDrop.exe deps`.
 | `text.striphtml` | Strip HTML tags | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.stripmarkdown` | Strip Markdown | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.table.markdown` | Convert to Markdown table | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.txt.docx` | Convert TXT to Word (.docx) | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.txt.md` | Convert TXT to Markdown | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.txt.rtf` | Convert TXT to RTF | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.utf8` | Convert to UTF-8 | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.vtt` | Convert to WebVTT (.vtt) | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.xml.min` | Minify XML | text | - | .txt .md .markdown .json .jsonc .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |

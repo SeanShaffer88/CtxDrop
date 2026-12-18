@@ -1647,6 +1647,18 @@
       "batch": false,
       "params": {}
     },
+    "text.txt.docx": {
+      "batch": false,
+      "params": {}
+    },
+    "text.txt.md": {
+      "batch": false,
+      "params": {}
+    },
+    "text.txt.rtf": {
+      "batch": false,
+      "params": {}
+    },
     "text.utf8": {
       "batch": false,
       "params": {}

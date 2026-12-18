@@ -23,7 +23,13 @@ public sealed class UndoNewerFileTests
     public async Task Undo_restores_an_unchanged_result_and_keeps_anything_else(string surface, string state)
     {
         using var d = new TestDir();
-        var (settings, _) = SettingsStore.Load(); // the store the CLI and MCP use
+        var settings = surface switch
+        {
+            "cli-undo" or "cli-restore" => SettingsStore.Load().Item1,
+            _ => Make.Settings(),
+        };
+        if (surface is not ("cli-undo" or "cli-restore"))
+            settings.BackupDirectory = Path.Combine(d.Path, "backups");
         var original = d.File("note.txt", "original");
         var output = d.File("made.txt", "from the run");
         var batch = BackupStore.Begin(settings, Action("test.rewrite"));
@@ -210,8 +216,10 @@ public sealed class UndoNewerFileTests
             {
                 using var form = new BackupsForm(settings, (_, page) => page.Buttons[0]) { Embedded = true };
                 var list = form.Controls.OfType<ListBox>().Single();
-                // The test store is shared, so select this batch and not the newest one.
-                list.SelectedIndex = BackupStore.List(settings).FindIndex(b => b.Id == batch.Id);
+                // This form has its own store so concurrent tests cannot shift the selected row.
+                Assert.Equal(batch.Id, Assert.Single(BackupStore.List(settings)).Id);
+                Assert.Single(list.Items.Cast<object>());
+                Assert.Equal(0, list.SelectedIndex);
                 var restore = form.Controls.OfType<FlowLayoutPanel>().Single().Controls.OfType<Button>()
                     .Single(button => button.Text == Loc.T("backups.restore", "&Restore"));
                 restore.GetType().GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!

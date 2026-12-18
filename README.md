@@ -83,7 +83,9 @@ Drop files on CtxDrop. It shows a menu of quick actions for those files: make a 
 
 Windows 11 x64 only. See [Known Issues](docs/KNOWN_ISSUES.md) for the current support limits. [Command line and MCP](docs/AI.md) · [Changelog](CHANGELOG.md) · [MIT License](LICENSE).
 
-<a href="https://mcprush.com/to/ctxdrop-mcp?ref=badge"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
+<a href="https://mcprush.com/seanshaffer88/ctxdrop-mcp"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
+
+For the current MCP bundle, use [GitHub Releases](https://github.com/SeanShaffer88/CtxDrop/releases/latest).
 
 **Do you have a problem?** Read [Troubleshooting](docs/TROUBLESHOOTING.md) and
 [Known Issues](docs/KNOWN_ISSUES.md) before you open an issue. To help with the

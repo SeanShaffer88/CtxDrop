@@ -15,6 +15,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ### Changed
 
+- Hold Ctrl + Alt and click a file to open its action menu when the optional gesture is on. Saved custom shortcuts stay available.
 - Organize Settings into six sidebar pages with grouped controls, compact subpages, and a Close button that stays visible. Keep theme previews and existing shortcuts and tool actions.
 - Drop a file to see tools that apply to it. Search, favorites, and recent actions keep the category names.
 - Use the per-user MSI, PortableApps, standalone Windows ZIP, or MCP bundle. The MSI keeps your settings and files when you remove CtxDrop. The optional background-removal engine has a separate download.
@@ -23,6 +24,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ### Fixed
 
+- Show the file-click menu above Explorer. Keep Settings above the floating drop box.
 - Keep action menu text readable when you change Windows display scale. Show one hint in the search box.
 - Open CtxDrop from the PortableApps launcher on Windows 11 without a launcher settings error or an administrator prompt.
 - Keep newer edits when you use Restore. If CtxDrop cannot safely put the original file back, it keeps the backup.

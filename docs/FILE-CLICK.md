@@ -1,8 +1,8 @@
 # Hold a shortcut and click a file
 
-This optional Windows entry point opens the existing CtxDrop menu for one clicked file in Explorer or on the desktop. Enable **Hold shortcut and click a file** in Settings → Integrations, then capture a chord. It is separate from the shortcut that toggles the drop box. CtxDrop must remain running.
+This optional Windows entry point opens the existing CtxDrop menu for one clicked file in Explorer or on the desktop. Enable **Hold shortcut and click a file** in Settings > Shortcuts > Keyboard. By default, hold Ctrl + Alt until after you release the primary mouse button. It is separate from the shortcut that toggles the drop box. CtxDrop must remain running.
 
-Choose Ctrl, Alt or Shift with a letter, digit or F1–F24 key, excluding F12. Windows-key chords, Alt+F4 and CtxDrop's existing toggle shortcut are excluded. F12 is reserved for the debugger, and Alt+F4 closes a Windows window; invalid saved chords are disabled instead of activating a replacement. CtxDrop checks for registered shortcut conflicts when enabling and launching; other applications' unregistered gestures can still conflict. The ordinary primary-button click continues to Explorer. Nothing runs automatically.
+Choose Ctrl, Alt or Shift with a letter, digit or F1–F24 key, excluding F12. Windows-key chords, Alt+F4 and CtxDrop's existing toggle shortcut are excluded. F12 is reserved for the debugger, and Alt+F4 closes a Windows window; invalid saved chords are disabled instead of activating a replacement. CtxDrop checks registered conflicts for custom key chords. Ctrl + Alt + click does not register a keyboard shortcut; other applications' unregistered gestures can still conflict. The ordinary primary-button click continues to Explorer. Nothing runs automatically.
 
 Reserved-key references: [RegisterHotKey](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey) and [Windows keyboard shortcuts](https://support.microsoft.com/en-us/accessibility/windows/keyboard-shortcuts-in-windows).
 

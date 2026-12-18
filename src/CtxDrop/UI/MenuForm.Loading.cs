@@ -55,7 +55,7 @@ internal sealed partial class MenuForm
         _sub.Text = Summary();
         var details = _ingest!.Problems.Concat(_items.Where(i => i.Note != null).Select(i => $"{i.Name}: {i.Note}")).Take(25).ToList();
         _tip.SetToolTip(_sub, details.Count > 0 ? string.Join(Environment.NewLine, details) : null);
-        SetFooter(Loc.T("footer.menu", "↑↓ Enter  ·  1–9  ·  type to filter  ·  Esc"), (Loc.T("button.settings", "Settings"), OpenSettings), (Loc.T("button.manage", "&Manage…"), OpenManage));
+        SetFooter(Loc.T("footer.menu", "↑↓ Enter  ·  1–9  ·  type to filter  ·  Esc"), (Loc.T("button.settings", "Settings"), OpenSettings), (Loc.T("button.manage", "&Manage…"), OpenManage), (Loc.T("button.close", "Close"), Close));
         RebuildRows();
         Relayout();
         _filter.Focus();

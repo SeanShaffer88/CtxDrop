@@ -1,6 +1,6 @@
 namespace CtxDrop.Core;
 
-/// <summary>Opt-in held chord for the native Windows file-click entry point.</summary>
+/// <summary>Configurable held chord for the native Windows file-click entry point.</summary>
 public sealed class FileClickSettings
 {
     public bool Enabled { get; set; }

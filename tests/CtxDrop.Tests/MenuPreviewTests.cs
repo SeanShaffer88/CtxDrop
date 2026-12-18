@@ -37,6 +37,9 @@ public class MenuPreviewTests
                 var queue=type.GetMethod("QueueLeafPreview",flags)!;var preview=(Label)Field("_previewStrip")!;
                 stage="root geometry";var initialMenu=(MenuStrip)Field("_treeMenu")!;var initialRoot=initialMenu.Items.OfType<ToolStripMenuItem>().First();
                 var footer=(Panel)Field("_footer")!;
+                var footerButtons=(FlowLayoutPanel)Field("_buttons")!;
+                var closeButton=Assert.Single(footerButtons.Controls.OfType<Button>(), button => button.Text == Loc.T("button.close", "Close"));
+                Assert.True(closeButton.Visible && closeButton.Enabled && closeButton.TabStop);
                 var beforeHover=initialMenu.PointToScreen(initialRoot.Bounds.Location);var windowBeforeHover=form.Bounds;
                 var treeBeforeHover=initialMenu.Bounds;var footerBeforeHover=footer.Bounds;Assert.True(preview.Visible);
                 string prompt=Loc.T("preview.prompt","Highlight an action to see its effect.");Assert.Contains(prompt,preview.Text);

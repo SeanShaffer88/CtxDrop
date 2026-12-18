@@ -5,32 +5,67 @@ namespace CtxDrop.Core;
 internal static partial class Handlers
 {
     // This direct native route needs no optional document engine.
-    internal const int PlainTextMarkdownMaxBytes = 4 * 1024 * 1024;
+    internal const int PlainTextConversionMaxBytes = 4 * 1024 * 1024;
     static readonly UTF8Encoding StrictMarkdownUtf8 = new(false, true);
     static readonly UnicodeEncoding StrictMarkdownUtf16Le = new(false, true, true);
     static readonly UnicodeEncoding StrictMarkdownUtf16Be = new(true, true, true);
 
-    internal static bool AcceptsPlainTextMarkdown(InputItem item) =>
+    internal static bool AcceptsPlainTextConversion(InputItem item) =>
         item.Readable && !item.CloudOnly && item.Kind == FileKind.Text && item.Ext == ".txt" &&
-        item.Size is >= 0 and <= PlainTextMarkdownMaxBytes;
+        item.Size is >= 0 and <= PlainTextConversionMaxBytes;
 
     internal static async Task PlainTextToMarkdown(JobContext context, CancellationToken ct)
+    {
+        var source = await ReadPlainTextForConversion(context, ct).ConfigureAwait(false);
+        var markdown = LiteralMarkdown(source, ct);
+        await WriteText(context.NewOutput(".md", "_converted"), markdown, ct).ConfigureAwait(false);
+    }
+
+    internal static async Task PlainTextToRtf(JobContext context, CancellationToken ct)
+    {
+        var source = await ReadPlainTextForConversion(context, ct).ConfigureAwait(false);
+        var rtf = PlainTextRtf.Render(source, ct);
+        await WriteText(context.NewOutput(".rtf", "_converted"), rtf, ct).ConfigureAwait(false);
+    }
+
+
+    internal static async Task PlainTextToDocx(JobContext context, CancellationToken ct)
+    {
+        var source = await ReadPlainTextForConversion(context, ct).ConfigureAwait(false);
+        var staged = context.NewOutput(".docx", "_converted").TempPath;
+        try
+        {
+            PlainTextDocx.Write(staged, source, ct);
+            PlainTextDocx.VerifyStaged(staged, ct);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or System.Xml.XmlException) { throw new ToolException(ex.Message); }
+    }
+
+
+    static async Task<string> ReadPlainTextForConversion(JobContext context, CancellationToken ct)
     {
         using var input = new FileStream(context.Item.Path, FileMode.Open, FileAccess.Read, FileShare.Read,
             16 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
         long length = input.Length;
-        if (length > PlainTextMarkdownMaxBytes)
+        if (length > PlainTextConversionMaxBytes)
             throw new ToolException("Use a TXT file that is 4 MiB or smaller.");
         var bytes = new byte[(int)length];
         await input.ReadExactlyAsync(bytes.AsMemory(), ct).ConfigureAwait(false);
         if (input.ReadByte() != -1)
             throw new ToolException("The TXT file changed during conversion. Try again after it stops changing.");
-        var markdown = LiteralMarkdown(DecodePlainTextForMarkdown(bytes), ct);
+        var decoded = DecodePlainTextForConversion(bytes);
+        for (int i = 0; i < decoded.Length; i++)
+        {
+            if ((i & 0xfff) == 0) ct.ThrowIfCancellationRequested();
+            if (char.IsControl(decoded[i]) && decoded[i] is not ('\r' or '\n' or '\t'))
+                throw new ToolException("This TXT file contains binary or unsupported control characters. No output was saved.");
+        }
         ct.ThrowIfCancellationRequested();
-        await WriteText(context.NewOutput(".md", "_converted"), markdown, ct).ConfigureAwait(false);
+        return decoded;
     }
 
-    internal static string DecodePlainTextForMarkdown(ReadOnlySpan<byte> input)
+
+    internal static string DecodePlainTextForConversion(ReadOnlySpan<byte> input)
     {
         Encoding encoding = StrictMarkdownUtf8;
         if (input.StartsWith(new byte[] { 0xff, 0xfe, 0, 0 }) ||
@@ -42,7 +77,7 @@ internal static partial class Handlers
         try { return encoding.GetString(input); }
         catch (DecoderFallbackException)
         {
-            throw new ToolException("The file is not valid UTF-8 or BOM-marked UTF-16 text. No Markdown was saved.");
+            throw new ToolException("The file is not valid UTF-8 or BOM-marked UTF-16 text. No output was saved.");
         }
     }
 
@@ -57,7 +92,7 @@ internal static partial class Handlers
             if ((i & 0xfff) == 0) ct.ThrowIfCancellationRequested();
             char c = source[i];
             if (char.IsControl(c) && c is not ('\r' or '\n' or '\t'))
-                throw new ToolException("This TXT file contains binary or unsupported control characters. No Markdown was saved.");
+                throw new ToolException("This TXT file contains binary or unsupported control characters. No output was saved.");
             run = c == prior ? run + 1 : 1;
             if (c == (char)0x60) ticks = Math.Max(ticks, run);
             if (c == '~') tildes = Math.Max(tildes, run);

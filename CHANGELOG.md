@@ -5,9 +5,11 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-18
+
 ### Added
 
-- Convert a plain TXT file to Markdown without a document engine. Keep the text literal and save a new UTF-8 file.
+- Convert a plain TXT file to Markdown, RTF, or DOCX without a document engine. Keep text literal in Markdown, or save an editable RTF or Word document. The output is a new file.
 
 
 ## [1.0.0] - 2026-12-18

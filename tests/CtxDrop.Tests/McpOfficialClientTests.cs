@@ -197,4 +197,40 @@ public class McpOfficialClientTests(Xunit.Abstractions.ITestOutputHelper output)
         });
     }
 
+
+    [Theory]
+    [InlineData("rtf")]
+    [InlineData("docx")]
+    public async Task Official_client_lists_and_runs_native_txt_document_routes(string extension)
+    {
+        using var dir = new TestDir();
+        var input = dir.File("example.txt", "Café 猫 and a tab:\tend"u8.ToArray());
+        var other = dir.File("other.md", "# not plain TXT"u8.ToArray());
+        var existing = dir.File("example." + extension, "keep me"u8.ToArray());
+        var id = "text.txt." + extension;
+        await WithClient(null, async client =>
+        {
+            var files = new[] { input, other };
+            var list = await client.CallToolAsync("ctxdrop_list_actions", new Dictionary<string, object?> { ["paths"] = files });
+            Assert.NotEqual(true, list.IsError);
+            var listed = System.Text.Json.Nodes.JsonNode.Parse(Assert.IsType<TextContentBlock>(Assert.Single(list.Content)).Text)!;
+            var route = Assert.Single(listed["actions"]!.AsArray(), a => (string?)a?["id"] == id)!;
+            Assert.Equal(input, Assert.Single(route["applies_to"]!.AsArray())!.GetValue<string>());
+            Assert.False(route["needs_libreoffice"]!.GetValue<bool>());
+            var run = await client.CallToolAsync("ctxdrop_run_action", new Dictionary<string, object?>
+            {
+                ["paths"] = files, ["action"] = (string?)route["id"]
+            });
+            Assert.NotEqual(true, run.IsError);
+            var result = System.Text.Json.Nodes.JsonNode.Parse(Assert.IsType<TextContentBlock>(Assert.Single(run.Content)).Text)!;
+            Assert.True(result["ok"]!.GetValue<bool>());
+            Assert.Equal(other, Assert.Single(result["not_applicable"]!.AsArray())!.GetValue<string>());
+            var output = Assert.Single(result["outputs"]!.AsArray())!.GetValue<string>();
+            Assert.Equal(Path.Combine(dir.Path, "example_2." + extension), output);
+            if (extension == "docx") PlainTextDocx.VerifyStaged(output, default);
+            else Assert.StartsWith(@"{\rtf1", await File.ReadAllTextAsync(output));
+            Assert.Equal("keep me", await File.ReadAllTextAsync(existing));
+        });
+    }
+
 }

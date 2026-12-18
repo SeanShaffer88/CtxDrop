@@ -202,7 +202,9 @@ internal sealed partial class MenuForm : Form
         ShowInTaskbar = true;
         KeyPreview = true;
         AllowDrop = true;
-        TopMost = anchor.HasValue; // stay above the always-on-top drop target it was opened from
+        // Explorer keeps the physical click and may retain foreground focus. Keep this
+        // short-lived popup visible without taking ownership of the Explorer window.
+        TopMost = anchor.HasValue || capturedPoint.HasValue;
         BackColor = Theme.Bg;
         ForeColor = Theme.Text;
         Padding = new Padding(Theme.Current == "glass" ? S(8) : Native.IsWindows11 ? 0 : 1);

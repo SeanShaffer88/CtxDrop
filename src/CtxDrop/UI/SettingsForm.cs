@@ -435,7 +435,15 @@ internal sealed partial class SettingsForm : Form
     /// The swatches keep the tile size's proportions, so the size control
     /// shows its effect here too. The window's opacity is not simulated.
     /// </summary>
-    void SetTopMost(bool on) => _host.SetAlwaysOnTop(on);
+    // The dialog can be opened from the menu while the floating tile is also
+    // visible. Match the higher band, including changes made in this dialog.
+    internal void KeepAbove(Form? requester) => TopMost = requester?.TopMost == true || (_target.Visible && _target.TopMost);
+
+    void SetTopMost(bool on)
+    {
+        _host.SetAlwaysOnTop(on);
+        KeepAbove(Owner);
+    }
 
     void RefreshPreview()
     {

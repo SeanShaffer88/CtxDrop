@@ -313,8 +313,11 @@ internal sealed partial class AppHost : ApplicationContext
     /// appearance controls act on <see cref="SettingsTarget"/>.</summary>
     public void OpenSettingsWindow(IWin32Window? owner)
     {
-        using var dlg = new SettingsForm(SettingsTarget);
-        dlg.ShowDialog(owner);
+        var target = SettingsTarget;
+        var dialogOwner = owner ?? (target.Visible ? target : null);
+        using var dlg = new SettingsForm(target);
+        dlg.KeepAbove(dialogOwner as Form);
+        dlg.ShowDialog(dialogOwner);
     }
 
     /// <summary>The Manage window (chains, watches, history in one place),

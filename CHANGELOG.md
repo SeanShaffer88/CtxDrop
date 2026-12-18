@@ -24,6 +24,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ### Fixed
 
+- Show the file-click menu above Explorer. Keep Settings above the floating drop box.
 - Keep action menu text readable when you change Windows display scale. Show one hint in the search box.
 - Open CtxDrop from the PortableApps launcher on Windows 11 without a launcher settings error or an administrator prompt.
 - Keep newer edits when you use Restore. If CtxDrop cannot safely put the original file back, it keeps the backup.

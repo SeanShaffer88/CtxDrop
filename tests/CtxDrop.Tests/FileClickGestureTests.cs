@@ -28,12 +28,26 @@ public sealed class FileClickGestureTests
     }
     [Fact] public void DisabledAndExtraModifiersNeverMatch()
     {
-        var value = new FileClickSettings();
+        var value = new FileClickSettings { VirtualKey = 0x46 };
         Assert.False(FileClickGesture.Matches(value, 3, true));
         value.Enabled = true;
         Assert.True(FileClickGesture.Matches(value, 3, true));
         Assert.False(FileClickGesture.Matches(value, 7, true));
         Assert.False(FileClickGesture.Matches(value, 3, false));
+    }
+    [Fact] public void DefaultUsesOnlyCtrlAndAltAndRemainsOptIn()
+    {
+        var value = new FileClickSettings();
+        Assert.Equal("Ctrl + Alt", FileClickGesture.Label(value));
+        Assert.False(FileClickGesture.Matches(value, 3, false));
+        value.Enabled = true;
+        Assert.True(FileClickGesture.Matches(value, 3, false));
+        Assert.False(FileClickGesture.Matches(value, 2, false));
+        Assert.False(FileClickGesture.Matches(value, 7, false));
+        Assert.False(FileClickGesture.Matches(value, 11, false));
+        Assert.False(FileClickGesture.Conflicts(value, HotkeyChord.CtrlAltD));
+        Assert.False(FileClickGesture.Valid(2, 0));
+        Assert.False(FileClickGesture.Valid(1, 0));
     }
     [Fact] public void InvalidSavedChordDisablesRatherThanActivatingFallback()
     {

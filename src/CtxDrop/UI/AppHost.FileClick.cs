@@ -32,7 +32,7 @@ internal sealed partial class AppHost
             if (_exiting || cancellation.IsCancellationRequested || Interlocked.CompareExchange(ref fileClickBusy, 1, 0) != 0) return;
             _ = Task.Run(() => ResolveClickAsync(point, generation, cancellation));
         });
-        FileClickStatus = fileClickHook.Failure ?? "Ready · no detected shortcut conflict";
+        FileClickStatus = fileClickHook.Failure ?? (settings.VirtualKey == 0 ? "Ready - Ctrl + Alt + click" : "Ready · no detected shortcut conflict");
     }
     async Task ResolveClickAsync(Point point, int generation, CancellationToken cancellation)
     {
@@ -64,6 +64,8 @@ internal sealed partial class AppHost
     }
     static bool ProbeChord(FileClickSettings value)
     {
+        // The mouse chord has no key to register. Leave it to the pass-through hook.
+        if (value.VirtualKey == 0) return true;
         var window = new NativeWindow();
         try
         {

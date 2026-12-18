@@ -10,9 +10,10 @@ internal sealed partial class SettingsForm
         var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         var chord = new TextBox { ReadOnly = true, Text = FileClickGesture.Label(value), Width = 165, AccessibleName = "File click shortcut" };
         var capture = new Button { Text = "Capture shortcut…", AutoSize = true, AccessibleName = "Capture file click shortcut" };
+        var useDefault = new Button { Text = "Use Ctrl + Alt", AutoSize = true, AccessibleName = "Use Ctrl and Alt without a letter key" };
         var status = new Label { AutoSize = true, MaximumSize = new Size(430, 0), Text = _host.FileClickStatus };
         var detail = new Label { AutoSize = true, MaximumSize = new Size(430, 0), Text = "Explorer and desktop files only. No keyboard recording. Other application gestures may still conflict." };
-        row.Controls.AddRange([chord, capture]); panel.Controls.AddRange([enabled, row, status, detail]);
+        row.Controls.AddRange([chord, capture, useDefault]); panel.Controls.AddRange([enabled, row, status, detail]);
         bool changing = false;
         void Apply()
         {
@@ -21,6 +22,12 @@ internal sealed partial class SettingsForm
             if (error is not null) { changing = true; value = SettingsStore.Load().Settings.FileClick.Copy(); enabled.Checked = value.Enabled; chord.Text = FileClickGesture.Label(value); changing = false; }
         }
         enabled.CheckedChanged += (_, _) => { if (changing) return; value.Enabled = enabled.Checked; Apply(); };
+        useDefault.Click += (_, _) =>
+        {
+            value = new FileClickSettings { Enabled = value.Enabled };
+            chord.Text = FileClickGesture.Label(value);
+            Apply();
+        };
         capture.Click += (_, _) =>
         {
             using var dialog = new Form { Text = "Capture file click shortcut", StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false, ClientSize = new Size(430, 125), KeyPreview = true };

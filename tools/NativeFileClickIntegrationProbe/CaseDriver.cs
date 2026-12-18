@@ -14,7 +14,7 @@ internal static class CaseDriver
 
     internal static int Run(ProbeReceipt receipt, string kind, string scenario, RuntimeManifest runtime, string receiptPath, string receiptSha, string runtimeSha)
     {
-        Fixtures.Require(scenario is "positive-txt" or "positive-pdf" or "ordinary-click" or "extra-modifier" or "wrong-key" or "blank" or "directory" or "disabled" or "reconfigure" or "default-chord", "Unknown live scenario.");
+        Fixtures.Require(scenario is "positive-txt" or "positive-pdf" or "ordinary-click" or "extra-modifier" or "wrong-key" or "blank" or "directory" or "disabled" or "reconfigure" or "default-chord" or "legacy-chord", "Unknown live scenario.");
         Fixtures.Require(IntPtr.Size == 8 && InputLease.NativeInputSize == 40, "Windows x64 INPUT ABI mismatch.");
         string baseDir = Path.GetFullPath(AppContext.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar);
         string cases = Path.Combine(receipt.Root, "cases") + Path.DirectorySeparatorChar;
@@ -23,7 +23,7 @@ internal static class CaseDriver
         Fixtures.Require(!File.Exists(Path.Combine(baseDir, "CtxDrop.portable")) && !File.Exists(Path.Combine(baseDir, "config.json")), "Use a fresh case copy without existing state.");
         using (new FileStream(Path.Combine(baseDir, "CtxDrop.portable"), FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
         Fixtures.Require(AppPaths.Portable && Path.GetFullPath(AppPaths.ConfigFile) == Path.Combine(baseDir, "config.json"), "Private portable boundary failed.");
-        var settings = new Settings { Hotkey = HotkeyChord.Off, CloseOnFocusLoss = false, Language = "en", WatchRules = [], FileClick = new() { Enabled = scenario != "disabled", Modifiers = 3, VirtualKey = scenario == "default-chord" ? 0x46u : 0x87u } };
+        var settings = new Settings { Hotkey = HotkeyChord.Off, CloseOnFocusLoss = false, Language = "en", WatchRules = [], FileClick = new() { Enabled = scenario != "disabled", Modifiers = 3, VirtualKey = scenario == "default-chord" ? 0u : scenario == "legacy-chord" ? 0x46u : 0x87u } };
         Fixtures.Require(SettingsStore.TrySave(settings), "Cannot save private settings.");
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
@@ -166,8 +166,8 @@ internal static class CaseDriver
                 else
                 {
                     Point point = map[target.Path].Center; int[]? runtimeId = map[target.Path].RuntimeId;
-                    ushort[] keys = scenario == "ordinary-click" ? [] : scenario == "extra-modifier" ? [0x11, 0x12, 0x10, 0x87] : scenario == "wrong-key" ? [0x11, 0x12, 0x86] : [0x11, 0x12, scenario == "default-chord" ? (ushort)0x46 : (ushort)0x87];
-                    bool positive = scenario is "positive-txt" or "positive-pdf" or "default-chord";
+                    ushort[] keys = scenario == "ordinary-click" ? [] : scenario == "extra-modifier" ? [0x11, 0x12, 0x10, 0x87] : scenario == "wrong-key" ? [0x11, 0x12, 0x86] : scenario == "default-chord" ? [0x11, 0x12] : [0x11, 0x12, scenario == "legacy-chord" ? (ushort)0x46 : (ushort)0x87];
+                    bool positive = scenario is "positive-txt" or "positive-pdf" or "default-chord" or "legacy-chord";
                     if (scenario == "blank") { point = await ViewObservation.Blank(surface, snapshot); runtimeId = null; }
                     if (scenario == "directory")
                     {

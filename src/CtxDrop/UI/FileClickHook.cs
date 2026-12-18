@@ -50,7 +50,7 @@ internal sealed class FileClickHook : IDisposable
             if ((int)message == (swapped ? 0x205 : 0x202))
             {
                 uint modifiers = (Down(0x12) ? 1u : 0) | (Down(0x11) ? 2u : 0) | (Down(0x10) ? 4u : 0) | (Down(0x5B) || Down(0x5C) ? 8u : 0);
-                if (FileClickGesture.Matches(settings, modifiers, Down((int)settings.VirtualKey)) &&
+                if (FileClickGesture.Matches(settings, modifiers, settings.VirtualKey != 0 && Down((int)settings.VirtualKey)) &&
                     (!hasClick || !FileClickGesture.WithinDebounce(lastClick, input.Time)))
                 {
                     hasClick = true; lastClick = input.Time;

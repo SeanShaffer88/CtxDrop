@@ -84,4 +84,16 @@ public class ActionMenuTreeTests
         var real=Item(dir.File("checks.sha256",new string('a',64)+"  original.txt\n"));
         Assert.Contains(Leaves(Tree([real])),l=>l.Action.Id=="checksum.verify");
     }
+
+    [Fact]
+    public void Plain_txt_exposes_native_markdown_in_convert()
+    {
+        using var dir = new TestDir();
+        using var other = new TestDir();
+        var txt = Item(dir.File("notes.txt", "# literal"u8.ToArray()));
+        var md = Item(other.File("notes.md", "# formatted"u8.ToArray()));
+        Assert.Contains(Leaves(Branch(Tree([txt]), "convert").Children), leaf => leaf.Action.Id == "text.txt.md");
+        Assert.DoesNotContain(Leaves(Tree([md])), leaf => leaf.Action.Id == "text.txt.md");
+    }
+
 }

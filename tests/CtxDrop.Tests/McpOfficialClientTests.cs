@@ -160,4 +160,41 @@ public class McpOfficialClientTests(Xunit.Abstractions.ITestOutputHelper output)
             Assert.Contains("Body text.", text);
         });
     }
+
+    [Fact]
+    public async Task Official_client_lists_then_runs_native_txt_to_markdown()
+    {
+        using var dir = new TestDir();
+        var source = "# [literal](https://example.invalid)\r\n猫 🐈";
+        var bytes = new byte[] { 0xef, 0xbb, 0xbf }.Concat(System.Text.Encoding.UTF8.GetBytes(source)).ToArray();
+        var input = dir.File("example.txt", bytes);
+        var other = dir.File("ignore.md", "not a TXT input"u8.ToArray());
+        var existing = dir.File("example.md", "keep me"u8.ToArray());
+        await WithClient(null, async client =>
+        {
+            var files = new[] { input, other };
+            var list = await client.CallToolAsync("ctxdrop_list_actions", new Dictionary<string, object?> { ["paths"] = files });
+            Assert.NotEqual(true, list.IsError);
+            var listed = System.Text.Json.Nodes.JsonNode.Parse(Assert.IsType<TextContentBlock>(Assert.Single(list.Content)).Text)!;
+            var route = Assert.Single(listed["actions"]!.AsArray(), a => (string?)a?["id"] == "text.txt.md")!;
+            Assert.Equal(input, Assert.Single(route["applies_to"]!.AsArray())!.GetValue<string>());
+            Assert.Equal("no", (string?)route["needs_ffmpeg"]);
+            var run = await client.CallToolAsync("ctxdrop_run_action", new Dictionary<string, object?>
+            {
+                ["paths"] = files, ["action"] = (string?)route["id"]
+            });
+            Assert.NotEqual(true, run.IsError);
+            var result = System.Text.Json.Nodes.JsonNode.Parse(Assert.IsType<TextContentBlock>(Assert.Single(run.Content)).Text)!;
+            Assert.True(result["ok"]!.GetValue<bool>());
+            Assert.Equal(other, Assert.Single(result["not_applicable"]!.AsArray())!.GetValue<string>());
+            var output = Assert.Single(result["outputs"]!.AsArray())!.GetValue<string>();
+            Assert.Equal(Path.Combine(dir.Path, "example_2.md"), output);
+            var fence = new string((char)96, 3);
+            Assert.Equal(fence + "\n# [literal](https://example.invalid)\n猫 🐈\n" + fence + "\n",
+                await File.ReadAllTextAsync(output));
+            Assert.Equal("keep me", await File.ReadAllTextAsync(existing));
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(input));
+        });
+    }
+
 }

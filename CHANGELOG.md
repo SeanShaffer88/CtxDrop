@@ -5,6 +5,11 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+### Added
+
+- Convert a plain TXT file to Markdown without a document engine. Keep the text literal and save a new UTF-8 file.
+
+
 ## [1.0.0] - 2026-12-18
 
 ### Added

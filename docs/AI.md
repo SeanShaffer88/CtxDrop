@@ -360,3 +360,18 @@ The command refuses relative paths, folders, UNC and device paths, SUBST
 letters, removable/optical drives, and volume mappings it cannot confirm.
 Metadata is sampled, not atomic. Disk usage can change while the command runs,
 and an individual Windows metadata call is not interruptible.
+### Optional restricted MCP mode
+
+Existing `CtxDrop.exe mcp` behavior stays unchanged. To select the narrower read mode, configure the client arguments with explicit allowed folders:
+
+```json
+"args": ["mcp", "--restricted", "--allow-root", "C:\\work\\notes"]
+```
+
+Repeat `--allow-root` for up to 16 existing ordinary folders on fixed local Windows NTFS volumes. Drive roots are unsupported. With no roots, file access is denied; named JSON schemas still work. Root identities are pinned at startup. Requests and saved settings cannot change permission. Restart the server to choose different roots.
+
+This mode exposes only `ctxdrop_extract_context`, `ctxdrop_search_context`, and `ctxdrop_context_schema`. Extraction accepts explicitly named `.txt`, `.md`, `.cs`, `.py`, `.js`, `.ts`, `.json`, `.yaml`, and `.yml` files. It does not expand folders. Each input is at most 4 MiB, with at most 16 extraction inputs per call. The parser and SHA-256 use the same guarded byte snapshot. Bundle search and schema projection read a single existing bounded bundle; stored citation paths are data and are never opened.
+
+Other tools and auxiliary extraction options return `operation_not_allowed`. Paths outside startup roots, relative paths, traversal, UNC/device paths, alternate streams, links and offline placeholders are refused without returning the denied path. Hardlinks are refused too. The server loads no settings, external packs, custom actions, chains, optional engines or models in this mode. It starts no downloads or output writes. Two bounded workers keep the protocol reader available for cancellation; excess concurrent work is refused instead of queued.
+
+This is an application access boundary, not an OS sandbox. It does not redact private text. Qualification covers fixed local Windows NTFS and owned fixtures; no broader filesystem, hostile concurrent rename, network-share or cloud-provider guarantee is claimed. The ordinary mode retains its current filesystem permissions and behavior.

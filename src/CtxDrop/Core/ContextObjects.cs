@@ -107,20 +107,7 @@ public static partial class ContextObjects
         else if (item.Kind == FileKind.Text)
         {
             var text = TextOps.Decode(await TextOps.ReadFileAsync(item.Path, ct).ConfigureAwait(false)).Text;
-            if (MarkdownExts.Contains(item.Ext)) { extractor = "markdown"; Markdown(text, chunks); }
-            else if (SubtitleExts.Contains(item.Ext)) { extractor = "subtitles"; SubtitleCues(text, null, chunks); }
-            else if (item.Ext is ".csv" or ".tsv")
-            {
-                extractor = "csv"; Csv(text, item.Ext == ".tsv" ? '\t' : ',', chunks);
-                if (options?.AnalyzeData == true) DataProfile(DataOps.ParseCsv(text, item.Ext == ".tsv" ? '\t' : ',').Select(r => r.ToArray()).ToArray(), chunks, notes, ct);
-            }
-            else if (item.Ext == ".json" && options?.AnalyzeData == true) { extractor = "json"; JsonData(text, chunks, notes, ct); }
-            else if (CodeExts.Contains(item.Ext))
-            {
-                extractor = "code"; Blocks(text, "code", chunks);
-                if (options?.AnalyzeCode == true) CodeSummary(text, item.Ext, chunks, notes, ct);
-            }
-            else { extractor = "text"; Blocks(text, "paragraph", chunks); }
+            extractor = TextChunks(text, item.Ext, chunks, notes, options, ct);
         }
         else
             throw new ToolException($"CtxDrop does not have a context extractor for {item.Name} yet.");
@@ -136,6 +123,45 @@ public static partial class ContextObjects
         }
         var format = item.Format.Length > 0 ? item.Format : item.Ext.TrimStart('.');
         return new ContextObject(sha, item.Name, format, item.Kind.ToString().ToLowerInvariant(), item.Size, extractor, chunks, truncated, notes);
+    }
+
+    static string TextChunks(string text, string extension, List<ContextChunk> chunks, List<string> notes,
+        ContextExtractionOptions? options, CancellationToken ct)
+    {
+        string extractor;
+        if (MarkdownExts.Contains(extension)) { extractor = "markdown"; Markdown(text, chunks); }
+        else if (SubtitleExts.Contains(extension)) { extractor = "subtitles"; SubtitleCues(text, null, chunks); }
+        else if (extension is ".csv" or ".tsv")
+        {
+            extractor = "csv"; Csv(text, extension == ".tsv" ? '\t' : ',', chunks);
+            if (options?.AnalyzeData == true) DataProfile(DataOps.ParseCsv(text, extension == ".tsv" ? '\t' : ',').Select(r => r.ToArray()).ToArray(), chunks, notes, ct);
+        }
+        else if (extension == ".json" && options?.AnalyzeData == true) { extractor = "json"; JsonData(text, chunks, notes, ct); }
+        else if (CodeExts.Contains(extension))
+        {
+            extractor = "code"; Blocks(text, "code", chunks);
+            if (options?.AnalyzeCode == true) CodeSummary(text, extension, chunks, notes, ct);
+        }
+        else { extractor = "text"; Blocks(text, "paragraph", chunks); }
+        return extractor;
+    }
+
+    internal static ContextObject ExtractTextSnapshot(string name, byte[] bytes, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var chunks = new List<ContextChunk>();
+        var notes = new List<string>();
+        string extension = Path.GetExtension(name).ToLowerInvariant();
+        var extractor = TextChunks(TextOps.Decode(bytes).Text, extension, chunks, notes, null, ct);
+        bool truncated = chunks.Count > MaxChunks;
+        if (truncated)
+        {
+            chunks.RemoveRange(MaxChunks, chunks.Count - MaxChunks);
+            notes.Add($"Only the first {MaxChunks} chunks are kept.");
+        }
+        ct.ThrowIfCancellationRequested();
+        return new ContextObject(Convert.ToHexStringLower(SHA256.HashData(bytes)), name, "text",
+            "text", bytes.LongLength, extractor, chunks, truncated, notes);
     }
 
     static async Task<string> HashAsync(string path, CancellationToken ct)

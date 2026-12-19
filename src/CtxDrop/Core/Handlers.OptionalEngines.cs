@@ -15,6 +15,14 @@ internal static partial class Handlers
         c.Message = "Speech subtitles saved. Local model SHA-256: " + hash;
     }
 
+    public static async Task SpeechTranscript(JobContext c, CancellationToken ct)
+    {
+        var output = c.NewSuffixed("_transcript", ".txt");
+        await LocalWhisper.RunAsync(c.Item.Path, c.Str("model"), c.Str("language") is { Length: > 0 } language ? language : "en",
+            "txt", output.TempPath, c.Settings, TimeSpan.FromMinutes(10), ct);
+        c.Message = "Speech transcript saved. Check the text for recognition errors.";
+    }
+
     public static async Task UmiOcr(JobContext c, CancellationToken ct)
     {
         string endpoint = LocalUmiClient.Configured(c.Settings) ?? throw new ToolException("Configure DependencyPaths.umi-ocr with an explicit loopback HTTP URL. Start Umi-OCR's local service yourself.");

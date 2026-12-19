@@ -1494,6 +1494,19 @@
         }
       }
     },
+    "media.speech.transcript": {
+      "batch": false,
+      "params": {
+        "model": {
+          "type": "choice",
+          "default": ""
+        },
+        "language": {
+          "type": "choice",
+          "default": "en"
+        }
+      }
+    },
     "playlist.build": {
       "batch": true,
       "params": {}

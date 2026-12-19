@@ -4,6 +4,36 @@ namespace CtxDrop.Tests;
 
 public sealed class SensitiveSelectionNoticeTests
 {
+    [Fact]
+    public void Speech_plan_keeps_fixed_media_selection_and_warns_on_an_explicit_sensitive_input()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var dir = new TestDir();
+        string media = dir.File("clip.wav", new byte[] { 1 });
+        string candidate = dir.File("passwords.txt", "synthetic-value-do-not-emit");
+        string model = dir.File("model.bin", new byte[] { 1 });
+        string output = Path.Combine(dir.Path, "not-created");
+        var settings = Make.Settings();
+        settings.FfmpegPath = dir.File("ffmpeg.exe", new byte[] { 1 });
+        settings.DependencyPaths["whisper"] = dir.File("whisper-cli.exe", new byte[] { 1 });
+        var options = new Dictionary<string, string> { ["model"] = model };
+
+        var implicitSelection = Automation.Plan(new(LocalWhisper.TranscriptActionId,
+            [media, dir.Path], options, output), settings, CancellationToken.None);
+        Assert.True((bool?)implicitSelection["ok"]);
+        Assert.Equal(1, (int?)implicitSelection["accepted_count"]);
+        Assert.Null(implicitSelection["privacy_notice"]);
+
+        var explicitSelection = Automation.Plan(new(LocalWhisper.TranscriptActionId,
+            [media, dir.Path, candidate], options, output), settings, CancellationToken.None);
+        Assert.True((bool?)explicitSelection["ok"]);
+        Assert.Equal(1, (int?)explicitSelection["accepted_count"]);
+        Assert.Equal(SensitiveSelectionNotice.Message, (string?)explicitSelection["privacy_notice"]);
+        Assert.DoesNotContain(candidate, (string?)explicitSelection["privacy_notice"]);
+        Assert.DoesNotContain("synthetic-value-do-not-emit", explicitSelection.ToJsonString());
+        Assert.False(Directory.Exists(output));
+    }
+
     [Theory]
     [InlineData("sample-private.PEM", true)]
     [InlineData("certificate.pfx", true)]

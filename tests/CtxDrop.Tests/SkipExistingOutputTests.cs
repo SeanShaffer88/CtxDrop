@@ -62,6 +62,29 @@ public class SkipExistingOutputTests
     }
 
     [Fact]
+    public async Task Combined_manifest_reports_only_the_committed_output_not_the_skipped_row()
+    {
+        using var dir = new TestDir();
+        string occupied = dir.File("existing.html", "keep existing");
+        string first = dir.File("existing.txt", "not executed");
+        string second = dir.File("new.txt", "converted memento");
+        var request = Request("text.txt.html", first, second) with { IncludeOutputManifest = true };
+        var result = await Automation.RunAsync(request, Make.Settings(), null, default);
+        Assert.True((bool?)result["ok"]);
+        Assert.Equal("skipped", (string?)result["results"]![0]!["status"]);
+        Assert.Equal("done", (string?)result["results"]![1]!["status"]);
+        var entry = Assert.Single(result["output_manifest"]!["entries"]!.AsArray())!;
+        Assert.Equal(1, (int?)entry["result_index"]);
+        Assert.Equal("measured", (string?)entry["status"]);
+        byte[] final = File.ReadAllBytes(Path.Combine(dir.Path, "new.html"));
+        Assert.Equal(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(final)).ToLowerInvariant(),
+            (string?)entry["sha256"]);
+        Assert.Equal("keep existing", File.ReadAllText(occupied));
+        Assert.Equal("not executed", File.ReadAllText(first));
+        Assert.Equal("converted memento", File.ReadAllText(second));
+    }
+
+    [Fact]
     public void Late_collision_preserves_winner_and_discards_partial()
     {
         using var dir = new TestDir();

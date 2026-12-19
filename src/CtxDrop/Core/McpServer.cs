@@ -235,7 +235,10 @@ public static class McpServer
                         Paths(args, required: true), Params(args), (string?)args["output_dir"]) { SkipExisting = SkipExistingRequested(args) }, s, ct),
                 "ctxdrop_run_action" => await Automation.RunAsync(new Automation.RunRequest(
                         (string?)args["action"] ?? throw new AutomationException("bad_arguments", "'action' must have a value.", Automation.ExitUsage),
-                 "ctxdrop_extract_context" => await Automation.ExtractContextAsync(Paths(args, required: true), s, Params(args).Count==0?null:ContextRequests.Options(Params(args)),ct).ConfigureAwait(false),
+                        Paths(args, required: true), Params(args), (string?)args["output_dir"])
+                        { IncludeOutputManifest = OutputManifestRequested(args), SkipExisting = SkipExistingRequested(args) },
+                        s, null, ct).ConfigureAwait(false),
+                "ctxdrop_extract_context" => await Automation.ExtractContextAsync(Paths(args, required: true), s, Params(args).Count==0?null:ContextRequests.Options(Params(args)),ct).ConfigureAwait(false),
                 "ctxdrop_bundle_context" => await ContextBundleOperations.CreateAsync(Paths(args, required: true), s, ContextRequests.Options(Params(args)), ct).ConfigureAwait(false),
                 "ctxdrop_search_context" => await ContextRequests.SearchAsync((string?)args["bundle_path"] ?? "", (string?)args["query"] ?? "", 20, ct).ConfigureAwait(false),
                 "ctxdrop_context_schema" => await ContextRequests.SchemaAsync((string?)args["name"] ?? "", (string?)args["bundle_path"], ct).ConfigureAwait(false),

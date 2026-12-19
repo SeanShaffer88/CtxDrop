@@ -93,6 +93,8 @@
   "action.ebook.cover.detail": "本の表紙を本の横に保存",
   "action.ebook.meta": "タイトルと著者を設定…",
   "action.ebook.meta.detail": "新しい値でコピーを作成 · Calibre が必要",
+  "action.file.font.metadata": "フォント情報を確認",
+  "action.file.font.metadata.detail": "フォントのファミリー名とスタイルを JSON に保存します。フォントのインストールや描画は行いません。",
   "action.file.checksum": "チェックサム…",
   "action.file.checksum.detail": "MD5、SHA-1、SHA-512、CRC-32 をコピー",
   "action.file.context.json": "コンテキストを抽出 (JSON)",

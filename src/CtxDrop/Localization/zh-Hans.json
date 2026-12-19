@@ -93,6 +93,8 @@
   "action.ebook.cover.detail": "把书的封面保存在书的旁边",
   "action.ebook.meta": "设置书名和作者…",
   "action.ebook.meta.detail": "用新值写一份副本 · 需要 Calibre",
+  "action.file.font.metadata": "查看字体信息",
+  "action.file.font.metadata.detail": "将字体的字族和样式保存为 JSON。不安装或渲染字体。",
   "action.file.checksum": "校验和…",
   "action.file.checksum.detail": "MD5、SHA-1、SHA-512 或 CRC-32，已复制",
   "action.file.context.json": "提取上下文 (JSON)",

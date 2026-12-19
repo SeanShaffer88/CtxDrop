@@ -93,6 +93,8 @@
   "action.ebook.cover.detail": "La couverture du livre, à côté du livre",
   "action.ebook.meta": "Définir le titre et l’auteur…",
   "action.ebook.meta.detail": "Écrit une copie avec les nouvelles valeurs · nécessite Calibre",
+  "action.file.font.metadata": "Examiner la police",
+  "action.file.font.metadata.detail": "Enregistre la famille et le style de la police au format JSON. N’installe pas et n’affiche pas la police.",
   "action.file.checksum": "Somme de contrôle…",
   "action.file.checksum.detail": "MD5, SHA-1, SHA-512 ou CRC-32, copiée",
   "action.file.context.json": "Extraire le contexte (JSON)",

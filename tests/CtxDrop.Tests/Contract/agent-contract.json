@@ -1074,6 +1074,10 @@
         }
       }
     },
+    "file.font.metadata": {
+      "batch": false,
+      "params": {}
+    },
     "file.hash": {
       "batch": true,
       "params": {}

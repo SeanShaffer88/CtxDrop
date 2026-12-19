@@ -93,6 +93,8 @@
   "action.ebook.cover.detail": "책의 표지를 책 옆에 저장",
   "action.ebook.meta": "제목과 저자 설정…",
   "action.ebook.meta.detail": "새 값으로 복사본을 만듭니다 · Calibre 필요",
+  "action.file.font.metadata": "글꼴 정보 확인",
+  "action.file.font.metadata.detail": "글꼴의 패밀리 이름과 스타일을 JSON으로 저장합니다. 글꼴을 설치하거나 렌더링하지 않습니다.",
   "action.file.checksum": "체크섬…",
   "action.file.checksum.detail": "MD5, SHA-1, SHA-512, CRC-32 복사",
   "action.file.context.json": "컨텍스트 추출(JSON)",

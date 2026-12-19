@@ -93,6 +93,8 @@
   "action.ebook.cover.detail": "La portada del libro, junto al libro",
   "action.ebook.meta": "Establecer título y autor…",
   "action.ebook.meta.detail": "Escribe una copia con los nuevos valores · necesita Calibre",
+  "action.file.font.metadata": "Inspeccionar fuente",
+  "action.file.font.metadata.detail": "Guarda la familia y el estilo de la fuente como JSON. No instala ni renderiza la fuente.",
   "action.file.checksum": "Suma de comprobación…",
   "action.file.checksum.detail": "MD5, SHA-1, SHA-512 o CRC-32, copiada",
   "action.file.context.json": "Extraer contexto (JSON)",

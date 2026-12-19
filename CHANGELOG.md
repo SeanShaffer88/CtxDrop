@@ -5,6 +5,10 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+### Added
+
+- Inspect local TTF and OTF font family and style without installing or rendering the font. The desktop, CLI, and MCP use the new action ID `file.font.metadata` and write a separate JSON report.
+
 ## [1.8.0] - 2026-12-19
 
 ### Added

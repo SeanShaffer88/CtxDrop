@@ -20,22 +20,54 @@ public static partial class ActionRegistry
         AddNative("text.tsv.xlsx", "Convert TSV to Excel (.xlsx)", "Save fields as text, including leading zeros and formula-like values.", ".tsv", ".xlsx", Handlers.TsvToXlsx);
         AddNative("doc.xlsx.tsv.native", "Convert Excel to TSV", "Export stored values from one visible sheet. Import untrusted values as text.", ".xlsx", ".tsv",
             Handlers.XlsxToTsv, FileKind.Document, SpreadsheetCsv.MaxArchiveBytes);
+        AddNative("text.json.xlsx", "Convert JSON to Excel (.xlsx)", "Save flat records as text cells. Missing and null values become blank cells.",
+            ".json", ".xlsx", (context, ct) => Handlers.JsonRecordsToXlsx(context, false, ct));
+        AddNative("text.jsonl.xlsx", "Convert JSON Lines to Excel (.xlsx)", "Save flat records as text cells. Missing and null values become blank cells.",
+            ".jsonl", ".xlsx", (context, ct) => Handlers.JsonRecordsToXlsx(context, true, ct));
+        AddSheet("doc.xlsx.json.native", "Convert Excel to JSON", "Use the first row as field names. Export stored values as text.", ".json", false);
+        AddSheet("doc.xlsx.jsonl.native", "Convert Excel to JSON Lines", "Use the first row as field names. Export stored values as text.", ".jsonl", true);
+        AddNative("doc.xlsx.html.native", "Convert Excel to HTML table", "Make a standalone table from one worksheet's stored values.", ".xlsx", ".html",
+            (context, ct) => Handlers.XlsxToTable(context, ".html", false, ct), FileKind.Document, SpreadsheetCsv.MaxArchiveBytes);
+        AddNative("text.csv.yaml", "Convert CSV to YAML", "Use the header as field names. Keep all cell values as text.", ".csv", ".yaml",
+            (context, ct) => Handlers.DelimitedToYaml(context, ',', ct));
+        AddNative("text.tsv.yaml", "Convert TSV to YAML", "Use the header as field names. Keep all cell values as text.", ".tsv", ".yaml",
+            (context, ct) => Handlers.DelimitedToYaml(context, '\t', ct));
+        AddSheet("doc.xlsx.yaml.native", "Convert Excel to YAML", "Use the first row as field names. Export stored values as text.", ".yaml", false);
+        AddYaml("text.yaml.jsonl", "Convert YAML to JSON Lines", "Write each object in the list on a separate line.", ".jsonl");
+        AddYaml("text.yaml.csv", "Convert YAML to CSV", "Use a list of flat objects. Import untrusted values as text.", ".csv");
+        AddYaml("text.yaml.tsv", "Convert YAML to TSV", "Use a list of flat objects. Import untrusted values as text.", ".tsv");
+        AddYaml("text.yaml.html", "Convert YAML to HTML table", "Make a standalone table from a list of flat objects.", ".html");
+        AddYaml("text.yaml.xlsx", "Convert YAML to Excel (.xlsx)", "Save flat records as text cells. Missing and null values become blank cells.", ".xlsx");
         if (WindowsSqliteWriter.IsAvailable)
+        {
             AddNative("text.tsv.sqlite", "Convert TSV to SQLite", "Use the header as column names. Keep all field values as text.", ".tsv", ".sqlite", Handlers.TsvToSqlite);
+            AddNative("text.json.sqlite", "Convert JSON to SQLite", "Save flat records as a table. All values stay text.", ".json", ".sqlite",
+                (context, ct) => Handlers.RecordsToSqlite(context, false, ct));
+            AddNative("text.jsonl.sqlite", "Convert JSON Lines to SQLite", "Save flat records as a table. All values stay text.", ".jsonl", ".sqlite",
+                (context, ct) => Handlers.RecordsToSqlite(context, true, ct));
+            AddYaml("text.yaml.sqlite", "Convert YAML to SQLite", "Save flat records as a table. All values stay text.", ".sqlite");
+        }
+
+        void AddYaml(string id, string title, string detail, string target) =>
+            AddNative(id, title, detail, ".yaml", target, (context, ct) => Handlers.YamlRecords(context, target, ct), yamlAlias: true);
+
+        void AddSheet(string id, string title, string detail, string target, bool lines) =>
+            AddNative(id, title, detail, ".xlsx", target,
+                (context, ct) => Handlers.XlsxToTable(context, target, lines, ct), FileKind.Document, SpreadsheetCsv.MaxArchiveBytes);
 
         void Add(string id, string title, string detail, string source, string target, OfflineDataFormat format) =>
             AddNative(id, title, detail, source, target, (context, ct) => Handlers.RunOfflineDataConversion(context, source, target, format, ct));
 
         void AddNative(string id, string title, string detail, string source, string target,
             Func<JobContext, CancellationToken, Task> run, FileKind kind = FileKind.Text,
-            long maxInput = Handlers.PlainTextConversionMaxBytes) => actions.Add(new DropAction
+            long maxInput = Handlers.PlainTextConversionMaxBytes, bool yamlAlias = false) => actions.Add(new DropAction
         {
             Id = id, Title = title, Detail = detail, Section = Sections.Text, MenuPath = ["convert", "data"],
-            Accepts = item => item.Readable && !item.CloudOnly && item.Kind == kind && item.Ext == source &&
+            Accepts = item => item.Readable && !item.CloudOnly && item.Kind == kind && (item.Ext == source || yamlAlias && item.Ext == ".yml") &&
                 item.Size is >= 0 && item.Size <= maxInput,
             Run = run,
             PlannedOutput = (input, _) => PlannedName.FromOutput(input, target, "_converted"),
-            Descriptor = new ActionDescriptor(id, title, Sections.Text, "text", [source], Capability.None,
+            Descriptor = new ActionDescriptor(id, title, Sections.Text, "text", yamlAlias ? [source, ".yml"] : [source], Capability.None,
                 ActionKind.Native, OutputExtension: target[1..], NativeHandlerId: id),
         });
     }

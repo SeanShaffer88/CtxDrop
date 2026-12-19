@@ -5,6 +5,37 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-18
+
+### Added
+
+- Convert flat JSON and JSON Lines records to Excel. Keep cell values as text.
+- Export one visible Excel worksheet to JSON, JSON Lines, or a standalone HTML table. Use stored values, not recalculated formulas.
+
+- Convert CSV, TSV and Excel to YAML. Keep stored cell values as text.
+- Convert YAML lists to JSON Lines, CSV, TSV, HTML tables, Excel, or SQLite.
+- Convert JSON and JSON Lines to SQLite. The database stores every field as text. All 16 actions also work through MCP.
+
+### Changed
+
+- No changes in this category.
+
+### Deprecated
+
+- Nothing deprecated.
+
+### Removed
+
+- Nothing removed.
+
+### Fixed
+
+- No fixes in this release.
+
+### Security
+
+- No security changes.
+
 ## [1.3.0] - 2026-12-18
 
 ### Added

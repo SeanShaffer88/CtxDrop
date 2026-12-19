@@ -35,9 +35,16 @@ public static class Cli
         (args.Count == 0 ? "" : args[0].Trim().ToLowerInvariant()) switch
         {
             "folder-inventory" => (new Settings(), null),
+            "run" when ReadOnlyRunSettings(args) => SettingsStore.LoadReadOnly(),
             "plan" or "mcp" or "actions" => SettingsStore.LoadReadOnly(),
             _ => SettingsStore.Load(),
         };
+
+    static bool ReadOnlyRunSettings(IReadOnlyList<string> args)
+    {
+        try { return Parse(args).SkipExisting; }
+        catch (AutomationException) { return true; } // RunAsync reports the usage error.
+    }
 
     internal static async Task<int> RunAsync(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr,
         Func<(Settings, string?)> loadSettings, CancellationToken ct = default)
@@ -48,6 +55,8 @@ public static class Cli
             var opts = Parse(args);
             if (opts.IncludeOutputManifest && (opts.Command != "run" || !opts.Json))
                 throw new AutomationException("usage", "--output-manifest is available only with run --json.", Automation.ExitUsage);
+            if (opts.SkipExisting && opts.Command is not ("run" or "plan"))
+                throw new AutomationException("usage", "--skip-existing is only for run or plan.", Automation.ExitUsage);
             // Inventory is independent of registered actions and never loads or repairs settings.
             switch (opts.Command)
             {
@@ -209,8 +218,8 @@ public static class Cli
 
                 case "plan":
                 {
-                    if (opts.Rest.Count < 1) throw new AutomationException("usage", "Usage: CtxDrop.exe plan <action-id> [--set key=value] [--out-dir DIR] [--json] <files>", Automation.ExitUsage);
-                    var request = new Automation.RunRequest(opts.Rest[0], [.. opts.Rest.Skip(1)], opts.Params, opts.OutDir);
+                    if (opts.Rest.Count < 1) throw new AutomationException("usage", "Usage: CtxDrop.exe plan <action-id> [--set key=value] [--out-dir DIR] [--skip-existing] [--json] <files>", Automation.ExitUsage);
+                    var request = new Automation.RunRequest(opts.Rest[0], [.. opts.Rest.Skip(1)], opts.Params, opts.OutDir) { SkipExisting = opts.SkipExisting };
                     var plan = Automation.Plan(request, settings, ct);
                     if (json) Write(stdout, plan);
                     else
@@ -220,6 +229,7 @@ public static class Cli
                         {
                             foreach (var input in group["inputs"]!.AsArray()) stdout.WriteLine($"  Input: {input}");
                             if (group["example_output"] is { } example) stdout.WriteLine($"  Example output: {example}");
+                            else if ((string?)group["estimate"] == "would_skip_existing") stdout.WriteLine("  Would skip: the preferred output name is occupied.");
                             else if (group["configured_directory"] is { } directory) stdout.WriteLine($"  Configured folder: {directory} (no output name estimate)");
                             else stdout.WriteLine("  Output location depends on the action.");
                             if (group["likely_collision"] is { } clash) stdout.WriteLine($"  Name already in use or planned: {clash}");
@@ -229,17 +239,18 @@ public static class Cli
                         if (plan["truncated"]!.GetValue<bool>()) stdout.WriteLine("Folder scan stopped at the limit; not all files were checked.");
                         if (plan["may_change_inputs"]!.GetValue<bool>())
                             stdout.WriteLine("Review before running: this action may change the original files.");
-                        stdout.WriteLine("Naming policy: keep both. " + (string?)plan["note"]);
+                        stdout.WriteLine((opts.SkipExisting ? "Naming policy: skip existing. " : "Naming policy: keep both. ") + (string?)plan["note"]);
                     }
                     return Automation.ExitOk;
                 }
 
                 case "run":
                 {
-                    if (opts.Rest.Count < 1) throw new AutomationException("usage", "Usage: CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json] <files…>", Automation.ExitUsage);
+                    if (opts.Rest.Count < 1) throw new AutomationException("usage", "Usage: CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--skip-existing] [--json [--output-manifest]] <files…>", Automation.ExitUsage);
                     var req = new Automation.RunRequest(opts.Rest[0], [.. opts.Rest.Skip(1)], opts.Params, opts.OutDir)
                     {
                         IncludeOutputManifest = opts.IncludeOutputManifest,
+                        SkipExisting = opts.SkipExisting,
                     };
                     var progress = json ? null : new Progress<string>(m => stderr.WriteLine(m));
                     var r = await Automation.RunAsync(req, settings, progress, ct).ConfigureAwait(false);
@@ -451,14 +462,14 @@ public static class Cli
         w.Flush();
     }
 
-    sealed record Options(string Command, List<string> Rest, Dictionary<string, string> Params, string? OutDir, bool Json, bool Force, bool IncludeOutputManifest);
+    sealed record Options(string Command, List<string> Rest, Dictionary<string, string> Params, string? OutDir, bool Json, bool Force, bool IncludeOutputManifest, bool SkipExisting);
 
     static Options Parse(IReadOnlyList<string> args)
     {
         var rest = new List<string>();
         var ps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         string? outDir = null;
-        bool json = false, force = false, literal = false, manifest = false;
+        bool json = false, force = false, literal = false, manifest = false, skipExisting = false;
         for (int i = 1; i < args.Count; i++)
         {
             var a = args[i];
@@ -467,6 +478,7 @@ public static class Cli
             {
                 case "--": literal = true; break;
                 case "--json": json = true; break;
+                case "--skip-existing": skipExisting = true; break;
                 case "--force": force = true; break;
                 case "--output-manifest": manifest = true; break;
                 case "--gui": break;
@@ -503,7 +515,7 @@ public static class Cli
                     break;
             }
         }
-        return new Options(args.Count > 0 ? args[0].Trim().ToLowerInvariant() : "help", rest, ps, outDir, json, force, manifest);
+        return new Options(args.Count > 0 ? args[0].Trim().ToLowerInvariant() : "help", rest, ps, outDir, json, force, manifest, skipExisting);
     }
 
     public static string Guide()
@@ -524,8 +536,8 @@ public static class Cli
         Scripting and AI agents (plain text, or one JSON object with --json)
           CtxDrop.exe actions [--json] [files…]        list actions (with files, only the actions that can use them)
           CtxDrop.exe detect  [--json] <files…>        file type of each file (from the content, not only the extension)
-          CtxDrop.exe plan <action-id> [--set key=value] [--out-dir DIR] [--json] <files>
-          CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json [--output-manifest]] <files…>
+          CtxDrop.exe plan <action-id> [--set key=value] [--out-dir DIR] [--skip-existing] [--json] <files>
+          CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--skip-existing] [--json [--output-manifest]] <files…>
                                                        run an action and show the files that it made
           CtxDrop.exe chains [--json]                  list the saved action chains and their steps
           CtxDrop.exe run-chain <name> [--out-dir DIR] [--json] <files…>

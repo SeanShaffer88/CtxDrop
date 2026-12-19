@@ -5,6 +5,11 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Export and review-import five appearance preferences without transferring paths, private data, or other settings.
+- Optionally skip an existing preferred filename in CLI and MCP plans and runs for five TXT conversions. Keep-both remains the default.
+- Offer a desktop PDF OCR hint when bounded local evidence confirms an image-only layout. The hint never starts OCR or downloads tools.
+- Choose a local folder for an eligible desktop batch without changing the default. A reviewed retry keeps its chosen folder.
+
 ## [1.8.0] - 2026-12-19
 
 ### Added

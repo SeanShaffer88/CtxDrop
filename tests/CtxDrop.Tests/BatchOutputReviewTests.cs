@@ -32,6 +32,44 @@ public sealed class BatchOutputReviewTests
     }
 
     [Fact]
+    public void Folder_choice_is_limited_and_validation_never_creates_a_destination()
+    {
+        using var dir = new TestDir();
+        var settings = Make.Settings();
+        Assert.True(BatchOutputReview.CanChooseFolder(Action("text.txt.html", settings)));
+        Assert.True(BatchOutputReview.CanChooseFolder(Action("text.filterlines", settings)));
+        Assert.False(BatchOutputReview.CanChooseFolder(Action("text.csv.tsv", settings)));
+        Assert.False(BatchOutputReview.CanChooseFolder(Action("image.resize", settings)));
+        Assert.False(BatchOutputReview.CanChooseFolder(Action("file.rename", settings)));
+        Assert.Equal(dir.Path, BatchOutputReview.ValidateFolder(dir.Path));
+        var absent = Path.Combine(dir.Path, "not-created");
+        Assert.Null(BatchOutputReview.ValidateFolder(absent));
+        Assert.Null(BatchOutputReview.ValidateFolder("relative"));
+        Assert.Null(BatchOutputReview.ValidateFolder(Environment.GetFolderPath(Environment.SpecialFolder.Windows)));
+        Assert.Null(BatchOutputReview.ValidateFolder(dir.File("existing.txt", "existing")));
+        Assert.False(Directory.Exists(absent));
+
+        var action = Action("text.txt.html", settings);
+        var input = Make.Item(dir.File("one.txt", "sample"), dir.Path);
+        var plan = BatchOutputReview.Describe(action, [input], 1, false,
+            settings.WithOutputDirectory(dir.Path), Make.NoParams, default);
+        var prior = Loc.Current;
+        try
+        {
+            Loc.Apply("en");
+            var choose = new TaskDialogButton("Choose output folder…");
+            var page = BatchOutputReview.Page(action, plan, new TaskDialogButton("Run"), choose, overridden: true);
+            Assert.Contains("for this run only", page.Text);
+            Assert.Contains(dir.Path, page.Text);
+            Assert.Contains("one.html", page.Text);
+            Assert.Contains(choose, page.Buttons);
+            Assert.Equal("beside", settings.OutputLocation);
+            Assert.Null(settings.OutputFolder);
+        }
+        finally { Loc.Apply(prior); }
+    }
+
+    [Fact]
     public void Exact_snapshot_preview_counts_the_subset_and_picks_keep_both_examples_without_writing()
     {
         using var d = new TestDir();

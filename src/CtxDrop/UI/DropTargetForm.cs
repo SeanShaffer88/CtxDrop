@@ -600,6 +600,22 @@ internal sealed partial class DropTargetForm : Form
 
     void ChooseFiles() => _host.ChooseFiles(this, Bounds); // the one picker flow, shared with the tray
 
+    // The import already saved one reviewed profile transaction. Apply the new appearance
+    // to this process without re-saving or applying unrelated drop-box settings.
+    internal void ApplyImportedAppearance(AppearancePreferences preferences)
+    {
+        Loc.Apply(preferences.Language);
+        Theme.SetAccentOverride(preferences.Accent);
+        _savedTheme = preferences.Theme;
+        _savedTileTheme = _tileTheme = preferences.TileTheme;
+        _glassBackgroundOpacity = preferences.GlassOpacity;
+        PaintTheme(_savedTheme);
+        UpdateTooltip();
+        UpdateOpacity();
+        _glass.Refresh();
+        Invalidate();
+    }
+
     internal void SetLanguage(string code)
     {
         SettingsNotice.Remember(this, s => s.Language = code);

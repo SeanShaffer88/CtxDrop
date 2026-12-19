@@ -1,0 +1,44 @@
+name: Native batch review proof
+# Synthetic WinForms and TaskDialog evidence, not a release or Narrator gate.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/batch-review-proof.yml'
+      - 'scripts/verify_batch_review_ci.py'
+      - 'global.json'
+      - 'src/**'
+      - 'tests/CtxDrop.Tests/**'
+permissions:
+  contents: read
+jobs:
+  native-batch-review:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check out the public off-screen desktop harness
+        uses: actions/checkout@v4
+        with:
+          repository: SeanShaffer88/aitools
+          ref: 8fda2a4a32e2584d0898f9f40c929d4bf2edb505
+          path: _proof-tools
+          persist-credentials: false
+      - name: Build tests without running them on the runner desktop
+        env:
+          DOTNET_PROCESSOR_COUNT: '2'
+        run: dotnet build tests/CtxDrop.Tests/CtxDrop.Tests.csproj -c Release -m:1 -p:UseSharedCompilation=false
+      - name: Require both native batch review cases to pass
+        timeout-minutes: 4
+        run: >-
+          python scripts/verify_batch_review_ci.py
+          --harness _proof-tools/harnesses/windows
+          --test-dir tests/CtxDrop.Tests/bin/Release/net10.0-windows

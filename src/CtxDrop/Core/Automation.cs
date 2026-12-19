@@ -286,6 +286,11 @@ public static partial class Automation
             s, log, ct).ConfigureAwait(false);
     }
 
+    static bool CanSkipExisting(DropAction action) =>
+        action.Mode == ActionMode.PerFile && action.Chain is null && !action.MayTouchInputs
+        && action.PlannedOutput is not null
+        && action.Id is "text.txt.md" or "text.txt.rtf" or "text.txt.docx" or "text.txt.html" or "text.txt.pdf";
+
     static JsonObject ActionJson(DropAction a)
     {
         var ps = new JsonArray();
@@ -321,6 +326,7 @@ public static partial class Automation
             ["needs_libreoffice"] = a.NeedsOffice,
             ["params"] = ps,
         };
+        if (CanSkipExisting(a)) json["skip_existing_supported"] = true;
         if (a.Chain != null) json["chain"] = true;
         if (a.SelectionNote != null) json["selection"] = a.SelectionNote;
         return json;
@@ -353,6 +359,7 @@ public static partial class Automation
 
         /// <summary>Include measured output hashes in the run result; writes no sidecar.</summary>
         public bool IncludeOutputManifest { get; init; }
+        public bool SkipExisting { get; init; }
     }
 
     public static Task<JsonObject> RunAsync(RunRequest req, Settings s, IProgress<string>? log, CancellationToken ct) =>
@@ -376,15 +383,24 @@ public static partial class Automation
         // One journal record for the whole call: the groups are one run the user
         // asked for, however they parallelize.
         var runId = journalId ?? Guid.NewGuid().ToString("N");
-        var results = await Task.WhenAll(groups.Select(async g =>
+        async Task<(List<InputItem> Group, JobResult Result, List<OutputManifest.Evidence>? Evidence)> RunGroup(List<InputItem> g)
         {
             log?.Report($"{action.Id}: {(g.Count == 1 ? g[0].Name : $"{g.Count} files")}");
             List<OutputManifest.Evidence>? evidence = req.IncludeOutputManifest ? [] : null;
             var r = await runner.RunAsync(action, g, values, s, tools, new Progress<double>(), ct,
-                batchProgress: null, runId: runId, allowOutputFallback: string.IsNullOrWhiteSpace(req.OutputDir),
-                outputEvidence: evidence).ConfigureAwait(false);
+                batchProgress: null, runId: runId, allowOutputFallback: !req.SkipExisting && string.IsNullOrWhiteSpace(req.OutputDir), skipExisting: req.SkipExisting, outputEvidence: evidence).ConfigureAwait(false);
             return (Group: g, Result: r, Evidence: evidence);
-        })).ConfigureAwait(false);
+        }
+        (List<InputItem> Group, JobResult Result, List<OutputManifest.Evidence>? Evidence)[] results;
+        // Shared destinations can make two otherwise ordinary outputs collide. In skip
+        // mode, preserve request order just like the read-only planner.
+        if (req.SkipExisting)
+        {
+            results = new (List<InputItem>, JobResult, List<OutputManifest.Evidence>?)[groups.Count];
+            for (int i = 0; i < groups.Count; i++)
+                results[i] = await RunGroup(groups[i]).ConfigureAwait(false);
+        }
+        else results = await Task.WhenAll(groups.Select(RunGroup)).ConfigureAwait(false);
 
         var arr = new JsonArray();
         foreach (var (g, r, _) in results)
@@ -406,6 +422,7 @@ public static partial class Automation
             ["action"] = action.Id,
             ["params"] = new JsonObject([.. SensitiveParameters.ForDisplay(action, values).Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)JsonValue.Create(kv.Value)))]),
             ["results"] = arr,
+            ["collision_policy"] = req.SkipExisting ? "skip_existing" : "keep_both",
             ["outputs"] = Strings(results.SelectMany(x => x.Result.Outputs)),
             ["not_applicable"] = Strings(notApplicable),
             ["problems"] = Strings(problems),
@@ -426,6 +443,8 @@ public static partial class Automation
         var action = all.FirstOrDefault(a => a.Id.Equals(req.ActionId, StringComparison.OrdinalIgnoreCase));
         if (action is null)
             throw new AutomationException("unknown_action", $"There is no action '{req.ActionId}'. To list the actions, run: CtxDrop.exe actions --json", ExitUsage);
+        if (req.SkipExisting && !CanSkipExisting(action))
+            throw new AutomationException("skip_existing_unsupported", "Skip-existing is available for TXT to Markdown, RTF, Word, HTML, and PDF only.", ExitUsage);
         if (action.Run is null)
             throw new AutomationException("ui_only_action", $"'{action.Id}' operates only from the menu. It acts on the desktop, not on files.", ExitUsage);
 

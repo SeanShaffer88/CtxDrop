@@ -32,7 +32,7 @@ public static class CoverageDoc
         Line("| **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |");
         Line("| **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |");
         Line();
-        Line($"## Packs ({catalog.Count} actions with the default settings)");
+        Line($"## Packs ({catalog.Count} registered IDs with the default settings)");
         Line();
         Line("| Pack | Id | Actions | Needs |");
         Line("|------|----|---------|-------|");
@@ -45,13 +45,17 @@ public static class CoverageDoc
         }
         Line();
         Line("External packs from the pack folder, custom actions and saved chains add their own actions to");
-        Line("these counts. The counts come from the registry (`ActionCatalog.BuildAll`). The menu, the CLI");
-        Line("and MCP use the same registry for their lists. To see the packs and the tool status on your");
-        Line("computer, run `CtxDrop.exe deps`.");
+        Line("these counts. The counts come from the registry (`ActionCatalog.BuildAll`). Aliases count as separate IDs, not separate menu entries.");
+        Line("A registered ID does not guarantee that its tool is installed, that it applies to a specific");
+        Line("file, or that it has been tested end to end. Run `CtxDrop.exe actions <paths>` for target-specific");
+        Line("action discovery and `CtxDrop.exe deps` for local tool status.");
         Line();
         Line("## Actions");
         Line();
-        Line("| Id | Action | Pack | Needs | Extensions |");
+        Line("Extensions are catalog hints. Some native actions inherit pack-wide hints; the");
+        Line("selection rules and file content checks determine actual targets.");
+        Line();
+        Line("| Id | Action | Pack | Needs | Extension hints |");
         Line("|----|--------|------|-------|------------|");
         foreach (var d in catalog.OrderBy(d => d.PackId, StringComparer.Ordinal).ThenBy(d => d.Id, StringComparer.Ordinal))
             Line($"| `{d.Id}` | {Cell(d.DisplayName)} | {d.PackId} | {Needs([d.Requires])} | {string.Join(" ", d.InputExtensions)} |");

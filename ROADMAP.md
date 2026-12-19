@@ -5,20 +5,20 @@ This file shows the next work for CtxDrop, approximately in sequence of priority
 
 ## Current release work
 
-The published beta at this checkpoint is [0.23.0-beta.3](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.23.0-beta.3). The published stable release at this checkpoint is [0.22.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1).
+[CtxDrop 1.6.0](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.6.0) is the current stable Windows 11 x64 release at the December 19, 2026 checkpoint. It adds Desktop and Explorer background targeting, explicit clipboard actions, no-write CLI/MCP plans, and per-action option reset. The exact published packages passed the recorded Windows lifecycle and MCP checks; that does not qualify new packages.
 
-The Windows features planned for 1.0 are in the source. Do not add features until 1.0 is stable. Quick Actions and the experimental Avalonia interface are not release requirements. The sections below this one are history.
+Use the [action gap checklist](docs/ACTION-GAP-CHECKLIST.md) and [quality gap checklist](docs/QUALITY-GAP-CHECKLIST.md) as the active backlog. The old beta/1.0 handoffs and historical feature tables below are evidence of their checkpoints, not a second to-do list. The [generated coverage](docs/COVERAGE.md) counts registered IDs, not executable routes on a particular computer or end-to-end proofs.
 
-Current preparation uses version 1.0.0 without changing published tags or assets. The reviewed Settings/glass implementation and controlled Explorer/Desktop input matrices are qualified for their recorded contexts. Injected input and geometry checks do not replace physical gestures, mixed-DPI transitions or Narrator listening. Historical installer receipts do not qualify new staged MSI bytes; native-speaker approvals must identify the reviewed warning/recovery strings.
+1. **Make existing capabilities easier to find and check.** Expose bounded read-only inspection, report applicability and runtime readiness for conversion routes, and use the existing dry-run plan for a desktop review where possible. Keep old action IDs and saved chains compatible. Do not execute a hidden fallback or intermediate route.
+2. **Make writes safer and more predictable.** Review destination and conflict handling, guard protected locations and links, bound inputs/tools/outputs, and verify Undo, cancellation and restart separately. Keep risky CLI/MCP operations behind explicit scope and permission checks.
+3. **Fill remaining format and workflow gaps.** Use the action checklist. Describe conversion fidelity and optional-engine limits before a run. Keep models/tools optional and local. Leave Windows shell, distribution and device-specific checks separate from action unit tests.
 
-| Check | Proof needed |
+| Release check | Evidence required |
 |---|---|
-| Menu and input | Qualify the tested single-display setup under the user's approved 1.0 policy. Physical mixed-DPI transitions remain unqualified; build a separate virtual-display/DPI test tool and label its eventual results as virtual. Keyboard navigation, Narrator and physical hold-and-click checks remain applicable. |
-| Language support | English is supported for 1.0. Keep all nine other languages available as community previews; native-speaker review of their warning/recovery wording remains pending and is not a 1.0 release gate under the user's explicit policy. |
-| Packages | Test the exact Windows 11 Setup, PortableApps update and move, standalone ZIP, and MCP bundle. A published beta test does not prove a new package. |
-| Files and tools | Verify behavior on a second drive and when a file or optional tool is not available. |
-| Platform support | Qualify Windows 11 x64 only. Windows 10 is not a release requirement. |
-| Release | Verify checksums and update the release notes. Publish only after the required checks pass. |
+| Source and packages | Commit release notes and test the versioned source. Stage the exact MSI, PortableApps package, standalone ZIP and MCP bundle; check any separate module and all hashes. |
+| Native Windows | Test Settings uninstall, applicable upgrade/migration, reinstall and data preservation on Windows 11 x64. Physical mixed-DPI transitions, Narrator speech and physical gestures are separate from injected UI tests. |
+| Language | English supported. The other nine locales remain community previews pending native-speaker review; test RTL separately from culture-run success. |
+| Publication | Promote the exact staged package after the checks required for that release. Verify downloaded bytes and preserve prior releases. |
 
 ## Verified Beta Delivery — December 12, 2026
 

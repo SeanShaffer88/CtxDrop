@@ -12,7 +12,7 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (276 actions with the default settings)
+## Packs (276 registered IDs with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
@@ -25,13 +25,17 @@ are on by default**._
 | Optional tools | `optional` | 16 | ImageMagick, 7-Zip, Pandoc, Tesseract OCR, ExifTool, Poppler (pdftotext/pdftoppm), Calibre (ebook tools), Ghostscript |
 
 External packs from the pack folder, custom actions and saved chains add their own actions to
-these counts. The counts come from the registry (`ActionCatalog.BuildAll`). The menu, the CLI
-and MCP use the same registry for their lists. To see the packs and the tool status on your
-computer, run `CtxDrop.exe deps`.
+these counts. The counts come from the registry (`ActionCatalog.BuildAll`). Aliases count as separate IDs, not separate menu entries.
+A registered ID does not guarantee that its tool is installed, that it applies to a specific
+file, or that it has been tested end to end. Run `CtxDrop.exe actions <paths>` for target-specific
+action discovery and `CtxDrop.exe deps` for local tool status.
 
 ## Actions
 
-| Id | Action | Pack | Needs | Extensions |
+Extensions are catalog hints. Some native actions inherit pack-wide hints; the
+selection rules and file content checks determine actual targets.
+
+| Id | Action | Pack | Needs | Extension hints |
 |----|--------|------|-------|------------|
 | `archive.extract` | Extract here | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
 | `archive.extracttar` | Extract here | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |

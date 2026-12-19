@@ -47,8 +47,10 @@ public class LayoutTests
         var form = UiSource("SettingsForm.cs");
         Assert.Contains("AutoScroll = false", form);
         Assert.DoesNotContain("AutoScroll = true", form);
-        Assert.Contains("root.Controls.Add(_navigation, 0, 0)", form);
-        Assert.Contains("root.Controls.Add(buttons, 0, 1)", form);
+        Assert.Contains("root.Controls.Add(BuildSettingsSearchBox(), 0, 0)", form);
+        Assert.Contains("root.Controls.Add(_navigation, 0, 1)", form);
+        Assert.Contains("root.Controls.Add(contentHost, 1, 1)", form);
+        Assert.Contains("root.Controls.Add(buttons, 0, 2)", form);
         Assert.Contains("FitNavigationToWorkingArea", form);
         Assert.Contains("WorkingArea", form);
         Assert.Contains("CancelButton = close", form);
@@ -72,7 +74,7 @@ public class LayoutTests
         var form = UiSource("SettingsForm.cs");
         // Every field whose visible label is shared or sits in another row
         // names itself for a screen reader.
-        foreach (var field in new[] { "_sizeW", "_sizeH", "_opacity", "_language", "_hotkey" })
+        foreach (var field in new[] { "_sizeW", "_sizeH", "_opacity", "_language", "_hotkey", "_settingsSearch", "_settingsMatches" })
             Assert.Contains($"{field}.AccessibleName", form);
         // The parameter dialog names each input with its own parameter's label.
         Assert.Contains("input.AccessibleName = Loc.ParamLabel(p)", UiSource("ParamDialog.cs"));

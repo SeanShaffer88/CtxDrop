@@ -29,7 +29,7 @@ jobs:
       - name: Create synthetic files named like release packages
         shell: pwsh
         env:
-          CANARY_GROUP: ${{{ matrix.group }}
+          CANARY_GROUP: ${{ matrix.group }}
         run: |
           . ./tools/StagedRelease.ps1
           $names = @(Get-CtxDropStagedPackageNames '1.2.3')
@@ -40,7 +40,7 @@ jobs:
           }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: fixture-${{{ matrix.group }}
+          name: fixture-${{ matrix.group }}
           path: fixture/
           if-no-files-found: error
           retention-days: 2
@@ -50,9 +50,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 7
     outputs:
-      artifact-id: ${{{ steps.staged.outputs.artifact-id }}
-      artifact-digest: ${{{ steps.staged.outputs.artifact-digest }}
-      setup-sha256: ${{{ steps.receipt.outputs.setup-sha256 }}
+      artifact-id: ${{ steps.staged.outputs.artifact-id }}
+      artifact-digest: ${{ steps.staged.outputs.artifact-digest }}
+      setup-sha256: ${{ steps.receipt.outputs.setup-sha256 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -103,10 +103,10 @@ jobs:
       - name: Fetch the exact staged archive and verify its digest and receipt
         shell: pwsh
         env:
-          GH_TOKEN: ${{{ github.token }}
-          ARCHIVE_ID: ${{{ needs.assemble.outputs.artifact-id }}
-          ARCHIVE_DIGEST: ${{{ needs.assemble.outputs.artifact-digest }}
-          SETUP_SHA: ${{{ needs.assemble.outputs.setup-sha256 }}
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE_ID: ${{ needs.assemble.outputs.artifact-id }}
+          ARCHIVE_DIGEST: ${{ needs.assemble.outputs.artifact-digest }}
+          SETUP_SHA: ${{ needs.assemble.outputs.setup-sha256 }}
         run: |
           . ./tools/StagedRelease.ps1
           if ($env:ARCHIVE_ID -cnotmatch '^[1-9][0-9]{0,18}$') { throw 'Invalid artifact identity.' }

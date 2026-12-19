@@ -55,3 +55,19 @@ delete those keys.
 
 The log is `%LOCALAPPDATA%\CtxDrop\ctxdrop.log`. Attach it to bug reports. You can
 remove paths from it first. In portable mode, the log is next to `CtxDrop.exe`.
+
+## Windows blocked a write, move, rename, or Recycle Bin action
+
+Choose a regular local folder that you own. CtxDrop does not write output files,
+move files, rename them, or send them to the Recycle Bin in the Windows,
+Program Files (both architectures), or ProgramData folders. It refuses network,
+device, alternate-stream, and substituted-drive paths for those operations.
+Links, junctions, and online-only placeholders in the path also stop the action.
+Choose the actual local folder instead of a link. Read-only checks, such as
+SHA-256, do not need an output folder.
+
+The CLI plan marks a known refusal as `blocked` without creating a folder or
+probing writes. CtxDrop checks again before it writes. A check does not lock every
+directory in the path: a concurrent change can still affect a run. This is a set
+of checks against accidental changes, not a sandbox for external tools or
+custom actions. It does not grant administrator access.

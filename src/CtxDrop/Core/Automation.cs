@@ -363,7 +363,8 @@ public static partial class Automation
     {
         var (action, settings, values, groups, notApplicable, problems, truncated, tools) = PrepareRun(req, s, ct);
         s = settings;
-        if (!string.IsNullOrWhiteSpace(req.OutputDir)) Directory.CreateDirectory(s.OutputFolder!);
+        // OutputPlanner creates the destination after its mutation-path check. An override
+        // must not create folders before preflight (or at all for a clipboard-only action).
         var runner = new JobRunner(s.MaxParallelJobs);
         // One journal record for the whole call: the groups are one run the user
         // asked for, however they parallelize.
@@ -371,7 +372,8 @@ public static partial class Automation
         var results = await Task.WhenAll(groups.Select(async g =>
         {
             log?.Report($"{action.Id}: {(g.Count == 1 ? g[0].Name : $"{g.Count} files")}");
-            var r = await runner.RunAsync(action, g, values, s, tools, new Progress<double>(), ct, runId: runId).ConfigureAwait(false);
+            var r = await runner.RunAsync(action, g, values, s, tools, new Progress<double>(), ct,
+                batchProgress: null, runId: runId, allowOutputFallback: string.IsNullOrWhiteSpace(req.OutputDir)).ConfigureAwait(false);
             return (Group: g, Result: r);
         })).ConfigureAwait(false);
 

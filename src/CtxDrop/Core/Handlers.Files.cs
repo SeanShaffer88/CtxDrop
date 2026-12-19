@@ -80,6 +80,9 @@ internal static partial class Handlers
         var r = FileRename.Transform(c.Item.Stem, c.Str("find"), c.Str("replace"));
         if (!r.Ok) { c.Skip(r.SkipReason!); return Task.CompletedTask; }
         var o = c.NewOutputIn(c.Item.Dir, r.NewStem!, c.Item.Ext);
+        ct.ThrowIfCancellationRequested();
+        MutationPathPolicy.System.Demand(c.Item.Path);
+        MutationPathPolicy.System.Demand(o.TempPath);
         File.Move(c.Item.Path, o.TempPath);
         c.Message = $"{c.Item.Name} → {Path.GetFileName(o.FinalPath)}";
         return Task.CompletedTask;

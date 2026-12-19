@@ -92,15 +92,16 @@ internal sealed partial class MenuForm
     void ShowJobDetails(JobRow job)
     {
         if (job.Result is not { } r) return;
-        if (r.Status == JobStatus.Failed)
+        if (JobFailure.ShareableCode(r) is { } code)
         {
-            var copy = new TaskDialogButton(Loc.T("button.copyError", "Copy error"));
+            var copy = new TaskDialogButton(Loc.T("button.copyErrorCode", "Copy error code"));
             var page = new TaskDialogPage
             {
-                Caption = "CtxDrop", Heading = Loc.F("error.jobFailed", "{0} failed", job.Name), Text = r.Message,
+                Caption = "CtxDrop", Heading = Loc.F("error.jobFailed", "{0} failed", job.Name),
+                Text = Loc.F("error.jobCode", "Error code: {0}", code) + "\n\n" + r.Message,
                 Icon = TaskDialogIcon.Error, Buttons = { copy, TaskDialogButton.Close },
             };
-            if (ShowTask(page, out var clicked) && clicked == copy) ShellOps.CopyText($"{job.Name}: {r.Message}");
+            if (ShowTask(page, out var clicked) && clicked == copy) ShellOps.CopyText($"CtxDrop: {code}");
         }
         else if (r.Outputs.Count > 0) ShellOps.Reveal(r.Outputs[0]);
     }

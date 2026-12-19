@@ -22,6 +22,10 @@ public sealed record JobFailure(JobFailureKind Kind, string Message)
         _ => "unexpected_error",
     };
 
+    /// <summary>Returns only a stable code for a failed job. Safe to copy without job text or filenames.</summary>
+    public static string? ShareableCode(JobResult result) =>
+        result.Status == JobStatus.Failed ? result.Failure?.Code ?? "action_failed" : null;
+
     public static JobFailure FromException(Exception ex) => ex switch
     {
         ToolException => new(JobFailureKind.ActionFailed, SecretRedactor.Redact(ex.Message)),

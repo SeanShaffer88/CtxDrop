@@ -1212,6 +1212,8 @@
   "move.default.videos": "Видео",
   "move.limit": "Допускается не более 128 своих мест.",
   "menu.category.favorites": "Избранное",
+  "privacy.selectionHeading": "Выбранные файлы могут содержать секреты",
+  "privacy.selectionNotice": "Выбранные файлы могут содержать ключи, пароли или другие секреты. Проверьте их перед отправкой.",
   "menu.favoriteBadge": "Избранное",
   "menu.recentBadge": "Недавно использовано {0}",
   "action.doc.pdf.formfields": "Список полей PDF-формы",

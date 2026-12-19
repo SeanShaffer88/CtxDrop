@@ -12,7 +12,7 @@ public class MenuPreviewTests
     [Fact]
     public async Task Hidden_sta_preview_ignores_stale_selection_and_enter_respects_focus_and_exact_targets()
     {
-        using var dir=new TestDir();var first=Make.Item(dir.File("first.txt","source"),dir.Path);var other=Make.Item(dir.File("other.bin",new byte[]{0,1}),dir.Path);
+        using var dir=new TestDir();var first=Make.Item(dir.File("passwords.txt","synthetic-source-not-for-display"),dir.Path);var other=Make.Item(dir.File("other.bin",new byte[]{0,1}),dir.Path);
         var original=File.ReadAllBytes(first.Path);var done=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         string stage="start";
         var thread=new Thread(()=>
@@ -36,6 +36,12 @@ public class MenuPreviewTests
                 Set("_actions",new List<DropAction>{slow,current});
                 var queue=type.GetMethod("QueueLeafPreview",flags)!;var preview=(Label)Field("_previewStrip")!;
                 stage="root geometry";var initialMenu=(MenuStrip)Field("_treeMenu")!;var initialRoot=initialMenu.Items.OfType<ToolStripMenuItem>().First();
+                var privacy = Assert.Single(initialMenu.Items.OfType<ToolStripLabel>(),
+                    x => x.Text == SensitiveSelectionNotice.Heading);
+                Assert.False(privacy.CanSelect);
+                Assert.Equal(SensitiveSelectionNotice.Message, privacy.AccessibleDescription);
+                Assert.Equal(SensitiveSelectionNotice.Message, privacy.ToolTipText);
+                Assert.DoesNotContain("passwords.txt", privacy.Text + privacy.AccessibleDescription);
                 var footer=(Panel)Field("_footer")!;
                 var footerButtons=(FlowLayoutPanel)Field("_buttons")!;
                 var closeButton=Assert.Single(footerButtons.Controls.OfType<Button>(), button => button.Text == Loc.T("button.close", "Close"));

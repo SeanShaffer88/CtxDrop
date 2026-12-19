@@ -7,7 +7,8 @@ public static partial class Automation
     /// <summary>Read-only preflight. Never calls an action, reserves a path, or probes writability by creating a file.</summary>
     public static JsonObject Plan(RunRequest req, Settings s, CancellationToken ct)
     {
-        var (action, settings, values, groups, notApplicable, problems, truncated, _) = PrepareRun(req, s, ct);
+        var prepared = PrepareRun(req, s, ct, checkSensitiveSelection: true);
+        var (action, settings, values, groups, notApplicable, problems, truncated, _) = prepared;
         var planner = new OutputPlanner(settings);
         var outputs = new JsonArray();
         bool mayChangeInputs = EffectLine.ChangesOriginals(action);
@@ -86,7 +87,7 @@ public static partial class Automation
             outputs.Add(output);
         }
 
-        return new JsonObject
+        var plan = new JsonObject
         {
             ["ok"] = true,
             ["schema"] = "ctxdrop.plan/1",
@@ -106,5 +107,7 @@ public static partial class Automation
             ["note"] = req.SkipExisting ? "No action ran. Occupied names are skipped, including names expected from earlier inputs if they succeed. No fallback folder is used. Final names and permissions are checked again at run time."
                 : "No action ran. Output examples do not reserve paths. Content, permissions, fallback, and final names are checked at run time.",
         };
+        if (prepared.HasSensitiveSelection) plan["privacy_notice"] = SensitiveSelectionNotice.Message;
+        return plan;
     }
 }

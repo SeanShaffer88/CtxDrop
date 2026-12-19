@@ -1162,6 +1162,8 @@
   "move.default.videos": "ビデオ",
   "move.limit": "カスタム移動先は最大128件です。",
   "menu.category.favorites": "お気に入り",
+  "privacy.selectionHeading": "選択したファイルに機密情報が含まれる可能性があります",
+  "privacy.selectionNotice": "選択したファイルにはキー、パスワード、その他の機密情報が含まれる場合があります。共有前に確認してください。",
   "menu.favoriteBadge": "お気に入り",
   "menu.recentBadge": "最近使用 {0}",
   "action.doc.pdf.formfields": "PDF フォームの項目を一覧表示",

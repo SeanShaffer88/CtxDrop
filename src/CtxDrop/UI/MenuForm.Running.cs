@@ -135,7 +135,8 @@ internal sealed partial class MenuForm
 
         _title.Text = Loc.ActionTitle(a, targets.Count);
         _bar.Value = 0;
-        _bar.Visible = true;
+        _bar.AccessibleName = Loc.T("a11y.jobsFinished", "Jobs finished");
+        _bar.Visible = _jobs.Count > 1;
         SetFooter(Loc.T("footer.escCancel", "Esc to cancel"), (Loc.T("button.cancel", "Cancel"), () => RequestCancel()));
         SetListItems(_jobs);
         UpdateRunningSubtitle();
@@ -161,13 +162,12 @@ internal sealed partial class MenuForm
 
     async Task RunOneAsync(DropAction a, IReadOnlyList<InputItem> group, IReadOnlyDictionary<string, string> values, JobRow job, CancellationToken ct, bool allowOutputFallback)
     {
-        var progress = new Progress<double>(v =>
+        var progress = new Progress<double>(_ =>
         {
             if (job.Finished || IsDisposed) return;
             if (!job.TryTransition(JobStatus.Running)) return;
-            job.Value = v;
+            // Internal callbacks may be heartbeats, not measured work.
             InvalidateJob(job);
-            UpdateOverall();
         });
         var batchProgress = new Progress<(int Completed, int Total, string? Current)>(v =>
         {
@@ -185,7 +185,6 @@ internal sealed partial class MenuForm
         if (job.Status == JobStatus.Queued && result.Status != JobStatus.Canceled)
             job.TryTransition(JobStatus.Running);
         job.TryTransition(result.Status);
-        job.Value = 1;
         InvalidateJob(job);
         UpdateOverall();
         UpdateRunningSubtitle();
@@ -193,9 +192,11 @@ internal sealed partial class MenuForm
 
     void UpdateOverall()
     {
-        int total = _jobs.Sum(j => Math.Max(1, j.InputCount));
-        _bar.Value = total == 0 ? 0 : _jobs.Sum(j => Math.Max(1, j.InputCount) * (j.Finished ? 1 : j.Value)) / total;
+        _bar.Value = JobProgressFraction(_jobs.Count(j => j.Finished), _jobs.Count);
     }
+
+    internal static double JobProgressFraction(int finished, int total) =>
+        total <= 0 ? 0 : Math.Clamp(finished, 0, total) / (double)total;
 
     void UpdateRunningSubtitle()
     {

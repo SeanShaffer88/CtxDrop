@@ -51,7 +51,6 @@ internal sealed partial class MenuForm : Form
         public int InputCount = 1, BatchCompleted, BatchTotal;
         public string? CurrentItem;
         public JobStatus Status { get; private set; } = JobStatus.Queued;
-        public double Value;
         public JobResult? Result;
         public bool Finished => JobStatusRules.IsTerminal(Status);
 
@@ -78,7 +77,7 @@ internal sealed partial class MenuForm : Form
     {
         JobStatus.Queued => Loc.T("status.waiting", "In queue"),
         JobStatus.Running when job.BatchTotal > 1 => $"{job.BatchCompleted}/{job.BatchTotal} files",
-        JobStatus.Running => $"{job.Value * 100:0}%",
+        JobStatus.Running => Loc.T("status.working", "Working"),
         JobStatus.Done => Loc.T("status.done", "Done"),
         JobStatus.Skipped => Loc.T("status.skipped", "Skipped"),
         JobStatus.Failed => Loc.T("status.failed", "Failed"),

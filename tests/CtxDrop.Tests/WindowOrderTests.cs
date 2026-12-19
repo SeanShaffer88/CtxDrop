@@ -92,7 +92,22 @@ public sealed class WindowOrderTests
             var mcp = Assert.Single(all.OfType<Button>(), b => b.Text.Contains("MCP", StringComparison.OrdinalIgnoreCase)
                 && b.Text.Contains("Cursor", StringComparison.OrdinalIgnoreCase));
             Assert.True(mcp.Visible);
-            Assert.True(mcp.Focused);
+            void RequireMcpFocus()
+            {
+                var deadline = System.Diagnostics.Stopwatch.StartNew();
+                while (!mcp.Focused && deadline.Elapsed < TimeSpan.FromSeconds(2))
+                {
+                    Application.DoEvents();
+                    Thread.Sleep(10);
+                }
+                Assert.True(mcp.Focused, $"MCP setting did not keep focus. Active control: {dialog.ActiveControl?.GetType().Name}; button can focus: {mcp.CanFocus}.");
+            }
+            RequireMcpFocus();
+            // App events (including the initial tool probe) can request another layout
+            // after the search handoff. Exercise it while the real setting has HWND focus.
+            typeof(SettingsForm).GetMethod("ArrangePage", Flags)!.Invoke(dialog, null);
+            Application.DoEvents();
+            RequireMcpFocus();
 
             Assert.True(Send(Keys.Control | Keys.F));
             search.Text = "no such setting abc98714";

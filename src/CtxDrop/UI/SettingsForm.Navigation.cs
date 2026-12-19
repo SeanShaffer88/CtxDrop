@@ -173,6 +173,13 @@ internal sealed partial class SettingsForm
     void ArrangePage()
     {
         if (_arrangingPage || _activePage is null || _pageBody.ClientSize.Width < 1) return;
+        // Native WinForms moves focus when a control or an ancestor is temporarily
+        // hidden. Layout may run again after the search handoff, for example when
+        // an asynchronous tool label changes. Keep the already-focused setting if
+        // this pass still shows it, without restoring a hidden control after navigation.
+        var focusedSetting = _pageBody.ContainsFocus
+            ? SettingsDescendants(_pageBody).FirstOrDefault(control => control.Focused)
+            : null;
         _arrangingPage = true;
         var measuredBody = _pageBody.ClientSize;
         try
@@ -248,7 +255,10 @@ internal sealed partial class SettingsForm
         }
         finally
         {
-            _pageTabs.ResumeLayout(); _pageBody.ResumeLayout(); _arrangingPage = false;
+            _pageTabs.ResumeLayout(); _pageBody.ResumeLayout();
+            if (!_searchFocusPending && focusedSetting is { CanFocus: true, Focused: false })
+                focusedSetting.Focus();
+            _arrangingPage = false;
             // A wrapped native selector can consume another row. Measure the
             // resulting body once more; no recurring timer or idle work.
             if (_pageBody.ClientSize != measuredBody) QueuePageLayout();

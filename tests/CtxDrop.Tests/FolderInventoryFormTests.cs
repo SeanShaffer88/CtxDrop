@@ -5,10 +5,19 @@ using CtxDrop.UI;
 
 namespace CtxDrop.Tests;
 
+public sealed class OffscreenFolderInventoryFactAttribute : FactAttribute
+{
+    public OffscreenFolderInventoryFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("CTXDROP_OFFSCREEN_NATIVE_TESTS") != "1")
+            Skip = "Run this test with the off-screen Windows desktop harness.";
+    }
+}
+
 [Collection("Native menu focus")]
 public sealed class FolderInventoryFormTests
 {
-    [OffscreenBatchFact]
+    [OffscreenFolderInventoryFact]
     public async Task Real_folder_results_and_keyboard_cancel_do_not_persist_or_show_stale_entries()
     {
         using var data = new TestDir();

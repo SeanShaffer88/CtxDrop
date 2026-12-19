@@ -5,14 +5,14 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
-- Added Settings search. Press Ctrl+F, search visible setting labels and section names, and press Enter to jump to the setting.
-- Correct drift in SRT and WebVTT subtitles by scaling cue times and then applying a fixed offset. Saves a new subtitle file and leaves the source unchanged.
-- Opt in to measured output SHA-256 and byte counts in CLI JSON or MCP run results. Nothing extra is written beside the outputs.
-
 ## [1.8.0] - 2026-12-19
 
 ### Added
 
+- Search Settings. Press Ctrl+F, search visible setting labels and section names, and press Enter to jump to the setting.
+- Correct drift in SRT and WebVTT subtitles by scaling cue times and then applying a fixed offset. Saves a new subtitle file and leaves the source unchanged.
+- Opt in to measured output SHA-256 and byte counts in CLI JSON or MCP run results. Nothing extra is written beside the outputs.
+- Convert one YAML mapping to TOML with an explicit offline two-step route. The intermediate JSON stays in memory, and the original file is not modified.
 - Convert uncompressed USTAR files to ZIP without extracting their entries. Only ordinary files and folders are supported; archive metadata is not copied.
 - Save a searchable PDF's text layer as standalone HTML or editable Word text. These offline actions do not preserve formatting, images, or layout, and do not run OCR. They are available on the desktop, CLI, and MCP.
 - Add a Windows CLI folder inventory with relative paths, empty-folder and temporary-name hints, bounded link-safe scans, and optional non-overwriting JSON output.

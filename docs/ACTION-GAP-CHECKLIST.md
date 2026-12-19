@@ -8,23 +8,23 @@ Source: desktop action audit, 2026-12-19. The action count is not a coverage goa
 | Clipboard | Shipped an explicit Paste workflow in 1.6.0. Opening the menu does not read the clipboard. Verify actual clipboard file, image and text types separately from shortcut discovery. |
 | Content checks | Menu evidence already checks bounded content for several categories, including real PDF, Office, bundle and checksum inputs. Extend by format, with malformed and wrong-extension fixtures. Never hydrate cloud files. |
 | Scanned PDF | Explicit OCR action exists (Poppler + Tesseract), and Context can OCR textless pages. Add a fast bounded scan signal and promote OCR only when detected; keep unknown separate from scanned. |
-| LNK, URL, MSI, fonts, drives | No dedicated actions verified. Start with read-only metadata; do not resolve/execute destinations, install packages or fonts, or traverse a drive by default. |
+| LNK, URL, MSI, fonts, drives | CtxDrop can report bounded local .lnk and .url metadata without opening or resolving targets. MSI, font, and drive metadata remain separate. Do not install packages or fonts, or traverse a drive by default. |
 | KEY | No route verified. Identify actual Keynote packages before offering preview/export; don't claim support for arbitrary .key inputs. |
-| Parquet and code | Context extractors exist; add discoverable Inspect actions with bounded fixtures. Do not execute code. |
+| Parquet and code | CtxDrop has a bounded Inspector for Parquet footer metadata without reading rows. The code action remains a gap. Do not execute code. |
 | SVG | Optional SVG to PNG through ImageMagick exists. Check dependency visibility on the installed selection and reject unsafe remote/external references before broadening. |
 | Ebooks | Calibre inputs include EPUB/AZW3 for ebook conversion. Verify the installed menu and cover/metadata routes before adding formats. |
 | SQLite outputs | SQLite already is an output of several CSV/TSV/JSON/JSONL/YAML table routes. SQLite source inspection/exports are in PR #135. This follow-up adds XLSX to SQLite. Audit whether a separate .db filename option is useful; it is the same SQLite format. |
-| SRT/VTT convert and shift | Native routes already exist. Group them together under Subtitles and suggest the compatible conversion and timing shift on a subtitle drop. |
-| PDF to DOCX/HTML | No direct route verified. Plan separately for text/layout reconstruction and scans; label imperfect results, not editable fidelity. |
+| SRT/VTT convert and shift | Native conversion and shift exist under Subtitles; retiming now corrects drift by scaling times before applying an offset. Test the visible choices on a subtitle drop. |
+| PDF to DOCX/HTML | Offline HTML and DOCX extraction supports searchable text layers. It does not preserve layout, images, or formatting; scanned PDFs still need explicit OCR. |
 | JSON/YAML to INI; JSON to TOML | Added: INI supports global fields and one level of sections, or CtxDrop's INI import shape. TOML requires an object and rejects null and out-of-range integers. |
 | Markdown to DOCX/HTML/PDF | Optional DOCX and HTML through Pandoc exist. PDF was not verified. Prefer a safe render that blocks external loads; report needed tool when missing. |
 | Audio/video transcript; video frame OCR | Whisper subtitle export accepts audio and video (local model + FFmpeg); raw TXT transcript isn't a distinct action. Video frame OCR is currently a Context option, not a direct menu action. |
 | Make 7Z | Existing 7-Zip action now appears under File to Compress and can show the missing-tool reason. |
-| Make TAR.BZ2/TAR.XZ; archive conversion, add and repair | Added TAR.BZ2/TAR.XZ writing with local 7-Zip, also readable for Context. Archive-to-archive conversion, add, and repair are separate. Do not edit source archives in place or claim damaged data can always be recovered. |
+| Make TAR.BZ2/TAR.XZ; archive conversion, add and repair | Added TAR.BZ2/TAR.XZ writing with local 7-Zip, also readable for Context. Uncompressed USTAR can convert to ZIP without disk extraction. Other archive conversions, adding to an archive, and repair are separate. Do not edit source archives in place or claim damaged data can always be recovered. |
 | Batch convert, resize and pattern rename | Per-file actions can already consume multiple matching inputs. A named batch workflow needs a summary of targets, destinations, name collisions and skipped files. Check rename preview and rollback before broadening. |
 | Folder bundle, list and ZIP report | Context tooling expands folders for extraction, and ZIP/manifest actions exist. Verify an explicit folder workflow with relative paths, empty directories, link exclusions and a report. |
 | Encrypt/decrypt | PDF password actions exist. A file-level password/encryption workflow is separate; use a reviewed existing format/library and require the user's password. |
 | Open With | Existing for one output; added for a single readable local input. Opens the Windows app chooser and does not participate in headless batch/MCP. |
-| Find unwanted files | Not verified. Design as a scan and review report first, with no deletion by default. |
+| Find unwanted files | The Windows CLI adds a bounded folder inventory with temporary-name hints and an optional JSON report. It does not decide which files to delete. A desktop scan and review flow remains open. |
 
 The release gate is separate: packaged Windows/MCP proof and exact installer lifecycle checks still apply.

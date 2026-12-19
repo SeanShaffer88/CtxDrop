@@ -2031,6 +2031,10 @@
       "batch": false,
       "params": {}
     },
+    "text.yaml.toml.via-json": {
+      "batch": false,
+      "params": {}
+    },
     "text.yaml.tsv": {
       "batch": false,
       "params": {}

@@ -28,6 +28,8 @@ internal sealed partial class MenuForm
         bool ToolsReady()
         {
             if (_tools.Office is null && a.NeedsOffice) { ExplainOffice(); return false; }
+            if (a.Id == LocalWhisper.TranscriptActionId && _tools.Ffmpeg is null)
+                throw new ToolException("Speech extraction needs an existing local FFmpeg installation.");
             return _tools.Ffmpeg is not null || !targets.Any(a.NeedsFfmpeg) || PromptForFfmpeg();
         }
         // A canceled review must not install or configure a tool.

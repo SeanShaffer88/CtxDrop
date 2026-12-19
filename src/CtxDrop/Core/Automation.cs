@@ -441,7 +441,9 @@ public static partial class Automation
 
         ct.ThrowIfCancellationRequested();
         var values = ResolveParams(action, req.Params);
-        var (items, problems, truncated) = msiSummary ? MsiPackageSummary.PrepareInputs(req.Paths, ct) : Inspect(req.Paths, s);
+        bool transcript = action.Id == LocalWhisper.TranscriptActionId;
+        var (items, problems, truncated) = msiSummary ? MsiPackageSummary.PrepareInputs(req.Paths, ct)
+            : transcript ? LocalWhisper.PrepareTranscriptInputs(req.Paths, ct) : Inspect(req.Paths, s);
         if (req.Origins is not null)
             items = items.Select(item => req.Origins.TryGetValue(item.Path, out var origin) ? ApplyOrigin(item, origin) : item).ToList();
         var accepted = items.Where(action.Accepts).ToList();
@@ -471,6 +473,11 @@ public static partial class Automation
         if (action.NeedsOffice && tools.Office is null)
             throw new AutomationException("libreoffice_missing", string.Format(CultureInfo.InvariantCulture, "'{0}' needs LibreOffice, which is not installed. Install it (free) with: winget install TheDocumentFoundation.LibreOffice, or from https://www.libreoffice.org. Then try again.", action.Id), ExitNeedsOffice);
 
+        if (transcript)
+        {
+            string language = values.GetValueOrDefault("language", "en");
+            LocalWhisper.ValidateTranscriptOptions(values.GetValueOrDefault("model", ""), language.Length == 0 ? "en" : language, s);
+        }
         var groups = action.Mode == ActionMode.Batch ? [accepted] : accepted.Select(i => new List<InputItem> { i }).ToList();
         return new(action, s, values, groups, notApplicable, problems, truncated, tools);
     }

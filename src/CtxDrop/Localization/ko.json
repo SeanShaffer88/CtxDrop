@@ -950,6 +950,8 @@
   "action.image.photo.detail": "카메라, 렌즈, 날짜만 · 위치 제외",
   "action.image.code.read": "QR 코드 또는 바코드 읽기",
   "action.image.code.read.detail": "텍스트만 기록하며 내용을 열지 않음",
+  "action.text.code.structure": "코드 구조 저장",
+  "action.text.code.structure.detail": "선언으로 추정되는 항목과 가져오기 및 경로 줄 번호를 JSON에 기록합니다. 코드는 실행하지 않습니다.",
   "action.text.code.make": "QR 코드 또는 바코드 만들기…",
   "action.text.code.make.detail": "텍스트 파일을 PNG로 · FFmpeg 필요",
   "action.doc.pdf.delete": "PDF 페이지 삭제…",

@@ -1571,6 +1571,10 @@
         }
       }
     },
+    "text.code.structure": {
+      "batch": false,
+      "params": {}
+    },
     "text.compare": {
       "batch": true,
       "params": {

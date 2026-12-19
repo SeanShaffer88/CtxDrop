@@ -100,6 +100,7 @@ public static class Detector
         item.HasSqliteHeader = false;
         item.HasParquetHeader = false;
         item.HasShortcutMetadata = false;
+        item.HasCodeStructure = false;
         var ext = item.Ext;
         item.HasMsiHeader = false;
         if (ext == ".msi" && OperatingSystem.IsWindows())
@@ -170,6 +171,7 @@ public static class Detector
             item.Format = ext.TrimStart('.');
         }
 
+        item.HasCodeStructure = CodeStructure.IsCandidate(head, item);
         if (item.Size == 0) item.Note = "Empty file";
         item.HasShortcutMetadata = item.Readable && ShortcutMetadata.HasEvidence(item.Path, ext);
         if (item.Format == "gif" && item.Readable && item.Size > 0) item.Animated = GifIsAnimated(item.Path);

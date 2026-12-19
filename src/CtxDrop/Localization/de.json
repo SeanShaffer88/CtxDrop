@@ -975,6 +975,8 @@
   "action.image.photo.detail": "Nur Kamera, Objektiv und Datum · kein Standort",
   "action.image.code.read": "QR-Code oder Barcode lesen",
   "action.image.code.read.detail": "Schreibt nur Text; öffnet den Inhalt niemals",
+  "action.text.code.structure": "Codestruktur speichern",
+  "action.text.code.structure.detail": "Listet wahrscheinliche Deklarationen, Import- und Routenzeilen als JSON auf. Führt keinen Code aus.",
   "action.text.code.make": "QR-Code oder Barcode erstellen…",
   "action.text.code.make.detail": "Textdatei zu PNG · benötigt FFmpeg",
   "action.doc.pdf.delete": "PDF-Seiten löschen…",

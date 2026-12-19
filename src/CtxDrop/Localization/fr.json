@@ -975,6 +975,8 @@
   "action.image.photo.detail": "Appareil, objectif et date uniquement · sans localisation",
   "action.image.code.read": "Lire un code QR ou code-barres",
   "action.image.code.read.detail": "Écrit du texte uniquement ; n'ouvre jamais le contenu",
+  "action.text.code.structure": "Enregistrer la structure du code",
+  "action.text.code.structure.detail": "Liste les déclarations probables et les lignes d’importation et de routage en JSON. N’exécute pas le code.",
   "action.text.code.make": "Créer un code QR ou code-barres…",
   "action.text.code.make.detail": "Fichier texte vers PNG · nécessite FFmpeg",
   "action.doc.pdf.delete": "Supprimer des pages PDF…",

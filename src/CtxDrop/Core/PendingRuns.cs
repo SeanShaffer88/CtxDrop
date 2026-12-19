@@ -10,7 +10,7 @@ public sealed class PendingRun
     public List<string> Paths { get; set; } = [];
     public Dictionary<string, string> Parameters { get; set; } = [];
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
-    /// <summary>An explicitly chosen output directory. Null keeps ordinary beside-source behavior.</summary>
+    /// <summary>An explicitly chosen output directory. Null keeps the ordinary Settings output route.</summary>
     public string? OutputDirectory { get; set; }
     public Dictionary<string, InputOrigin> Origins { get; set; } = [];
     // An explicit history/result retry gets these local guards only until the new menu opens.

@@ -15,6 +15,29 @@ internal static class BatchOutputReview
         action.Mode == ActionMode.PerFile && action.Chain is null && !SampleFlow.ShouldOffer(action, targetCount) &&
         ActionOutputPreview.CanSampleName(action);
 
+    // These ordinary handlers use exactly the standard OutputPlanner destination;
+    // do not offer an override for custom or indirect routes on naming hints alone.
+    internal static bool CanChooseFolder(DropAction action) =>
+        ShouldOffer(action, 2, EffectLine.ChangesOriginals(action))
+        && action.Id is "text.txt.md" or "text.txt.rtf" or "text.txt.docx" or "text.txt.html" or
+            "text.txt.pdf" or "text.filterlines" or "text.lines.filter";
+
+    internal static string? ValidateFolder(string input)
+    {
+        try
+        {
+            if (!Path.IsPathFullyQualified(input) ||
+                Environment.ExpandEnvironmentVariables(input) != input ||
+                MutationPathPolicy.System.Check(input) is not null ||
+                !Directory.Exists(input)) return null;
+            return Path.GetFullPath(input);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
     internal sealed record Example(string Source, string Output, bool Collision);
     internal sealed record Plan(int Selected, int Skipped, bool Truncated, int FolderCount,
         IReadOnlyList<string> Folders, IReadOnlyList<Example> Examples);
@@ -68,7 +91,7 @@ internal static class BatchOutputReview
         !folder.StartsWith(@"\\", StringComparison.Ordinal) && Path.IsPathFullyQualified(folder) &&
         Path.GetPathRoot(folder) is { Length: > 0 } root && new DriveInfo(root).DriveType == DriveType.Fixed;
 
-    internal static TaskDialogPage Page(DropAction action, Plan plan, TaskDialogButton run)
+    internal static TaskDialogPage Page(DropAction action, Plan plan, TaskDialogButton run, TaskDialogButton? choose = null, bool overridden = false)
     {
         var lines = new List<string>
         {
@@ -78,6 +101,7 @@ internal static class BatchOutputReview
         if (plan.Truncated)
             lines.Add(Loc.T("review.batchTruncated", "The folder scan stopped at its limit. Later files are not included."));
         lines.Add("");
+        if (overridden) lines.Add(Loc.T("review.batchFolderOverride", "Folder for this run only. CtxDrop will not use a fallback folder."));
         lines.Add(plan.FolderCount == 0
             ? Loc.T("review.batchNoFolder", "The output folder could not be estimated.")
             : Loc.F("review.batchFolders", "Configured output folders ({0}):", plan.FolderCount));
@@ -100,7 +124,7 @@ internal static class BatchOutputReview
         lines.Add("");
         lines.Add(Loc.T("review.batchRules", "Nothing has run. Existing files stay. CtxDrop picks another name if needed. Final names and folders can differ."));
         var cancel = TaskDialogButton.Cancel;
-        return new TaskDialogPage
+        var page = new TaskDialogPage
         {
             Caption = "CtxDrop",
             Heading = Loc.T("review.batchHeading", "Review batch output"),
@@ -110,9 +134,11 @@ internal static class BatchOutputReview
             DefaultButton = cancel,
             AllowCancel = true,
         };
+        if (choose is not null) page.Buttons.Insert(1, choose);
+        return page;
     }
 
-    static string Display(string text)
+    internal static string Display(string text)
     {
         // Bound one line in the native dialog. Keep the root and the filename visible.
         var clean = string.Concat(text.EnumerateRunes().Select(r =>

@@ -116,10 +116,12 @@ internal sealed partial class MenuForm
         prompt.Buttons.Add(discardRun);
         prompt.Buttons.Add(later);
 
+        string routeNote = pending.OutputDirectory is null ? "" : "\n" +
+            Loc.F("review.batchSavedFolder", "Output folder saved for this run: {0}", BatchOutputReview.Display(pending.OutputDirectory));
         if (plan is null)
         {
             var resume = new TaskDialogButton(Loc.T("resume.resume", "Continue"));
-            prompt.Text = Loc.F("resume.text", "{0} · {1} files\n\nThe action can do again some work that it completed just before the app closed.", Loc.ActionTitle(action, targets.Count), targets.Count);
+            prompt.Text = Loc.F("resume.text", "{0} · {1} files\n\nThe action can do again some work that it completed just before the app closed.", Loc.ActionTitle(action, targets.Count), targets.Count) + routeNote;
             prompt.Buttons.Insert(0, resume);
             if (!ShowTask(prompt, out var picked)) return;
             if (picked == discardRun) PendingRuns.Remove(pending.Id);
@@ -129,7 +131,7 @@ internal sealed partial class MenuForm
                 // the files that run leave it. The rewrite lands before the
                 // run starts, so a crash during the run cannot lose them.
                 var remainder = ResumePlanner.Remainder(pending.Paths, null, targets.Select(t => t.Path));
-                PendingRuns.KeepOnly(pending.Id, remainder);
+                if (pending.OutputDirectory is null) PendingRuns.KeepOnly(pending.Id, remainder);
                 RunSeeded(pending, action, targets, remainder);
             }
             return;
@@ -145,7 +147,7 @@ internal sealed partial class MenuForm
             lines.Add(Loc.N("resume.changed", plan.Changed.Count, "{0} file changed since the run", "{0} files changed since the run"));
         if (plan.Uncertain.Count > 0)
             lines.Add(Loc.N("resume.uncertain", plan.Uncertain.Count, "{0} file has no recorded result", "{0} files have no recorded result"));
-        prompt.Text = string.Join("\n", lines);
+        prompt.Text = string.Join("\n", lines) + routeNote;
 
         TaskDialogButton? resumePlanned = null, resumeRetry = null;
         if (plan.ToRun.Count > 0)
@@ -173,7 +175,7 @@ internal sealed partial class MenuForm
             // so a crash during the run cannot lose them; the run leaves
             // exactly this remainder behind when it ends.
             var remainder = ResumePlanner.Remainder(pending.Paths, plan, chosen);
-            PendingRuns.KeepOnly(pending.Id, remainder);
+            if (pending.OutputDirectory is null) PendingRuns.KeepOnly(pending.Id, remainder);
             RunSeeded(pending, action, runTargets, remainder);
         }
     }
@@ -220,7 +222,8 @@ internal sealed partial class MenuForm
         foreach (var (key, value) in pending.Parameters)
             if (values.ContainsKey(key)) values[key] = value;
         _pendingRemainder = remainder;
-        _ = RunJobsAsync(action, targets, values, pending.Id, allowOutputFallback: pending.RetryInputs is null);
+        _ = RunJobsAsync(action, targets, values, pending.Id, allowOutputFallback: pending.RetryInputs is null,
+            outputDirectory: pending.OutputDirectory);
     }
 
     string Summary()

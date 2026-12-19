@@ -47,6 +47,7 @@
     "deps",
     "detect",
     "ffmpeg",
+    "folder-inventory",
     "guide",
     "help",
     "language",

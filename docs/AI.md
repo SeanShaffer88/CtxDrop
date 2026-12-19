@@ -198,3 +198,26 @@ See [Text utilities](TEXT-UTILITIES.md#export-a-sqlite-table-or-inspect-table-na
 for the file, table, and output limits.
 
 The built-in PDF text-layer route is `doc.pdf.txt.native`. It is separate from PDF OCR and the optional Poppler route.
+
+### Folder inventory report (Windows CLI)
+
+`CtxDrop.exe folder-inventory <directory> [--out-dir EXISTING-DIRECTORY] [--json]`
+scans one explicitly selected folder on a local, fixed NTFS volume. The command
+always prints JSON. If you supply `--out-dir`, it also writes a new
+`FolderInventory.json` there. Choose an existing folder outside the scanned
+tree. The command refuses an existing report and never modifies the source.
+
+- Paths in the report are relative to the selected folder. Review the names
+  before sharing a report. The command does not open file contents.
+- Empty directories are confirmed only when enumeration finishes. A
+  `likely_temporary` flag is a name hint for `.tmp`, `.temp`, or `.swp`, not
+  a recommendation to delete. This command does not delete anything.
+- It does not follow junctions or links or check their targets, so it cannot
+  say whether a link is broken. Offline and recall-marked entries are skipped.
+  Network paths, drive roots, and unsafe ancestors are refused.
+- The walk stops at 2,000 entries, eight levels, or a five-second scan budget
+  checked between filesystem calls. One slow operating-system call can go
+  beyond the budget. `truncated`, `limits`, and `skipped` identify incomplete
+  coverage. This is not a snapshot of a folder that is changing during the scan.
+- This command is CLI-only. Files passed to CtxDrop are not treated as a request
+  to scan their parent folder.

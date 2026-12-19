@@ -10,9 +10,11 @@ namespace CtxDrop.Core;
 internal sealed class WindowsRestoreHandle : IDisposable
 {
     const uint ReadData = 0x80000000;
+    const uint WriteData = 0x40000000;
     const uint DeleteAccess = 0x00010000;
     const uint ReadAttributes = 0x80;
     const uint ShareRead = 1;
+    const uint CreateNew = 1;
     const uint OpenExisting = 3;
     const uint NoReparse = 0x00200000;
     const uint DirectoryHandle = 0x02000000;
@@ -37,7 +39,7 @@ internal sealed class WindowsRestoreHandle : IDisposable
 
     /// <summary>Pin every ordinary directory above this name so a directory move cannot redirect
     /// later pathname publication. File opens operate on the named object, not a reparse target.</summary>
-    internal static List<SafeFileHandle> PinParent(string path)
+    internal static List<SafeFileHandle> PinParent(string path, bool requireLocalContent = false)
     {
         if (!OperatingSystem.IsWindows()) throw new IOException("This file system cannot guard changes during Restore.");
         if (path.StartsWith(@"\\", StringComparison.Ordinal) || !Path.IsPathFullyQualified(path) ||
@@ -57,7 +59,7 @@ internal sealed class WindowsRestoreHandle : IDisposable
         try
         {
             foreach (var directory in paths)
-                opened.Add(Open(directory, ReadAttributes, directory: true));
+                opened.Add(Open(directory, ReadAttributes, directory: true, requireLocalContent));
             return opened;
         }
         catch
@@ -67,12 +69,13 @@ internal sealed class WindowsRestoreHandle : IDisposable
         }
     }
 
-    internal static WindowsRestoreHandle Open(string path, bool directory = false, bool forRemoval = true)
+    internal static WindowsRestoreHandle Open(string path, bool directory = false, bool forRemoval = true,
+        bool requireLocalContent = false)
     {
-        var parents = PinParent(path);
+        var parents = PinParent(path, requireLocalContent);
         try
         {
-            var handle = Open(path, (forRemoval ? DeleteAccess : 0) | (directory ? ReadAttributes : ReadData), directory);
+            var handle = Open(path, (forRemoval ? DeleteAccess : 0) | (directory ? ReadAttributes : ReadData), directory, requireLocalContent);
             try { return new WindowsRestoreHandle(parents, handle, path, directory); }
             catch { handle.Dispose(); throw; }
         }
@@ -83,7 +86,7 @@ internal sealed class WindowsRestoreHandle : IDisposable
         }
     }
 
-    static SafeFileHandle Open(string path, uint access, bool directory)
+    static SafeFileHandle Open(string path, uint access, bool directory, bool requireLocalContent)
     {
         // Prefix only after the public path has been normalized and checked by PinParent.
         var opened = CreateFile(@"\\?\" + path, access, ShareRead, 0, OpenExisting,
@@ -102,6 +105,7 @@ internal sealed class WindowsRestoreHandle : IDisposable
             throw error;
         }
         if ((actual.Flags & FileAttributes.ReparsePoint) != 0 ||
+            (requireLocalContent && IsOfflinePlaceholder(actual.Flags)) ||
             ((actual.Flags & FileAttributes.Directory) != 0) != directory)
         {
             opened.Dispose();
@@ -110,9 +114,18 @@ internal sealed class WindowsRestoreHandle : IDisposable
         return opened;
     }
 
-    internal FileIdentity Identity()
+    // Windows attributes: OFFLINE, RECALL_ON_OPEN, RECALL_ON_DATA_ACCESS.
+    internal static bool IsOfflinePlaceholder(FileAttributes attributes) =>
+        ((uint)attributes & 0x00441000u) != 0;
+
+    internal FileIdentity Identity() => Identity(handle);
+
+    internal bool ContainsDirectory(FileIdentity ancestor) =>
+        Identity() == ancestor || parents.Any(p => Identity(p) == ancestor);
+
+    static FileIdentity Identity(SafeFileHandle file)
     {
-        if (!GetIdentity(handle, FileIdInfo, out var id, 24))
+        if (!GetIdentity(file, FileIdInfo, out var id, 24))
             throw Win32Error("Cannot identify the opened file or folder.");
         return new FileIdentity(id.Volume.ToString("X16"), id.High.ToString("X16") + id.Low.ToString("X16"));
     }
@@ -136,6 +149,11 @@ internal sealed class WindowsRestoreHandle : IDisposable
     {
         if (!PathIdentity.Comparer.Equals(parentPath, Path.GetDirectoryName(fullPath)))
             throw new IOException("This Restore rename must stay in the checked folder.");
+        RenameExact(handle, fullPath);
+    }
+
+    static void RenameExact(SafeFileHandle handle, string fullPath)
+    {
         var name = System.Text.Encoding.Unicode.GetBytes(@"\\?\" + fullPath);
         int rootOffset = IntPtr.Size == 8 ? 8 : 4;
         int lengthOffset = rootOffset + IntPtr.Size;
@@ -145,6 +163,40 @@ internal sealed class WindowsRestoreHandle : IDisposable
         name.CopyTo(data, nameOffset);
         if (!RenameByHandle(handle, FileRenameInfo, data, (uint)data.Length))
             throw Win32Error("Cannot rename the checked file without replacing another file.");
+    }
+
+    /// <summary>Publish a new sibling file by handle. The caller holds its checked
+    /// destination directory (including all parents) until this returns.</summary>
+    internal static void PublishNewFile(string fullPath, ReadOnlySpan<byte> bytes, CancellationToken ct)
+    {
+        var folder = Path.GetDirectoryName(fullPath) ?? throw new IOException("An output folder is required.");
+        var tmpPath = Path.Combine(folder, ".ctxdrop-inventory-" + Guid.NewGuid().ToString("N") + ".tmp");
+        using var temp = CreateFile(@"\\?\" + tmpPath, WriteData | DeleteAccess, 0, 0, CreateNew, NoReparse, 0);
+        if (temp.IsInvalid) throw Win32Error("Cannot create the inventory staging file.");
+        FileStream? stream = null;
+        bool published = false;
+        try
+        {
+            stream = new FileStream(temp, FileAccess.Write);
+            stream.Write(bytes);
+            stream.Flush(flushToDisk: true);
+            ct.ThrowIfCancellationRequested();
+            RenameExact(temp, fullPath);
+            published = true;
+        }
+        finally
+        {
+            try
+            {
+                if (!published)
+                {
+                    byte deleteFile = 1;
+                    if (!SetDisposition(temp, FileDispositionInfo, ref deleteFile, 1))
+                        throw Win32Error("Cannot remove the inventory staging file.");
+                }
+            }
+            finally { stream?.Dispose(); }
+        }
     }
 
     internal void Remove()

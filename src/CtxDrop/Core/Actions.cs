@@ -728,6 +728,17 @@ public static partial class ActionRegistry
 
         // ── Any file ─────────────────────────────────────────────────────────────
         AddShortcutMetadata(a);
+        a.Add(new DropAction
+        {
+            Id = MsiPackageSummary.ActionId, Title = "Inspect MSI package", Section = Sections.File,
+            Detail = "Save product codes, version, and language. Does not run the installer.",
+            Accepts = MsiPackageSummary.Accepts, Run = MsiPackageSummary.Export,
+            Selection = items => items.Count > MsiPackageSummary.MaxSelection ? "accepts at most 32 individual MSI files" : null,
+            Descriptor = new ActionDescriptor(MsiPackageSummary.ActionId, "Inspect MSI package", Sections.File,
+                PackCatalog.PackForSection(Sections.File).Id, [".msi"], Capability.None, ActionKind.Native,
+                OutputExtension: "json", NativeHandlerId: MsiPackageSummary.ActionId),
+            PlannedOutput = (i, _) => PlannedName.FromSuffix(i, "_msi-summary", ".json"),
+        });
         bool HasContext(InputItem i) => Usable(i) && ContextObjects.Supports(i);
         a.Add(new DropAction
         {

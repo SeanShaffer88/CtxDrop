@@ -115,6 +115,8 @@
   "action.file.hash.many": "SHA-256 ハッシュ ({0} 件)",
   "action.file.lnk.metadata": "Windows ショートカットを調べる",
   "action.file.lnk.metadata.detail": "ヘッダーの情報を保存します。リンク先は解決しません。",
+  "action.file.msi.summary": "MSI パッケージを調べる",
+  "action.file.msi.summary.detail": "製品コード、バージョン、言語を保存します。インストーラーは実行しません。",
   "action.file.manifest": "チェックサムファイルを保存 (.sha256)",
   "action.file.manifest.detail": "後でファイルを検証するため",
   "action.file.peinfo": "プログラムの詳細",

@@ -115,6 +115,8 @@
   "action.file.hash.many": "SHA-256 哈希（{0} 个）",
   "action.file.lnk.metadata": "检查 Windows 快捷方式",
   "action.file.lnk.metadata.detail": "保存文件头信息，不解析目标。",
+  "action.file.msi.summary": "检查 MSI 软件包",
+  "action.file.msi.summary.detail": "保存产品代码、版本和语言。不运行安装程序。",
   "action.file.manifest": "保存校验和文件 (.sha256)",
   "action.file.manifest.detail": "用于以后校验文件",
   "action.file.peinfo": "程序详细信息",

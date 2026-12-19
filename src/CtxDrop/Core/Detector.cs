@@ -101,6 +101,19 @@ public static class Detector
         item.HasParquetHeader = false;
         item.HasShortcutMetadata = false;
         var ext = item.Ext;
+        item.HasMsiHeader = false;
+        if (ext == ".msi" && OperatingSystem.IsWindows())
+        {
+            item.HasMsiHeader = MsiPackageSummary.TryProbe(item.Path, out _, out bool ordinary);
+            if (!ordinary)
+            {
+                item.Readable = false;
+                item.Note = "CtxDrop cannot read this MSI as an ordinary local file.";
+            }
+            item.Kind = FileKind.Other;
+            item.Format = "msi";
+            return;
+        }
         FileAttributes attrs = 0;
         try { attrs = File.GetAttributes(item.Path); } // metadata only; doesn't download anything
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }

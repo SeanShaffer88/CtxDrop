@@ -1086,6 +1086,10 @@
       "batch": true,
       "params": {}
     },
+    "file.msi.summary": {
+      "batch": false,
+      "params": {}
+    },
     "file.peinfo": {
       "batch": false,
       "params": {}

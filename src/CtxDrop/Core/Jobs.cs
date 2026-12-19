@@ -181,7 +181,7 @@ public sealed class JobRunner(int maxParallel)
             && new PerformanceGuard(PerformanceLimits.FromSettings(settings)).CheckItems(items) is { } warning)
             return Finish(new JobResult(JobStatus.Failed, [], warning, null));
 
-        var planner = new OutputPlanner(settings, allowOutputFallback);
+        var planner = new OutputPlanner(settings, allowOutputFallback && action.Id != MsiPackageSummary.ActionId);
 
         // Pre-flight: nothing has touched a file yet, and a failed check keeps it that way.
         if (Preflight.Check(action, items, settings, tools, planner) is { } refusal)

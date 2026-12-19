@@ -115,6 +115,8 @@
   "action.file.hash.many": "Hashes SHA-256 ({0})",
   "action.file.lnk.metadata": "Inspeccionar acceso directo de Windows",
   "action.file.lnk.metadata.detail": "Guarda datos de la cabecera. No busca el destino.",
+  "action.file.msi.summary": "Inspeccionar paquete MSI",
+  "action.file.msi.summary.detail": "Guarda los códigos de producto, la versión y el idioma. No ejecuta el instalador.",
   "action.file.manifest": "Guardar archivo de sumas (.sha256)",
   "action.file.manifest.detail": "Para verificar los archivos más tarde",
   "action.file.peinfo": "Detalles del programa",

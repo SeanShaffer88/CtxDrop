@@ -308,3 +308,23 @@ Malformed timing causes the whole file to fail without output. WebVTT
 timestamp maps and inline cue timestamps require other tools. Ordinary
 WebVTT cue identifiers, cue settings, NOTE, STYLE and REGION blocks stay in
 the copy. This does not automatically find the correct scale or offset.
+
+### Inspect an MSI package
+
+Select **Inspect MSI package** in the Windows menu, or run
+`CtxDrop.exe run file.msi.summary --json <package.msi>`. The MCP action uses the
+same ID. It creates a separate JSON report with the MSI product code and
+version, and the upgrade code and numeric language ID when present. These
+values are declared by the package. They do not verify the publisher, the
+signature, or a safe installation.
+
+The action accepts explicit local NTFS .msi files up to 64 MiB each, with
+paths shorter than 260 characters and up to 32 files per selection. It refuses linked paths, online-only files, MSI-shaped
+files without valid product metadata, transforms, and patches, even when
+renamed to .msi. It uses the
+[read-only Windows Installer database mode](https://learn.microsoft.com/en-us/windows/win32/api/msiquery/nf-msiquery-msiopendatabasew)
+and queries four fixed properties. It does not install anything, open
+embedded files, execute package actions, or resolve network sources. The
+10-second deadline is checked between database calls; an individual Windows
+call can take longer. The report only goes to a checked local output folder,
+and existing files are not overwritten.

@@ -9,6 +9,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ### Added
 
+- Inspect Windows MSI product codes, version, and language in a separate JSON report without running the installer.
 - Search Settings. Press Ctrl+F, search visible setting labels and section names, and press Enter to jump to the setting.
 - Correct drift in SRT and WebVTT subtitles by scaling cue times and then applying a fixed offset. Saves a new subtitle file and leaves the source unchanged.
 - Opt in to measured output SHA-256 and byte counts in CLI JSON or MCP run results. Nothing extra is written beside the outputs.

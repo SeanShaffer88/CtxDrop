@@ -115,6 +115,8 @@
   "action.file.hash.many": "SHA-256-Prüfsummen ({0})",
   "action.file.lnk.metadata": "Windows-Verknüpfung prüfen",
   "action.file.lnk.metadata.detail": "Speichert Angaben aus dem Dateikopf. Das Ziel wird nicht ermittelt.",
+  "action.file.msi.summary": "MSI-Paket prüfen",
+  "action.file.msi.summary.detail": "Produktcodes, Version und Sprache speichern. Das Installationsprogramm wird nicht ausgeführt.",
   "action.file.manifest": "Prüfsummendatei speichern (.sha256)",
   "action.file.manifest.detail": "Um die Dateien später zu prüfen",
   "action.file.peinfo": "Programmdetails",

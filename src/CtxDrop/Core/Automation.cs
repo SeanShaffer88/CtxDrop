@@ -432,12 +432,16 @@ public static partial class Automation
         if (!string.IsNullOrWhiteSpace(req.OutputDir))
             s = s.WithOutputDirectory(Path.GetFullPath(Environment.ExpandEnvironmentVariables(req.OutputDir)));
 
+        bool msiSummary = action.Id == MsiPackageSummary.ActionId;
+        if (msiSummary && s.OutputLocation == "folder" && !string.IsNullOrWhiteSpace(s.OutputFolder))
+            MsiPackageSummary.RequireOutput(Environment.ExpandEnvironmentVariables(s.OutputFolder));
+
         if (!string.IsNullOrWhiteSpace(req.OutputDir) && File.Exists(s.OutputFolder))
             throw new AutomationException("bad_output_dir", "The output folder is an existing file. Choose a folder instead.", ExitUsage);
 
         ct.ThrowIfCancellationRequested();
         var values = ResolveParams(action, req.Params);
-        var (items, problems, truncated) = Inspect(req.Paths, s);
+        var (items, problems, truncated) = msiSummary ? MsiPackageSummary.PrepareInputs(req.Paths, ct) : Inspect(req.Paths, s);
         if (req.Origins is not null)
             items = items.Select(item => req.Origins.TryGetValue(item.Path, out var origin) ? ApplyOrigin(item, origin) : item).ToList();
         var accepted = items.Where(action.Accepts).ToList();
@@ -454,7 +458,13 @@ public static partial class Automation
                     : $"'{action.Id}' cannot use these files: {kinds}. To list the actions that can use them, run: CtxDrop.exe actions --json <files>");
         }
 
-        var tools = new Tools(FfmpegLocator.Find(s), action.NeedsOffice ? OfficeLocator.Find(s) : null);
+        if (msiSummary)
+        {
+            var outputCheck = new OutputPlanner(s, allowFallback: false);
+            foreach (var item in accepted) MsiPackageSummary.RequireOutput(outputCheck.ConfiguredDir(item.Dir));
+        }
+        var tools = msiSummary ? new Tools(null, null)
+            : new Tools(FfmpegLocator.Find(s), action.NeedsOffice ? OfficeLocator.Find(s) : null);
         if (tools.Ffmpeg is null && accepted.Any(action.NeedsFfmpeg))
             throw new AutomationException("ffmpeg_missing",
                 $"'{action.Id}' needs FFmpeg, which is not installed. To install it, run: CtxDrop.exe ffmpeg install", ExitNeedsFfmpeg);
@@ -481,6 +491,7 @@ public static partial class Automation
             Size=item.Size, Kind=item.Kind, Format=item.Format, Animated=item.Animated, Readable=item.Readable, CloudOnly=item.CloudOnly, Note=item.Note, IsContextBundle=item.IsContextBundle,
             HasParquetHeader=item.HasParquetHeader,
             HasShortcutMetadata=item.HasShortcutMetadata,
+            HasMsiHeader=item.HasMsiHeader,
         };
     }
 

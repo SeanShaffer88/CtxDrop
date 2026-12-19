@@ -816,10 +816,16 @@ function TestDoneNoticeUndo([bool]$editAfterRun) {
 function FindDesktopRestoreButton([int]$procId, [string]$id, [string]$windowTitle) {
     $condition = New-Object System.Windows.Automation.PropertyCondition($UI::AutomationIdProperty, $id)
     foreach ($window in TopWindows $procId) {
-        if ($windowTitle -and $window.Current.Name -cne $windowTitle) { continue }
-        foreach ($button in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
-            if ($button.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
-                $button.Current.IsEnabled -and -not $button.Current.IsOffscreen) { $button }
+        $scopes = if (!$windowTitle -or $window.Current.Name -ceq $windowTitle) { $window } else {
+            # Avalonia's owned modal can be surfaced below its owner in the UIA tree
+            # instead of as a separate child of RootElement.
+            FindByName $window $windowTitle | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Window }
+        }
+        foreach ($scope in $scopes) {
+            foreach ($button in $scope.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
+                if ($button.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
+                    $button.Current.IsEnabled -and -not $button.Current.IsOffscreen) { $button }
+            }
         }
     }
 }

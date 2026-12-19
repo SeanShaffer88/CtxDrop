@@ -262,3 +262,23 @@ The route refuses GNU and PAX extension records, sparse or special entries,
 links, ambiguous names, and incomplete archives. Limits are 128 MiB input,
 120 MiB member data, 2,000 entries, and a cooperative 30-second deadline.
 The option is not available for compressed TAR or for ZIP-to-TAR conversion.
+
+### Correct subtitle timing drift
+
+Use the subtitle action in the Windows menu or run
+`CtxDrop.exe run sub.retime --set timing_scale=102 --set timing_offset=-0.25 --json sample.srt`.
+MCP uses the same ID and parameter keys. This is separate from `sub.shift`,
+which moves every cue by the same amount. The existing SRT/WebVTT conversion
+actions do not change.
+
+The new time is the original time multiplied by the percent divided by 100,
+then moved by the offset in seconds. In this example the cue at 60 seconds
+moves to 60.950 seconds. The action writes a separate, UTF-8 SRT or WebVTT
+copy with normalized line endings. It reports cues that end at or before zero
+and cues whose starts are moved to zero. It does not run FFmpeg.
+
+It accepts UTF-8 and BOM-marked UTF-16 files up to 4 MiB and 20,000 cues.
+Malformed timing causes the whole file to fail without output. WebVTT
+timestamp maps and inline cue timestamps require other tools. Ordinary
+WebVTT cue identifiers, cue settings, NOTE, STYLE and REGION blocks stay in
+the copy. This does not automatically find the correct scale or offset.

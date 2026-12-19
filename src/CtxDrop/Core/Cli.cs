@@ -8,7 +8,7 @@ namespace CtxDrop.Core;
 /// </summary>
 public static class Cli
 {
-    static readonly string[] Commands = ["help", "version", "actions", "detect", "plan", "run", "chains", "run-chain", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo", "context", "bundle", "search", "schema"];
+    static readonly string[] Commands = ["help", "version", "actions", "detect", "plan", "run", "chains", "run-chain", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo", "context", "bundle", "search", "schema", "folder-inventory"];
 
     /// <summary>
     /// True when argv is a command rather than files to open. Explorer, Send To and drops always pass
@@ -32,9 +32,12 @@ public static class Cli
         RunAsync(args, stdout, stderr, () => LoadCommandSettings(args), ct);
 
     internal static (Settings Settings, string? Warning) LoadCommandSettings(IReadOnlyList<string> args) =>
-        args.Count > 0 && args[0].Trim().ToLowerInvariant() is "plan" or "mcp" or "actions"
-            ? SettingsStore.LoadReadOnly()
-            : SettingsStore.Load();
+        (args.Count == 0 ? "" : args[0].Trim().ToLowerInvariant()) switch
+        {
+            "folder-inventory" => (new Settings(), null),
+            "plan" or "mcp" or "actions" => SettingsStore.LoadReadOnly(),
+            _ => SettingsStore.Load(),
+        };
 
     internal static async Task<int> RunAsync(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr,
         Func<(Settings, string?)> loadSettings, CancellationToken ct = default)
@@ -43,6 +46,19 @@ public static class Cli
         try
         {
             var opts = Parse(args);
+            // Inventory is independent of registered actions and never loads or repairs settings.
+            switch (opts.Command)
+            {
+                case "folder-inventory":
+                    if (opts.Rest.Count != 1 || opts.Force || opts.Params.Count != 0)
+                        throw new AutomationException("usage",
+                            "Usage: CtxDrop.exe folder-inventory <directory> [--out-dir EXISTING-DIRECTORY] [--json]",
+                            Automation.ExitUsage);
+                    var report = FolderInventory.Scan(opts.Rest[0], ct, reportFolder: opts.OutDir);
+                    stdout.WriteLine(System.Text.Json.JsonSerializer.Serialize(report, FolderInventory.Json));
+                    return Automation.ExitOk;
+            }
+
             var (settings, warning) = loadSettings();
             if (warning != null) stderr.WriteLine("warning: " + warning);
             switch (opts.Command)

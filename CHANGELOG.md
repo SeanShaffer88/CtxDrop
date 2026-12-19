@@ -5,6 +5,10 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+### Added
+
+- Add a Windows CLI folder inventory with relative paths, empty-folder and temporary-name hints, bounded link-safe scans, and optional non-overwriting JSON output.
+
 ### Changed
 
 - Refuse protected Windows folders and ambiguous paths when writing outputs or moving, renaming, or sending files to the Recycle Bin. Dry runs report known path refusals without creating folders.

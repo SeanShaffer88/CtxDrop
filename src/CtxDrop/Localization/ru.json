@@ -12,6 +12,8 @@
   "action.archive.extracttar": "Извлечь сюда",
   "action.archive.extracttar.detail": "В новую папку",
   "action.archive.list": "Копировать список содержимого",
+  "action.archive.tar.zip": "Преобразовать TAR в ZIP",
+  "action.archive.tar.zip.detail": "Только несжатые файлы и папки USTAR. Даты, разрешения и владельцы не копируются.",
   "action.audio.cue.split": "Разделить по cue-файлу",
   "action.audio.cue.split.detail": "Дорожки из файла .cue рядом с аудио",
   "action.audio.denoise": "Убрать шум…",

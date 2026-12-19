@@ -235,6 +235,10 @@
       "batch": false,
       "params": {}
     },
+    "archive.tar.zip": {
+      "batch": false,
+      "params": {}
+    },
     "audio.cue.split": {
       "batch": false,
       "params": {}

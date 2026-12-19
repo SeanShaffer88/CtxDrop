@@ -220,3 +220,17 @@ See [Text utilities](TEXT-UTILITIES.md#export-a-sqlite-table-or-inspect-table-na
 for the file, table, and output limits.
 
 The built-in PDF text-layer route is `doc.pdf.txt.native`. It is separate from PDF OCR and the optional Poppler route.
+
+### Convert TAR to ZIP
+
+Use `CtxDrop.exe run archive.tar.zip --json <input.tar>` or the same action ID
+with `ctxdrop_run_action`. The Archives menu offers it for detected TAR files.
+This route accepts uncompressed standard USTAR with regular files and folders
+only. It writes a separate ZIP without extracting entry paths to disk. It
+recompresses file data and does not copy dates, permissions, owners, or other
+archive metadata. The original archive and any existing ZIP stay unchanged.
+
+The route refuses GNU and PAX extension records, sparse or special entries,
+links, ambiguous names, and incomplete archives. Limits are 128 MiB input,
+120 MiB member data, 2,000 entries, and a cooperative 30-second deadline.
+The option is not available for compressed TAR or for ZIP-to-TAR conversion.

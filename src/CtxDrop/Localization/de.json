@@ -12,6 +12,8 @@
   "action.archive.extracttar": "Hier entpacken",
   "action.archive.extracttar.detail": "In einen neuen Ordner",
   "action.archive.list": "Inhaltsliste kopieren",
+  "action.archive.tar.zip": "TAR in ZIP umwandeln",
+  "action.archive.tar.zip.detail": "Nur unkomprimierte USTAR-Dateien und -Ordner. Zeitstempel, Berechtigungen und Eigentümer werden nicht übernommen.",
   "action.audio.cue.split": "Nach Cue-Sheet aufteilen",
   "action.audio.cue.split.detail": "Titel aus der .cue-Datei neben der Audiodatei",
   "action.audio.denoise": "Rauschen reduzieren…",

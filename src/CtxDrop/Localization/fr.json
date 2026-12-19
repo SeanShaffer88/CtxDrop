@@ -12,6 +12,8 @@
   "action.archive.extracttar": "Extraire ici",
   "action.archive.extracttar.detail": "Dans un nouveau dossier",
   "action.archive.list": "Copier la liste du contenu",
+  "action.archive.tar.zip": "Convertir TAR en ZIP",
+  "action.archive.tar.zip.detail": "Fichiers et dossiers USTAR non compressés uniquement. Les dates, les permissions et les propriétaires ne sont pas copiés.",
   "action.audio.cue.split": "Diviser par feuille cue",
   "action.audio.cue.split.detail": "Pistes depuis le fichier .cue à côté de l'audio",
   "action.audio.denoise": "Réduire le bruit…",

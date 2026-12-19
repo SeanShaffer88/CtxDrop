@@ -71,6 +71,7 @@ public static class ActionCatalog
         ["text.csv.xlsx"] = [".csv"], ["doc.xlsx.csv.native"] = [".xlsx"],
         ["text.tsv.json"] = [".tsv"], ["text.jsonl.csv"] = [".jsonl"],
         ["text.csv.sqlite"] = [".csv"],
+        ["archive.tar.zip"] = [".tar"],
     };
 
     /// <summary>Descriptors for every action the registry produces under these settings (pack filter applied).</summary>

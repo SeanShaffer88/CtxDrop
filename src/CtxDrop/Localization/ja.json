@@ -12,6 +12,8 @@
   "action.archive.extracttar": "ここに展開",
   "action.archive.extracttar.detail": "新しいフォルダーへ",
   "action.archive.list": "内容の一覧をコピー",
+  "action.archive.tar.zip": "TAR を ZIP に変換",
+  "action.archive.tar.zip.detail": "非圧縮 USTAR のファイルとフォルダーのみ対応します。日時、権限、所有者は引き継ぎません。",
   "action.audio.cue.split": "CUEシートで分割",
   "action.audio.cue.split.detail": "横にある .cue ファイルからトラックを作成",
   "action.audio.denoise": "ノイズを減らす…",

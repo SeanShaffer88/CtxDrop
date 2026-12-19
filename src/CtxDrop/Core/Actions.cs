@@ -689,6 +689,13 @@ public static partial class ActionRegistry
         });
         a.Add(new DropAction
         {
+            Id = "archive.tar.zip", Title = "Convert TAR to ZIP", Section = Sections.Archive,
+            Detail = "Supports uncompressed USTAR files and folders only. Does not copy dates, permissions, or ownership.",
+            Accepts = TarToZip.Accepts, Run = TarToZip.Run,
+            PlannedOutput = (i, _) => PlannedName.FromOutput(i, ".zip", "_converted"),
+        });
+        a.Add(new DropAction
+        {
             Id = "archive.list", Title = "Copy list of contents", Section = Sections.Archive,
             Accepts = i => Usable(i) && i.Format == "zip", Run = ToolHandlers.ListZip,
         });

@@ -7,6 +7,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ### Added
 
+- Read English text from one frame in a local Windows MP4. Choose a timestamp; CtxDrop saves a separate text file using installed FFmpeg and Tesseract.
 - Inspect one selected folder from the Windows tray. Lists relative names, empty folders, and possible temporary files without changing them.
 - Inspect local TTF and OTF font family and style without installing or rendering the font. The desktop, CLI, and MCP use the new action ID `file.font.metadata` and write a separate JSON report.
 - Warn when an explicitly selected file name suggests keys, passwords, or other secrets. The menu and dry run do not read the file for this notice or block its actions.

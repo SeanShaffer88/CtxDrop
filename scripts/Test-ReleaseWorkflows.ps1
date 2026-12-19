@@ -69,3 +69,36 @@ if(!$installerSteps.Contains('provision-installer-toolchain.ps1') -or !$installe
 $permissions=Field $ci 'permissions'
 if((Field $permissions 'contents').Value -cne 'read' -or (Field $permissions 'checks').Value -cne 'write' -or (Field $permissions 'pull-requests').Value -cne 'write'){throw 'CI permissions changed.'}
 Write-Output 'Parsed workflow trigger, required input, job dependency, installer pipeline and permission checks passed.'
+
+$portable = Read-Workflow (Join-Path $PSScriptRoot '../.github/workflows/portable.yml')
+$canary = Read-Workflow (Join-Path $PSScriptRoot '../.github/workflows/artifact-transport.yml')
+$uploadRef = 'actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f'
+$downloadRef = 'actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131'
+function Check-ArtifactPins($Workflow, [int]$Uploads, [int]$Downloads) {
+    $refs = @(foreach ($jobEntry in (Field $Workflow 'jobs').Children.GetEnumerator()) {
+        foreach ($fieldEntry in $jobEntry.Value.Children.GetEnumerator()) {
+            if ($fieldEntry.Key.Value -cne 'steps') { continue }
+            foreach ($step in $fieldEntry.Value.Children) {
+                foreach ($pair in $step.Children.GetEnumerator()) {
+                    if ($pair.Key.Value -ceq 'uses' -and $pair.Value.Value -match '^actions/(?:upload|download)-artifact@') {
+                        $pair.Value.Value
+                    }
+                }
+            }
+        }
+    })
+    if (@($refs | Where-Object { $_ -ceq $uploadRef }).Count -ne $Uploads -or
+        @($refs | Where-Object { $_ -ceq $downloadRef }).Count -ne $Downloads -or
+        $refs.Count -ne ($Uploads + $Downloads)) { throw 'Unexpected release artifact transport pin.' }
+}
+Check-ArtifactPins $release 2 1
+Check-ArtifactPins $portable 1 0
+Check-ArtifactPins $canary 2 1
+$canaryPermissions = Field $canary 'permissions'
+if ($canaryPermissions.Children.Count -ne 2 -or
+    (Field $canaryPermissions 'contents').Value -cne 'read' -or
+    (Field $canaryPermissions 'actions').Value -cne 'read' -or
+    ($canary.ToString() -match 'publish-release|contents: write')) {
+    throw 'The synthetic canary must remain read-only and cannot publish a release.'
+}
+Write-Output 'Node 24 transport pins and canary permissions passed.'

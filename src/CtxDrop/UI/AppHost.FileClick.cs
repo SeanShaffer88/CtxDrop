@@ -3,6 +3,8 @@ namespace CtxDrop.UI;
 internal sealed partial class AppHost
 {
     FileClickHook? fileClickHook;
+    ContextMenuStrip? fileClickBackgroundMenu;
+    bool fileClickChoosing;
     CancellationTokenSource fileClickCancellation = new();
     int fileClickBusy, fileClickGeneration;
     bool fileClickTimedOut;
@@ -21,6 +23,7 @@ internal sealed partial class AppHost
     void ApplyFileClick(FileClickSettings settings)
     {
         Interlocked.Increment(ref fileClickGeneration);
+        fileClickBackgroundMenu?.Close();
         fileClickCancellation.Cancel(); fileClickCancellation.Dispose(); fileClickCancellation = new();
         fileClickHook?.Dispose(); fileClickHook = null;
         if (!settings.Enabled || fileClickTimedOut || FileClickGesture.Conflicts(settings, HotkeyChordId)) { FileClickStatus = "Disabled"; return; }
@@ -38,8 +41,8 @@ internal sealed partial class AppHost
     {
         try
         {
-            string? path;
-            try { path = await ExplorerFileResolver.ResolveAsync(point, cancellation).WaitAsync(TimeSpan.FromSeconds(2), cancellation).ConfigureAwait(false); }
+            ExplorerClickTarget? target;
+            try { target = await ExplorerFileResolver.ResolveTargetAsync(point, cancellation).WaitAsync(TimeSpan.FromSeconds(2), cancellation).ConfigureAwait(false); }
             catch (TimeoutException)
             {
                 if (!_exiting && !cancellation.IsCancellationRequested) _ui.BeginInvoke(() =>
@@ -50,18 +53,53 @@ internal sealed partial class AppHost
                 });
                 return;
             }
-            if (path is null || cancellation.IsCancellationRequested || _exiting) return;
+            if (target is null || cancellation.IsCancellationRequested || _exiting) return;
             _ui.BeginInvoke(() =>
             {
-                if (_exiting || cancellation.IsCancellationRequested || generation != fileClickGeneration || AnyModalOpen() ||
+                if (_exiting || cancellation.IsCancellationRequested || generation != fileClickGeneration || fileClickChoosing || AnyModalOpen() ||
                     _forms.OfType<MenuForm>().Any(menu => menu.FileClickBusy)) return;
-                OpenMenu([path], null, capturedPoint: point);
+                fileClickBackgroundMenu?.Close();
+                if (target.IsBackground) OpenFileClickBackgroundMenu(target.Path, point, generation);
+                else OpenMenu([target.Path], null, capturedPoint: point);
             });
         }
         catch (OperationCanceledException) { }
         catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException) { }
         finally { Volatile.Write(ref fileClickBusy, 0); }
     }
+    void OpenFileClickBackgroundMenu(string folder, Point point, int generation)
+    {
+        var menu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer() };
+        fileClickBackgroundMenu = menu;
+        void Add(string label, Action action) => menu.Items.Add(label, null, (_, _) =>
+        {
+            menu.Close();
+            _ui.BeginInvoke(() =>
+            {
+                if (_exiting || generation != fileClickGeneration || AnyModalOpen()) return;
+                try { action(); }
+                catch (Exception error) when (error is IOException or InvalidOperationException or System.Runtime.InteropServices.ExternalException)
+                { Log.Error("Could not open the background action.", error); }
+            });
+        });
+        Add(Loc.T("tray.choose", "Choose files..."), () =>
+        {
+            fileClickChoosing = true;
+            try { ChooseFiles(null, new Rectangle(point, new Size(1, 1)), folder); }
+            finally { fileClickChoosing = false; }
+        });
+        // Build the menu without reading even clipboard metadata. Only this deliberate
+        // click activates the same paste flow as the drop target and tray.
+        Add(Loc.T("target.paste", "Paste from clipboard"), PasteFromTray);
+        Add(Loc.T("action.file.copypath", "Copy path"), () => ShellOps.CopyText(folder));
+        menu.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(fileClickBackgroundMenu, menu)) fileClickBackgroundMenu = null;
+            if (!_exiting && !_ui.IsDisposed) _ui.BeginInvoke(menu.Dispose);
+        };
+        menu.Show(point);
+    }
+
     static bool ProbeChord(FileClickSettings value)
     {
         // The mouse chord has no key to register. Leave it to the pass-through hook.

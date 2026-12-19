@@ -449,9 +449,12 @@ internal sealed partial class AppHost : ApplicationContext
     void ChooseFiles() => ChooseFiles(null, null);
 
     /// <summary>The one file-picker flow: the tray menu and the drop target both end here.</summary>
-    public void ChooseFiles(IWin32Window? owner, Rectangle? anchor)
+    public void ChooseFiles(IWin32Window? owner, Rectangle? anchor) => ChooseFiles(owner, anchor, null);
+
+    void ChooseFiles(IWin32Window? owner, Rectangle? anchor, string? initialDirectory)
     {
         using var dialog = new OpenFileDialog { Multiselect = true, Title = Loc.T("target.chooseTitle", "Choose files for CtxDrop") };
+        if (initialDirectory is not null) dialog.InitialDirectory = initialDirectory;
         if (dialog.ShowDialog(owner) == DialogResult.OK && dialog.FileNames.Length > 0) OpenMenu(dialog.FileNames, anchor);
     }
 
@@ -511,6 +514,7 @@ internal sealed partial class AppHost : ApplicationContext
             _exiting = true;
             _hotkey.Dispose();
             fileClickCancellation.Cancel(); fileClickHook?.Dispose(); fileClickCancellation.Dispose();
+            fileClickBackgroundMenu?.Dispose(); fileClickBackgroundMenu = null;
             foreach (var runtime in _watches) runtime.Service.Dispose();
             _watches.Clear();
             _ui.Dispose();

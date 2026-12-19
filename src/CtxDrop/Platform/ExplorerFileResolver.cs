@@ -2,13 +2,21 @@ using System.Runtime.InteropServices;
 
 namespace CtxDrop.Platform;
 
-/// <summary>Read-only, fail-closed bridge between the actual hit-tested item and its active shell view.</summary>
+internal sealed record ExplorerClickTarget(string Path, bool IsBackground);
+/// <summary>Read-only, fail-closed bridge from an actual hit-testing result to its active shell view.</summary>
 internal static class ExplorerFileResolver
 {
-    sealed record Hit(int ProcessId, IntPtr ViewWindow, string Name, int[] RuntimeId);
+    sealed record Hit(int ProcessId, IntPtr ViewWindow, string? Name, int[] RuntimeId, bool IsBackground);
     static int active;
 
+    // Retain the file-only contract for the independent probe and other file-only callers.
     public static async Task<string?> ResolveAsync(Point point, CancellationToken cancellation, Action<string>? diagnostic = null)
+    {
+        var target = await ResolveTargetAsync(point, cancellation, diagnostic).ConfigureAwait(false);
+        return target is { IsBackground: false } ? target.Path : null;
+    }
+
+    public static async Task<ExplorerClickTarget?> ResolveTargetAsync(Point point, CancellationToken cancellation, Action<string>? diagnostic = null)
     {
         if (Interlocked.CompareExchange(ref active, 1, 0) != 0) return null;
         try
@@ -23,10 +31,11 @@ internal static class ExplorerFileResolver
             if (path is null) return null;
             // Shell and UIA use separate apartments. Reject focus/view changes across the path lookup,
             // including same visible names with different hidden extensions.
-            diagnostic?.Invoke(path is null ? "Shell item rejected" : "Shell item accepted");
+            diagnostic?.Invoke("Shell target accepted");
             var after = await OnApartment(() => HitTest(point, diagnostic), ApartmentState.MTA, diagnostic).ConfigureAwait(false);
             return after is not null && hit.ProcessId == after.ProcessId && hit.ViewWindow == after.ViewWindow &&
-                hit.RuntimeId.SequenceEqual(after.RuntimeId) ? path : null;
+                hit.IsBackground == after.IsBackground && hit.RuntimeId.SequenceEqual(after.RuntimeId)
+                ? new ExplorerClickTarget(path, hit.IsBackground) : null;
         }
         finally { Volatile.Write(ref active, 0); }
     }
@@ -54,28 +63,47 @@ internal static class ExplorerFileResolver
             var walker = Keep(automation.RawViewWalker());
             var element = Keep(automation.ElementFromPoint(point));
             var item = ItemAncestor(element, walker, Keep);
-            if (item is null || Convert.ToInt32(item.Property(30002)) != processId) { diagnostic?.Invoke("Point has no Explorer file-item ancestor"); return null; }
-            var rectangle = item.Property(30001) as double[];
-            if (rectangle is not { Length: 4 } || !double.IsFinite(rectangle[0]) || !double.IsFinite(rectangle[1]) ||
-                !new RectangleF((float)rectangle[0], (float)rectangle[1], (float)rectangle[2], (float)rectangle[3]).Contains(point)) { diagnostic?.Invoke("Point is outside item bounds"); return null; }
+            if (item is null)
+            {
+                var kind = Convert.ToInt32(element.Property(30003));
+                var className = element.Property(30012) as string;
+                if (Convert.ToInt32(element.Property(30002)) != processId ||
+                    !IsBackgroundElement(kind, className) || !ContainsPoint(element, point))
+                { diagnostic?.Invoke("Point is not a verified Explorer canvas"); return null; }
+                var view = NearestHandle(element, walker, Keep);
+                return view == IntPtr.Zero ? null : new Hit((int)processId, view, null, element.RuntimeId(), true);
+            }
+            if (Convert.ToInt32(item.Property(30002)) != processId) return null;
+            if (!ContainsPoint(item, point)) { diagnostic?.Invoke("Point is outside item bounds"); return null; }
             var focus = Keep(automation.GetFocusedElement());
             var focusedItem = ItemAncestor(focus, walker, Keep);
             if (focusedItem is null || !item.RuntimeId().SequenceEqual(focusedItem.RuntimeId())) { diagnostic?.Invoke("Point item is not focused"); return null; }
             var name = item.Property(30005) as string;
             if (string.IsNullOrEmpty(name) || name.Length > 32768) return null;
-            IntPtr viewWindow = IntPtr.Zero;
-            var ancestor = item;
-            for (int depth = 0; depth < 8; depth++)
-            {
-                int handle = Convert.ToInt32(ancestor.Property(30020));
-                if (handle != 0) { viewWindow = new IntPtr(handle); break; }
-                ancestor = walker.Parent(ancestor);
-                if (ancestor is null) break;
-                Keep(ancestor);
-            }
-            return viewWindow == IntPtr.Zero ? null : new Hit((int)processId, viewWindow, name, item.RuntimeId());
+            var viewWindow = NearestHandle(item, walker, Keep);
+            return viewWindow == IntPtr.Zero ? null : new Hit((int)processId, viewWindow, name, item.RuntimeId(), false);
         }
         finally { for (int i = held.Count - 1; i >= 0; i--) Release(held[i]); }
+    }
+
+    // Require an actual items-view surface, not any Explorer UIA Pane (which includes chrome).
+    internal static bool IsBackgroundElement(int type, string? className) =>
+        type is 50008 or 50028 || (type == 50033 && className is ("UIItemsView" or "SysListView32"));
+
+    static bool ContainsPoint(IElement element, Point point) =>
+        element.Property(30001) is double[] { Length: 4 } r && r.All(double.IsFinite) &&
+        new RectangleF((float)r[0], (float)r[1], (float)r[2], (float)r[3]).Contains(point);
+
+    static IntPtr NearestHandle(IElement? element, IWalker walker, Func<IElement, IElement> keep)
+    {
+        for (int depth = 0; depth < 8 && element is not null; depth++)
+        {
+            int handle = Convert.ToInt32(element.Property(30020));
+            if (handle != 0) return new IntPtr(handle);
+            element = walker.Parent(element);
+            if (element is not null) keep(element);
+        }
+        return IntPtr.Zero;
     }
 
     static IElement? ItemAncestor(IElement element, IWalker walker, Func<IElement,IElement> keep)
@@ -91,8 +119,35 @@ internal static class ExplorerFileResolver
         return null;
     }
 
+    // ShellWindows does not always resolve the real Desktop. Prove its native
+    // SysListView32 -> SHELLDLL_DefView -> Progman/WorkerW chain instead.
+    internal static bool IsDesktopCanvasClasses(string canvas, string view, string root) =>
+        canvas == "SysListView32" && view == "SHELLDLL_DefView" && root is ("Progman" or "WorkerW");
+
+    static bool IsDesktopCanvas(Point point, Hit hit)
+    {
+        var canvas = WindowFromPoint(point);
+        if (canvas == IntPtr.Zero || canvas != hit.ViewWindow) return false;
+        var view = GetParent(canvas);
+        var root = GetParent(view);
+        if (view == IntPtr.Zero || root == IntPtr.Zero ||
+            !IsDesktopCanvasClasses(WindowClass(canvas), WindowClass(view), WindowClass(root))) return false;
+        GetWindowThreadProcessId(canvas, out uint canvasPid);
+        GetWindowThreadProcessId(view, out uint viewPid);
+        GetWindowThreadProcessId(root, out uint rootPid);
+        return canvasPid == hit.ProcessId && viewPid == canvasPid && rootPid == canvasPid;
+    }
+
+    static string WindowClass(IntPtr window)
+    {
+        var value = new System.Text.StringBuilder(128);
+        return GetClassName(window, value, value.Capacity) > 0 ? value.ToString() : "";
+    }
+
     static string? ShellPath(Point point, Hit hit, Action<string>? diagnostic)
     {
+        if (hit.IsBackground && IsDesktopCanvas(point, hit))
+            return ExistingLocalFolder(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
         object? windows = null;
         try
         {
@@ -114,7 +169,7 @@ internal static class ExplorerFileResolver
             {
                 int desktopWindow;
                 desktop = collection.FindWindowSW(ref location, ref root, 8, out desktopWindow, 1);
-                return TryBrowser(desktop, point, hit, diagnostic);
+                return TryBrowser(desktop, point, hit, diagnostic, isDesktop: true);
             }
             catch (COMException) { return null; }
             finally { Release(desktop); }
@@ -122,7 +177,7 @@ internal static class ExplorerFileResolver
         finally { Release(windows); }
     }
 
-    static string? TryBrowser(object? browser, Point point, Hit hit, Action<string>? diagnostic)
+    static string? TryBrowser(object? browser, Point point, Hit hit, Action<string>? diagnostic, bool isDesktop = false)
     {
         if (browser is not IServiceProvider service) return null;
         object? shellBrowser = null, document = null, focused = null;
@@ -142,8 +197,12 @@ internal static class ExplorerFileResolver
                 !(window == underPoint || IsChild(window, underPoint))) return null;
             GetWindowThreadProcessId(window, out uint processId);
             if (processId != hit.ProcessId) return null;
+            if (hit.IsBackground && isDesktop) return null;
             document = ((dynamic)browser).Document;
             diagnostic?.Invoke("Shell document acquired");
+            // Never consult FocusedItem on the background path. A selected item may
+            // remain focused even after the user points at otherwise empty space.
+            if (hit.IsBackground) return LocalDocumentFolder(document);
             focused = ((dynamic)document).FocusedItem;
             diagnostic?.Invoke("Shell focused item acquired");
             if (focused is null || (bool)((dynamic)focused).IsFolder || !(bool)((dynamic)focused).IsFileSystem) return null;
@@ -159,6 +218,48 @@ internal static class ExplorerFileResolver
             return Path.GetFullPath(path);
         }
         finally { Release(focused); Release(document); Release(view); Release(shellBrowser); }
+    }
+
+    static string? LocalDocumentFolder(object? document)
+    {
+        object? folder = null, self = null;
+        try
+        {
+            if (document is null) return null;
+            folder = ((dynamic)document).Folder;
+            if (folder is null) return null;
+            self = ((dynamic)folder).Self;
+            return self is not null && (bool)((dynamic)self).IsFileSystem && (bool)((dynamic)self).IsFolder
+                ? ExistingLocalFolder((string)((dynamic)self).Path) : null;
+        }
+        finally { Release(self); Release(folder); }
+    }
+
+    internal static string? ExistingLocalFolder(string path)
+    {
+        // Exclude network/virtual targets, extended namespaces, redirection links and cloud placeholders.
+        // Only inspect attributes of the path chain: never enumerate a directory to open the menu.
+        if (path.Length is < 3 or > 32767 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || !Path.IsPathFullyQualified(path))
+            return null;
+        try
+        {
+            var full = Path.GetFullPath(path);
+            var root = Path.GetPathRoot(full)!;
+            if (new DriveInfo(root).DriveType is not (DriveType.Fixed or DriveType.Removable or DriveType.Ram))
+                return null;
+            var folder = root;
+            foreach (var part in full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+            {
+                folder = Path.Combine(folder, part);
+                var attributes = File.GetAttributes(folder);
+                if ((attributes & FileAttributes.Directory) == 0 ||
+                    (attributes & (FileAttributes.ReparsePoint | FileAttributes.Offline | (FileAttributes)0x440000)) != 0)
+                    return null;
+            }
+            return full;
+        }
+        catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        { return null; }
     }
 
     static void Release(object? value) { if (value is not null && Marshal.IsComObject(value)) Marshal.ReleaseComObject(value); }
@@ -185,6 +286,8 @@ internal static class ExplorerFileResolver
         void ActiveView(out IShellView view);
     }
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int maxCount);
     [DllImport("user32.dll")] static extern bool IsChild(IntPtr parent,IntPtr child);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window,out uint process);
 }

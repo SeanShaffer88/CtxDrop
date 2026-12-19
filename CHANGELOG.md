@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Open file-picker, clipboard, and folder-path actions with the held shortcut on empty Explorer or desktop space.
+
 ## [1.5.0] - 2026-12-19
 
 ### Added

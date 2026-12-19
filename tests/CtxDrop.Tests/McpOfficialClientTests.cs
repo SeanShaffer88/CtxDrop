@@ -201,10 +201,12 @@ public class McpOfficialClientTests(Xunit.Abstractions.ITestOutputHelper output)
     [Theory]
     [InlineData("rtf")]
     [InlineData("docx")]
+    [InlineData("html")]
+    [InlineData("pdf")]
     public async Task Official_client_lists_and_runs_native_txt_document_routes(string extension)
     {
         using var dir = new TestDir();
-        var input = dir.File("example.txt", "Café 猫 and a tab:\tend"u8.ToArray());
+        var input = dir.File("example.txt", "Caf\u00e9 and a tab:\tend"u8.ToArray());
         var other = dir.File("other.md", "# not plain TXT"u8.ToArray());
         var existing = dir.File("example." + extension, "keep me"u8.ToArray());
         var id = "text.txt." + extension;
@@ -228,7 +230,13 @@ public class McpOfficialClientTests(Xunit.Abstractions.ITestOutputHelper output)
             var output = Assert.Single(result["outputs"]!.AsArray())!.GetValue<string>();
             Assert.Equal(Path.Combine(dir.Path, "example_2." + extension), output);
             if (extension == "docx") PlainTextDocx.VerifyStaged(output, default);
-            else Assert.StartsWith(@"{\rtf1", await File.ReadAllTextAsync(output));
+            else if (extension == "rtf") Assert.StartsWith(@"{\rtf1", await File.ReadAllTextAsync(output));
+            else if (extension == "html") Assert.StartsWith("<!doctype html>", await File.ReadAllTextAsync(output));
+            else
+            {
+                using var pdf = UglyToad.PdfPig.PdfDocument.Open(output);
+                Assert.Contains("Caf\u00e9", pdf.GetPage(1).Text);
+            }
             Assert.Equal("keep me", await File.ReadAllTextAsync(existing));
         });
     }

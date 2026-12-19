@@ -92,8 +92,11 @@ public class ActionMenuTreeTests
         using var other = new TestDir();
         var txt = Item(dir.File("notes.txt", "# literal"u8.ToArray()));
         var md = Item(other.File("notes.md", "# formatted"u8.ToArray()));
-        Assert.Contains(Leaves(Branch(Tree([txt]), "convert").Children), leaf => leaf.Action.Id == "text.txt.md");
-        Assert.DoesNotContain(Leaves(Tree([md])), leaf => leaf.Action.Id == "text.txt.md");
+        foreach (string id in new[] { "text.txt.md", "text.txt.html", "text.txt.pdf" })
+        {
+            Assert.Contains(Leaves(Branch(Tree([txt]), "convert").Children), leaf => leaf.Action.Id == id);
+            Assert.DoesNotContain(Leaves(Tree([md])), leaf => leaf.Action.Id == id);
+        }
     }
 
 }

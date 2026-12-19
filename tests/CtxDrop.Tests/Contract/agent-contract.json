@@ -1651,7 +1651,15 @@
       "batch": false,
       "params": {}
     },
+    "text.txt.html": {
+      "batch": false,
+      "params": {}
+    },
     "text.txt.md": {
+      "batch": false,
+      "params": {}
+    },
+    "text.txt.pdf": {
       "batch": false,
       "params": {}
     },

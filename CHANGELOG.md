@@ -5,6 +5,10 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+### Added
+
+- Convert TXT to a standalone HTML page or searchable PDF without Office. Conversions save new files and leave the source unchanged.
+
 ## [1.1.0] - 2026-12-18
 
 ### Added

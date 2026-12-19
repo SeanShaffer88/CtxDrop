@@ -11,6 +11,8 @@ The Text menu, CLI `run` command and MCP `ctxdrop_run_action` tool use the same 
 | `text.stripmarkdown` | Common Markdown to text | None |
 | `text.txt.md` | Plain TXT to literal Markdown | None |
 | `text.txt.rtf`, `text.txt.docx` | Plain TXT to editable RTF or Word | None |
+| `text.txt.html` | Plain TXT to standalone HTML; text stays literal | None |
+| `text.txt.pdf` | Plain TXT to a searchable, paginated PDF | Built-in PDF engine; Windows fonts |
 | `text.xml.pretty`, `text.xml.min` | Format or minify XML | None |
 | `text.yaml.pretty`, `text.yaml.min` | Block or compact YAML | None |
 | `text.table.markdown` | CSV or JSON objects to Markdown table | None |
@@ -36,3 +38,5 @@ Privacy redaction is a rule-based aid. It hides email-like strings, telephone-li
 The existing `text.stats` action adds a reading estimate at 200 words per minute and the ten most frequent words for files up to 4 MB. Larger files keep streaming counts and show the estimate without frequent words. The report uses Unicode letters and numbers and does not infer language.
 
 Markdown-to-EPUB requires a locally installed Pandoc with embedded data files. It uses CommonMark, `--sandbox` and `--fail-if-warnings`. It embeds no linked images or other external resources and fails on warnings. This keeps the conversion offline and prevents source documents from reading unrelated local files. See [Pandoc sandbox limits](https://pandoc.org/MANUAL.html#option--sandbox). External conversion has the normal process timeout and cancellation boundary; a failed process never commits a partial EPUB.
+
+TXT to HTML saves a UTF-8, standalone page with literal text. It does not run markup from the source or load outside resources. TXT to PDF uses Windows Courier New to lay out searchable text on US Letter pages, expands tabs, and wraps long lines. The action requires the local font, accepts up to 4 MiB of text and 500 pages, and refuses scripts or characters it cannot render correctly. Use HTML for those inputs. Both conversions keep the source unchanged and choose a new output name rather than replace an existing file.

@@ -36,7 +36,7 @@ public class DocumentTests
         Assert.Equal(["doc.pdf", "doc.compare", "doc.odp", "doc.print", "doc.layout.local"], For(pptx));
         Assert.Equal(["doc.compare", "doc.pdf.merge", "doc.pdf.pages", "doc.print", "doc.pdf.annotations", "doc.pdf.formfields", "doc.pdf.ocr",
             "doc.pdf.delete", "doc.pdf.reorder", "doc.pdf.rotate", "doc.pdf.metadata", "doc.pdf.encrypt", "doc.pdf.decrypt", "doc.pdf.watermark.image", "doc.pdf.embedded", "doc.pdf.flatten",
-            "doc.pdf.context.formvalues", "doc.layout.local", "doc.pdftotext", "doc.pdf.images", "doc.pdf.split", "doc.pdf.compress"], For(pdf));
+            "doc.pdf.txt.native", "doc.pdf.context.formvalues", "doc.layout.local", "doc.pdftotext", "doc.pdf.images", "doc.pdf.split", "doc.pdf.compress"], For(pdf));
         // The built-in document rows go through Office — except Merge PDFs (Poppler's
         // pdfunite), Extract pages (Ghostscript), Print (the shell print verb), OCR PDF
         // (Poppler renders the pages, Tesseract reads them), and the ebook rows

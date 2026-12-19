@@ -525,6 +525,7 @@ public static partial class Automation
             HasParquetHeader=item.HasParquetHeader,
             HasShortcutMetadata=item.HasShortcutMetadata,
             HasFontMetadata=item.HasFontMetadata,
+            HasCodeStructure=item.HasCodeStructure,
             HasMsiHeader=item.HasMsiHeader,
         };
     }

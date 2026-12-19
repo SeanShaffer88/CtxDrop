@@ -28,16 +28,19 @@ internal static partial class SpreadsheetCsv
         ct.ThrowIfCancellationRequested();
         long cells = 0, text = 0;
         if (rows.Count > MaxRows) throw Invalid("Too many rows for CSV to Excel.");
+        int[] widths = new int[rows.Count == 0 ? 0 : Math.Min(MaxColumns, rows.Max(r => r.Length))];
         foreach (var row in rows)
         {
             ct.ThrowIfCancellationRequested();
             if (row.Length > MaxColumns || (cells += row.Length) > MaxCells)
                 throw Invalid("Too many cells for CSV to Excel.");
-            foreach (var value in row)
+            for (int column = 0; column < row.Length; column++)
             {
+                var value = row[column];
                 if (value.Length > MaxCellChars || (text += value.Length) > MaxExpandedText)
                     throw Invalid("A CSV cell or the total cell text is too long for Excel.");
                 XmlConvert.VerifyXmlChars(value);
+                widths[column] = Math.Max(widths[column], CellWidth(value));
             }
         }
 
@@ -55,6 +58,21 @@ internal static partial class SpreadsheetCsv
         using var worksheet = zip.CreateEntry("xl/worksheets/sheet1.xml").Open();
         using var xml = XmlWriter.Create(worksheet, new XmlWriterSettings { Encoding = new UTF8Encoding(false), NewLineHandling = NewLineHandling.Entitize });
         xml.WriteStartElement("worksheet", Sheet);
+        if (widths.Length > 0)
+        {
+            xml.WriteStartElement("cols", Sheet);
+            for (int i = 0; i < widths.Length; i++)
+            {
+                var index = (i + 1).ToString(CultureInfo.InvariantCulture);
+                xml.WriteStartElement("col", Sheet);
+                xml.WriteAttributeString("min", index);
+                xml.WriteAttributeString("max", index);
+                xml.WriteAttributeString("width", widths[i].ToString(CultureInfo.InvariantCulture));
+                xml.WriteAttributeString("customWidth", "1");
+                xml.WriteEndElement();
+            }
+            xml.WriteEndElement();
+        }
         xml.WriteStartElement("sheetData", Sheet);
         for (int r = 0; r < rows.Count; r++)
         {
@@ -83,6 +101,23 @@ internal static partial class SpreadsheetCsv
             using var writer = new StreamWriter(stream, new UTF8Encoding(false));
             writer.Write(value);
         }
+    }
+
+    // Use a bounded width hint. This is display-only; it must never trim cell content.
+    static int CellWidth(string text)
+    {
+        int longest = 0, width = 0;
+        foreach (char ch in text)
+        {
+            if (ch is '\r' or '\n')
+            {
+                longest = Math.Max(longest, width);
+                width = 0;
+            }
+            else width += ch == '\t' ? 4 : ch >= '\u2E80' ? 2 : 1;
+            if (width >= 46) return 50;
+        }
+        return Math.Clamp(Math.Max(longest, width) + 4, 12, 50);
     }
 
     internal static IReadOnlyList<string[]> Read(string path, CancellationToken ct)

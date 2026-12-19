@@ -37,6 +37,20 @@ public sealed class SpreadsheetCsvTests : IDisposable
     }
 
     [Fact]
+    public void Column_widths_allow_typical_labels_without_trimming_long_values()
+    {
+        var longValue = new string('x', 100);
+        SpreadsheetCsv.Write(_path, [["Short", "Readable notes column"], ["001", longValue]], default);
+        using (var zip = ZipFile.OpenRead(_path))
+        using (var sheet = zip.GetEntry("xl/worksheets/sheet1.xml")!.Open())
+        {
+            var widths = XDocument.Load(sheet).Descendants(S + "col").Select(col => (int)col.Attribute("width")!).ToArray();
+            Assert.Equal([12, 50], widths);
+        }
+        Assert.Equal(longValue, SpreadsheetCsv.Read(_path, default)[1][1]);
+    }
+
+    [Fact]
     public void Stored_values_are_not_display_values_and_gaps_are_preserved()
     {
         Fixture("""

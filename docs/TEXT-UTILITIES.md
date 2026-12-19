@@ -65,6 +65,8 @@ TXT to HTML saves a UTF-8, standalone page with literal text. It does not run ma
 - **CSV → XLSX** treats every cell as text. It does not turn *001* into a number or
   a cell starting with *=* into a formula. CSV headings occupy the first row;
   duplicate headings can remain because the workbook is a grid, not a database.
+  Column widths are set from the data up to a readable limit; widen a column
+  to view unusually long values. The cell contents are not shortened.
 - **XLSX → CSV** uses one visible worksheet. Hidden rows/columns, merged cells,
   multiple worksheets and formulas with no cached value are refused rather
   than guessed. Formatting does not carry over. Stored numeric date serials

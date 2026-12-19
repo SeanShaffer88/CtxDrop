@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-19
+
 ### Added
 
 - Convert uncompressed USTAR files to ZIP without extracting their entries. Only ordinary files and folders are supported; archive metadata is not copied.
@@ -14,6 +16,7 @@ The release workflow copies the section matching the tag into the GitHub release
 ### Changed
 
 - Refuse protected Windows folders and ambiguous paths when writing outputs or moving, renaming, or sending files to the Recycle Bin. Dry runs report known path refusals without creating folders.
+- The Move review now explains that a completed Move is not a CtxDrop Undo operation. An in-flight failure can still roll back; backup-based Undo for supported actions is separate.
 
 ## [1.7.0] - 2026-12-19
 

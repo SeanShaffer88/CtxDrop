@@ -12,7 +12,7 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (282 registered IDs with the default settings)
+## Packs (283 registered IDs with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
@@ -20,7 +20,7 @@ are on by default**._
 | Media (video & audio) | `media` | 59 | FFmpeg (some actions) |
 | Image | `image` | 41 | FFmpeg (some actions) |
 | Documents | `docs` | 35 | LibreOffice (some actions) |
-| Text & data | `text` | 100 | FFmpeg (some actions) |
+| Text & data | `text` | 101 | FFmpeg (some actions) |
 | Archives | `archives` | 5 | - |
 | Optional tools | `optional` | 16 | ImageMagick, 7-Zip, Pandoc, Tesseract OCR, ExifTool, Poppler (pdftotext/pdftoppm), Calibre (ebook tools), Ghostscript |
 
@@ -317,6 +317,7 @@ selection rules and file content checks determine actual targets.
 | `text.yaml.min` | Minify YAML | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.yaml.pretty` | Format YAML | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.yaml.sqlite` | Convert YAML to SQLite | text | - | .yaml .yml |
+| `text.yaml.toml.via-json` | Convert YAML to TOML via JSON | text | - | .yaml .yml |
 | `text.yaml.tsv` | Convert YAML to TSV | text | - | .yaml .yml |
 | `text.yaml.xlsx` | Convert YAML to Excel (.xlsx) | text | - | .yaml .yml |
 

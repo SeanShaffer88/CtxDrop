@@ -857,6 +857,10 @@
       "batch": false,
       "params": {}
     },
+    "doc.xlsx.tsv.native": {
+      "batch": false,
+      "params": {}
+    },
     "ebook.convert": {
       "batch": false,
       "params": {
@@ -1420,6 +1424,14 @@
       "batch": false,
       "params": {}
     },
+    "text.csv.html": {
+      "batch": false,
+      "params": {}
+    },
+    "text.csv.jsonl": {
+      "batch": false,
+      "params": {}
+    },
     "text.csv.sqlite": {
       "batch": false,
       "params": {}
@@ -1520,11 +1532,31 @@
       "batch": false,
       "params": {}
     },
+    "text.ini.json": {
+      "batch": false,
+      "params": {}
+    },
+    "text.ini.yaml": {
+      "batch": false,
+      "params": {}
+    },
+    "text.json.html": {
+      "batch": false,
+      "params": {}
+    },
+    "text.json.jsonl": {
+      "batch": false,
+      "params": {}
+    },
     "text.json.min": {
       "batch": false,
       "params": {}
     },
     "text.json.pretty": {
+      "batch": false,
+      "params": {}
+    },
+    "text.json.tsv": {
       "batch": false,
       "params": {}
     },
@@ -1537,6 +1569,22 @@
       "params": {}
     },
     "text.jsonl.csv": {
+      "batch": false,
+      "params": {}
+    },
+    "text.jsonl.html": {
+      "batch": false,
+      "params": {}
+    },
+    "text.jsonl.json": {
+      "batch": false,
+      "params": {}
+    },
+    "text.jsonl.tsv": {
+      "batch": false,
+      "params": {}
+    },
+    "text.jsonl.yaml": {
       "batch": false,
       "params": {}
     },
@@ -1679,7 +1727,23 @@
       "batch": false,
       "params": {}
     },
+    "text.tsv.html": {
+      "batch": false,
+      "params": {}
+    },
     "text.tsv.json": {
+      "batch": false,
+      "params": {}
+    },
+    "text.tsv.jsonl": {
+      "batch": false,
+      "params": {}
+    },
+    "text.tsv.sqlite": {
+      "batch": false,
+      "params": {}
+    },
+    "text.tsv.xlsx": {
       "batch": false,
       "params": {}
     },

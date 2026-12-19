@@ -1,0 +1,42 @@
+namespace CtxDrop.Core;
+
+public static partial class ActionRegistry
+{
+    static void AddOfflineDataConversions(List<DropAction> actions)
+    {
+        Add("text.csv.jsonl", "Convert CSV to JSON Lines", "Use the header as field names. Keep all cell values as text.", ".csv", ".jsonl", OfflineDataFormat.CsvJsonl);
+        Add("text.tsv.jsonl", "Convert TSV to JSON Lines", "Use the header as field names. Keep all cell values as text.", ".tsv", ".jsonl", OfflineDataFormat.TsvJsonl);
+        Add("text.json.jsonl", "Convert JSON to JSON Lines", "Write each object in the array on a separate line.", ".json", ".jsonl", OfflineDataFormat.JsonJsonl);
+        Add("text.jsonl.json", "Convert JSON Lines to JSON", "Save the objects as one JSON array.", ".jsonl", ".json", OfflineDataFormat.JsonlJson);
+        Add("text.jsonl.yaml", "Convert JSON Lines to YAML", "Save the objects as one YAML list.", ".jsonl", ".yaml", OfflineDataFormat.JsonlYaml);
+        Add("text.json.tsv", "Convert JSON to TSV", "Use flat objects as rows. Missing and null values become empty cells. Import untrusted values as text.", ".json", ".tsv", OfflineDataFormat.JsonTsv);
+        Add("text.jsonl.tsv", "Convert JSON Lines to TSV", "Use flat objects as rows. Missing and null values become empty cells. Import untrusted values as text.", ".jsonl", ".tsv", OfflineDataFormat.JsonlTsv);
+        Add("text.csv.html", "Convert CSV to HTML table", "Make a standalone table. Display values as literal text.", ".csv", ".html", OfflineDataFormat.CsvHtml);
+        Add("text.tsv.html", "Convert TSV to HTML table", "Make a standalone table. Display values as literal text.", ".tsv", ".html", OfflineDataFormat.TsvHtml);
+        Add("text.json.html", "Convert JSON to HTML table", "Make a standalone table from an array of flat objects.", ".json", ".html", OfflineDataFormat.JsonHtml);
+        Add("text.jsonl.html", "Convert JSON Lines to HTML table", "Make a standalone table from flat objects.", ".jsonl", ".html", OfflineDataFormat.JsonlHtml);
+        Add("text.ini.json", "Convert INI to JSON", "Keep global keys and named sections separate. Values stay text.", ".ini", ".json", OfflineDataFormat.IniJson);
+        Add("text.ini.yaml", "Convert INI to YAML", "Keep global keys and named sections separate. Values stay text.", ".ini", ".yaml", OfflineDataFormat.IniYaml);
+        AddNative("text.tsv.xlsx", "Convert TSV to Excel (.xlsx)", "Save fields as text, including leading zeros and formula-like values.", ".tsv", ".xlsx", Handlers.TsvToXlsx);
+        AddNative("doc.xlsx.tsv.native", "Convert Excel to TSV", "Export stored values from one visible sheet. Import untrusted values as text.", ".xlsx", ".tsv",
+            Handlers.XlsxToTsv, FileKind.Document, SpreadsheetCsv.MaxArchiveBytes);
+        if (WindowsSqliteWriter.IsAvailable)
+            AddNative("text.tsv.sqlite", "Convert TSV to SQLite", "Use the header as column names. Keep all field values as text.", ".tsv", ".sqlite", Handlers.TsvToSqlite);
+
+        void Add(string id, string title, string detail, string source, string target, OfflineDataFormat format) =>
+            AddNative(id, title, detail, source, target, (context, ct) => Handlers.RunOfflineDataConversion(context, source, target, format, ct));
+
+        void AddNative(string id, string title, string detail, string source, string target,
+            Func<JobContext, CancellationToken, Task> run, FileKind kind = FileKind.Text,
+            long maxInput = Handlers.PlainTextConversionMaxBytes) => actions.Add(new DropAction
+        {
+            Id = id, Title = title, Detail = detail, Section = Sections.Text, MenuPath = ["convert", "data"],
+            Accepts = item => item.Readable && !item.CloudOnly && item.Kind == kind && item.Ext == source &&
+                item.Size is >= 0 && item.Size <= maxInput,
+            Run = run,
+            PlannedOutput = (input, _) => PlannedName.FromOutput(input, target, "_converted"),
+            Descriptor = new ActionDescriptor(id, title, Sections.Text, "text", [source], Capability.None,
+                ActionKind.Native, OutputExtension: target[1..], NativeHandlerId: id),
+        });
+    }
+}

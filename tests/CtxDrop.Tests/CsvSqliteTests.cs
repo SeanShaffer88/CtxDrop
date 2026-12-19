@@ -72,7 +72,7 @@ public sealed class CsvSqliteTests
     private static Task<System.Text.Json.Nodes.JsonObject> Run(string path) =>
         Automation.RunAsync(new("text.csv.sqlite", [path], new Dictionary<string, string>(), null), new Settings(), null, default);
 
-    private static List<string?[]> Query(string path, string sql)
+    internal static List<string?[]> Query(string path, string sql)
     {
         int status = OpenReadOnly(path, out nint db, 1, 0);
         try

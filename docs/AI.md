@@ -136,6 +136,17 @@ Use `plan` before `run` with the same paths, options, and destination:
 ```
 
 MCP: call `ctxdrop_plan_action` with `action`, `paths`, and optional `params` and `output_dir`.
+
+For TXT to Markdown, RTF, Word, HTML or PDF, use `--skip-existing` with
+both `plan` and `run`, or pass `"skip_existing": true` to the respective MCP tools.
+The plan marks occupied names `would_skip_existing`; the run returns `skipped`
+with no output for those inputs. A file, directory, or active reservation can
+occupy a name. With a shared output directory, inputs are processed in order;
+later inputs can still succeed if an earlier conversion failed. No fallback
+directory is used. A name taken before the final move is never overwritten.
+Skip-existing runs do not enter resumable History; completed outputs still
+support Undo. Other actions reject this option. Keep-both remains the default.
+
 The `ctxdrop.plan/1` result lists accepted input groups, skipped files (`not_applicable`), and path problems.
 `truncated: true` means the scan stopped at its file limit. `discovered_count` counts only files seen, not all files in the folder.
 Output names are examples, not reservations. Some actions and batches cannot estimate a name.

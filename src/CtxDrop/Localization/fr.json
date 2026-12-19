@@ -115,6 +115,8 @@
   "action.file.hash.many": "Empreintes SHA-256 ({0})",
   "action.file.lnk.metadata": "Inspecter le raccourci Windows",
   "action.file.lnk.metadata.detail": "Enregistre les données de l’en-tête sans rechercher la cible.",
+  "action.file.msi.summary": "Examiner le package MSI",
+  "action.file.msi.summary.detail": "Enregistre les codes produit, la version et la langue. Ne lance pas le programme d’installation.",
   "action.file.manifest": "Enregistrer un fichier de sommes (.sha256)",
   "action.file.manifest.detail": "Pour vérifier les fichiers plus tard",
   "action.file.peinfo": "Détails du programme",

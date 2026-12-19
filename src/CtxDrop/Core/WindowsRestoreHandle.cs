@@ -119,6 +119,15 @@ internal sealed class WindowsRestoreHandle : IDisposable
     internal static bool IsOfflinePlaceholder(FileAttributes attributes) =>
         ((uint)attributes & 0x00441000u) != 0;
 
+    internal long ReadableLength => stream?.Length ?? throw new IOException("A readable file is required.");
+
+    internal void ReadAt(long offset, Span<byte> bytes)
+    {
+        if (stream is null) throw new IOException("A readable file is required.");
+        stream.Position = offset;
+        stream.ReadExactly(bytes);
+    }
+
     internal FileIdentity Identity() => Identity(handle);
 
     internal bool ContainsDirectory(FileIdentity ancestor) =>

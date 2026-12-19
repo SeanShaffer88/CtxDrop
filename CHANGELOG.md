@@ -9,6 +9,10 @@ The release workflow copies the section matching the tag into the GitHub release
 
 - Convert TXT to a standalone HTML page or searchable PDF without Office. Conversions save new files and leave the source unchanged.
 
+- Convert CSV and TSV in either direction without changing field values. Convert JSON and JSON-compatible YAML without another installed tool.
+- Extract the text layer from PDF into a TXT file without Poppler or Office. Scanned pages still need OCR.
+- Convert CSV to Excel or SQLite, one visible Excel worksheet to CSV, TSV to JSON, JSON Lines to CSV, and XML structure to JSON. No separate installation is needed.
+
 ## [1.1.0] - 2026-12-18
 
 ### Added

@@ -241,4 +241,41 @@ public class McpOfficialClientTests(Xunit.Abstractions.ITestOutputHelper output)
         });
     }
 
+    [Theory]
+    [InlineData("text.csv.tsv", "csv", "tsv", "item,value\nnote,001\n", "item\tvalue\nnote\t001\n")]
+    [InlineData("text.tsv.csv", "tsv", "csv", "item\tvalue\nnote\t001\n", "item,value\r\nnote,001\r\n")]
+    [InlineData("text.json.yaml", "json", "yaml", "{\"value\":9007199254740993}", "9007199254740993")]
+    [InlineData("text.yaml.json", "yml", "json", "number: 9007199254740993\nliteral: 'true'\n", "9007199254740993")]
+    public async Task Official_client_lists_and_runs_native_data_conversions(
+        string id, string inputExt, string outputExt, string inputText, string expected)
+    {
+        using var dir = new TestDir();
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(inputText);
+        var input = dir.File("example." + inputExt, bytes);
+        var other = dir.File("skip.txt", "not data"u8.ToArray());
+        var keep = dir.File("example." + outputExt, "do not replace"u8.ToArray());
+        await WithClient(null, async client =>
+        {
+            var list = await client.CallToolAsync("ctxdrop_list_actions", new Dictionary<string, object?> { ["paths"] = new[] { input, other } });
+            Assert.NotEqual(true, list.IsError);
+            var listed = System.Text.Json.Nodes.JsonNode.Parse(Assert.IsType<TextContentBlock>(Assert.Single(list.Content)).Text)!;
+            var route = Assert.Single(listed["actions"]!.AsArray(), a => (string?)a?["id"] == id)!;
+            Assert.Equal(input, Assert.Single(route["applies_to"]!.AsArray())!.GetValue<string>());
+            var run = await client.CallToolAsync("ctxdrop_run_action", new Dictionary<string, object?>
+            {
+                ["paths"] = new[] { input, other },
+                ["action"] = id
+            });
+            Assert.NotEqual(true, run.IsError);
+            var saved = System.Text.Json.Nodes.JsonNode.Parse(Assert.IsType<TextContentBlock>(Assert.Single(run.Content)).Text)!;
+            Assert.True(saved["ok"]!.GetValue<bool>());
+            Assert.Equal(other, Assert.Single(saved["not_applicable"]!.AsArray())!.GetValue<string>());
+            var output = Assert.Single(saved["outputs"]!.AsArray())!.GetValue<string>();
+            Assert.Equal(Path.Combine(dir.Path, "example_2." + outputExt), output);
+            Assert.Contains(expected, await File.ReadAllTextAsync(output));
+            Assert.Equal("do not replace", await File.ReadAllTextAsync(keep));
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(input));
+        });
+    }
+
 }

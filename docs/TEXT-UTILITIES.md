@@ -40,3 +40,50 @@ The existing `text.stats` action adds a reading estimate at 200 words per minute
 Markdown-to-EPUB requires a locally installed Pandoc with embedded data files. It uses CommonMark, `--sandbox` and `--fail-if-warnings`. It embeds no linked images or other external resources and fails on warnings. This keeps the conversion offline and prevents source documents from reading unrelated local files. See [Pandoc sandbox limits](https://pandoc.org/MANUAL.html#option--sandbox). External conversion has the normal process timeout and cancellation boundary; a failed process never commits a partial EPUB.
 
 TXT to HTML saves a UTF-8, standalone page with literal text. It does not run markup from the source or load outside resources. TXT to PDF uses Windows Courier New to lay out searchable text on US Letter pages, expands tabs, and wraps long lines. The action requires the local font, accepts up to 4 MiB of text and 500 pages, and refuses scripts or characters it cannot render correctly. Use HTML for those inputs. Both conversions keep the source unchanged and choose a new output name rather than replace an existing file.
+
+## Structured files
+
+- **CSV → TSV** and **TSV → CSV** preserve field values, including leading zeroes,
+  quoted separators, empty fields, and embedded newlines. TSV uses CSV-style
+  quoting when a field contains a tab, a newline, or a quote. Some TSV readers do
+  not accept quoted fields. CtxDrop does not evaluate formulas; spreadsheet
+  software may still interpret formula-like values when opening the output.
+- **JSON → YAML** and **YAML → JSON** use a single JSON-compatible document.
+  Quoted YAML values stay strings. Only lowercase `true`, `false`, `null`, and
+  exact JSON number syntax are inferred as typed scalars. For example, a date,
+  `yes`, or `01` stays text. Numeric tokens are not routed through a floating-point
+  number. Multiple documents, tags, aliases, merge keys, and duplicate or
+  non-string keys are refused. Formatting and comments are not carried over.
+- **Extract PDF text (built in)** extracts the existing text layer. It does not
+  preserve page layout, guarantee reading order for columns, or perform OCR.
+  Output uses form-feed page breaks. Pages with no text remain empty. Use OCR for
+  scans. Limits are 32 MiB and 200 pages, with additional per-page and output
+  text limits. Protected PDFs are refused.
+
+## Spreadsheet and database conversions
+
+- **CSV → XLSX** treats every cell as text. It does not turn *001* into a number or
+  a cell starting with *=* into a formula. CSV headings occupy the first row;
+  duplicate headings can remain because the workbook is a grid, not a database.
+- **XLSX → CSV** uses one visible worksheet. Hidden rows/columns, merged cells,
+  multiple worksheets and formulas with no cached value are refused rather
+  than guessed. Formatting does not carry over. Stored numeric date serials
+  remain numbers; explicit date strings stay text. Formula caches are not
+  recalculated. If a text value begins with a formula-like character, opening
+  the CSV in a spreadsheet can interpret it; open untrusted values as text.
+- **CSV → SQLite** uses the Windows SQLite library to create a new database with
+  one *data* table. Its first row defines nonempty, unique column names and each
+  field is stored as TEXT. Empty text stays empty, not NULL. Ragged records and
+  duplicate headers are rejected. No input value is executed as SQL.
+- **TSV → JSON** uses the first row as unique keys and keeps every field a string,
+  including empty values and leading zeroes. Quote rules match CSV with a tab
+  delimiter. Ragged rows are rejected.
+- **JSON Lines → CSV** expects one flat JSON object per nonempty line. It uses the
+  first-seen union of keys for headers. Missing keys and JSON null both become
+  empty CSV cells, so that distinction is lost. Duplicate keys, nested values,
+  and invalid lines are rejected. Numbers keep their original digit spelling.
+- **XML → JSON** is a structural mapping, not a guess at the data schema. The
+  result has an ordered *document* array, with qualified element and attribute
+  names, namespace declarations, and ordered text, CDATA, comment and
+  processing-instruction nodes. DTDs and external entities are not processed.
+  XML parsing normalizes line endings and character references.

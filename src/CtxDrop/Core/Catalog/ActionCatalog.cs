@@ -54,9 +54,23 @@ public static class ActionCatalog
         [Sections.Audio] = [".mp3", ".wav", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".m4b", ".aac", ".wma", ".aif", ".aiff", ".mka", ".weba"],
         [Sections.Archive] = [".zip", ".7z", ".rar", ".gz", ".tgz", ".tar", ".bz2", ".xz", ".cbz"],
         [Sections.Document] = Detector.OfficeFormats.Keys.Concat([".pdf"]).OrderBy(x => x).ToArray(),
-        [Sections.Text] = [".txt", ".md", ".markdown", ".json", ".jsonc", ".xml", ".csv", ".tsv", ".log", ".ini", ".cfg", ".conf", ".yaml", ".yml", ".toml", ".html", ".htm", ".srt", ".vtt"],
+        [Sections.Text] = [".txt", ".md", ".markdown", ".json", ".jsonc", ".jsonl", ".xml", ".csv", ".tsv", ".log", ".ini", ".cfg", ".conf", ".yaml", ".yml", ".toml", ".html", ".htm", ".srt", ".vtt"],
         [Sections.File] = ["*"],
         [Sections.Custom] = ["*"],
+    };
+
+    // Narrow native conversions must advertise their actual inputs, not every
+    // extension in the Text or Document menu grouping.
+    static readonly Dictionary<string, string[]> NativeConversionInputs = new(StringComparer.Ordinal)
+    {
+        ["text.txt.md"] = [".txt"], ["text.txt.rtf"] = [".txt"],
+        ["text.txt.docx"] = [".txt"], ["text.txt.html"] = [".txt"], ["text.txt.pdf"] = [".txt"],
+        ["text.csv.tsv"] = [".csv"], ["text.tsv.csv"] = [".tsv"],
+        ["text.json.yaml"] = [".json"], ["text.yaml.json"] = [".yaml", ".yml"],
+        ["doc.pdf.txt.native"] = [".pdf"], ["text.xml.json"] = [".xml"],
+        ["text.csv.xlsx"] = [".csv"], ["doc.xlsx.csv.native"] = [".xlsx"],
+        ["text.tsv.json"] = [".tsv"], ["text.jsonl.csv"] = [".jsonl"],
+        ["text.csv.sqlite"] = [".csv"],
     };
 
     /// <summary>Descriptors for every action the registry produces under these settings (pack filter applied).</summary>
@@ -75,7 +89,8 @@ public static class ActionCatalog
             DisplayName: action.Title,
             Category: action.Section,
             PackId: PackCatalog.PackForSection(action.Section).Id,
-            InputExtensions: ExtensionsBySection.TryGetValue(action.Section, out var exts) ? exts : ["*"],
+            InputExtensions: NativeConversionInputs.TryGetValue(action.Id, out var direct) ? direct :
+                ExtensionsBySection.TryGetValue(action.Section, out var exts) ? exts : ["*"],
             Requires: requires,
             Kind: ActionKind.Native,
             NativeHandlerId: action.Id);

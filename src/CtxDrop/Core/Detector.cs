@@ -79,7 +79,7 @@ public static class Detector
         Add(FileKind.Document, "pdf", ".pdf");
 
         Add(FileKind.Text, "text",
-            ".txt", ".md", ".markdown", ".json", ".jsonc", ".xml", ".csv", ".tsv", ".log", ".ini", ".cfg", ".conf",
+            ".txt", ".md", ".markdown", ".json", ".jsonc", ".jsonl", ".xml", ".csv", ".tsv", ".log", ".ini", ".cfg", ".conf",
             ".yaml", ".yml", ".toml", ".cs", ".csproj", ".sln", ".js", ".mjs", ".jsx", ".tsx", ".py", ".rb", ".go",
             ".rs", ".java", ".kt", ".c", ".h", ".cpp", ".hpp", ".cc", ".lua", ".sh", ".ps1", ".psm1", ".bat",
             ".cmd", ".sql", ".html", ".htm", ".css", ".scss", ".svg", ".srt", ".vtt", ".ass", ".gitignore", ".env");

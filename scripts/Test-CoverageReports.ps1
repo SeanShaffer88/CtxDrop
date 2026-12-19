@@ -13,15 +13,27 @@ try {
         $directory = Join-Path $root "run-$_"
         [void][IO.Directory]::CreateDirectory($directory)
         $path = Join-Path $directory 'coverage.cobertura.xml'
-        [IO.File]::WriteAllText($path, $valid)
+        [IO.File]::WriteAllText($path, $valid.Replace('fixture', "fixture-$_"))
         $path
     })
     $reports = @(& "$PSScriptRoot/Get-CoverageReports.ps1" -ResultsDirectory $root)
     if ($reports.Count -ne 4) { throw 'Valid reports were not returned.' }
     $extra = Join-Path $root 'coverage.cobertura.xml'
-    [IO.File]::WriteAllText($extra, $valid)
-    Reject 'extra byte-identical report'
+    [IO.File]::Copy($paths[0], $extra)
+    $reports = @(& "$PSScriptRoot/Get-CoverageReports.ps1" -ResultsDirectory $root)
+    if ($reports.Count -ne 4) { throw 'Byte-identical duplicate changed distinct report count.' }
+    [IO.File]::WriteAllText($extra, $valid.Replace('fixture', 'fixture-fifth'))
+    Reject 'fifth distinct report'
     [IO.File]::Delete($extra)
+    $copies = @(0..12 | ForEach-Object {
+        $directory = Join-Path $root "duplicate-$_"
+        [void][IO.Directory]::CreateDirectory($directory)
+        $path = Join-Path $directory 'coverage.cobertura.xml'
+        [IO.File]::Copy($paths[0], $path)
+        $path
+    })
+    Reject 'seventeen candidates with only four distinct contents'
+    foreach ($copy in $copies) { [IO.File]::Delete($copy) }
     [IO.File]::WriteAllText($paths[0], '')
     Reject 'empty report'
     [IO.File]::WriteAllText($paths[0], '<coverage>')
@@ -30,10 +42,12 @@ try {
     Reject 'unmeasured report'
     [IO.File]::WriteAllText($paths[0], '<!DOCTYPE coverage [<!ENTITY fixture "value">]>' + $valid)
     Reject 'DTD report'
-    [IO.File]::WriteAllText($paths[0], $valid)
+    [IO.File]::WriteAllText($paths[0], $valid.Replace('fixture', 'fixture-0'))
+    [IO.File]::Copy($paths[0], $paths[3], $true)
+    Reject 'four files with only three distinct contents'
     [IO.File]::Delete($paths[3])
     Reject 'missing project report'
-    Write-Output 'Coverage guards passed: valid, missing, extra byte-identical, empty, malformed, unmeasured and DTD reports.'
+    Write-Output 'Coverage guards passed: four distinct contents, exact duplicates, missing group, fifth distinct, empty, malformed, unmeasured and DTD reports.'
 } finally {
     # Remove only the original, uniquely named test directory.
     $resolved = [IO.Path]::GetFullPath($root)

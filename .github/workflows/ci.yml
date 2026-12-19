@@ -95,23 +95,6 @@ jobs:
           path: TestResults/**/coverage.cobertura.xml
           if-no-files-found: error
 
-      # Proof-build the real .paf.exe on every PR (DevTools portableapps
-      # docs/24): the packaging only ran in the release job, so the
-      # v0.7.0 tree gap reached the release run before anything caught
-      # it. The build is the shared DevTools build: make-portable.ps1
-      # stages the tree and fetches build-paf.ps1, check-package.py and
-      # tools-manifest.json at the DevTools commit pinned in
-      # packaging/portableapps.json. The shared build runs the
-      # release-mode preflight before it builds and the read-back check
-      # on the built file before it passes.
-      - uses: actions/setup-python@v5
-
-      - name: Package (PAF proof build)
-        shell: pwsh
-        run: |
-          dotnet publish src/CtxDrop/CtxDrop.csproj -c Release -r win-x64 --self-contained true -p:EnableCompressionInSingleFile=true -o artifacts/package -nologo
-          ./packaging/make-portable.ps1 -PayloadDir artifacts/package -OutputDir artifacts/paf-proof
-
       - name: Verify coverage report guards
         shell: pwsh
         run: ./scripts/Test-CoverageReports.ps1
@@ -131,6 +114,23 @@ jobs:
           disable_search: true
           use_oidc: true
           fail_ci_if_error: true
+
+      # Proof-build the real .paf.exe on every PR (DevTools portableapps
+      # docs/24): the packaging only ran in the release job, so the
+      # v0.7.0 tree gap reached the release run before anything caught
+      # it. The build is the shared DevTools build: make-portable.ps1
+      # stages the tree and fetches build-paf.ps1, check-package.py and
+      # tools-manifest.json at the DevTools commit pinned in
+      # packaging/portableapps.json. The shared build runs the
+      # release-mode preflight before it builds and the read-back check
+      # on the built file before it passes.
+      - uses: actions/setup-python@v5
+
+      - name: Package (PAF proof build)
+        shell: pwsh
+        run: |
+          dotnet publish src/CtxDrop/CtxDrop.csproj -c Release -r win-x64 --self-contained true -p:EnableCompressionInSingleFile=true -o artifacts/package -nologo
+          ./packaging/make-portable.ps1 -PayloadDir artifacts/package -OutputDir artifacts/paf-proof
 
       - name: Publish test results
         uses: dorny/test-reporter@v1

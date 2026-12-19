@@ -97,6 +97,7 @@ public static class Detector
     public static void Classify(InputItem item)
     {
         item.IsContextBundle = false;
+        item.HasSqliteHeader = false;
         var ext = item.Ext;
         FileAttributes attrs = 0;
         try { attrs = File.GetAttributes(item.Path); } // metadata only; doesn't download anything
@@ -126,6 +127,7 @@ public static class Detector
 
         var head = buf.AsSpan(0, n);
         item.IsContextBundle = MenuContentEvidence.IsContextBundleHeader(head);
+        item.HasSqliteHeader = head.Length >= 100 && head.StartsWith("SQLite format 3\0"u8);
         var sniffed = n > 0 ? Sniff(head, ext) : null;
         bool hasExt = ByExt.TryGetValue(ext, out var byExt);
 
@@ -232,6 +234,7 @@ public static class Detector
         if (h.Length > 262 && At(h, 257, "ustar"u8)) return (FileKind.Archive, "tar");
 
         if (At(h, 0, "%PDF"u8)) return (FileKind.Document, "pdf");
+        if (At(h, 0, "SQLite format 3\0"u8)) return (FileKind.Other, "sqlite");
         if (At(h, 0, "MZ"u8)) return (FileKind.Other, "exe");
 
         // Weak signatures last: raw ADTS AAC and MPEG audio frames.

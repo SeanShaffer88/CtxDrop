@@ -5,6 +5,35 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-19
+
+### Added
+
+- List SQLite tables and views as JSON. Export a named stored table to CSV, TSV, JSON, JSON Lines, YAML, Excel, HTML, or Markdown. Leave the table name blank for a standalone single-table database.
+- Convert TSV, JSON Lines, YAML, and Excel to Markdown tables. Convert XML structure to YAML.
+- Find the 14 new actions under **Convert > Data**, on the command line, and through MCP.
+
+### Changed
+
+- Detect SQLite content before showing its tools, including recognized `.db` files.
+- Keep null values and numeric types in SQLite-to-JSON and SQLite-to-YAML exports. CSV, TSV, Excel, HTML, and Markdown are text-table exports.
+
+### Deprecated
+
+- Nothing deprecated.
+
+### Removed
+
+- Nothing removed.
+
+### Fixed
+
+- No separate fixes in this release.
+
+### Security
+
+- Read SQLite from an isolated copy without writing to the source. Reject live journals, executable schema objects as exports, and unsupported binary cells.
+
 ## [1.4.0] - 2026-12-18
 
 ### Added

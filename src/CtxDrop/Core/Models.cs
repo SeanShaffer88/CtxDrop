@@ -27,6 +27,8 @@ public sealed class InputItem
     /// <summary>Bounded root-schema evidence for the additive context-bundle actions; execution validates the complete file.</summary>
     public bool IsContextBundle { get; internal set; }
 
+    internal bool HasSqliteHeader { get; set; }
+
     public string Name => System.IO.Path.GetFileName(Path);
     public string Ext => System.IO.Path.GetExtension(Path).ToLowerInvariant();
     public string Stem => System.IO.Path.GetFileNameWithoutExtension(Path);

@@ -533,6 +533,82 @@
         }
       }
     },
+    "data.sqlite.csv": {
+      "batch": false,
+      "params": {
+        "table": {
+          "type": "choice",
+          "default": ""
+        }
+      }
+    },
+    "data.sqlite.html": {
+      "batch": false,
+      "params": {
+        "table": {
+          "type": "choice",
+          "default": ""
+        }
+      }
+    },
+    "data.sqlite.json": {
+      "batch": false,
+      "params": {
+        "table": {
+          "type": "choice",
+          "default": ""
+        }
+      }
+    },
+    "data.sqlite.jsonl": {
+      "batch": false,
+      "params": {
+        "table": {
+          "type": "choice",
+          "default": ""
+        }
+      }
+    },
+    "data.sqlite.md": {
+      "batch": false,
+      "params": {
+        "table": {
+          "type": "choice",
+          "default": ""
+        }
+      }
+    },
+    "data.sqlite.tables": {
+      "batch": false,
+      "params": {}
+    },
+    "data.sqlite.tsv": {
+      "batch": false,
+      "params": {
+        "table": {
+          "type": "choice",
+          "default": ""
+        }
+      }
+    },
+    "data.sqlite.xlsx": {
+      "batch": false,
+      "params": {
+        "table": {
+          "type": "choice",
+          "default": ""
+        }
+      }
+    },
+    "data.sqlite.yaml": {
+      "batch": false,
+      "params": {
+        "table": {
+          "type": "choice",
+          "default": ""
+        }
+      }
+    },
     "doc.compare": {
       "batch": true,
       "params": {
@@ -866,6 +942,10 @@
       "params": {}
     },
     "doc.xlsx.jsonl.native": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.xlsx.md.native": {
       "batch": false,
       "params": {}
     },
@@ -1608,6 +1688,10 @@
       "batch": false,
       "params": {}
     },
+    "text.jsonl.md": {
+      "batch": false,
+      "params": {}
+    },
     "text.jsonl.sqlite": {
       "batch": false,
       "params": {}
@@ -1775,6 +1859,10 @@
       "batch": false,
       "params": {}
     },
+    "text.tsv.md": {
+      "batch": false,
+      "params": {}
+    },
     "text.tsv.sqlite": {
       "batch": false,
       "params": {}
@@ -1827,6 +1915,10 @@
       "batch": false,
       "params": {}
     },
+    "text.xml.yaml": {
+      "batch": false,
+      "params": {}
+    },
     "text.yaml.csv": {
       "batch": false,
       "params": {}
@@ -1840,6 +1932,10 @@
       "params": {}
     },
     "text.yaml.jsonl": {
+      "batch": false,
+      "params": {}
+    },
+    "text.yaml.md": {
       "batch": false,
       "params": {}
     },

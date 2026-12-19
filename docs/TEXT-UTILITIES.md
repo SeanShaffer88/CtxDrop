@@ -73,6 +73,40 @@ TXT to HTML saves a UTF-8, standalone page with literal text. It does not run ma
   remain numbers; explicit date strings stay text. Formula caches are not
   recalculated. If a text value begins with a formula-like character, opening
   the CSV in a spreadsheet can interpret it; open untrusted values as text.
+### Export a SQLite table or inspect table names
+
+Drop a recognized `.sqlite`, `.sqlite3`, or `.db` file and use **Convert > Data**.
+Run **List SQLite tables as JSON** to see exact names, kinds, and column counts
+before exporting. The result is an array of metadata records; no stored rows
+are read. For a database with more than one schema entry, enter the exact
+name of an ordinary stored table in **Table name**. Through MCP or the CLI
+use parameter `table`; omit it for a closed single-table database.
+
+Exports support CSV, TSV, JSON, JSON Lines, YAML, Excel, standalone HTML,
+and Markdown. JSON, JSON Lines, and YAML preserve integers, real numbers,
+text, and nulls. Text-table outputs use a blank for null. Excel writes
+text cells and no formulas; for CSV or TSV, import untrusted spreadsheet
+values as text. Row order is not specified. This is a data export, not a
+database backup: indexes, schema, and constraints are not exported.
+The output never replaces an existing file.
+
+The reader requires Windows SQLite 3.37 or newer. Use a closed standalone
+database no larger than 32 MiB, without WAL mode or journal sidecars, and a
+stored table without hidden/generated columns, BLOB cells, or embedded NULs.
+Table exports also enforce row, column, data-size, and read-time limits.
+On a failed job CtxDrop does not commit output or change the source.
+
+### Markdown tables and XML-to-YAML
+
+TSV, JSON Lines, YAML, and Excel now have direct Markdown-table actions.
+JSON Lines and YAML must contain flat records, and Excel uses stored values
+from one visible sheet. Markup and separators in cells are displayed as text;
+line breaks become HTML line breaks in the Markdown table. XML-to-YAML uses
+the same structural projection as XML-to-JSON, including namespaces,
+attributes, and mixed content in document order. It does not process a DTD.
+
+### Creating a SQLite database
+
 - **CSV → SQLite** uses the Windows SQLite library to create a new database with
   one *data* table. Its first row defines nonempty, unique column names and each
   field is stored as TEXT. Empty text stays empty, not NULL. Ragged records and

@@ -10,7 +10,7 @@ namespace CtxDrop.Core;
 internal enum OfflineDataFormat
 {
     CsvJsonl, TsvJsonl, JsonJsonl, JsonlJson, JsonlYaml,
-    JsonTsv, JsonlTsv, CsvHtml, TsvHtml, JsonHtml, JsonlHtml, IniJson, IniYaml,
+    JsonTsv, JsonlTsv, CsvHtml, TsvHtml, JsonHtml, JsonlHtml, IniJson, IniYaml, TsvMarkdown, JsonlMarkdown,
 }
 
 internal static partial class Handlers
@@ -43,6 +43,8 @@ internal static partial class Handlers
                     HtmlTable(RectangularRows(input, format == OfflineDataFormat.CsvHtml ? ',' : '\t', ct), ct),
                 OfflineDataFormat.JsonHtml or OfflineDataFormat.JsonlHtml =>
                     HtmlTable(FlatJsonTable(input, format == OfflineDataFormat.JsonlHtml, ct), ct),
+                OfflineDataFormat.TsvMarkdown => DataMarkdownTable(RectangularRows(input, '\t', ct), ct),
+                OfflineDataFormat.JsonlMarkdown => DataMarkdownTable(FlatJsonTable(input, true, ct), ct),
                 OfflineDataFormat.IniJson => IniJson(input, false, ct),
                 OfflineDataFormat.IniYaml => StructuredDataConversions.JsonToYaml(IniJson(input, true, ct), ct),
                 _ => throw new ArgumentOutOfRangeException(nameof(format)),
@@ -123,6 +125,10 @@ internal static partial class Handlers
                 string delimited = RenderDelimitedRows(rows, target == ".csv" ? ',' : '\t', "\n", ct);
                 await WriteText(context.NewOutput(target, "_converted"), delimited, ct).ConfigureAwait(false);
                 return;
+            case ".md":
+                string markdown = DataMarkdownTable(rows, ct);
+                await WriteText(context.NewOutput(target, "_converted"), markdown, ct).ConfigureAwait(false);
+                return;
             case ".html":
                 string html = HtmlTable(rows, ct);
                 await WriteText(context.NewOutput(target, "_converted"), html, ct).ConfigureAwait(false);
@@ -162,6 +168,7 @@ internal static partial class Handlers
         string content = target switch
         {
             ".html" => HtmlTable(rows, ct),
+            ".md" => DataMarkdownTable(rows, ct),
             ".yaml" => StructuredDataConversions.JsonToYaml(WriteRowObjects(rows, false, ct, compact: true), ct),
             _ => WriteRowObjects(rows, lines, ct),
         };
@@ -360,6 +367,12 @@ internal static partial class Handlers
                 cells[i] = row.TryGetValue(header[i], out var value) ? value : "";
             yield return cells;
         }
+    }
+
+    static string DataMarkdownTable(IEnumerable<IReadOnlyList<string>> rows, CancellationToken ct)
+    {
+        try { return TextUtilities.MarkdownTable(rows.ToList(), ct); }
+        catch (ArgumentException ex) { throw new ToolException(ex.Message + " No output was saved."); }
     }
 
     static string HtmlTable(IEnumerable<IReadOnlyList<string>> rows, CancellationToken ct)

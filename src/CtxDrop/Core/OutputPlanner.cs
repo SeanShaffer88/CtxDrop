@@ -2,6 +2,11 @@ using System.Collections.Concurrent;
 
 namespace CtxDrop.Core;
 
+internal sealed class ExistingOutputException : Exception
+{
+    public const string Reason = "Skipped: the preferred output name already exists or is in use.";
+}
+
 public sealed class OutputTarget
 {
     public required string FinalPath { get; init; }
@@ -10,6 +15,7 @@ public sealed class OutputTarget
     public bool IsFolder { get; init; }
     public bool Fallback { get; init; }
     public bool Committed { get; set; }
+    internal bool SkipExisting { get; init; }
 }
 
 /// <summary>
@@ -22,6 +28,7 @@ public sealed class OutputPlanner(Settings settings, bool allowFallback)
     public OutputPlanner(Settings settings) : this(settings, true) { }
 
     static readonly ConcurrentDictionary<string, byte> Reserved = new(StringComparer.OrdinalIgnoreCase);
+    internal bool SkipExisting { get; init; }
     readonly Dictionary<string, bool> _writable = new(StringComparer.OrdinalIgnoreCase);
 
     public static string FallbackDir =>
@@ -89,19 +96,34 @@ public sealed class OutputPlanner(Settings settings, bool allowFallback)
     /// <summary>True while a running (or not yet released) job holds this output path.</summary>
     public static bool IsReserved(string path) => Reserved.ContainsKey(path);
 
+    internal static bool DestinationExists(string path) => File.Exists(path) || Directory.Exists(path);
+
+    internal static string PreferredPath(string dir, PlannedName name)
+    {
+        string path = Path.Combine(dir, SafeStem(name.Stem) + name.Ext);
+        CheckOutputPath(path);
+        return path;
+    }
+
     public OutputTarget Reserve(string sourceDir, string stem, string ext, bool folder = false)
     {
+        if (SkipExisting && folder) throw new ToolException("Skip-existing only supports a single file output.");
         var (dir, fallback) = ResolveDir(sourceDir);
         EnsureSpace(dir);
         stem = SafeStem(stem);
         // Taken: on disk already, or held by another job — whose reservation this call
         // then takes for itself, so two jobs running side by side never share a name.
-        var final = PickFreeName(dir, stem, ext,
+        var final = SkipExisting
+            ? PreferredPath(dir, new PlannedName(stem, ext, false))
+            : PickFreeName(dir, stem, ext,
             p =>
             {
                 CheckOutputPath(p);
                 return File.Exists(p) || Directory.Exists(p) || !Reserved.TryAdd(p, 0);
             });
+
+        if (SkipExisting && (DestinationExists(final) || !Reserved.TryAdd(final, 0)))
+            throw new ExistingOutputException();
 
         var tag = Guid.NewGuid().ToString("N")[..6];
         var temp = Path.Combine(dir, $"{stem}.ctxdrop-{tag}.partial{ext}");
@@ -109,7 +131,7 @@ public sealed class OutputPlanner(Settings settings, bool allowFallback)
         {
             CheckOutputPath(temp);
             if (folder) Directory.CreateDirectory(temp);
-            return new OutputTarget { FinalPath = final, TempPath = temp, IsFolder = folder, Fallback = fallback };
+            return new OutputTarget { FinalPath = final, TempPath = temp, IsFolder = folder, Fallback = fallback, SkipExisting = SkipExisting };
         }
         catch { Reserved.TryRemove(final, out _); throw; }
     }
@@ -128,7 +150,13 @@ public sealed class OutputPlanner(Settings settings, bool allowFallback)
         {
             var fi = new FileInfo(t.TempPath);
             if (!fi.Exists || fi.Length == 0) throw new ToolException("The output file is missing or empty.");
-            File.Move(t.TempPath, t.FinalPath, overwrite: false);
+            if (t.SkipExisting && DestinationExists(t.FinalPath)) throw new ExistingOutputException();
+            try { File.Move(t.TempPath, t.FinalPath, overwrite: false); }
+            catch (IOException ex) when (t.SkipExisting && ex.HResult is unchecked((int)0x80070050) or unchecked((int)0x800700B7))
+            {
+                // Windows ERROR_FILE_EXISTS / ERROR_ALREADY_EXISTS: the atomic move lost a race.
+                throw new ExistingOutputException();
+            }
         }
         t.Committed = true;
     }

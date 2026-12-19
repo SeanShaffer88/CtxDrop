@@ -155,7 +155,7 @@ public sealed class JobRunner(int maxParallel)
     internal async Task<JobResult> RunAsync(DropAction action, IReadOnlyList<InputItem> items,
         IReadOnlyDictionary<string, string> parameters, Settings settings, Tools tools,
         IProgress<double> progress, CancellationToken ct,
-        IProgress<(int Completed, int Total, string? Current)>? batchProgress, string? runId, bool allowOutputFallback)
+        IProgress<(int Completed, int Total, string? Current)>? batchProgress, string? runId, bool allowOutputFallback, bool skipExisting = false)
     {
         try { await _gate.WaitAsync(ct).ConfigureAwait(false); }
         catch (OperationCanceledException) { return JobResult.Canceled; }
@@ -168,11 +168,14 @@ public sealed class JobRunner(int maxParallel)
         // the job's verified result is known, so a crash mid-run leaves an accurate
         // record behind. Recording never fails a run: the store logs and moves on.
         var journalId = runId ?? Guid.NewGuid().ToString("N");
-        RunHistory.JobStarted(journalId, action, parameters, OutputDirFor(settings), items, RunOutputRoute.FromSettings(settings));
+        // Do not write a resumable entry that would silently retry with the default
+        // keep-both policy; committed outputs still receive their normal undo receipts.
+        if (!skipExisting)
+            RunHistory.JobStarted(journalId, action, parameters, OutputDirFor(settings), items, RunOutputRoute.FromSettings(settings));
         JobResult Finish(JobResult result)
         {
             result = SensitiveParameters.SafeResult(result);
-            RunHistory.JobFinished(journalId, items, result);
+            if (!skipExisting) RunHistory.JobFinished(journalId, items, result);
             return result;
         }
 
@@ -180,7 +183,24 @@ public sealed class JobRunner(int maxParallel)
             && new PerformanceGuard(PerformanceLimits.FromSettings(settings)).CheckItems(items) is { } warning)
             return Finish(new JobResult(JobStatus.Failed, [], warning, null));
 
-        var planner = new OutputPlanner(settings, allowOutputFallback);
+        var planner = new OutputPlanner(settings, allowOutputFallback) { SkipExisting = skipExisting };
+        var skippedResult = new JobResult(JobStatus.Skipped, [], ExistingOutputException.Reason, null);
+        if (skipExisting)
+        {
+            try
+            {
+                var item = items.Single();
+                var name = action.PlannedOutput?.Invoke(item, parameters)
+                    ?? throw new ToolException("Skip-existing requires a known output name.");
+                var path = OutputPlanner.PreferredPath(planner.ConfiguredDir(item.Dir), name);
+                if (OutputPlanner.DestinationExists(path) || OutputPlanner.IsReserved(path)) return skippedResult;
+            }
+            catch (Exception ex) when (ex is ToolException or ArgumentException or IOException or UnauthorizedAccessException)
+            {
+                var failure = JobFailure.FromException(ex);
+                return Finish(new JobResult(JobStatus.Failed, [], failure.Message, null, failure));
+            }
+        }
 
         // Pre-flight: nothing has touched a file yet, and a failed check keeps it that way.
         if (Preflight.Check(action, items, settings, tools, planner) is { } refusal)
@@ -188,7 +208,7 @@ public sealed class JobRunner(int maxParallel)
 
         // The job starts here, from every surface (menu, CLI and MCP all run through
         // this method), so it counts as a recent action. Recording never fails a run.
-        ActionLists.RecordRun(settings, action.Id);
+        if (!skipExisting) ActionLists.RecordRun(settings, action.Id);
 
         // Every run gets moving progress, even when its handler can't report any itself.
         using var tracker = new ProgressTracker(progress);
@@ -221,6 +241,7 @@ public sealed class JobRunner(int maxParallel)
                 // A composite handler (a chain) proves and commits each step's outputs
                 // itself, mid-run; those are already on disk and recorded as they are.
                 if (t.Committed) continue;
+                if (t.SkipExisting && OutputPlanner.DestinationExists(t.FinalPath)) throw new ExistingOutputException();
                 if (await OutputVerifier.VerifyAsync(t, tools, ct).ConfigureAwait(false) is { } problem)
                 {
                     var kept = BackupStore.Quarantine(batch, t);
@@ -244,6 +265,7 @@ public sealed class JobRunner(int maxParallel)
 
             if (outputs.Count > 0 || (inputsBackedUp && status == JobStatus.Done))
             {
+                if (skipExisting) ActionLists.RecordRun(settings, action.Id);
                 BackupStore.RecordOutputs(batch, ctx.Targets.Where(t => t.Committed));
                 BackupStore.Save(batch);
                 BackupStore.Prune(settings);
@@ -260,6 +282,7 @@ public sealed class JobRunner(int maxParallel)
             // so a later resume asks before it retries them.
             return Finish(JobResult.Canceled);
         }
+        catch (ExistingOutputException) when (skipExisting) { return skippedResult; }
         catch (Exception ex)
         {
             // A run that failed after an outside program may have touched the inputs keeps

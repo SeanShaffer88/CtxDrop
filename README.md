@@ -12,7 +12,7 @@ Choose a Windows 11 x64 download from [Releases](https://github.com/SeanShaffer8
 
 **If you use stable 0.22.1:** Do not use Undo or Restore after a rename in that version. Use File Explorer to rename the file back. If the old name is in use, keep both files. See the [0.22.1 release warning](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1#before-you-use-undo-on-a-rename).
 
-Version 1.5.0 passed clean install, upgrade from 1.4.0, and removal through Windows 11 Settings. See the [1.5.0 release](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.5.0). Physical mixed-DPI transitions and Narrator speech are still separate checks. The [quality checklist](docs/QUALITY-GAP-CHECKLIST.md) tracks these and other limits.
+Version 1.9.0 passed clean install, upgrade from 1.8.0, and removal through Windows 11 Settings. Its exact packages also passed PortableApps update and relocation, standalone CLI, and MCP checks. See the [1.9.0 release](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.9.0). Physical mixed-DPI transitions and Narrator speech are still separate checks. The [quality checklist](docs/QUALITY-GAP-CHECKLIST.md) tracks these and other limits.
 
 English is the supported language. The nine other translations remain available as community previews; native-speaker review of their warnings and recovery prompts is pending. Their layout checks do not establish translation accuracy.
 

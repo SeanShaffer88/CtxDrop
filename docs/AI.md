@@ -9,16 +9,18 @@ To show this guide, run `CtxDrop.exe guide`.
 
 ## Where CtxDrop is
 
-The installer puts CtxDrop at `%LocalAppData%\Programs\CtxDrop\CtxDrop.exe` (install for one user) or at `%ProgramFiles%\CtxDrop\CtxDrop.exe` (install for all users). The portable release is in the folder where the user extracted it.
+The current Windows MSI installs for the current user at `%LOCALAPPDATA%\CtxDrop-Installed\CtxDrop.exe`. If you extracted the standalone archive or installed the PortableApps package, use the executable from that copy instead. The earlier EXE installer used different paths; do not point a client at an old copy after migration.
 
 ## Connect an MCP client
 
-Replace the path with the real path. In JSON on Windows, write each backslash two times.
+Open the copy of CtxDrop you want to use. In **Settings → AI tools**, choose **Copy Codex config** for Codex or the matching copy button for another client. These buttons use the running executable's path, including when you use a portable copy.
+
+The examples below use the current MSI path. Replace `you` with your Windows account folder name, or use the actual path to your portable copy. In JSON on Windows, write each backslash twice.
 
 **Claude Code**
 
 ```powershell
-claude mcp add ctxdrop -- "$env:LOCALAPPDATA\Programs\CtxDrop\CtxDrop.exe" mcp
+claude mcp add ctxdrop -- "$env:LOCALAPPDATA\CtxDrop-Installed\CtxDrop.exe" mcp
 ```
 
 **Claude Desktop** (`%AppData%\Claude\claude_desktop_config.json`), **Cursor** (`.cursor/mcp.json`) and other clients that use the `mcpServers` format:
@@ -27,7 +29,7 @@ claude mcp add ctxdrop -- "$env:LOCALAPPDATA\Programs\CtxDrop\CtxDrop.exe" mcp
 {
   "mcpServers": {
     "ctxdrop": {
-      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\CtxDrop\\CtxDrop.exe",
+      "command": "C:\\Users\\you\\AppData\\Local\\CtxDrop-Installed\\CtxDrop.exe",
       "args": ["mcp"]
     }
   }
@@ -40,13 +42,11 @@ claude mcp add ctxdrop -- "$env:LOCALAPPDATA\Programs\CtxDrop\CtxDrop.exe" mcp
 
 ```toml
 [mcp_servers.ctxdrop]
-command = 'C:\Users\you\AppData\Local\Programs\CtxDrop\CtxDrop.exe'
+command = 'C:\Users\you\AppData\Local\CtxDrop-Installed\CtxDrop.exe'
 args = ["mcp"]
 ```
 
 **ChatGPT**: ChatGPT connectors connect only to remote (HTTP) MCP servers. The CtxDrop server is local (stdio), so ChatGPT cannot use it directly. Use Codex, or a ChatGPT setup that can run local commands, with the command line below.
-
-The right-click menu of the drop target has **AI tools**. It copies these examples with the real path in them.
 
 ## MCP tools
 
@@ -181,7 +181,7 @@ CtxDrop is a Windows GUI program. PowerShell does not wait for it unless you cap
 ### Examples
 
 ```powershell
-$exe = "$env:LOCALAPPDATA\Programs\CtxDrop\CtxDrop.exe"
+$exe = "$env:LOCALAPPDATA\CtxDrop-Installed\CtxDrop.exe"
 & $exe actions --json "C:\clips\demo.mp4" | Out-String
 & $exe run video.gif --set fps=12 --set width=360 --json "C:\clips\demo.mp4" | Out-String
 & $exe run image.fit1280 --out-dir "C:\out" --json "C:\photos" | Out-String

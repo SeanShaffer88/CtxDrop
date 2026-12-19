@@ -42,7 +42,10 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: Logs / screenshots
-      description: Attach the log from %LOCALAPPDATA%\CtxDrop\ctxdrop.log if relevant
+      label: Error code / reviewed excerpt
+      description: >-
+        Include the action name or ID and any error code. If it helps, paste a short
+        excerpt from run.log after removing private paths, names, and secrets.
+        Do not upload the full log, run history, or portable Data folder.
     validations:
       required: false

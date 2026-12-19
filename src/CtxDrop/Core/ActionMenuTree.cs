@@ -42,10 +42,21 @@ public static class ActionMenuTree
     public static IReadOnlyList<ActionMenuNode> Build(IReadOnlyList<DropAction> actions, IReadOnlyList<InputItem> items,
         IReadOnlyDictionary<string, MenuEvidence> evidence, IReadOnlyDictionary<string, string>? unavailableReasons = null,
         IReadOnlySet<string>? hiddenIds = null, string? search = null)
+        => BuildWithFavorites(actions, items, evidence, [], unavailableReasons, hiddenIds, search);
+
+    /// <summary>Promote runnable pins once, in pin order. Active searches retain the normal category paths.</summary>
+    public static IReadOnlyList<ActionMenuNode> BuildWithFavorites(IReadOnlyList<DropAction> actions, IReadOnlyList<InputItem> items,
+        IReadOnlyDictionary<string, MenuEvidence> evidence, IReadOnlyList<string> pinnedIds,
+        IReadOnlyDictionary<string, string>? unavailableReasons = null, IReadOnlySet<string>? hiddenIds = null, string? search = null)
     {
         ActionPresentation.Validate(actions);
         var hidden=hiddenIds?.Select(ActionPresentation.CanonicalId).ToHashSet(StringComparer.Ordinal);
         var words = (search ?? "").Split(' ', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        var order = words.Length == 0
+            ? pinnedIds.Select(ActionPresentation.CanonicalId).Distinct(StringComparer.Ordinal).ToArray()
+            : [];
+        var pinSet = order.ToHashSet(StringComparer.Ordinal);
+        var promoted = new Dictionary<string, ActionMenuLeaf>(StringComparer.Ordinal);
         var typed = new List<(string Family, ActionMenuLeaf Leaf)>();
         var universal = new List<ActionMenuLeaf>();
         foreach (var action in actions)
@@ -54,6 +65,11 @@ public static class ActionMenuTree
             var targets = Targets(action, items, evidence);
             if (targets.Count == 0) continue;
             var leaf = new ActionMenuLeaf(action, Array.AsReadOnly(targets.ToArray()), unavailableReasons?.GetValueOrDefault(action.Id));
+            if (leaf.Enabled && pinSet.Contains(action.Id))
+            {
+                promoted.Add(action.Id, leaf);
+                continue;
+            }
             if (IsUniversal(action.Id)) { universal.Add(leaf); continue; }
             var families = targets.Select(Family).Distinct(StringComparer.Ordinal).ToArray();
             // A batch that genuinely consumes several types is represented once, never independently re-executed per family.
@@ -61,6 +77,9 @@ public static class ActionMenuTree
             typed.Add((family, leaf));
         }
         var roots = new List<ActionMenuNode>();
+        if (promoted.Count > 0)
+            roots.Add(new ActionMenuBranch("favorites", "menu.category.favorites", "Favorites",
+                Array.AsReadOnly(order.Where(promoted.ContainsKey).Select(id => (ActionMenuNode)promoted[id]).ToArray())));
         var groups = typed.GroupBy(x => x.Family).OrderByDescending(g => g.SelectMany(x => x.Leaf.Targets).Select(i => i.Path).Distinct(PathIdentity.Comparer).Count())
             .ThenBy(g => FamilyOrder(g.Key)).ThenBy(g => g.Key, StringComparer.Ordinal).ToArray();
         bool mixed = groups.Length > 1;
@@ -95,7 +114,7 @@ public static class ActionMenuTree
 
     /// <summary>Stable English labels for localization resource validation. Unknown extension labels remain literal.</summary>
     public static IReadOnlyDictionary<string, string> Labels { get; } = new[]
-        { "extract", "pages", "convert", "resize", "crop", "rotate", "adjust", "optimize", "protect", "edit", "ocr", "privacy", "watermark", "analyze", "advanced", "extensions", "context", "subtitles", "data", "copy", "hash", "compress", "rename", "reveal", "reports", "compare", "combine", "open", "print", "inspect", "encode", "codes", "automation", "chains", "custom", "create", "file" }
+        { "extract", "pages", "convert", "resize", "crop", "rotate", "adjust", "optimize", "protect", "edit", "ocr", "privacy", "watermark", "analyze", "advanced", "extensions", "context", "subtitles", "data", "copy", "hash", "compress", "rename", "reveal", "reports", "compare", "combine", "open", "print", "inspect", "encode", "codes", "automation", "chains", "custom", "create", "file", "favorites" }
         .ToDictionary(id => "menu.category." + id, CategoryLabel, StringComparer.Ordinal)
         .Concat(new[] { "pdf", "images", "video", "audio", "documents", "sheets", "slides", "text", "archives", "selection", "other" }
             .Select(id => KeyValuePair.Create("menu.family." + id, FamilyLabel(id))))
@@ -227,5 +246,5 @@ public static class ActionMenuTree
         return index >= 0 ? index : CategoryOrder(category) + 20;
     }
     static int CategoryOrder(string id) => id switch { "extract" => 0, "pages" => 1, "convert" => 2, "resize" => 3, "crop" => 4, "rotate" => 5, "adjust" => 6, "optimize" => 7, "protect" => 8, "edit" => 9, "ocr" => 10, "privacy" => 11, "watermark" => 12, "analyze" => 13, "advanced" => 90, "extensions" => 91, _ => 30 };
-    static string CategoryLabel(string id) => id switch { "extract" => "Extract", "pages" => "Pages", "convert" => "Convert", "resize" => "Resize", "crop" => "Crop & Canvas", "rotate" => "Rotate & Flip", "adjust" => "Adjust", "optimize" => "Optimize", "protect" => "Protect", "edit" => "Edit", "ocr" => "OCR", "privacy" => "Privacy", "watermark" => "Watermark", "analyze" => "Analyze", "advanced" => "Advanced", "extensions" => "Extensions", "context" => "Context", "subtitles" => "Subtitles", "data" => "Data", "copy" => "Copy", "hash" => "Hash & Checksums", "compress" => "Compress", "rename" => "Rename", "reveal" => "Reveal", "reports" => "Reports", "compare" => "Compare", "combine" => "Combine", "open" => "Open", "print" => "Print", "inspect" => "Inspect", "encode" => "Encode & Decode", "codes" => "Codes", "automation" => "Automation", "chains" => "Chains", "custom" => "Custom", "create" => "Create", "file" => "File", _ => id };
+    static string CategoryLabel(string id) => id switch { "extract" => "Extract", "pages" => "Pages", "convert" => "Convert", "resize" => "Resize", "crop" => "Crop & Canvas", "rotate" => "Rotate & Flip", "adjust" => "Adjust", "optimize" => "Optimize", "protect" => "Protect", "edit" => "Edit", "ocr" => "OCR", "privacy" => "Privacy", "watermark" => "Watermark", "analyze" => "Analyze", "advanced" => "Advanced", "extensions" => "Extensions", "context" => "Context", "subtitles" => "Subtitles", "data" => "Data", "copy" => "Copy", "hash" => "Hash & Checksums", "compress" => "Compress", "rename" => "Rename", "reveal" => "Reveal", "reports" => "Reports", "compare" => "Compare", "combine" => "Combine", "open" => "Open", "print" => "Print", "inspect" => "Inspect", "encode" => "Encode & Decode", "codes" => "Codes", "automation" => "Automation", "chains" => "Chains", "custom" => "Custom", "create" => "Create", "file" => "File", "favorites" => "Favorites", _ => id };
 }

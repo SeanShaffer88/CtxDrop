@@ -5,6 +5,9 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Show applicable, runnable favorites at the top of the action menu without duplicate entries. Searching still uses the normal category paths.
+
+
 ## [1.8.0] - 2026-12-19
 
 ### Added

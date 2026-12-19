@@ -1127,6 +1127,7 @@
   "move.default.music": "ミュージック",
   "move.default.videos": "ビデオ",
   "move.limit": "カスタム移動先は最大128件です。",
+  "menu.category.favorites": "お気に入り",
   "menu.favoriteBadge": "お気に入り",
   "menu.recentBadge": "最近使用 {0}",
   "action.doc.pdf.formfields": "PDF フォームの項目を一覧表示",

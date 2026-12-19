@@ -23,7 +23,7 @@ public static partial class Automation
                 : null;
             if (refusal is null && !Preflight.HasNoOutput(action))
                 refusal = MutationPathPolicy.System.Check(planner.ConfiguredDir(first.Dir));
-            if (refusal == MutationPathPolicy.MissingDrive && string.IsNullOrWhiteSpace(req.OutputDir))
+            if (refusal == MutationPathPolicy.MissingDrive && !req.SkipExisting && string.IsNullOrWhiteSpace(req.OutputDir))
             {
                 // The fallback itself is only decided at run time; do not invent an example.
                 estimate = "fallback_may_be_used";
@@ -39,15 +39,26 @@ public static partial class Automation
                     if (ActionOutputPreview.CanSampleName(action) && action.PlannedOutput!(first, values) is { } name)
                     {
                         var preferred = Path.Combine(directory, OutputPlanner.SafeStem(name.Stem) + name.Ext);
-                        candidate = planner.PreviewPath(directory, name, ct, additionallyTaken: picked.Contains);
-                        if (!string.Equals(candidate, preferred, StringComparison.OrdinalIgnoreCase))
-                            collision = preferred;
-                        if (candidate is not null)
+                        if (req.SkipExisting)
                         {
-                            picked.Add(candidate);
-                            estimate = "example";
+                            preferred = OutputPlanner.PreferredPath(directory, name);
+                            bool occupied = OutputPlanner.DestinationExists(preferred) || OutputPlanner.IsReserved(preferred) || picked.Contains(preferred);
+                            if (occupied) collision = preferred;
+                            else { candidate = preferred; picked.Add(preferred); }
+                            estimate = occupied ? "would_skip_existing" : "example";
                         }
-                        else estimate = "no_example_in_search_limit";
+                        else
+                        {
+                            candidate = planner.PreviewPath(directory, name, ct, additionallyTaken: picked.Contains);
+                            if (!string.Equals(candidate, preferred, StringComparison.OrdinalIgnoreCase))
+                                collision = preferred;
+                            if (candidate is not null)
+                            {
+                                picked.Add(candidate);
+                                estimate = "example";
+                            }
+                            else estimate = "no_example_in_search_limit";
+                        }
                     }
                 }
                 catch (ToolException ex)
@@ -91,8 +102,9 @@ public static partial class Automation
             ["problems"] = Strings(problems),
             ["truncated"] = truncated,
             ["output_override"] = string.IsNullOrWhiteSpace(req.OutputDir) ? null : settings.OutputFolder,
-            ["collision_policy"] = "keep_both",
-            ["note"] = "No action ran. Output examples do not reserve paths. Content, permissions, fallback, and final names are checked at run time.",
+            ["collision_policy"] = req.SkipExisting ? "skip_existing" : "keep_both",
+            ["note"] = req.SkipExisting ? "No action ran. Occupied names are skipped, including names expected from earlier inputs if they succeed. No fallback folder is used. Final names and permissions are checked again at run time."
+                : "No action ran. Output examples do not reserve paths. Content, permissions, fallback, and final names are checked at run time.",
         };
     }
 }

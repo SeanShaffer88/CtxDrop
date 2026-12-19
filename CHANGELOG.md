@@ -5,10 +5,19 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
-- Preview actions with CLI `plan` or MCP `ctxdrop_plan_action` without writing files. See skipped inputs, available output examples, and likely naming conflicts.
-- Report truncated folder scans in action discovery. Run-specific output folders do not change the next run's defaults.
-- Reset an action's last-used options to defaults without changing named presets.
-- Open file-picker, clipboard, and folder-path actions with the held shortcut on empty Explorer or desktop space.
+## [1.6.0] - 2026-12-19
+
+### Added
+
+- Hold the configured shortcut and click empty Desktop or Explorer folder space to choose files, paste from the clipboard, or copy the current path. The clipboard is read only if you choose Paste.
+- Preview an action with the CLI plan command or the read-only MCP ctxdrop_plan_action tool. It shows which files are accepted or skipped and estimates output names and conflicts where possible. It warns if running an action may change the originals.
+- Reset an action's last-used options from its Windows options dialog without deleting named presets.
+
+### Fixed
+
+- Action discovery reports when a folder scan hits its file limit.
+- A run-specific output directory does not change the next run's default.
+- A first-launch plan does not create outputs, destination folders, or a new configuration file.
 
 ## [1.5.0] - 2026-12-19
 

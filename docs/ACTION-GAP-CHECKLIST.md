@@ -25,6 +25,6 @@ Source: desktop action audit, 2026-12-19. The action count is not a coverage goa
 | Folder bundle, list and ZIP report | Context tooling expands folders for extraction, and ZIP/manifest actions exist. Verify an explicit folder workflow with relative paths, empty directories, link exclusions and a report. |
 | Encrypt/decrypt | PDF password actions exist. A file-level password/encryption workflow is separate; use a reviewed existing format/library and require the user's password. |
 | Open With | Existing for one output; added for a single readable local input. Opens the Windows app chooser and does not participate in headless batch/MCP. |
-| Find unwanted files | The Windows CLI adds a bounded folder inventory with temporary-name hints and an optional JSON report. It does not decide which files to delete. A desktop scan and review flow remains open. |
+| Find unwanted files | The Windows CLI adds a bounded folder inventory with temporary-name hints and an optional JSON report. It does not decide which files to delete. The Windows tray offers Inspect folder for read-only review of one explicitly chosen folder. It lists relative names, possible temporary files, skipped entries and scan limits. The Desktop view does not export, delete or change entries. |
 
 The release gate is separate: packaged Windows/MCP proof and exact installer lifecycle checks still apply.

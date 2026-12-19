@@ -173,6 +173,7 @@ internal sealed partial class AppHost : ApplicationContext
         if (_trayIcon != null) return;
         _trayMenu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer() };
         _trayMenu.Items.Add(Loc.T("tray.choose", "Choose files..."), null, (_, _) => ChooseFiles());
+        _trayMenu.Items.Add(FolderInventoryForm.Caption + "…", null, (_, _) => OpenFolderInventory());
         _trayMenu.Items.Add(Loc.T("target.paste", "Paste from clipboard"), null, (_, _) => PasteFromTray());
         _trayMenu.Items.Add(new ToolStripSeparator());
         _trayMenu.Items.Add(Loc.T("button.manage", "Manage..."), null, (_, _) => OpenManage(null, ManagePage.Chains));
@@ -447,6 +448,19 @@ internal sealed partial class AppHost : ApplicationContext
     }
 
     void ChooseFiles() => ChooseFiles(null, null);
+
+    void OpenFolderInventory()
+    {
+        if (_forms.OfType<FolderInventoryForm>().FirstOrDefault() is { } existing)
+        {
+            if (existing.WindowState == FormWindowState.Minimized) existing.WindowState = FormWindowState.Normal;
+            existing.Activate();
+            return;
+        }
+        var form = new FolderInventoryForm();
+        Track(form);
+        form.Show();
+    }
 
     /// <summary>The one file-picker flow: the tray menu and the drop target both end here.</summary>
     public void ChooseFiles(IWin32Window? owner, Rectangle? anchor) => ChooseFiles(owner, anchor, null);

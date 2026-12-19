@@ -28,6 +28,7 @@ public static partial class ActionRegistry
             (context, ct) => Handlers.ConvertConfig(context, ".ini", false, ct));
         AddNative("text.yaml.ini", "Convert YAML to INI", "Save fields and sections as text. Reject null, lists, and multiline values.", ".yaml", ".ini",
             (context, ct) => Handlers.ConvertConfig(context, ".ini", true, ct), yamlAlias: true);
+        actions.Add(NativeConversionPivots.CreateYamlToTomlAction());
         AddNative("text.json.toml", "Convert JSON to TOML", "Save an object as TOML. Reject null. TOML readers use normal floating-point precision.", ".json", ".toml",
             (context, ct) => Handlers.ConvertConfig(context, ".toml", false, ct));
 

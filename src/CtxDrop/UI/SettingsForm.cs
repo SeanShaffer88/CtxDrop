@@ -65,7 +65,7 @@ internal sealed partial class SettingsForm : Form
     {
         _target = target;
         _host = target.Host;
-        var (settings, _) = SettingsStore.Load();
+        var (settings, _) = SettingsStore.LoadReadOnly();
         _selTileTheme = target.SavedTileThemeId;
         _selStyle = target.SavedStyleId;
         _customHex = settings.Accent;
@@ -307,7 +307,7 @@ internal sealed partial class SettingsForm : Form
         var aiGuide = AiButton(Loc.T("target.aiGuide", "&Open AI guide"), () => ShellOps.OpenUrl(AiSetup.GuideUrl));
 
         _trayEnabled.Text = Loc.T("target.showTray", "Keep tray icon visible");
-        var dropTargetSettings = SettingsStore.Load().Settings.DropTarget;
+        var dropTargetSettings = SettingsStore.LoadReadOnly().Settings.DropTarget;
         _trayEnabled.Checked = dropTargetSettings.TrayIconEnabled || dropTargetSettings.UseSystemTray;
         _trayEnabled.CheckedChanged += (_, _) => { if (!_loading) _host.SetTrayIconEnabled(_trayEnabled.Checked); };
         var tray = new Button { Text = Loc.T("target.useTray", "&Use system tray instead"), AutoSize = true };
@@ -374,7 +374,8 @@ internal sealed partial class SettingsForm : Form
         buttons.Controls.Add(close);
 
         BuildNavigation(appearance, dropBox, shortcuts, tools,
-            new SettingsPage(Loc.T("settings.files", "Files")).Add(Loc.T("settings.files", "Files"), logsRow),
+            new SettingsPage(Loc.T("settings.files", "Files")).Add(Loc.T("settings.files", "Files"), logsRow)
+                .Add(Loc.T("settings.appearanceTransfer", "Appearance transfer"), BuildAppearanceTransferControls()),
             new SettingsPage(Loc.T("settings.updates", "Updates")).Add(Loc.T("settings.updates", "Updates"), updatesRow), buttons);
 
         PaintSelf(Theme.For(Theme.Current));

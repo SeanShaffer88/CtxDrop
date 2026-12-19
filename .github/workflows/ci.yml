@@ -87,6 +87,34 @@ jobs:
           --results-directory TestResults
           --logger trx
 
+      - name: Retain generated coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-coverage
+          path: TestResults/**/coverage.cobertura.xml
+          if-no-files-found: error
+
+      - name: Verify coverage report guards
+        shell: pwsh
+        run: ./scripts/Test-CoverageReports.ps1
+
+      - name: Validate generated coverage
+        id: coverage
+        shell: pwsh
+        run: |
+          $reports = @(./scripts/Get-CoverageReports.ps1 -ResultsDirectory TestResults)
+          $paths = @($reports | ForEach-Object { [IO.Path]::GetRelativePath($PWD.Path, $_).Replace('\', '/') })
+          "files=$($paths -join ',')" >> $env:GITHUB_OUTPUT
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: ${{ steps.coverage.outputs.files }}
+          disable_search: true
+          use_oidc: true
+          fail_ci_if_error: true
+
       # Proof-build the real .paf.exe on every PR (DevTools portableapps
       # docs/24): the packaging only ran in the release job, so the
       # v0.7.0 tree gap reached the release run before anything caught
@@ -103,33 +131,6 @@ jobs:
         run: |
           dotnet publish src/CtxDrop/CtxDrop.csproj -c Release -r win-x64 --self-contained true -p:EnableCompressionInSingleFile=true -o artifacts/package -nologo
           ./packaging/make-portable.ps1 -PayloadDir artifacts/package -OutputDir artifacts/paf-proof
-
-      - name: Verify coverage report guards
-        shell: pwsh
-        run: ./scripts/Test-CoverageReports.ps1
-
-      - name: Validate generated coverage
-        id: coverage
-        shell: pwsh
-        run: |
-          $reports = @(./scripts/Get-CoverageReports.ps1 -ResultsDirectory TestResults)
-          $paths = @($reports | ForEach-Object { [IO.Path]::GetRelativePath($PWD.Path, $_).Replace('\', '/') })
-          "files=$($paths -join ',')" >> $env:GITHUB_OUTPUT
-
-      - name: Retain generated coverage
-        uses: actions/upload-artifact@v4
-        with:
-          name: cobertura-coverage
-          path: TestResults/**/coverage.cobertura.xml
-          if-no-files-found: error
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          files: ${{ steps.coverage.outputs.files }}
-          disable_search: true
-          use_oidc: true
-          fail_ci_if_error: true
 
       - name: Publish test results
         uses: dorny/test-reporter@v1

@@ -19,11 +19,24 @@ while ($pending.Count -gt 0) {
         $attributes = [IO.File]::GetAttributes($entry)
         if ($attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Coverage results contain a link.' }
         if ($attributes -band [IO.FileAttributes]::Directory) { $pending.Push($entry) }
-        elseif ([IO.Path]::GetFileName($entry) -ceq 'coverage.cobertura.xml') { $found.Add([IO.FileInfo]::new($entry)) }
+        elseif ([IO.Path]::GetFileName($entry) -ceq 'coverage.cobertura.xml') {
+            if ($found.Count -ge 16) { throw 'Coverage candidate limit exceeded.' }
+            $found.Add([IO.FileInfo]::new($entry))
+        }
     }
 }
 $reports = @($found | Sort-Object FullName)
-if ($reports.Count -ne $ExpectedCount) { throw "Expected $ExpectedCount Cobertura reports; found $($reports.Count)." }
+function Write-ReportMetadata {
+    # Metadata only: bounded diagnostics preserve the strict report-count gate.
+    foreach ($report in ($reports | Select-Object -First 16)) {
+        $relative = [IO.Path]::GetRelativePath($root.FullName, $report.FullName)
+        if ($relative.Length -gt 256) { $relative = $relative.Substring(0, 256) }
+        $hash = if ($report.Length -le 32MB) { (Get-FileHash -LiteralPath $report.FullName -Algorithm SHA256).Hash } else { 'SkippedOversized' }
+        $metadata = [ordered]@{ RelativePath = $relative; SizeBytes = $report.Length; Sha256 = $hash }
+        Write-Host ('Coverage report metadata: ' + (ConvertTo-Json -InputObject $metadata -Compress))
+    }
+}
+$distinct = [Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
 foreach ($report in $reports) {
     if ($report.Length -eq 0 -or $report.Length -gt 32MB -or ($report.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Coverage report is empty, oversized or a link.' }
     $settings = [Xml.XmlReaderSettings]::new()
@@ -41,5 +54,12 @@ foreach ($report in $reports) {
     if ($coverage.Name -cne 'coverage' -or ![long]::TryParse($coverage.GetAttribute('lines-valid'), [ref]$validLines) -or $validLines -le 0 -or $document.SelectNodes('/coverage/packages/package/classes/class/lines/line').Count -eq 0) {
         throw 'Coverage report must contain measured Cobertura source lines.'
     }
-    $report.FullName
+    $hash = (Get-FileHash -LiteralPath $report.FullName -Algorithm SHA256).Hash
+    if (!$distinct.ContainsKey($hash)) { $distinct.Add($hash, $report.FullName) }
 }
+if ($distinct.Count -ne $ExpectedCount) {
+    Write-ReportMetadata
+    throw "Expected $ExpectedCount distinct Cobertura contents; found $($distinct.Count) in $($reports.Count) reports."
+}
+# Validate every candidate before returning any path; retain all raw CI attachments.
+foreach ($path in $distinct.Values) { $path }

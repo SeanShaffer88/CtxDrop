@@ -1,0 +1,45 @@
+name: Virtual DPI policy proof
+
+# Pure synthetic fixtures only; no native capture or real mixed-DPI qualification.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/Test-VirtualMixedDpi.ps1'
+      - 'tools/VirtualMixedDpi/**'
+      - '.github/workflows/virtual-dpi-proof.yml'
+      - 'global.json'
+  pull_request:
+    paths:
+      - 'tools/Test-VirtualMixedDpi.ps1'
+      - 'tools/VirtualMixedDpi/**'
+      - '.github/workflows/virtual-dpi-proof.yml'
+      - 'global.json'
+
+permissions:
+  contents: read
+
+jobs:
+  policy-fixtures:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      DOTNET_PROCESSOR_COUNT: '2'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Check installed SDK selected by global.json
+        run: dotnet --version
+      - name: Build the standalone helper
+        run: dotnet build tools/VirtualMixedDpi/VirtualMixedDpi.csproj -c Release --artifacts-path artifacts/virtual-dpi -p:NuGetAudit=false -m:1
+      - name: Require all 37 synthetic policy fixtures to pass
+        run: dotnet artifacts/virtual-dpi/bin/VirtualMixedDpi/release/VirtualMixedDpi.dll --selftest

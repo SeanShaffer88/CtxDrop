@@ -85,7 +85,7 @@ public static class ActionMenuTree
 
     /// <summary>Explicit content-independent tools; section names do not imply universal eligibility.</summary>
     public static bool IsUniversal(string id) => id is "file.copypath" or "file.copyquoted" or "file.copyname" or "file.reveal"
-        or "file.rename" or "file.hash" or "file.checksum" or "file.manifest" or "checksum.verify" or "file.zip" or "file.targz"
+        or "file.openwith" or "archive.7z" or "file.rename" or "file.hash" or "file.checksum" or "file.manifest" or "checksum.verify" or "file.zip" or "file.targz" or "file.tarbz2" or "file.tarxz"
         or "file.report" or "file.dupes" or "folder.compare" or "file.encode";
 
     /// <summary>Universal placement does not exempt checksum manifests from content inspection.</summary>
@@ -150,8 +150,8 @@ public static class ActionMenuTree
         {
             "file.copypath" or "file.copyquoted" or "file.copyname" => ["copy"],
             "file.hash" or "file.checksum" or "file.manifest" or "checksum.verify" => ["hash"],
-            "file.zip" or "file.targz" => ["compress"], "file.rename" or "file.reveal" or "folder.compare" => [],
-            "file.encode" => ["encode"], _ => ["reports"],
+            "file.zip" or "file.targz" or "archive.7z" => ["compress"], "file.rename" or "file.reveal" or "folder.compare" => [],
+            "file.openwith" => ["open"], "file.encode" => ["encode"], _ => ["reports"],
         };
         if (action.MenuPath is { Count: > 0 } custom) return custom.Take(6).Select(SafeCategory).ToArray();
         if (action.Descriptor is { } supplied && supplied.Kind != ActionKind.Native)
@@ -179,7 +179,7 @@ public static class ActionMenuTree
             "video.logo" => ["watermark"], "video.subtitles.burn" => ["subtitles"], "video.compress" or "video.fit" => ["optimize"],
             "video.mp4" or "video.webm" or "video.mkv" or "video.gif" or "video.gif.small" or "video.gif.custom" => ["convert"], _ => ["edit"],
         };
-        if (id.StartsWith("sub.", StringComparison.Ordinal)) return ["subtitles"];
+        if (id.StartsWith("sub.", StringComparison.Ordinal) || id is "text.srt" or "text.vtt") return ["subtitles"];
         if (id.StartsWith("audio.", StringComparison.Ordinal) || id.StartsWith("audiobook.", StringComparison.Ordinal) || id.StartsWith("media.speech", StringComparison.Ordinal))
             return id.Contains("speech", StringComparison.Ordinal) || id.Contains("stems", StringComparison.Ordinal) ? ["extract"] : id is "audio.mp3" or "audio.wav" or "audio.flac" or "audio.m4a" or "audio.ogg" or "audio.opus" or "audio.aac" ? ["convert"] : ["edit"];
         if (id.StartsWith("archive.", StringComparison.Ordinal) || id.StartsWith("comic.", StringComparison.Ordinal)) return ["extract"];
@@ -219,7 +219,7 @@ public static class ActionMenuTree
         {
             "pdf" => ["extract", "pages", "convert", "optimize", "protect", "edit", "ocr"],
             "images" => ["convert", "resize", "crop", "rotate", "adjust", "extract", "privacy", "watermark", "optimize", "combine", "compare"],
-            "text" => ["edit", "data", "convert", "extract", "analyze", "privacy", "compare", "open"],
+            "text" => ["subtitles", "edit", "data", "convert", "extract", "analyze", "privacy", "compare", "open"],
             "audio" or "video" => ["extract", "convert", "edit", "resize", "crop", "rotate", "subtitles", "watermark", "optimize"],
             _ => ["extract", "convert", "edit", "analyze", "compare"],
         };

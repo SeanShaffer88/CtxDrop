@@ -12,15 +12,15 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (269 actions with the default settings)
+## Packs (276 actions with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
-| Core (any file) | `core` | 21 | - |
+| Core (any file) | `core` | 24 | - |
 | Media (video & audio) | `media` | 59 | FFmpeg (some actions) |
 | Image | `image` | 41 | FFmpeg (some actions) |
 | Documents | `docs` | 33 | LibreOffice (some actions) |
-| Text & data | `text` | 95 | FFmpeg (some actions) |
+| Text & data | `text` | 99 | FFmpeg (some actions) |
 | Archives | `archives` | 4 | - |
 | Optional tools | `optional` | 16 | ImageMagick, 7-Zip, Pandoc, Tesseract OCR, ExifTool, Poppler (pdftotext/pdftoppm), Calibre (ebook tools), Ghostscript |
 
@@ -51,11 +51,14 @@ computer, run `CtxDrop.exe deps`.
 | `file.encode` | Encode or decode… | core | - | * |
 | `file.hash` | SHA-256 hash | core | - | * |
 | `file.manifest` | Save checksum file (.sha256) | core | - | * |
+| `file.openwith` | Open with… | core | - | * |
 | `file.peinfo` | Program details | core | - | * |
 | `file.rename` | Rename… | core | - | * |
 | `file.report` | Size report | core | - | * |
 | `file.reveal` | Show in Explorer | core | - | * |
+| `file.tarbz2` | Compress to .tar.bz2 | core | - | * |
 | `file.targz` | Compress to .tar.gz | core | - | * |
+| `file.tarxz` | Compress to .tar.xz | core | - | * |
 | `file.zip` | Compress to .zip | core | - | * |
 | `folder.compare` | Compare folders… | core | - | * |
 | `doc.compare` | Compare documents… | docs | LibreOffice | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
@@ -221,6 +224,7 @@ computer, run `CtxDrop.exe deps`.
 | `doc.xlsx.json.native` | Convert Excel to JSON | text | - | .xlsx |
 | `doc.xlsx.jsonl.native` | Convert Excel to JSON Lines | text | - | .xlsx |
 | `doc.xlsx.md.native` | Convert Excel to Markdown table | text | - | .xlsx |
+| `doc.xlsx.sqlite.native` | Convert Excel to SQLite | text | - | .xlsx |
 | `doc.xlsx.tsv.native` | Convert Excel to TSV | text | - | .xlsx |
 | `doc.xlsx.yaml.native` | Convert Excel to YAML | text | - | .xlsx |
 | `playlist.build` | Make playlist (.m3u8) | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
@@ -243,10 +247,12 @@ computer, run `CtxDrop.exe deps`.
 | `text.ini.json` | Convert INI to JSON | text | - | .ini |
 | `text.ini.yaml` | Convert INI to YAML | text | - | .ini |
 | `text.json.html` | Convert JSON to HTML table | text | - | .json |
+| `text.json.ini` | Convert JSON to INI | text | - | .json |
 | `text.json.jsonl` | Convert JSON to JSON Lines | text | - | .json |
 | `text.json.min` | Minify JSON | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.json.pretty` | Format JSON | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.json.sqlite` | Convert JSON to SQLite | text | - | .json |
+| `text.json.toml` | Convert JSON to TOML | text | - | .json |
 | `text.json.tsv` | Convert JSON to TSV | text | - | .json |
 | `text.json.xlsx` | Convert JSON to Excel (.xlsx) | text | - | .json |
 | `text.json.yaml` | Convert JSON to YAML | text | - | .json |
@@ -294,6 +300,7 @@ computer, run `CtxDrop.exe deps`.
 | `text.xml.yaml` | Convert XML to YAML | text | - | .xml |
 | `text.yaml.csv` | Convert YAML to CSV | text | - | .yaml .yml |
 | `text.yaml.html` | Convert YAML to HTML table | text | - | .yaml .yml |
+| `text.yaml.ini` | Convert YAML to INI | text | - | .yaml .yml |
 | `text.yaml.json` | Convert YAML to JSON | text | - | .yaml .yml |
 | `text.yaml.jsonl` | Convert YAML to JSON Lines | text | - | .yaml .yml |
 | `text.yaml.md` | Convert YAML to Markdown table | text | - | .yaml .yml |

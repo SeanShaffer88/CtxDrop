@@ -827,6 +827,27 @@ public static partial class ActionRegistry
             Instant = items => PlatformServices.Current.RevealInFileManager(items[0].Path),
         });
 
+        a.Add(new DropAction
+        {
+            Id = "file.tarbz2", Title = "Compress to .tar.bz2", Section = Sections.File,
+            Mode = ActionMode.Batch, Accepts = i => i.Readable && !i.CloudOnly, RequiredCapability = Capability.SevenZip,
+            Run = (c, ct) => ToolHandlers.TarWithSevenZip(c, "bzip2", ct),
+        });
+        a.Add(new DropAction
+        {
+            Id = "file.tarxz", Title = "Compress to .tar.xz", Section = Sections.File,
+            Mode = ActionMode.Batch, Accepts = i => i.Readable && !i.CloudOnly, RequiredCapability = Capability.SevenZip,
+            Run = (c, ct) => ToolHandlers.TarWithSevenZip(c, "xz", ct),
+        });
+        a.Add(new DropAction
+        {
+            Id = "file.openwith", Title = "Open with…", Section = Sections.File,
+            Accepts = i => i.Readable && !i.CloudOnly,
+            Selection = items => items.Count == 1 ? null : "Select one local file.",
+            Instant = items => ShellOps.OpenWith(items[0].Path),
+        });
+
+
         // ── Optional tools ───────────────────────────────────────────────────────
         // Descriptor rows for tools CtxDrop locates but never downloads. They are always
         // registered (the localization key set must not depend on the machine); running one

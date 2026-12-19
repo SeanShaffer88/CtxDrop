@@ -5,6 +5,11 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Convert JSON or YAML to INI, JSON to TOML, and a visible Excel worksheet to SQLite.
+- Create TAR.BZ2 and TAR.XZ archives with local 7-Zip from File > Compress.
+- Find 7Z under File > Compress; find native subtitle conversion and timing tools together under Subtitles.
+- Open one selected local input with another Windows app.
+
 ## [1.5.0] - 2026-12-19
 
 ### Added

@@ -1,0 +1,30 @@
+# CtxDrop action-gap checklist
+
+Source: desktop action audit, 2026-12-19. The action count is not a coverage goal. An engine or CLI route is not equivalent to an obvious desktop action. "Existing" is based on registry/code evidence, not a claim that every required tool is installed on every machine.
+
+| User-reported gap | Source finding / next acceptance check |
+|---|---|
+| Empty Explorer space and Desktop | Add an explicit background target path; don't treat a previously selected file as the click target. Test both surfaces and normal file clicks, including mixed DPI. |
+| Clipboard | Drop box already accepts pasted files, images and text. Still needs an explicit launcher entry or background action; never read the clipboard merely because the menu opened. |
+| Content checks | Menu evidence already checks bounded content for several categories, including real PDF, Office, bundle and checksum inputs. Extend by format, with malformed and wrong-extension fixtures. Never hydrate cloud files. |
+| Scanned PDF | Explicit OCR action exists (Poppler + Tesseract), and Context can OCR textless pages. Add a fast bounded scan signal and promote OCR only when detected; keep unknown separate from scanned. |
+| LNK, URL, MSI, fonts, drives | No dedicated actions verified. Start with read-only metadata; do not resolve/execute destinations, install packages or fonts, or traverse a drive by default. |
+| KEY | No route verified. Identify actual Keynote packages before offering preview/export; don't claim support for arbitrary .key inputs. |
+| Parquet and code | Context extractors exist; add discoverable Inspect actions with bounded fixtures. Do not execute code. |
+| SVG | Optional SVG  PNG through ImageMagick exists. Check dependency visibility on the installed selection and reject unsafe remote/external references before broadening. |
+| Ebooks | Calibre inputs include EPUB/AZW3 for ebook conversion. Verify the installed menu and cover/metadata routes before adding formats. |
+| SQLite outputs | SQLite already is an output of several CSV/TSV/JSON/JSONL/YAML table routes. SQLite source inspection/exports are in PR #135. This follow-up adds XLSX  SQLite. Audit whether a separate .db filename option is useful; it is the same SQLite format. |
+| SRT/VTT convert and shift | Native routes already exist. Group them together under Subtitles and suggest the compatible conversion and timing shift on a subtitle drop. |
+| PDF  DOCX/HTML | No direct route verified. Plan separately for text/layout reconstruction and scans; label imperfect results, not editable fidelity. |
+| JSON/YAML  INI; JSON  TOML | Added: INI supports global fields and one level of sections, or CtxDrop's INI import shape. TOML requires an object and rejects null and out-of-range integers. |
+| Markdown  DOCX/HTML/PDF | Optional DOCX and HTML through Pandoc exist. PDF was not verified. Prefer a safe render that blocks external loads; report needed tool when missing. |
+| Audio/video transcript; video frame OCR | Whisper subtitle export accepts audio and video (local model + FFmpeg); raw TXT transcript isn't a distinct action. Video frame OCR is currently a Context option, not a direct menu action. |
+| Make 7Z | Existing 7-Zip action now appears under File  Compress and can show the missing-tool reason. |
+| Make TAR.BZ2/TAR.XZ; archive conversion, add and repair | Added TAR.BZ2/TAR.XZ writing with local 7-Zip, also readable for Context. Archive-to-archive conversion, add, and repair are separate. Do not edit source archives in place or claim damaged data can always be recovered. |
+| Batch convert, resize and pattern rename | Per-file actions can already consume multiple matching inputs. A named batch workflow needs a summary of targets, destinations, name collisions and skipped files. Check rename preview and rollback before broadening. |
+| Folder bundle, list and ZIP report | Context tooling expands folders for extraction, and ZIP/manifest actions exist. Verify an explicit folder workflow with relative paths, empty directories, link exclusions and a report. |
+| Encrypt/decrypt | PDF password actions exist. A file-level password/encryption workflow is separate; use a reviewed existing format/library and require the user's password. |
+| Open With | Existing for one output; added for a single readable local input. Opens the Windows app chooser and does not participate in headless batch/MCP. |
+| Find unwanted files | Not verified. Design as a scan and review report first, with no deletion by default. |
+
+The release gate is separate: packaged Windows/MCP proof and exact installer lifecycle checks still apply.

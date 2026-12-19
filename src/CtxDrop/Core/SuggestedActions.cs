@@ -59,6 +59,8 @@ public static class SuggestedActions
         }
 
         foreach (var id in favorites) Offer(id);
+        if (items.Count > 0 && items.All(i => i.Ext is ".srt" or ".vtt"))
+            foreach (var id in new[] { "sub.shift", "text.srt", "text.vtt", "sub.convert" }) Offer(id);
 
         var kinds = items.GroupBy(i => i.Kind)
             .OrderByDescending(g => g.Count())

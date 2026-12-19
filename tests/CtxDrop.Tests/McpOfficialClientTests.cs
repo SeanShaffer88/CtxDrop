@@ -321,6 +321,13 @@ public class McpOfficialClientTests(Xunit.Abstractions.ITestOutputHelper output)
                 Assert.Equal(new[] { "ok" }, Assert.Single(CsvSqliteTests.Query(output, "PRAGMA integrity_check")));
                 Assert.Equal(new[] { "001", "=1+1", "text" }, Assert.Single(CsvSqliteTests.Query(output, "SELECT code,label,typeof(code) FROM data")));
             }
+            else if (inputExt == "xlsx" && (outputExt is "json" or "jsonl"))
+            {
+                using var json = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(output));
+                var record = outputExt == "json" ? Assert.Single(json.RootElement.EnumerateArray()) : json.RootElement;
+                Assert.Equal("001", record.GetProperty("code").GetString());
+                Assert.Equal("=1+1", record.GetProperty("label").GetString());
+            }
             else
                 Assert.Contains(expected, await File.ReadAllTextAsync(output));
             Assert.Equal("existing output", await File.ReadAllTextAsync(keep));

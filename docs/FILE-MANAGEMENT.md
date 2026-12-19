@@ -10,6 +10,12 @@ Move offers available Desktop, Documents, Downloads, Pictures, Music and Videos 
 
 The review shows the exact selected sources and destinations. The service preflights the whole plan, rejects aliases and existing destinations, and never overwrites. Windows renames and cleanup use verified file handles. Cross-volume work copies into an owned partial file, flushes and verifies its hash, commits the new destination, then removes the source. Partial failures report retained stage paths. Cancellation stops further work; a completed file stays completed. These actions do not recursively move directories. A completed toolbar Move does not create an Undo backup. To move it back, use a new reviewed Move. Recycle Bin Restore and the Undo backups for catalog actions are separate.
 
+### Cross-volume Windows Move
+
+A copy fallback is used only when Windows reports that the handle rename crosses a volume. It verifies the ordinary data stream and preserves the source's last-write timestamp on the private destination file before commit. CtxDrop refuses to copy or remove a source if it sees an extra data stream or cannot verify the stream list. If an extra stream appears after the copy commits but before source removal, CtxDrop retains the source and reports the remaining copy. This is not a complete audit of metadata such as access permissions or extended attributes, and it does not guarantee against changes by another process after the final source check.
+
+A completed toolbar Move still has no Undo backup. Recycle Bin Restore, action backups, and rollback during a failed Move are separate.
+
 ## Properties and Delete
 
 Properties pages through the selection and hashes only the current file. SHA-256, SHA-512, SHA-1, MD5 and CRC-32 share one bounded streaming pass. Page changes and closing cancel the work; observed source changes discard the result.

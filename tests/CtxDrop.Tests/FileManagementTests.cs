@@ -11,13 +11,16 @@ public class FileManagementTests
         public bool CanTrash { get;set; }=true;
         public bool ForceCopy,FailIdentityAfterCommit,CancelAfterCopyCommit,ReplacePartialBeforeCommit,FailPartialCleanup;
         public string? PreservedPartial;
+        public bool AddNamedStreamAfterCopyCommit, RefuseRenameWithoutCrossDevice;
+        string? sourceStage;
         public int Renames,TrashCalls;public CancellationTokenSource? Cancellation;
         bool copyRejected,failNext;
         public FileIdentity Identity(SafeFileHandle handle){if(failNext){failNext=false;throw new IOException("Injected final identity failure.");}return native.Identity(handle);}
         public void RenameNoOverwrite(string source,string destination)
         {
             Renames++;
-            if(ForceCopy&&!copyRejected&&Renames==2){copyRejected=true;throw new IOException("Injected cross-device rename refusal.");}
+            if(ForceCopy&&!copyRejected&&Renames==2){copyRejected=true;throw new IOException("Injected cross-device rename refusal.",new System.ComponentModel.Win32Exception(17));}
+            if(RefuseRenameWithoutCrossDevice&&Renames==2)throw new IOException("Injected access denial.",new System.ComponentModel.Win32Exception(5));
             if((ReplacePartialBeforeCommit||FailPartialCleanup)&&Renames==3)
             {
                 PreservedPartial=source;
@@ -25,6 +28,9 @@ public class FileManagementTests
                 throw new IOException("Injected pre-commit failure.");
             }
             native.RenameNoOverwrite(source,destination);
+            if(Renames==1)sourceStage=destination;
+            if(AddNamedStreamAfterCopyCommit&&Renames==3)
+                File.WriteAllText(sourceStage + ":ctxdrop-synthetic", "late stream");
             if(FailIdentityAfterCommit&&Renames==2)failNext=true;
             if(CancelAfterCopyCommit&&Renames==3)Cancellation!.Cancel();
         }
@@ -45,11 +51,49 @@ public class FileManagementTests
     public async Task Move_commits_verified_copy_or_rename_before_removing_source(bool forceCopy)
     {
         using var dir=new TestDir();string source=dir.File("source.txt","owned content");string destination=Path.Combine(dir.Path,"destination");Directory.CreateDirectory(destination);
+        var timestamp=new DateTime(2021,3,4,5,6,7,DateTimeKind.Utc);File.SetLastWriteTimeUtc(source,timestamp);
         var platform=new Platform{ForceCopy=forceCopy};var snapshot=FileManagement.Capture([source],platform);
         var ledger=await FileManagement.MoveAsync(snapshot,destination,platform);var result=Assert.Single(ledger.Results);
         Assert.Equal(FileManagementStatus.Moved,result.Status);Assert.False(File.Exists(source));Assert.Equal("owned content",File.ReadAllText(Path.Combine(destination,"source.txt")));
+        Assert.Equal(timestamp,File.GetLastWriteTimeUtc(Path.Combine(destination,"source.txt")));
         Assert.Empty(Directory.GetFiles(dir.Path,"*.partial",SearchOption.AllDirectories));
     }
+    [Fact]
+    public async Task An_unrelated_rename_error_never_switches_to_copy_then_delete()
+    {
+        using var dir=new TestDir();string source=dir.File("source.txt","plain data");string destination=Path.Combine(dir.Path,"destination");Directory.CreateDirectory(destination);
+        var platform=new Platform{RefuseRenameWithoutCrossDevice=true};
+        var result=Assert.Single((await FileManagement.MoveAsync(FileManagement.Capture([source],platform),destination,platform)).Results);
+        Assert.Equal(FileManagementStatus.Failed,result.Status);Assert.Null(result.Destination);Assert.Equal("plain data",File.ReadAllText(source));
+        Assert.Empty(Directory.EnumerateFiles(destination));Assert.Empty(Directory.EnumerateFiles(dir.Path,"*.partial"));
+    }
+
+    [Fact]
+    public async Task Copy_fallback_refuses_a_named_stream_and_restores_the_source()
+    {
+        using var dir=new TestDir();string source=dir.File("source.txt","plain data");string destination=Path.Combine(dir.Path,"destination");Directory.CreateDirectory(destination);
+        File.WriteAllText(source+":ctxdrop-synthetic","keep this stream");
+        var platform=new Platform{ForceCopy=true};
+        var result=Assert.Single((await FileManagement.MoveAsync(FileManagement.Capture([source],platform),destination,platform)).Results);
+        Assert.Equal(FileManagementStatus.Failed,result.Status);Assert.Null(result.Destination);Assert.Null(result.PreservedStage);
+        Assert.Contains("extra data streams",result.Message);Assert.Equal("plain data",File.ReadAllText(source));
+        Assert.Equal("keep this stream",File.ReadAllText(source+":ctxdrop-synthetic"));
+        Assert.Empty(Directory.EnumerateFiles(destination));Assert.Empty(Directory.EnumerateFiles(dir.Path,"*.partial"));
+    }
+
+    [Fact]
+    public async Task A_late_named_stream_keeps_the_original_after_cross_volume_copy_commit()
+    {
+        using var dir=new TestDir();string source=dir.File("source.txt","plain data");string destination=Path.Combine(dir.Path,"destination");Directory.CreateDirectory(destination);
+        var platform=new Platform{ForceCopy=true,AddNamedStreamAfterCopyCommit=true};
+        var result=Assert.Single((await FileManagement.MoveAsync(FileManagement.Capture([source],platform),destination,platform)).Results);
+        Assert.Equal(FileManagementStatus.Partial,result.Status);Assert.NotNull(result.Destination);Assert.Null(result.PreservedStage);
+        Assert.Contains("extra data streams",result.Message);Assert.Equal("plain data",File.ReadAllText(source));
+        Assert.Equal("plain data",File.ReadAllText(result.Destination));
+        Assert.Equal("late stream",File.ReadAllText(source+":ctxdrop-synthetic"));
+        Assert.Empty(Directory.EnumerateFiles(dir.Path,"*.partial"));
+    }
+
     [Fact]
     public async Task All_collisions_and_same_folder_are_refused_before_any_source_moves()
     {

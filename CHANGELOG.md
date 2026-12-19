@@ -36,6 +36,8 @@ The release workflow copies the section matching the tag into the GitHub release
 - Copy a failed job’s error code without copying file names, paths or tool messages. Local error details are still visible.
 - The desktop shows Working when progress is not measured. The batch display uses reported file counts, and the overall bar uses finished jobs. Neither invents a time estimate.
 - The generated coverage explicitly counts registered IDs, not visible or successful actions on every computer.
+- Cross-drive Move keeps the source when Windows cannot verify its data streams or when extra streams are present. It preserves the last-modified time on supported moves and still never overwrites the destination.
+- Searchable text PDFs use Gregorian metadata dates even when Windows displays another calendar.
 
 ## [1.6.0] - 2026-12-19
 

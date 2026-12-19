@@ -949,6 +949,10 @@
       "batch": false,
       "params": {}
     },
+    "doc.xlsx.sqlite.native": {
+      "batch": false,
+      "params": {}
+    },
     "doc.xlsx.tsv.native": {
       "batch": false,
       "params": {}
@@ -1064,7 +1068,15 @@
       "batch": true,
       "params": {}
     },
+    "file.tarbz2": {
+      "batch": true,
+      "params": {}
+    },
     "file.targz": {
+      "batch": true,
+      "params": {}
+    },
+    "file.tarxz": {
       "batch": true,
       "params": {}
     },
@@ -1644,6 +1656,10 @@
       "batch": false,
       "params": {}
     },
+    "text.json.ini": {
+      "batch": false,
+      "params": {}
+    },
     "text.json.jsonl": {
       "batch": false,
       "params": {}
@@ -1657,6 +1673,10 @@
       "params": {}
     },
     "text.json.sqlite": {
+      "batch": false,
+      "params": {}
+    },
+    "text.json.toml": {
       "batch": false,
       "params": {}
     },
@@ -1924,6 +1944,10 @@
       "params": {}
     },
     "text.yaml.html": {
+      "batch": false,
+      "params": {}
+    },
+    "text.yaml.ini": {
       "batch": false,
       "params": {}
     },

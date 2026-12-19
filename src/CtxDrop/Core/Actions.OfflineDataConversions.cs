@@ -24,6 +24,12 @@ public static partial class ActionRegistry
             (context, ct) => Handlers.XlsxToTable(context, ".md", false, ct), FileKind.Document, SpreadsheetCsv.MaxArchiveBytes);
         AddNative("text.xml.yaml", "Convert XML to YAML", "Save the XML structure, namespaces, and ordered content as YAML.", ".xml", ".yaml", Handlers.XmlToYaml);
         AddSqliteExports(actions);
+        AddNative("text.json.ini", "Convert JSON to INI", "Save fields and sections as text. Reject null, lists, and multiline values.", ".json", ".ini",
+            (context, ct) => Handlers.ConvertConfig(context, ".ini", false, ct));
+        AddNative("text.yaml.ini", "Convert YAML to INI", "Save fields and sections as text. Reject null, lists, and multiline values.", ".yaml", ".ini",
+            (context, ct) => Handlers.ConvertConfig(context, ".ini", true, ct), yamlAlias: true);
+        AddNative("text.json.toml", "Convert JSON to TOML", "Save an object as TOML. Reject null. TOML readers use normal floating-point precision.", ".json", ".toml",
+            (context, ct) => Handlers.ConvertConfig(context, ".toml", false, ct));
 
         AddNative("text.tsv.xlsx", "Convert TSV to Excel (.xlsx)", "Save fields as text, including leading zeros and formula-like values.", ".tsv", ".xlsx", Handlers.TsvToXlsx);
         AddNative("doc.xlsx.tsv.native", "Convert Excel to TSV", "Export stored values from one visible sheet. Import untrusted values as text.", ".xlsx", ".tsv",
@@ -48,6 +54,7 @@ public static partial class ActionRegistry
         AddYaml("text.yaml.xlsx", "Convert YAML to Excel (.xlsx)", "Save flat records as text cells. Missing and null values become blank cells.", ".xlsx");
         if (WindowsSqliteWriter.IsAvailable)
         {
+            AddNative("doc.xlsx.sqlite.native", "Convert Excel to SQLite", "Store one visible sheet in a database. Headers name the columns; all cells stay text.", ".xlsx", ".sqlite", Handlers.ExcelToSqlite, FileKind.Document, SpreadsheetCsv.MaxArchiveBytes);
             AddNative("text.tsv.sqlite", "Convert TSV to SQLite", "Use the header as column names. Keep all field values as text.", ".tsv", ".sqlite", Handlers.TsvToSqlite);
             AddNative("text.json.sqlite", "Convert JSON to SQLite", "Save flat records as a table. All values stay text.", ".json", ".sqlite",
                 (context, ct) => Handlers.RecordsToSqlite(context, false, ct));

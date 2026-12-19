@@ -373,13 +373,47 @@ internal static class ToolHandlers
     public static async Task TarGz(JobContext c, CancellationToken ct)
     {
         var o = c.NewOutputIn(c.Item.BaseDir, Handlers.BatchStem(c), ".tar.gz");
-        long total = Math.Max(1, c.Items.Sum(i => i.Size)), done = 0;
+        (int added, List<string> skipped) archive;
+        await using (var fs = new FileStream(o.TempPath, FileMode.CreateNew, FileAccess.Write))
+        await using (var gz = new GZipStream(fs, CompressionLevel.Optimal))
+            archive = await WriteTar(c, gz, maxBytes: null, ct).ConfigureAwait(false);
+        c.Message = Handlers.ArchiveMessage(archive.added, new FileInfo(o.TempPath).Length, archive.skipped);
+    }
+
+    internal static async Task TarWithSevenZip(JobContext c, string format, CancellationToken ct)
+    {
+        const long maxBytes = 2L * 1024 * 1024 * 1024;
+        if (format is not ("bzip2" or "xz")) throw new ArgumentOutOfRangeException(nameof(format));
+        if (c.Items.Sum(i => i.Size) > maxBytes) throw new ToolException("Select at most 2 GiB of files.");
+        string extension = format == "bzip2" ? ".tar.bz2" : ".tar.xz";
+        string exe = ToolResolver.Resolve(Capability.SevenZip, c.Settings) ?? throw new ToolException("Install or configure 7-Zip for this archive format.");
+        var output = c.NewOutputIn(c.Item.BaseDir, Handlers.BatchStem(c), extension);
+        string work = Path.Combine(AppPaths.TempDir, "pack-tar-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(work);
+        try
+        {
+            string stage = Path.Combine(work, "payload.tar");
+            (int added, List<string> skipped) archive;
+            await using (var file = new FileStream(stage, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, true))
+                archive = await WriteTar(c, file, maxBytes, ct).ConfigureAwait(false);
+            if (archive.added == 0 || archive.skipped.Count != 0)
+                throw new ToolException("One or more inputs could not be read. No archive was saved.");
+            var result = await ProcessRunner.RunAsync(exe, ["a", "-t" + format, "-bd", "-mmt=2", "-mx=3", "--", output.TempPath, stage],
+                null, null, null, ct, work, new ProcessLimits(TimeSpan.FromMinutes(10), 1024 * 1024)).ConfigureAwait(false);
+            if (result.ExitCode != 0 || !File.Exists(output.TempPath) || new FileInfo(output.TempPath).Length == 0)
+                throw new ToolException($"7-Zip did not complete the {extension} archive (exit {result.ExitCode}). No output was saved.");
+            c.Message = Handlers.ArchiveMessage(archive.added, new FileInfo(output.TempPath).Length, archive.skipped);
+        }
+        finally { ContextObjects.DeleteContextStaging(work); }
+    }
+
+    static async Task<(int added, List<string> skipped)> WriteTar(JobContext c, Stream stream, long? maxBytes, CancellationToken ct)
+    {
+        long total = Math.Max(1, c.Items.Sum(i => i.Size)), done = 0, actual = 0;
         var names = new HashSet<string>(StringComparer.Ordinal);
         var skipped = new List<string>();
         int added = 0;
-        await using (var fs = new FileStream(o.TempPath, FileMode.CreateNew, FileAccess.Write))
-        await using (var gz = new GZipStream(fs, CompressionLevel.Optimal))
-        await using (var tar = new TarWriter(gz, TarEntryFormat.Pax, leaveOpen: false))
+        await using (var tar = new TarWriter(stream, TarEntryFormat.Pax, leaveOpen: true))
         {
             for (int i = 0; i < c.Items.Count; i++)
             {
@@ -390,7 +424,10 @@ internal static class ToolHandlers
                 if (file is null) { done += item.Size; c.ReportBatchProgress(i + 1, item.Name); continue; }
                 var name = item.RelativePath.Replace('\\', '/');
                 for (int n = 2; !names.Add(name); n++) name = $"{Path.GetFileNameWithoutExtension(item.RelativePath)} ({n}){item.Ext}";
-                await using var data = new FixedLengthStream(file, file.Length, (int k) =>
+                long length = file.Length;
+                actual += length;
+                if (actual > maxBytes) throw new ToolException("Select at most 2 GiB of files.");
+                await using var data = new FixedLengthStream(file, length, (int k) =>
                 {
                     done += k;
                     c.Progress.Report(Math.Min(0.99, (double)done / total));
@@ -405,7 +442,7 @@ internal static class ToolHandlers
                 c.ReportBatchProgress(i + 1, item.Name);
             }
         }
-        c.Message = Handlers.ArchiveMessage(added, new FileInfo(o.TempPath).Length, skipped);
+        return (added, skipped);
     }
 
     /// <summary>

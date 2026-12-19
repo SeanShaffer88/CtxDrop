@@ -5,10 +5,32 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-18
+
 ### Added
 
-- Add 16 offline conversion actions for CSV, TSV, JSON, JSON Lines, INI and Excel. Output options include HTML tables, YAML, SQLite and Excel.
-- Show matching new actions under **Convert > Data** in Windows and expose them through the same MCP action catalog.
+- Add 16 offline conversions for CSV, TSV, JSON, JSON Lines, INI, and Excel. Convert TSV to Excel or SQLite, export Excel sheets to TSV, create HTML tables, and convert INI to JSON or YAML.
+- Find the new actions under **Convert > Data** in the Windows app or through MCP. Conversions keep source files unchanged and never overwrite existing output.
+
+### Changed
+
+- No changes in this category.
+
+### Deprecated
+
+- Nothing deprecated.
+
+### Removed
+
+- Nothing removed.
+
+### Fixed
+
+- No fixes in this release.
+
+### Security
+
+- No security changes.
 
 ## [1.2.0] - 2026-12-18
 

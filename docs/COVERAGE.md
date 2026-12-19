@@ -12,12 +12,12 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (282 registered IDs with the default settings)
+## Packs (283 registered IDs with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
 | Core (any file) | `core` | 26 | - |
-| Media (video & audio) | `media` | 59 | FFmpeg (some actions) |
+| Media (video & audio) | `media` | 60 | FFmpeg (some actions) |
 | Image | `image` | 41 | FFmpeg (some actions) |
 | Documents | `docs` | 35 | LibreOffice (some actions) |
 | Text & data | `text` | 100 | FFmpeg (some actions) |
@@ -171,6 +171,7 @@ selection rules and file content checks determine actual targets.
 | `image.avif` | Convert to AVIF | media | FFmpeg | .png .jpg .jpeg .bmp .gif .tif .tiff .webp .heic .heif |
 | `media.speech.subtitles` | Transcribe speech to subtitles… | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
 | `sub.convert` | Convert subtitles… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `sub.retime` | Correct subtitle timing drift… | media | - | .srt .vtt |
 | `sub.shift` | Change subtitle times… | media | - | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
 | `video.aac` | Extract audio (AAC) | media | FFmpeg | .mp4 .m4v .mkv .webm .mov .avi .wmv .flv .mpg .mpeg .m2ts .mts |
 | `video.compress` | Compress for sharing | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |

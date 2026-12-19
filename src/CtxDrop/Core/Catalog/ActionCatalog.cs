@@ -71,6 +71,7 @@ public static class ActionCatalog
         ["text.xml.json"] = [".xml"],
         ["text.csv.xlsx"] = [".csv"], ["doc.xlsx.csv.native"] = [".xlsx"],
         ["text.tsv.json"] = [".tsv"], ["text.jsonl.csv"] = [".jsonl"],
+        ["sub.retime"] = [".srt", ".vtt"],
         ["text.csv.sqlite"] = [".csv"],
         ["archive.tar.zip"] = [".tar"],
     };

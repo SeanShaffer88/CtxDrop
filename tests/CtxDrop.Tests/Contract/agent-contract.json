@@ -1506,6 +1506,19 @@
         }
       }
     },
+    "sub.retime": {
+      "batch": false,
+      "params": {
+        "timing_scale": {
+          "type": "number",
+          "default": "100"
+        },
+        "timing_offset": {
+          "type": "number",
+          "default": "0"
+        }
+      }
+    },
     "sub.shift": {
       "batch": false,
       "params": {

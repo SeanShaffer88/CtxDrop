@@ -339,3 +339,22 @@ embedded files, execute package actions, or resolve network sources. The
 10-second deadline is checked between database calls; an individual Windows
 call can take longer. The report only goes to a checked local output folder,
 and existing files are not overwritten.
+
+### Read one Windows drive's space without scanning
+
+Run `CtxDrop.exe drive-info C:\ --json` for a single, explicitly typed fixed local
+drive root. Use the backslash and the drive letter only. This Windows-only CLI
+command is not a drag-and-drop, Explorer or MCP action. It prints values to
+stdout and does not read or change settings or write a file.
+
+The JSON reports the drive letter, filesystem, capacity, total free space, and
+free space available to the current caller, all sizes in bytes. Windows quotas
+can affect the capacity and available numbers; they are not a measurement of
+physical device size. It does not report volume labels, serial numbers, file
+names, or access permissions. It does not list drives, traverse folders, mount
+anything, or query network shares.
+
+The command refuses relative paths, folders, UNC and device paths, SUBST
+letters, removable/optical drives, and volume mappings it cannot confirm.
+Metadata is sampled, not atomic. Disk usage can change while the command runs,
+and an individual Windows metadata call is not interruptible.

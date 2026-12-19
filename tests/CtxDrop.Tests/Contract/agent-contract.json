@@ -49,6 +49,7 @@
     "context",
     "deps",
     "detect",
+    "drive-info",
     "ffmpeg",
     "folder-inventory",
     "guide",

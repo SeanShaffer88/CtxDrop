@@ -5,6 +5,10 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+### Added
+
+- Use `drive-info` to read the filesystem and space totals for one explicitly selected fixed local Windows drive. It does not scan the drive or save a report.
+
 ## [1.9.0] - 2026-12-19
 
 ### Added

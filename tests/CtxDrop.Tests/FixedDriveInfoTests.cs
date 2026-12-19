@@ -1,0 +1,121 @@
+using System.Text.Json.Nodes;
+
+namespace CtxDrop.Tests;
+
+public sealed class FixedDriveInfoTests
+{
+    const string Device = @"\Device\HarddiskVolume123";
+    const string Volume = @"\\?\Volume{306600f8-a7e5-4988-9d45-81eeb8476ba2}\";
+
+    sealed class Fake : FixedDriveInfo.IVolume
+    {
+        public string? DeviceName = Device, VolumeDevice = Device, VolumePathValue = Volume;
+        public DriveType Type = DriveType.Fixed;
+        public string? EndDevice = Device;
+        public readonly List<string> Calls = [];
+        int _rootReads;
+        public string? ResolveDosDevice(string name)
+        {
+            Calls.Add("map " + name);
+            return name.StartsWith("Volume{", StringComparison.Ordinal) ? VolumeDevice
+                : _rootReads++ == 0 ? DeviceName : EndDevice;
+        }
+        public DriveType TypeOf(string root) { Calls.Add("type " + root); return Type; }
+        public string? VolumePath(string root) { Calls.Add("volume " + root); return VolumePathValue; }
+        public string? FileSystem(string volume) { Calls.Add("fs " + volume); return "NTFS"; }
+        public FixedDriveInfo.Space? GetSpace(string volume) { Calls.Add("space " + volume); return new(7, 8, 3); }
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(@"C:")]
+    [InlineData(@"C:/")]
+    [InlineData(@"C:\Folder")]
+    [InlineData(@"C:\.")]
+    [InlineData(@"C:\\")]
+    [InlineData(@"\\server\share")]
+    [InlineData(@"\\?\C:\")]
+    [InlineData(@"\\.\C:")]
+    [InlineData(@" C:\")]
+    public void Rejects_nonliteral_roots_before_any_OS_call(string path)
+    {
+        var api = new Fake();
+        Assert.Throws<ToolException>(() => FixedDriveInfo.Read(path, default, api));
+        Assert.Empty(api.Calls);
+    }
+
+    [Theory]
+    [InlineData(@"\??\C:\Folder")]
+    [InlineData(@"\Device\Mup\server\share")]
+    [InlineData(@"\Device\LanmanRedirector\server\share")]
+    [InlineData(@"\Device\CdRom0")]
+    [InlineData(@"\Device\HarddiskVolumeShadowCopy1")]
+    [InlineData(null)]
+    public void Rejects_non_direct_DOS_mappings_without_drive_type_or_volume_reads(string? target)
+    {
+        var api = new Fake { DeviceName = target };
+        Assert.Throws<ToolException>(() => FixedDriveInfo.Read(@"C:\", default, api));
+        Assert.Equal(["map C:"], api.Calls);
+    }
+
+    [Theory]
+    [InlineData(DriveType.Network)]
+    [InlineData(DriveType.Removable)]
+    [InlineData(DriveType.CDRom)]
+    [InlineData(DriveType.Ram)]
+    [InlineData(DriveType.NoRootDirectory)]
+    public void Rejects_nonfixed_types_before_opening_volume(DriveType type)
+    {
+        var api = new Fake { Type = type };
+        Assert.Throws<ToolException>(() => FixedDriveInfo.Read(@"C:\", default, api));
+        Assert.Equal(["map C:", @"type C:\"], api.Calls);
+    }
+
+    [Fact]
+    public void Rejects_GUID_mismatch_before_capacity_query_and_refuses_a_retargeted_end_mapping()
+    {
+        var wrongGuid = new Fake { VolumeDevice = @"\Device\HarddiskVolume999" };
+        Assert.Throws<ToolException>(() => FixedDriveInfo.Read(@"C:\", default, wrongGuid));
+        Assert.DoesNotContain(wrongGuid.Calls, s => s.StartsWith("fs ") || s.StartsWith("space "));
+        var changed = new Fake { EndDevice = @"\Device\HarddiskVolume999" };
+        Assert.Throws<ToolException>(() => FixedDriveInfo.Read(@"C:\", default, changed));
+    }
+
+    [Fact]
+    public void Uses_only_confirmed_GUID_for_volume_calls_and_preserves_windows_quota_semantics()
+    {
+        var api = new Fake();
+        var result = FixedDriveInfo.Read(@"z:\", default, api);
+        Assert.Equal(new FixedDriveInfo.Report("ctxdrop.fixed-drive-info/1", "Z:", "NTFS", 7, 8, 3), result);
+        Assert.Equal(1, api.Calls.Count(c => c.StartsWith("space")));
+        Assert.Contains("space " + Volume, api.Calls);
+        Assert.DoesNotContain(@"space Z:\", api.Calls);
+    }
+
+    [Fact]
+    public async Task CLI_prints_safe_error_without_loading_settings_and_discovered_actions_have_no_disk_action()
+    {
+        using var errors = new StringWriter();
+        using var stdout = new StringWriter();
+        int code = await Cli.RunAsync(["drive-info", @"\\fake.invalid\share", "--json"], stdout, errors,
+            () => throw new InvalidOperationException("Must not load settings"));
+        Assert.NotEqual(0, code);
+        Assert.DoesNotContain("fake.invalid", errors.ToString());
+        Assert.DoesNotContain("fake.invalid", stdout.ToString());
+        Assert.NotNull(JsonNode.Parse(stdout.ToString())!["error"]);
+        Assert.True(Cli.IsCommand(["drive-info", @"C:\"]));
+        Assert.DoesNotContain(Automation.ListActions([], Make.Settings())["actions"]!.AsArray(),
+            a => ((string?)a!["id"] ?? "").Contains("drive-info"));
+    }
+
+    [Fact]
+    public async Task Rejects_an_output_folder_before_checking_fixed_drive_metadata()
+    {
+        var stdout = new StringWriter();
+        var errors = new StringWriter();
+        int code = await Cli.RunAsync(["drive-info", @"C:\", "--out-dir", @"X:\not-used", "--json"],
+            stdout, errors, () => throw new InvalidOperationException("Must not load settings"));
+        Assert.Equal(Automation.ExitUsage, code);
+        Assert.DoesNotContain("capacity_bytes", stdout.ToString());
+    }
+}

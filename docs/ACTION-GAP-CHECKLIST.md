@@ -4,8 +4,8 @@ Source: desktop action audit, 2026-12-19. The action count is not a coverage goa
 
 | User-reported gap | Source finding / next acceptance check |
 |---|---|
-| Empty Explorer space and Desktop | Add an explicit background target path; don't treat a previously selected file as the click target. Test both surfaces and normal file clicks, including mixed DPI. |
-| Clipboard | Drop box already accepts pasted files, images and text. Still needs an explicit launcher entry or background action; never read the clipboard merely because the menu opened. |
+| Empty Explorer space and Desktop | Shipped in 1.6.0. The background target does not reuse a previous file selection. Qualification of physical mixed-DPI and held-click gestures stays separate. |
+| Clipboard | Shipped an explicit Paste workflow in 1.6.0. Opening the menu does not read the clipboard. Verify actual clipboard file, image and text types separately from shortcut discovery. |
 | Content checks | Menu evidence already checks bounded content for several categories, including real PDF, Office, bundle and checksum inputs. Extend by format, with malformed and wrong-extension fixtures. Never hydrate cloud files. |
 | Scanned PDF | Explicit OCR action exists (Poppler + Tesseract), and Context can OCR textless pages. Add a fast bounded scan signal and promote OCR only when detected; keep unknown separate from scanned. |
 | LNK, URL, MSI, fonts, drives | No dedicated actions verified. Start with read-only metadata; do not resolve/execute destinations, install packages or fonts, or traverse a drive by default. |

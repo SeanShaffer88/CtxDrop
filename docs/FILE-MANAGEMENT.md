@@ -25,3 +25,9 @@ Choose **Inspect internet shortcut** for a local .url or **Inspect Windows short
 - The .url reader accepts up to 4 KiB in UTF-8 (with or without a BOM) or BOM-marked UTF-16. It requires one URL field in the InternetShortcut section. It reports a known scheme or "other", not the URL, host, path, credentials, query, fragment, or icon.
 - The .lnk reader checks the first 76 bytes against [Microsoft's ShellLinkHeader layout](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-shllink/c3376b21-0931-45e4-b2fc-a48ac0e60d15) and reports stored flags, attributes, a size hint, and a window setting. It does not validate the body or report target paths, arguments, or icons.
 - Neither action opens, resolves, or contacts a target. A report is not a claim that a shortcut is safe or functional.
+
+### Cross-volume Windows Move
+
+A copy fallback is used only when Windows reports that the handle rename crosses a volume. It verifies the ordinary data stream and preserves the source's last-write timestamp on the private destination file before commit. CtxDrop refuses to copy or remove a source if it sees an extra data stream or cannot verify the stream list. If an extra stream appears after the copy commits but before source removal, CtxDrop retains the source and reports the remaining copy. This is not a complete audit of metadata such as access permissions or extended attributes, and it does not guarantee against changes by another process after the final source check.
+
+A completed toolbar Move still has no Undo backup. Recycle Bin Restore, action backups, and rollback during a failed Move are separate.

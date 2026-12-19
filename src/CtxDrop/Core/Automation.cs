@@ -491,6 +491,7 @@ public static partial class Automation
             Size=item.Size, Kind=item.Kind, Format=item.Format, Animated=item.Animated, Readable=item.Readable, CloudOnly=item.CloudOnly, Note=item.Note, IsContextBundle=item.IsContextBundle,
             HasParquetHeader=item.HasParquetHeader,
             HasShortcutMetadata=item.HasShortcutMetadata,
+            HasFontMetadata=item.HasFontMetadata,
             HasMsiHeader=item.HasMsiHeader,
         };
     }

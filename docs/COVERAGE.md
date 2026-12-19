@@ -12,11 +12,11 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (285 registered IDs with the default settings)
+## Packs (286 registered IDs with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
-| Core (any file) | `core` | 27 | - |
+| Core (any file) | `core` | 28 | - |
 | Media (video & audio) | `media` | 60 | FFmpeg (some actions) |
 | Image | `image` | 41 | FFmpeg (some actions) |
 | Documents | `docs` | 35 | LibreOffice (some actions) |
@@ -54,6 +54,7 @@ selection rules and file content checks determine actual targets.
 | `file.copyquoted` | Copy as quoted path | core | - | * |
 | `file.dupes` | Find duplicate files | core | - | * |
 | `file.encode` | Encode or decode… | core | - | * |
+| `file.font.metadata` | Inspect font | core | - | .ttf .otf |
 | `file.hash` | SHA-256 hash | core | - | * |
 | `file.lnk.metadata` | Inspect Windows shortcut | core | - | .lnk |
 | `file.manifest` | Save checksum file (.sha256) | core | - | * |

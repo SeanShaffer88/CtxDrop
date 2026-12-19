@@ -4,7 +4,7 @@ These actions run only when invoked. Discovery never installs or starts an engin
 
 | Action | Dependency key | Adapter interface | Required options |
 |---|---|---|---|
-| `media.speech.transcript` | `whisper`, plus FFmpeg | whisper.cpp 1.9.6 `whisper-cli` | Existing local `model`; `language` defaults to `en` |
+| `media.speech.transcript` | `whisper`, plus FFmpeg | whisper.cpp `whisper-cli`; tested Windows CPU build `b5907` | Existing local `model`; `language` defaults to `en` |
 | `media.speech.subtitles` | `whisper`, plus FFmpeg | whisper.cpp 1.9.6 `whisper-cli` | Local `model`, `language`, SRT/VTT choice |
 | `image.ocr.umi` | `umi-ocr` | Umi-OCR Rapid 2.1.5 `/api/ocr` | Existing HTTP service on an explicit loopback IP |
 | `text.grammar.local` | `languagetool`, `java` | LanguageTool 6.6 command-line JAR, Java 21 | Language code |
@@ -26,9 +26,11 @@ drives, up to 256 MiB. It reads the first audio track. Video without audio fails
 No model or executable is installed by this action. Links, network paths, online-only files, and playlist
 inputs are not accepted; external MOV data references are disabled. Blank or invalid UTF-8 output
 is rejected. Speech recognition can be wrong; review the output before relying on it. Use the existing
-subtitle action for timestamps. The plain-text Windows CLI and MCP checks used actual synthetic
-WAV/MP4 and real FFmpeg, but a deterministic whisper.cpp stand-in. They verify the handoff and
-output checks, not recognition quality or inference with a real model.
+subtitle action for timestamps. Windows CLI and MCP checks used a synthetic English WAV and MP4,
+FFmpeg, and the [upstream `b5907` prerelease](https://github.com/ggml-org/whisper.cpp/releases/tag/b5907)
+CPU engine with `ggml-tiny.en.bin`. Both produced plain UTF-8 text, preserved the inputs, and removed
+temporary speech files on success. This tests one engine/model pair and selected formats, not accuracy,
+other languages or models, or the stock v1.9.6 binary for this action. Tools and models are not bundled.
 
 ```powershell
 CtxDrop.exe plan media.speech.transcript --set "model=C:\Models\ggml-base.en.bin" "C:\Media\interview.mp4"

@@ -8,6 +8,7 @@ The release workflow copies the section matching the tag into the GitHub release
 ### Added
 
 - Save a source file’s approximate code structure as a separate JSON report with `text.code.structure` in the desktop menu, CLI, or MCP. Never runs the source.
+- Use `drive-info` to read the filesystem and space totals for one explicitly selected fixed local Windows drive. It does not scan the drive or save a report.
 
 ## [1.9.0] - 2026-12-19
 

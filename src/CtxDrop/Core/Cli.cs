@@ -8,7 +8,7 @@ namespace CtxDrop.Core;
 /// </summary>
 public static class Cli
 {
-    static readonly string[] Commands = ["help", "version", "actions", "detect", "plan", "run", "chains", "run-chain", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo", "context", "bundle", "search", "schema", "folder-inventory"];
+    static readonly string[] Commands = ["help", "version", "actions", "detect", "plan", "run", "chains", "run-chain", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo", "context", "bundle", "search", "schema", "folder-inventory", "drive-info"];
 
     /// <summary>
     /// True when argv is a command rather than files to open. Explorer, Send To and drops always pass
@@ -34,7 +34,7 @@ public static class Cli
     internal static (Settings Settings, string? Warning) LoadCommandSettings(IReadOnlyList<string> args) =>
         (args.Count == 0 ? "" : args[0].Trim().ToLowerInvariant()) switch
         {
-            "folder-inventory" => (new Settings(), null),
+            "folder-inventory" or "drive-info" => (new Settings(), null),
             "run" when ReadOnlyRunSettings(args) => SettingsStore.LoadReadOnly(),
             "plan" or "mcp" or "actions" => SettingsStore.LoadReadOnly(),
             _ => SettingsStore.Load(),
@@ -60,6 +60,18 @@ public static class Cli
             // Inventory is independent of registered actions and never loads or repairs settings.
             switch (opts.Command)
             {
+                case "drive-info":
+                    if (opts.Rest.Count != 1 || opts.Force || opts.Params.Count != 0 || opts.OutDir is not null)
+                        throw new AutomationException("usage",
+                            @"Usage: CtxDrop.exe drive-info C:\ [--json]", Automation.ExitUsage);
+                    var drive = FixedDriveInfo.Read(opts.Rest[0], ct);
+                    if (json)
+                        stdout.WriteLine(System.Text.Json.JsonSerializer.Serialize(drive));
+                    else
+                        stdout.WriteLine(FormattableString.Invariant(
+                            $"{drive.drive} {drive.file_system}: capacity {drive.capacity_bytes} bytes; free {drive.free_bytes} bytes; available {drive.available_bytes} bytes."));
+                    return Automation.ExitOk;
+
                 case "folder-inventory":
                     if (opts.Rest.Count != 1 || opts.Force || opts.Params.Count != 0)
                         throw new AutomationException("usage",
@@ -557,6 +569,7 @@ public static class Cli
           CtxDrop.exe context [--set key=value] <files> create a cited context bundle (JSON); optional speech and frames are off
           CtxDrop.exe search <absolute-bundle> <query>   search local bundle chunks using literal terms
           CtxDrop.exe schema <name> [absolute-bundle]    get Contacts, Action items, Line items or Risks JSON Schema, or fill literal values
+          CtxDrop.exe drive-info C:\ [--json]          inspect one local fixed Windows drive without scanning its files
           CtxDrop.exe version | help
 
         CtxDrop never writes over a file. If a name is in use, CtxDrop adds _2, _3… A failed job leaves no files.

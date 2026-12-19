@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Offer a desktop PDF OCR hint when bounded local evidence confirms an image-only layout. The hint never starts OCR or downloads tools.
+
 ## [1.8.0] - 2026-12-19
 
 ### Added

@@ -78,6 +78,35 @@ public class FileManagementTests
         Assert.Equal(SHA256.HashData(File.ReadAllBytes(source)),SHA256.HashData(File.ReadAllBytes(result.Destination!)));
     }
     [Fact]
+    public async Task A_protected_source_or_destination_refuses_the_whole_move_or_trash_selection()
+    {
+        using var dir = new TestDir();
+        string normal = dir.File("normal.txt", "normal");
+        string protectedInput = dir.File(@"Guarded\keep.txt", "keep");
+        string destination = Directory.CreateDirectory(Path.Combine(dir.Path, "Elsewhere")).FullName;
+        var policy = new MutationPathPolicy([Path.GetDirectoryName(protectedInput)!]);
+        var platform = new Platform();
+        var mixed = FileManagement.Capture([normal, protectedInput], platform);
+        Assert.Empty(mixed.Problems);
+        Assert.Equal(2, mixed.Files.Count);
+        var single = FileManagement.Capture([normal], platform);
+
+        var move = await Assert.ThrowsAsync<IOException>(() => FileManagement.MoveAsync(mixed, destination, platform, policy));
+        Assert.Contains("protected", move.Message);
+        var trash = await Assert.ThrowsAsync<IOException>(() => FileManagement.TrashAsync(mixed, platform, policy));
+        Assert.Equal(move.Message, trash.Message);
+        var into = await Assert.ThrowsAsync<IOException>(() => FileManagement.MoveAsync(single,
+            Path.GetDirectoryName(protectedInput)!, platform, policy));
+        Assert.Equal(move.Message, into.Message);
+        Assert.Equal(0, platform.Renames);
+        Assert.Equal(0, platform.TrashCalls);
+        Assert.Equal("keep", File.ReadAllText(protectedInput));
+        Assert.Equal("normal", File.ReadAllText(normal));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(destination));
+        Assert.Empty(Directory.EnumerateFiles(dir.Path, "*.partial", SearchOption.AllDirectories));
+    }
+
+    [Fact]
     public async Task Unavailable_trash_never_calls_any_delete_adapter()
     {
         using var dir=new TestDir();string source=dir.File("source.txt","keep");var platform=new Platform{CanTrash=false};var snapshot=FileManagement.Capture([source],platform);

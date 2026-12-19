@@ -89,31 +89,40 @@ public static class FileManagement
         return values;
     }
 
-    public static async Task<FileManagementLedger> MoveAsync(FileSelectionSnapshot selection, string destinationDirectory,
+    public static Task<FileManagementLedger> MoveAsync(FileSelectionSnapshot selection, string destinationDirectory,
         IFileManagementPlatform platform, CancellationToken ct = default)
+        => MoveAsync(selection, destinationDirectory, platform, MutationPathPolicy.System, ct);
+
+    internal static async Task<FileManagementLedger> MoveAsync(FileSelectionSnapshot selection, string destinationDirectory,
+        IFileManagementPlatform platform, MutationPathPolicy pathPolicy, CancellationToken ct = default)
     {
         RequireComplete(selection);
+        pathPolicy.Demand(destinationDirectory);
+        foreach (var file in selection.Files) pathPolicy.Demand(file.Path);
         if (!Path.IsPathFullyQualified(destinationDirectory) || !Directory.Exists(destinationDirectory)) throw new ArgumentException("Choose an existing absolute destination folder.");
         string directory = Path.GetFullPath(destinationDirectory);
         var destinations = selection.Files.Select(file => MoveDestination(file, directory)).ToArray();
         if (destinations.Distinct(PathIdentity.Comparer).Count() != destinations.Length) throw new ArgumentException("Several selected files have the same destination name. Choose separate folders or rename them first.");
         for (int i = 0; i < destinations.Length; i++)
+        {
+            pathPolicy.Demand(destinations[i]);
             if (PathIdentity.Comparer.Equals(destinations[i], selection.Files[i].Path))
                 throw new ArgumentException("The destination is already a selected file's current folder. Choose another folder.");
             else if (File.Exists(destinations[i]) || Directory.Exists(destinations[i]))
                 throw new IOException("A destination already exists. No file was moved; choose another folder or resolve the collision first.");
+        }
         var initialProblems = Validate(selection, platform, ct);
         if (initialProblems.Count > 0) throw new IOException("The selection changed or became unavailable. Select the files again.");
         var results = new List<FileManagementResult>();
         foreach (var file in selection.Files)
         {
             if (ct.IsCancellationRequested) { results.Add(new(file.Path, null, FileManagementStatus.Cancelled, "Not started.")); continue; }
-            results.Add(await MoveOne(file, MoveDestination(file, directory), platform, ct).ConfigureAwait(false));
+            results.Add(await MoveOne(file, MoveDestination(file, directory), platform, pathPolicy, ct).ConfigureAwait(false));
         }
         return new(Array.AsReadOnly(results.ToArray()));
     }
 
-    static async Task<FileManagementResult> MoveOne(ManagedFileSnapshot file, string destination, IFileManagementPlatform platform, CancellationToken ct)
+    static async Task<FileManagementResult> MoveOne(ManagedFileSnapshot file, string destination, IFileManagementPlatform platform, MutationPathPolicy pathPolicy, CancellationToken ct)
     {
         if (PathIdentity.Comparer.Equals(file.Path, destination)) return new(file.Path, destination, FileManagementStatus.Skipped, "Already in this folder.");
         if (File.Exists(destination) || Directory.Exists(destination)) return new(file.Path, destination, FileManagementStatus.Failed, "The destination already exists; nothing was overwritten.");
@@ -124,6 +133,9 @@ public static class FileManagement
         string? error = null; bool cancelled = false;
         try
         {
+            pathPolicy.Demand(file.Path);
+            pathPolicy.Demand(destination);
+            pathPolicy.Demand(stage);
             using var source = OpenVerified(file.Path, file, platform);
             ct.ThrowIfCancellationRequested();
             platform.RenameVerified(file.Path, stage, file.Identity); staged = true;
@@ -131,6 +143,8 @@ public static class FileManagement
             ct.ThrowIfCancellationRequested();
             try
             {
+                pathPolicy.Demand(stage);
+                pathPolicy.Demand(destination);
                 platform.RenameVerified(stage, destination, file.Identity);
                 destinationCreated = true; staged = false;
                 using var final = OpenVerified(destination, file, platform);
@@ -139,6 +153,8 @@ public static class FileManagement
             catch (IOException) when (File.Exists(stage) && !File.Exists(destination) && !Directory.Exists(destination))
             {
                 // Cross-volume moves cannot rename. Copy to a private destination partial and verify before committing.
+                pathPolicy.Demand(destination);
+                pathPolicy.Demand(partial);
                 using var output = new FileStream(partial, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
                 partialIdentity = platform.Identity(output.SafeFileHandle);
                 using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -161,6 +177,8 @@ public static class FileManagement
                 ct.ThrowIfCancellationRequested();
                 using (var check = new FileStream(partial, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
                     if (platform.Identity(check.SafeFileHandle) != partialIdentity) throw new IOException("The destination partial changed before commit.");
+                pathPolicy.Demand(partial);
+                pathPolicy.Demand(destination);
                 platform.RenameVerified(partial, destination, partialIdentity);
                 destinationCreated = true;
                 using var verifiedDestination = new FileStream(destination, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 65536, true);
@@ -169,6 +187,7 @@ public static class FileManagement
                     || !CryptographicOperations.FixedTimeEquals(expected, finalHash))
                     throw new IOException("The committed destination did not verify; the source is retained.");
                 committed = true;
+                pathPolicy.Demand(stage);
                 platform.RemoveMovedSource(stage, file.Identity); sourceRemoved = true; staged = false;
             }
         }
@@ -180,6 +199,7 @@ public static class FileManagement
             {
                 try
                 {
+                    pathPolicy.Demand(partial);
                     platform.RemoveMovedSource(partial, partialIdentity);
                 }
                 catch (Exception ex) when (IsFileError(ex)) { error = (error is null ? "" : error + " ") + "Preserved destination partial: " + partial; }
@@ -188,6 +208,8 @@ public static class FileManagement
             {
                 try
                 {
+                    pathPolicy.Demand(stage);
+                    pathPolicy.Demand(file.Path);
                     using var held = new FileStream(stage, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
                     if (platform.Identity(held.SafeFileHandle) != file.Identity) throw new IOException("The stage changed; it was preserved without restoring a foreign file.");
                     platform.RenameVerified(stage, file.Path, file.Identity); staged = false;
@@ -200,9 +222,14 @@ public static class FileManagement
             error ?? "The file was not moved.", staged && File.Exists(stage) ? stage : null);
     }
 
-    public static async Task<FileManagementLedger> TrashAsync(FileSelectionSnapshot selection, IFileManagementPlatform platform, CancellationToken ct = default)
+    public static Task<FileManagementLedger> TrashAsync(FileSelectionSnapshot selection, IFileManagementPlatform platform, CancellationToken ct = default)
+        => TrashAsync(selection, platform, MutationPathPolicy.System, ct);
+
+    internal static async Task<FileManagementLedger> TrashAsync(FileSelectionSnapshot selection, IFileManagementPlatform platform,
+        MutationPathPolicy pathPolicy, CancellationToken ct = default)
     {
         RequireComplete(selection);
+        foreach (var file in selection.Files) pathPolicy.Demand(file.Path);
         if (!platform.CanTrash) throw new PlatformNotSupportedException("No reversible OS trash service is available.");
         if (Validate(selection, platform, ct).Count > 0) throw new IOException("The selection changed. Select the files again.");
         var results = new List<FileManagementResult>();
@@ -213,6 +240,7 @@ public static class FileManagement
             {
                 // OS trash must receive the original name so ordinary restore preserves its original path.
                 using (var guard = OpenVerified(file.Path, file, platform)) { }
+                pathPolicy.Demand(file.Path);
                 await platform.TrashAsync(file, ct).ConfigureAwait(false);
                 results.Add(new(file.Path, null, FileManagementStatus.Trashed, "Sent to OS trash."));
             }

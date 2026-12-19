@@ -5,6 +5,10 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+### Changed
+
+- Refuse protected Windows folders and ambiguous paths when writing outputs or moving, renaming, or sending files to the Recycle Bin. Dry runs report known path refusals without creating folders.
+
 ## [1.7.0] - 2026-12-19
 
 ### Added

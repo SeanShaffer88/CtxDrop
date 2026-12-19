@@ -66,8 +66,9 @@ The right-click menu of the drop target has **AI tools**. It copies these exampl
 ### Discover direct conversions
 
 Run `CtxDrop.exe actions --json <file>` or call `ctxdrop_list_actions` with `paths`.
-The additive `conversion_discovery` field reports the first five directed routes:
-CSV to TSV, TSV to CSV, and TXT to Markdown, HTML or PDF. The existing
+The additive `conversion_discovery` field lists vetted directed routes:
+CSV to TSV, TSV to CSV, TXT to Markdown, HTML or PDF, YAML to JSON,
+JSON to TOML, and YAML to TOML via JSON. The existing
 `actions` list is unchanged and still includes other converters.
 
 Each inspected file has a declared format and separate evidence. Only validated
@@ -81,6 +82,14 @@ Use the exact action ID with `plan` / `ctxdrop_plan_action`, then choose whether
 to run it with `run` / `ctxdrop_run_action`. Listing and planning create no output
 or configuration and do not reserve names or execute an action. This slice has no
 automatic pivots, and the original handlers recheck input and environment.
+
+For YAML to TOML, choose `text.yaml.toml.via-json`. The list names its two
+steps; only that explicit action can run them. It accepts one JSON-compatible
+YAML mapping, at most 64 KiB, and keeps the intermediate JSON in memory
+(up to 1 MiB accepted). It writes only the final TOML file. Comments and
+formatting are not kept, and TOML readers use ordinary float precision.
+Aliases, tags, duplicate keys, nulls and unsupported numbers are refused.
+Other pairs do not use an automatic or external fallback.
 
 The Windows CLI keeps the existing console output encoding. If a path has
 non-ASCII text, configure a UTF-8 console or use MCP, whose wire uses UTF-8.

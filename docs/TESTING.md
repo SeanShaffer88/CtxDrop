@@ -80,3 +80,7 @@ Use `dotnet test CtxDrop.slnx -c Release` for the palette and compatibility test
 ## Native qualification evidence
 
 Standard app tests skip two opt-in desktop tests. The private desktop harness must run those checks separately; a green standard suite does not replace them. Hosted batch-review and Layout proof runs establish only their tested revision and injected UI behavior. Release 1.9.0 retained separate native folder and batch-review evidence at its implementation checkpoint. No exact release-head batch/Layout dispatch is asserted. Narrator speech, physical hold-click gestures, and physical mixed-DPI transitions require separate observed native checks.
+
+## CI coverage delivery
+
+CI collects four XPlat Cobertura reports, validates that each contains measured source lines, and retains them as the `cobertura-coverage` artifact before uploading. The upload uses the pinned Codecov action with GitHub OIDC and job-scoped `id-token: write`; it does not require a stored Codecov token. An authentication or upload error fails CI. Artifact retention and local report validation do not prove external acceptance; check the Codecov upload result separately. `codecov.yml` keeps its existing project and patch thresholds.

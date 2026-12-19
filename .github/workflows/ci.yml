@@ -55,6 +55,11 @@ jobs:
           path: artifacts/installer-tool/bin/
           if-no-files-found: error
   build-test:
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+      id-token: write
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -99,12 +104,32 @@ jobs:
           dotnet publish src/CtxDrop/CtxDrop.csproj -c Release -r win-x64 --self-contained true -p:EnableCompressionInSingleFile=true -o artifacts/package -nologo
           ./packaging/make-portable.ps1 -PayloadDir artifacts/package -OutputDir artifacts/paf-proof
 
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
+      - name: Verify coverage report guards
+        shell: pwsh
+        run: ./scripts/Test-CoverageReports.ps1
+
+      - name: Validate generated coverage
+        id: coverage
+        shell: pwsh
+        run: |
+          $reports = @(./scripts/Get-CoverageReports.ps1 -ResultsDirectory TestResults)
+          $paths = @($reports | ForEach-Object { [IO.Path]::GetRelativePath($PWD.Path, $_).Replace('\', '/') })
+          "files=$($paths -join ',')" >> $env:GITHUB_OUTPUT
+
+      - name: Retain generated coverage
+        uses: actions/upload-artifact@v4
         with:
-          directory: TestResults
-          fail_ci_if_error: false
-          token: ${{ secrets.CODECOV_TOKEN }}
+          name: cobertura-coverage
+          path: TestResults/**/coverage.cobertura.xml
+          if-no-files-found: error
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: ${{ steps.coverage.outputs.files }}
+          disable_search: true
+          use_oidc: true
+          fail_ci_if_error: true
 
       - name: Publish test results
         uses: dorny/test-reporter@v1

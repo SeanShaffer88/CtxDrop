@@ -16,6 +16,7 @@ internal sealed class WindowsRestoreHandle : IDisposable
     const uint ShareRead = 1;
     const uint CreateNew = 1;
     const uint OpenExisting = 3;
+    const uint NoRecall = 0x00100000; // FILE_FLAG_OPEN_NO_RECALL (CreateFileW)
     const uint NoReparse = 0x00200000;
     const uint DirectoryHandle = 0x02000000;
     const int FileBasicInfo = 0;
@@ -90,7 +91,7 @@ internal sealed class WindowsRestoreHandle : IDisposable
     {
         // Prefix only after the public path has been normalized and checked by PinParent.
         var opened = CreateFile(@"\\?\" + path, access, ShareRead, 0, OpenExisting,
-            NoReparse | (directory ? DirectoryHandle : 0), 0);
+            NoReparse | (directory ? DirectoryHandle : 0) | (requireLocalContent ? NoRecall : 0), 0);
         if (opened.IsInvalid)
         {
             var error = Win32Error("Cannot lock the file or folder for Restore.");

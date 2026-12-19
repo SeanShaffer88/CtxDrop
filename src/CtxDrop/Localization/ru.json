@@ -1258,6 +1258,8 @@
   "action.data.sqlite.jsonl.detail": "Записывает один объект JSON на строку. Нужна хотя бы одна строка.",
   "action.data.sqlite.yaml": "Преобразовать SQLite в YAML",
   "action.data.sqlite.yaml.detail": "Экспортирует одну таблицу с сохранением текста, чисел и значений null.",
+  "action.data.parquet.inspect": "Проверить схему и число строк Parquet",
+  "action.data.parquet.inspect.detail": "Сохраняет метаданные из конца файла в JSON, не читая данные таблицы.",
   "action.data.sqlite.csv": "Преобразовать SQLite в CSV",
   "action.data.sqlite.csv.detail": "Вместо null остаются пустые ячейки. Импортируйте ненадёжные данные как текст.",
   "action.data.sqlite.tsv": "Преобразовать SQLite в TSV",

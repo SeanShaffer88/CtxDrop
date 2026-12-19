@@ -549,6 +549,10 @@
         }
       }
     },
+    "data.parquet.inspect": {
+      "batch": false,
+      "params": {}
+    },
     "data.sqlite.csv": {
       "batch": false,
       "params": {

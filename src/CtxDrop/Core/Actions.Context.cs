@@ -4,6 +4,17 @@ public static partial class ActionRegistry
 {
     static void AddContextUtilities(List<DropAction> actions)
     {
+        const string parquetId = "data.parquet.inspect";
+        const string parquetTitle = "Inspect Parquet schema and row counts";
+        actions.Add(new DropAction
+        {
+            Id = parquetId, Title = parquetTitle, Detail = "Save footer metadata as JSON without reading the table data.",
+            Section = Sections.Text, Accepts = ParquetInspection.Accepts, MenuPath = ["inspect"],
+            Run = Handlers.InspectParquet,
+            PlannedOutput = (i, _) => PlannedName.FromSuffix(i, "_parquet_metadata", ".json"),
+            Descriptor = new(parquetId, parquetTitle, Sections.Text, "text", [".parquet"],
+                Capability.None, ActionKind.Native, NativeHandlerId: parquetId),
+        });
         actions.Add(new DropAction
         {
             Id="doc.pdf.context.formvalues",Title="Extract context with visible form values (JSON)",Detail="Explicitly includes supported visible answers; excludes private and hidden fields",
@@ -46,6 +57,12 @@ public static partial class ActionRegistry
 
 internal static partial class Handlers
 {
+    public static async Task InspectParquet(JobContext c, CancellationToken ct)
+    {
+        var metadata = await ParquetInspection.ReadAsync(c.Item, ct).ConfigureAwait(false);
+        await SaveContextResult(c, metadata, "_parquet_metadata", ct).ConfigureAwait(false);
+    }
+
     public static async Task ExtractPdfContextFormValues(JobContext c,CancellationToken ct)
     {
         var result=await ContextObjects.ExtractAsync(c.Item,c.Settings,new ContextExtractionOptions{IncludePdfFormValues=true},ct).ConfigureAwait(false);

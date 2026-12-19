@@ -1208,6 +1208,8 @@
   "action.data.sqlite.jsonl.detail": "행마다 JSON 객체 하나를 씁니다. 행이 하나 이상 필요합니다.",
   "action.data.sqlite.yaml": "SQLite을(를) YAML(으)로 변환",
   "action.data.sqlite.yaml.detail": "테이블 하나를 내보냅니다. 텍스트, 숫자 및 null 값을 유지합니다.",
+  "action.data.parquet.inspect": "Parquet 스키마 및 행 수 확인",
+  "action.data.parquet.inspect.detail": "테이블 데이터를 읽지 않고 바닥글 메타데이터를 JSON으로 저장합니다.",
   "action.data.sqlite.csv": "SQLite을(를) CSV(으)로 변환",
   "action.data.sqlite.csv.detail": "null은 빈 셀이 됩니다. 신뢰할 수 없는 데이터는 텍스트로 가져오세요.",
   "action.data.sqlite.tsv": "SQLite을(를) TSV(으)로 변환",

@@ -4,6 +4,8 @@ All notable changes to CtxDrop. Versions follow [Semantic Versioning](https://se
 The release workflow copies the section matching the tag into the GitHub release notes.
 
 ## [Unreleased]
+- Added Inspect Parquet schema and row counts to the menu, CLI and MCP. It exports checked footer counts and column metadata, not row values or statistics.
+
 
 ## [1.6.0] - 2026-12-19
 

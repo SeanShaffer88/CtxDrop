@@ -1233,6 +1233,8 @@
   "action.data.sqlite.jsonl.detail": "Escribe un objeto JSON por fila. Necesita al menos una fila.",
   "action.data.sqlite.yaml": "Convertir SQLite a YAML",
   "action.data.sqlite.yaml.detail": "Exporta una tabla. Conserva el texto, los números y los valores nulos.",
+  "action.data.parquet.inspect": "Inspeccionar el esquema y el recuento de filas de Parquet",
+  "action.data.parquet.inspect.detail": "Guarda los metadatos del pie del archivo en JSON sin leer los datos de la tabla.",
   "action.data.sqlite.csv": "Convertir SQLite a CSV",
   "action.data.sqlite.csv.detail": "Los valores nulos quedan en blanco. Importe los datos no fiables como texto.",
   "action.data.sqlite.tsv": "Convertir SQLite a TSV",

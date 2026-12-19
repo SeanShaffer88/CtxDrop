@@ -1208,6 +1208,8 @@
   "action.data.sqlite.jsonl.detail": "1行ごとに1つのJSONオブジェクトを出力します。少なくとも1行が必要です。",
   "action.data.sqlite.yaml": "SQLiteをYAMLに変換",
   "action.data.sqlite.yaml.detail": "1つのテーブルを出力し、文字列、数値、null値を保持します。",
+  "action.data.parquet.inspect": "Parquet のスキーマと行数を調べる",
+  "action.data.parquet.inspect.detail": "テーブルデータを読み込まずにフッターのメタデータを JSON で保存します。",
   "action.data.sqlite.csv": "SQLiteをCSVに変換",
   "action.data.sqlite.csv.detail": "nullは空欄になります。信頼できないデータは文字列として読み込んでください。",
   "action.data.sqlite.tsv": "SQLiteをTSVに変換",

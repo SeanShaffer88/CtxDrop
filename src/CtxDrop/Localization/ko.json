@@ -1135,6 +1135,7 @@
   "move.default.music": "음악",
   "move.default.videos": "동영상",
   "move.limit": "사용자 지정 대상은 최대 128개입니다。",
+  "menu.category.favorites": "즐겨찾기",
   "menu.favoriteBadge": "즐겨찾기",
   "menu.recentBadge": "최근 사용 {0}",
   "action.doc.pdf.formfields": "PDF 양식 필드 목록",

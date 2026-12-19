@@ -12,6 +12,54 @@ public class ActionMenuTreeTests
     static ActionMenuBranch Branch(IReadOnlyList<ActionMenuNode> tree,string id)=>Assert.Single(tree.OfType<ActionMenuBranch>(),b=>b.Id==id);
 
     [Fact]
+    public void Favorites_promote_exact_enabled_targets_once_in_saved_order()
+    {
+        using var dir = new TestDir();
+        var png = Item(dir.Png("photo.png", 32, 24));
+        var text = Item(dir.File("notes.txt", "hello world"));
+        InputItem[] inputs = [png, text];
+        var actions = ActionRegistry.Create(Make.Settings());
+        var evidence = MenuContentEvidence.Inspect(inputs);
+        string[] pins = ["file.hash", "image.rotate180", "image.rot180", "video.mute",
+            "image.webp", "text.txt.md", "unknown.action"];
+        var tree = ActionMenuTree.BuildWithFavorites(actions, inputs, evidence, pins,
+            new Dictionary<string, string> { ["image.webp"] = "Needs FFmpeg" },
+            new HashSet<string> { "text.txt.md" });
+        var favorite = Assert.IsType<ActionMenuBranch>(tree[0]);
+        Assert.Equal("favorites", favorite.Id);
+        var promoted = favorite.Children.Cast<ActionMenuLeaf>().ToArray();
+        Assert.Equal(["file.hash", "image.rot180"], promoted.Select(x => x.Action.Id));
+        Assert.Equal(inputs, promoted[0].Targets);
+        Assert.Same(png, Assert.Single(promoted[1].Targets));
+        var leaves = Leaves(tree).ToArray();
+        Assert.Equal(leaves.Length, leaves.Select(leaf => leaf.Action.Id).Distinct().Count());
+        Assert.DoesNotContain(leaves, leaf => leaf.Action.Id is "video.mute" or "text.txt.md");
+        Assert.False(Assert.Single(leaves, leaf => leaf.Action.Id == "image.webp").Enabled);
+        Assert.Equal("file", Assert.IsType<ActionMenuBranch>(tree[^1]).Id);
+    }
+
+    [Fact]
+    public void Search_keeps_favorites_in_their_original_paths_and_unpin_restores_the_normal_tree()
+    {
+        using var dir = new TestDir();
+        var png = Item(dir.Png("photo.png", 32, 24));
+        var actions = ActionRegistry.Create(Make.Settings());
+        var evidence = MenuContentEvidence.Inspect([png]);
+        string[] pins = ["image.resize"];
+        var normal = ActionMenuTree.BuildWithFavorites(actions, [png], evidence, pins);
+        Assert.Contains(Leaves(Branch(normal, "favorites").Children), leaf => leaf.Action.Id == "image.resize");
+
+        var searched = ActionMenuTree.BuildWithFavorites(actions, [png], evidence, pins, search: "make smaller");
+        Assert.DoesNotContain(searched.OfType<ActionMenuBranch>(), branch => branch.Id == "favorites");
+        Assert.Single(Leaves(Branch(searched, "resize").Children), leaf => leaf.Action.Id == "image.resize");
+
+        var unpinned = ActionMenuTree.BuildWithFavorites(actions, [png], evidence, []);
+        Assert.DoesNotContain(unpinned.OfType<ActionMenuBranch>(), branch => branch.Id == "favorites");
+        Assert.Single(Leaves(Branch(unpinned, "resize").Children), leaf => leaf.Action.Id == "image.resize");
+        Assert.Equal(png.Path, Assert.Single(Directory.EnumerateFiles(dir.Path)));
+    }
+
+    [Fact]
     public void Genuine_pdf_shows_pdf_categories_and_universal_file_once_last()
     {
         using var dir=new TestDir();var pdf=Pdf(dir,"report.pdf");var tree=Tree([pdf]);var ids=Leaves(tree).Select(l=>l.Action.Id).ToHashSet();

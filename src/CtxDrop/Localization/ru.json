@@ -1185,6 +1185,7 @@
   "move.default.music": "Музыка",
   "move.default.videos": "Видео",
   "move.limit": "Допускается не более 128 своих мест.",
+  "menu.category.favorites": "Избранное",
   "menu.favoriteBadge": "Избранное",
   "menu.recentBadge": "Недавно использовано {0}",
   "action.doc.pdf.formfields": "Список полей PDF-формы",

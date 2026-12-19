@@ -128,7 +128,7 @@ public sealed partial class MainWindow : Window
     }
     void RefreshPage()
     {
-        _menuTree=ActionMenuTree.Build(_available,_menuItems,_menuEvidence,_unavailable,_settings.HiddenActions.ToHashSet(StringComparer.OrdinalIgnoreCase),_search.Text);
+        _menuTree=ActionMenuTree.BuildWithFavorites(_available,_menuItems,_menuEvidence,_settings.PinnedActions,_unavailable,_settings.HiddenActions.ToHashSet(StringComparer.OrdinalIgnoreCase),_search.Text);
         _actions.ItemsSource=_menuTree;
         _actions.SelectedIndex=_menuTree.Count>0?0:-1;
         int categories=_menuTree.OfType<ActionMenuBranch>().Count();

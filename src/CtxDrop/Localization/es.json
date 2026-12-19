@@ -1160,6 +1160,7 @@
   "move.default.music": "Música",
   "move.default.videos": "Vídeos",
   "move.limit": "Se permiten como máximo 128 destinos personalizados.",
+  "menu.category.favorites": "Favoritos",
   "menu.favoriteBadge": "Favorito",
   "menu.recentBadge": "Reciente {0}",
   "action.doc.pdf.formfields": "Listar campos de formularios PDF",

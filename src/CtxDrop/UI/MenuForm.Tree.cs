@@ -66,7 +66,7 @@ internal sealed partial class MenuForm
         var hidden = _showHidden ? new HashSet<string>(StringComparer.Ordinal) : _settings.HiddenActions.ToHashSet(StringComparer.Ordinal);
         hidden.Add("file.rename");
         var missing = ActionMenuTree.UnavailableReasons(_actions, _items, _menuCapabilities);
-        _menuRoots = ActionMenuTree.Build(_actions, _items, _menuEvidence, missing, hidden, _filter.Text);
+        _menuRoots = ActionMenuTree.BuildWithFavorites(_actions, _items, _menuEvidence, _settings.PinnedActions, missing, hidden, _filter.Text);
         var notices = new List<string>();
         if (_settingsWarning is not null) notices.Add(_settingsWarning);
         notices.AddRange(_menuEvidence.Where(pair => !pair.Value.AllowsContentActions && pair.Value.Reason is not null)
@@ -87,16 +87,19 @@ internal sealed partial class MenuForm
         LayoutFileFooter(S(440));
         var area=Screen.FromPoint(_anchor?.Location??_launchCursor).WorkingArea;
         int budget=Math.Min(S(640),(int)(area.Height*.85))-S(100)-_footer.Height-S(52)-Padding.Vertical-S(18);
-        var contextual=_menuRoots.Where(node=>node is not ActionMenuSeparator&&node is not ActionMenuBranch{Id:"file"}).ToArray();
+        var contextual=_menuRoots.Where(node=>node is not ActionMenuSeparator&&node is not ActionMenuBranch{Id:"file" or "favorites"}).ToArray();
         var universal=_menuRoots.OfType<ActionMenuBranch>().FirstOrDefault(node=>node.Id=="file");
-        int rows=Math.Max(1,(budget-(universal is null?0:S(44))-(notices.Count>0?S(44):0))/S(35));
+        var favorites=_menuRoots.OfType<ActionMenuBranch>().FirstOrDefault(node=>node.Id=="favorites");
+        // A favorite branch is a fixed first action row, never hidden under More categories.
+        if(favorites is not null)_treeMenu.Items.Add(TreeItem(favorites,root:true));
+        int rows=Math.Max(1,(budget-(favorites is null?0:S(35))-(universal is null?0:S(44))-(notices.Count>0?S(44):0))/S(35));
         int visible=contextual.Length>rows?Math.Max(0,rows-1):contextual.Length;
         foreach(var node in contextual.Take(visible))_treeMenu.Items.Add(TreeItem(node,root:true));
         if(visible<contextual.Length)
             _treeMenu.Items.Add(TreeItem(new ActionMenuBranch("more","menu.moreCategories","More categories",contextual.Skip(visible).ToArray()),root:true));
         if(universal is not null)
         {
-            if(contextual.Length>0)_treeMenu.Items.Add(new ToolStripSeparator());
+            if(contextual.Length>0||favorites is not null)_treeMenu.Items.Add(new ToolStripSeparator());
             _treeMenu.Items.Add(TreeItem(universal,root:true));
         }
         if (_menuRoots.Count == 0)
@@ -216,7 +219,8 @@ internal sealed partial class MenuForm
         string glyph = id switch
         {
             "extract" => "\uE896", "convert" => "\uE8AB", "resize" => "\uE740", "pages" => "\uE8A5",
-            "protect" or "privacy" => "\uE72E", "rotate" => "\uE7AD", "file" => "\uE8A5", _ => "\uE8B7",
+            "protect" or "privacy" => "\uE72E", "rotate" => "\uE7AD", "file" => "\uE8A5",
+            "favorites" => "\uE734", _ => "\uE8B7",
         };
         using var color = new SolidBrush(SystemInformation.HighContrast ? SystemColors.MenuText : Theme.Text);
         using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };

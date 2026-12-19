@@ -5,6 +5,10 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+### Added
+
+- Inspect .url and .lnk shortcuts offline. Reports omit targets, paths, credentials, and icons.
+
 ## [1.6.0] - 2026-12-19
 
 ### Added

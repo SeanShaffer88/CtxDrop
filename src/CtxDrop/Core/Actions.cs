@@ -706,6 +706,7 @@ public static partial class ActionRegistry
         });
 
         // ── Any file ─────────────────────────────────────────────────────────────
+        AddShortcutMetadata(a);
         bool HasContext(InputItem i) => Usable(i) && ContextObjects.Supports(i);
         a.Add(new DropAction
         {

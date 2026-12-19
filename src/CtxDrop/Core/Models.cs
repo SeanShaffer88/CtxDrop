@@ -28,6 +28,7 @@ public sealed class InputItem
     public bool IsContextBundle { get; internal set; }
 
     internal bool HasSqliteHeader { get; set; }
+    internal bool HasShortcutMetadata { get; set; }
 
     public string Name => System.IO.Path.GetFileName(Path);
     public string Ext => System.IO.Path.GetExtension(Path).ToLowerInvariant();

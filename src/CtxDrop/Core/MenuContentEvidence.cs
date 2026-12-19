@@ -53,6 +53,7 @@ public static class MenuContentEvidence
     /// <summary>Uses only captured facts. Universality is classified by the menu tree, not here.</summary>
     public static bool Allows(DropAction action, InputItem item, MenuEvidence evidence)
     {
+        if (ShortcutMetadata.IsShortcutAction(action.Id)) return item.HasShortcutMetadata;
         if (!evidence.AllowsContentActions) return false;
         return action.Id switch
         {

@@ -1059,6 +1059,10 @@
       "batch": true,
       "params": {}
     },
+    "file.lnk.metadata": {
+      "batch": false,
+      "params": {}
+    },
     "file.manifest": {
       "batch": true,
       "params": {}
@@ -1094,6 +1098,10 @@
     },
     "file.tarxz": {
       "batch": true,
+      "params": {}
+    },
+    "file.url.metadata": {
+      "batch": false,
       "params": {}
     },
     "file.zip": {

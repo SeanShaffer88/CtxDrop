@@ -12,15 +12,15 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (276 registered IDs with the default settings)
+## Packs (279 registered IDs with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
-| Core (any file) | `core` | 24 | - |
+| Core (any file) | `core` | 26 | - |
 | Media (video & audio) | `media` | 59 | FFmpeg (some actions) |
 | Image | `image` | 41 | FFmpeg (some actions) |
 | Documents | `docs` | 33 | LibreOffice (some actions) |
-| Text & data | `text` | 99 | FFmpeg (some actions) |
+| Text & data | `text` | 100 | FFmpeg (some actions) |
 | Archives | `archives` | 4 | - |
 | Optional tools | `optional` | 16 | ImageMagick, 7-Zip, Pandoc, Tesseract OCR, ExifTool, Poppler (pdftotext/pdftoppm), Calibre (ebook tools), Ghostscript |
 
@@ -54,6 +54,7 @@ selection rules and file content checks determine actual targets.
 | `file.dupes` | Find duplicate files | core | - | * |
 | `file.encode` | Encode or decode… | core | - | * |
 | `file.hash` | SHA-256 hash | core | - | * |
+| `file.lnk.metadata` | Inspect Windows shortcut | core | - | .lnk |
 | `file.manifest` | Save checksum file (.sha256) | core | - | * |
 | `file.openwith` | Open with… | core | - | * |
 | `file.peinfo` | Program details | core | - | * |
@@ -63,6 +64,7 @@ selection rules and file content checks determine actual targets.
 | `file.tarbz2` | Compress to .tar.bz2 | core | - | * |
 | `file.targz` | Compress to .tar.gz | core | - | * |
 | `file.tarxz` | Compress to .tar.xz | core | - | * |
+| `file.url.metadata` | Inspect internet shortcut | core | - | .url |
 | `file.zip` | Compress to .zip | core | - | * |
 | `folder.compare` | Compare folders… | core | - | * |
 | `doc.compare` | Compare documents… | docs | LibreOffice | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
@@ -214,6 +216,7 @@ selection rules and file content checks determine actual targets.
 | `text.md.docx` | Markdown to DOCX (Pandoc) | optional | Pandoc | .md .markdown |
 | `text.md.epub` | Markdown to EPUB (Pandoc) | optional | Pandoc | .md .markdown |
 | `text.md.html` | Markdown to HTML (Pandoc) | optional | Pandoc | .md .markdown |
+| `data.parquet.inspect` | Inspect Parquet schema and row counts | text | - | .parquet |
 | `data.sqlite.csv` | Convert SQLite to CSV | text | - | .sqlite .sqlite3 .db |
 | `data.sqlite.html` | Convert SQLite to HTML table | text | - | .sqlite .sqlite3 .db |
 | `data.sqlite.json` | Convert SQLite to JSON | text | - | .sqlite .sqlite3 .db |

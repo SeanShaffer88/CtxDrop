@@ -98,6 +98,8 @@ public static class Detector
     {
         item.IsContextBundle = false;
         item.HasSqliteHeader = false;
+        item.HasParquetHeader = false;
+        item.HasShortcutMetadata = false;
         var ext = item.Ext;
         FileAttributes attrs = 0;
         try { attrs = File.GetAttributes(item.Path); } // metadata only; doesn't download anything
@@ -128,6 +130,7 @@ public static class Detector
         var head = buf.AsSpan(0, n);
         item.IsContextBundle = MenuContentEvidence.IsContextBundleHeader(head);
         item.HasSqliteHeader = head.Length >= 100 && head.StartsWith("SQLite format 3\0"u8);
+        item.HasParquetHeader = ext == ".parquet" && head.StartsWith("PAR1"u8);
         var sniffed = n > 0 ? Sniff(head, ext) : null;
         bool hasExt = ByExt.TryGetValue(ext, out var byExt);
 
@@ -155,12 +158,14 @@ public static class Detector
         }
 
         if (item.Size == 0) item.Note = "Empty file";
+        item.HasShortcutMetadata = item.Readable && ShortcutMetadata.HasEvidence(item.Path, ext);
         if (item.Format == "gif" && item.Readable && item.Size > 0) item.Animated = GifIsAnimated(item.Path);
     }
 
     public static (FileKind Kind, string Format)? Sniff(ReadOnlySpan<byte> h, string ext)
     {
         if (h.Length < 2) return null;
+        if (ext == ".parquet" && h.StartsWith("PAR1"u8)) return (FileKind.Other, "parquet");
 
         if (At(h, 0, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) return (FileKind.Image, "png");
         if (At(h, 0, [0xFF, 0xD8, 0xFF])) return (FileKind.Image, "jpeg");

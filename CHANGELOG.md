@@ -5,6 +5,21 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-19
+
+### Added
+
+- Inspect Parquet schema and row counts in the menu, CLI or MCP. The report reads the footer only; it does not export data rows or statistics from their values.
+- Inspect Windows and internet shortcuts offline. Reports omit the target, paths, credentials and icons; nothing is opened or resolved.
+- CLI and MCP action discovery show five direct CSV/TSV and TXT conversion routes with input evidence and fidelity notes. This does not run a conversion or use hidden fallback routes.
+- Review ordinary multi-file outputs in the Windows menu before a run. The review shows the selected and skipped files and example names where known without creating files or changing the queue.
+
+### Fixed
+
+- Copy a failed job’s error code without copying file names, paths or tool messages. Local error details are still visible.
+- The desktop shows Working when progress is not measured. The batch display uses reported file counts, and the overall bar uses finished jobs. Neither invents a time estimate.
+- The generated coverage explicitly counts registered IDs, not visible or successful actions on every computer.
+
 ## [1.6.0] - 2026-12-19
 
 ### Added

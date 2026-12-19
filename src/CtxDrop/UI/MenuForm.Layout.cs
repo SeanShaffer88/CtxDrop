@@ -327,10 +327,13 @@ internal sealed partial class MenuForm
         {
             if (job.BatchTotal > 1 && job.CurrentItem is { } current)
                 TextRenderer.DrawText(g, current, _fSmall, lower, Theme.SubText, OneLine | TextFormatFlags.NoPadding);
-            var track = new Rectangle(lower.X, r.Y + S(45), lower.Width, S(4));
-            Theme.FillRounded(g, track, Theme.Surface, S(2));
-            var fill = track with { Width = Math.Max(S(4), (int)(track.Width * job.Value)) };
-            Theme.FillRounded(g, fill, Theme.Accent, S(2));
+            if (job.BatchTotal > 1)
+            {
+                var track = new Rectangle(lower.X, r.Y + S(45), lower.Width, S(4));
+                Theme.FillRounded(g, track, Theme.Surface, S(2));
+                var width = (int)(track.Width * JobProgressFraction(job.BatchCompleted, job.BatchTotal));
+                if (width > 0) Theme.FillRounded(g, track with { Width = width }, Theme.Accent, S(2));
+            }
         }
         else if (ResultText(job) is { } text)
         {

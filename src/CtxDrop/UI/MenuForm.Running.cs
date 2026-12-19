@@ -9,7 +9,7 @@ internal sealed partial class MenuForm
 
     async void Execute(Row row)
     {
-        if (_phase != Phase.Menu) return;
+        if (_phase != Phase.Menu || _modal) return;
         if (row.Action is not { } action) return;
         try { await RunActionAsync(action, row.ExactTargets); }
         catch (Exception ex)
@@ -23,8 +23,15 @@ internal sealed partial class MenuForm
     {
         var targets = a.Targets(exactTargets ?? _items);
         if (targets.Count == 0) return;
-        if (_tools.Office is null && a.NeedsOffice) { ExplainOffice(); return; }
-        if (_tools.Ffmpeg is null && targets.Any(a.NeedsFfmpeg) && !PromptForFfmpeg()) return;
+        var changesOriginals = EffectLine.ChangesOriginals(a, RegistryById());
+        var reviewBatch = BatchOutputReview.ShouldOffer(a, targets.Count, changesOriginals);
+        bool ToolsReady()
+        {
+            if (_tools.Office is null && a.NeedsOffice) { ExplainOffice(); return false; }
+            return _tools.Ffmpeg is not null || !targets.Any(a.NeedsFfmpeg) || PromptForFfmpeg();
+        }
+        // A canceled review must not install or configure a tool.
+        if (!reviewBatch && !ToolsReady()) return;
 
         // Runs record themselves as recent in JobRunner (every surface passes through
         // it); instant actions run here instead, so they record at their own run point.
@@ -34,26 +41,39 @@ internal sealed partial class MenuForm
 
         if (a.Params.Count > 0)
         {
-            using var dlg = new ParamDialog(a, values, targets.Count, _settings, Remember);
+            using var dlg = new ParamDialog(a, values, targets.Count, _settings, Remember, reviewBatch);
             DialogResult res;
             _modal = true;
             try { res = dlg.ShowDialog(this); } finally { _modal = false; }
             Activate();
             if (res != DialogResult.OK) { _filter.Focus(); return; }
             values = dlg.Values;
+            if (!reviewBatch) RememberValues();
+        }
+
+        void RememberValues()
+        {
             var id = a.Id;
             var saved = SensitiveParameters.ForPersistence(a, values);
             _settings.LastParams[id] = saved;
             Remember(s => s.LastParams[id] = saved);
         }
 
-        // An action that changes the original files themselves gets one review step
-        // first: the effect line and the file names, then Run or Cancel. Everything
-        // else stays one click.
-        if (EffectLine.ChangesOriginals(a, RegistryById()) && !ConfirmOriginals(a, targets))
+        // Keep the existing destructive review separate from the no-write copy plan.
+        if (changesOriginals && !ConfirmOriginals(a, targets))
         {
             _filter.Focus();
             return;
+        }
+        if (reviewBatch)
+        {
+            if (!await ConfirmBatchOutputAsync(a, targets, values))
+            {
+                if (!IsDisposed) _filter.Focus();
+                return;
+            }
+            if (IsDisposed || !ToolsReady()) return;
+            if (a.Params.Count > 0) RememberValues();
         }
 
         if (a.Instant != null)
@@ -71,6 +91,26 @@ internal sealed partial class MenuForm
             return;
         }
         await RunJobsAsync(a, targets, values);
+    }
+
+    async Task<bool> ConfirmBatchOutputAsync(DropAction action, List<InputItem> targets,
+        IReadOnlyDictionary<string, string> values)
+    {
+        _modal = true;
+        try
+        {
+            var ct = _inspectionCancellation.Token;
+            var discovered = _items.Count;
+            var truncated = _ingest?.Truncated == true;
+            var settings = _settings;
+            var plan = await Task.Run(
+                () => BatchOutputReview.Describe(action, targets, discovered, truncated, settings, values, ct), ct);
+            if (IsDisposed || Disposing || ct.IsCancellationRequested || _phase != Phase.Menu) return false;
+            var run = new TaskDialogButton(Loc.T("review.run", "Run"));
+            return TaskDialog.ShowDialog(this, BatchOutputReview.Page(action, plan, run)) == run;
+        }
+        catch (OperationCanceledException) { return false; }
+        finally { _modal = false; }
     }
 
     /// <summary>The review step for an action that changes its original files: what it
@@ -135,7 +175,8 @@ internal sealed partial class MenuForm
 
         _title.Text = Loc.ActionTitle(a, targets.Count);
         _bar.Value = 0;
-        _bar.Visible = true;
+        _bar.AccessibleName = Loc.T("a11y.jobsFinished", "Jobs finished");
+        _bar.Visible = _jobs.Count > 1;
         SetFooter(Loc.T("footer.escCancel", "Esc to cancel"), (Loc.T("button.cancel", "Cancel"), () => RequestCancel()));
         SetListItems(_jobs);
         UpdateRunningSubtitle();
@@ -161,13 +202,12 @@ internal sealed partial class MenuForm
 
     async Task RunOneAsync(DropAction a, IReadOnlyList<InputItem> group, IReadOnlyDictionary<string, string> values, JobRow job, CancellationToken ct, bool allowOutputFallback)
     {
-        var progress = new Progress<double>(v =>
+        var progress = new Progress<double>(_ =>
         {
             if (job.Finished || IsDisposed) return;
             if (!job.TryTransition(JobStatus.Running)) return;
-            job.Value = v;
+            // Internal callbacks may be heartbeats, not measured work.
             InvalidateJob(job);
-            UpdateOverall();
         });
         var batchProgress = new Progress<(int Completed, int Total, string? Current)>(v =>
         {
@@ -185,7 +225,6 @@ internal sealed partial class MenuForm
         if (job.Status == JobStatus.Queued && result.Status != JobStatus.Canceled)
             job.TryTransition(JobStatus.Running);
         job.TryTransition(result.Status);
-        job.Value = 1;
         InvalidateJob(job);
         UpdateOverall();
         UpdateRunningSubtitle();
@@ -193,9 +232,11 @@ internal sealed partial class MenuForm
 
     void UpdateOverall()
     {
-        int total = _jobs.Sum(j => Math.Max(1, j.InputCount));
-        _bar.Value = total == 0 ? 0 : _jobs.Sum(j => Math.Max(1, j.InputCount) * (j.Finished ? 1 : j.Value)) / total;
+        _bar.Value = JobProgressFraction(_jobs.Count(j => j.Finished), _jobs.Count);
     }
+
+    internal static double JobProgressFraction(int finished, int total) =>
+        total <= 0 ? 0 : Math.Clamp(finished, 0, total) / (double)total;
 
     void UpdateRunningSubtitle()
     {

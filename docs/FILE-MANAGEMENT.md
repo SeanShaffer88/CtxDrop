@@ -17,3 +17,11 @@ Properties pages through the selection and hashes only the current file. SHA-256
 Delete requires an exact-file review with Cancel selected by default. It uses Windows Recycle Bin operations without a permanent-delete fallback or a staging rename that changes normal restore metadata. Shell recycling and restore are OS-managed path operations; they are not handle-atomic guarantees. An in-flight synchronous Shell call cannot be forcibly interrupted safely. Cancellation is checked at operation and callback boundaries.
 
 The reusable `FileManagement` service and `IFileManagementPlatform` contract live in the canonical Runtime sources. Importing them starts no background work. The Windows UI owns confirmation, clipboard access, dialogs and scheduling. Repository MIT licensing applies; no third-party file-operation implementation is copied.
+
+## Inspect Shortcuts
+
+Choose **Inspect internet shortcut** for a local .url or **Inspect Windows shortcut** for a local .lnk. The action saves a new JSON report and leaves the shortcut unchanged. The same actions are available in the CLI and MCP as file.url.metadata and file.lnk.metadata.
+
+- The .url reader accepts up to 4 KiB in UTF-8 (with or without a BOM) or BOM-marked UTF-16. It requires one URL field in the InternetShortcut section. It reports a known scheme or "other", not the URL, host, path, credentials, query, fragment, or icon.
+- The .lnk reader checks the first 76 bytes against [Microsoft's ShellLinkHeader layout](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-shllink/c3376b21-0931-45e4-b2fc-a48ac0e60d15) and reports stored flags, attributes, a size hint, and a window setting. It does not validate the body or report target paths, arguments, or icons.
+- Neither action opens, resolves, or contacts a target. A report is not a claim that a shortcut is safe or functional.

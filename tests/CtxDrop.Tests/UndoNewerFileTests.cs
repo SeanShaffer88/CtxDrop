@@ -23,13 +23,8 @@ public sealed class UndoNewerFileTests
     public async Task Undo_restores_an_unchanged_result_and_keeps_anything_else(string surface, string state)
     {
         using var d = new TestDir();
-        var settings = surface switch
-        {
-            "cli-undo" or "cli-restore" => SettingsStore.Load().Item1,
-            _ => Make.Settings(),
-        };
-        if (surface is not ("cli-undo" or "cli-restore"))
-            settings.BackupDirectory = Path.Combine(d.Path, "backups");
+        var settings = Make.Settings();
+        settings.BackupDirectory = Path.Combine(d.Path, "backups");
         var original = d.File("note.txt", "original");
         var output = d.File("made.txt", "from the run");
         var batch = BackupStore.Begin(settings, Action("test.rewrite"));
@@ -201,7 +196,7 @@ public sealed class UndoNewerFileTests
         string[] args = surface == "cli-undo" ? ["undo", batch.Id, "--json"] : ["backups", "restore", batch.Id, "--json"];
         var stdout = new StringWriter();
         var stderr = new StringWriter();
-        var code = await Cli.RunAsync(args, stdout, stderr);
+        var code = await Cli.RunAsync(args, stdout, stderr, () => (settings, null));
         var report = stdout.ToString() + stderr;
         Assert.Equal(code != Automation.ExitOk, report.Contains("restore_blocked"));
         return report;

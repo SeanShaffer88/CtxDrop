@@ -28,13 +28,17 @@ public static class Cli
         && args[1].Equals("install", StringComparison.OrdinalIgnoreCase)
         && args.Any(a => a.Equals("--gui", StringComparison.OrdinalIgnoreCase));
 
-    public static async Task<int> RunAsync(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr, CancellationToken ct = default)
+    public static Task<int> RunAsync(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr, CancellationToken ct = default) =>
+        RunAsync(args, stdout, stderr, () => SettingsStore.Load(), ct);
+
+    internal static async Task<int> RunAsync(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr,
+        Func<(Settings, string?)> loadSettings, CancellationToken ct = default)
     {
         bool json = args.Any(a => a == "--json");
         try
         {
             var opts = Parse(args);
-            var (settings, warning) = SettingsStore.Load();
+            var (settings, warning) = loadSettings();
             if (warning != null) stderr.WriteLine("warning: " + warning);
             switch (opts.Command)
             {

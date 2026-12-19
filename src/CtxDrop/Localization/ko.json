@@ -179,7 +179,7 @@
   "action.image.watermark": "워터마크 추가…",
   "action.image.watermark.detail": "오른쪽 아래 모서리에 텍스트",
   "action.image.webp": "WebP로 변환",
-  "action.image.webp.detail": "손실 압축 정지 이미지 1장, 품질 85",
+  "action.image.webp.detail": "손실 압축 정지 이미지 1장",
   "action.playlist.build": "재생 목록 만들기 (.m3u8)",
   "action.playlist.build.detail": "놓은 순서대로. 한 폴더면 이름만, 여러 폴더면 전체 경로",
   "action.playlist.copy": "재생 목록 파일 복사",

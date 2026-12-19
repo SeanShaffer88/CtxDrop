@@ -308,7 +308,8 @@ public static partial class ActionRegistry
             planned: (i, _) => PlannedName.FromOutput(i, ImageOps.ExtFor("png"), "_converted")));
         a.Add(Image("image.jpg", "Convert to JPG", "Quality {0}", (c, ct) => Handlers.ConvertImage(c, ct, "jpeg"), i => i.Format != "jpeg", detailArgs: [s.JpegQuality],
             planned: (i, _) => PlannedName.FromOutput(i, ImageOps.ExtFor("jpeg"), "_converted")));
-        a.Add(Image("image.webp", "Convert to WebP", "One lossy still image; quality 85", (c, ct) => Handlers.ConvertImage(c, ct, "webp"), i => i.Format != "webp", ffmpeg: Always,
+        a.Add(Image("image.webp", "Convert to WebP", "One lossy still image", (c, ct) => Handlers.ConvertImage(c, ct, "webp"), i => i.Format != "webp",
+            [new("quality", "Quality", ParamKind.Int, ImageOps.DefaultWebpQuality.ToString(CultureInfo.InvariantCulture), 0, 100)], ffmpeg: Always,
             planned: (i, _) => PlannedName.FromOutput(i, ImageOps.ExtFor("webp"), "_converted")));
         foreach (var row in ExternalActions.DepthRows.Where(r => r.Category == Sections.Image))
             a.Add(ExternalActions.Create(row, FileKind.Image));

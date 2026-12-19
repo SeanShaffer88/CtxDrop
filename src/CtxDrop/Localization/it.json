@@ -179,7 +179,7 @@
   "action.image.watermark": "Aggiungi filigrana…",
   "action.image.watermark.detail": "Testo nell'angolo in basso a destra",
   "action.image.webp": "Converti in WebP",
-  "action.image.webp.detail": "Una sola immagine statica con perdita; qualità 85",
+  "action.image.webp.detail": "Una sola immagine statica con perdita",
   "action.playlist.build": "Crea playlist (.m3u8)",
   "action.playlist.build.detail": "In ordine di rilascio; solo nomi in una cartella, percorsi completi tra cartelle",
   "action.playlist.copy": "Copia i file della playlist",

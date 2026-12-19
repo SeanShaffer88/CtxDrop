@@ -17,7 +17,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ### Changed
 
-- Label standard PNG conversion as one 8-bit-per-channel still and standard WebP conversion as one lossy still at quality 85. The output settings did not change.
+- Label PNG conversion as one 8-bit-per-channel still and WebP conversion as one lossy still. Choose WebP quality (0–100) in the menu, CLI, or MCP. The default remains 85 and the action ID is unchanged.
 - Job execution errors and rejected outputs write short diagnostic codes instead of file paths or exception text. Resume still keeps the local paths it needs. This does not remove earlier logs.
 
 ## [1.8.0] - 2026-12-19

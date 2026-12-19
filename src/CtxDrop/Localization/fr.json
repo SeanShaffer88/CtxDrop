@@ -179,7 +179,7 @@
   "action.image.watermark": "Ajouter un filigrane…",
   "action.image.watermark.detail": "Texte dans le coin inférieur droit",
   "action.image.webp": "Convertir en WebP",
-  "action.image.webp.detail": "Une image fixe avec perte ; qualité 85",
+  "action.image.webp.detail": "Une image fixe avec perte",
   "action.playlist.build": "Créer une liste de lecture (.m3u8)",
   "action.playlist.build.detail": "Dans l'ordre de dépôt ; noms seuls dans un dossier, chemins complets entre dossiers",
   "action.playlist.copy": "Copier les fichiers de la liste",

@@ -14,7 +14,8 @@ internal static partial class Handlers
         using var bmp = await ImageOps.LoadAsync(c, ct).ConfigureAwait(false);
         c.Progress.Report(0.5);
         var o = c.NewOutput(ImageOps.ExtFor(fmt), "_converted");
-        await ImageOps.SaveAsync(c, bmp, o.TempPath, fmt, ct).ConfigureAwait(false);
+        int? quality = fmt == "webp" ? Math.Clamp(c.Int("quality", ImageOps.DefaultWebpQuality), 0, 100) : null;
+        await ImageOps.SaveAsync(c, bmp, o.TempPath, fmt, ct, quality).ConfigureAwait(false);
     }
 
     public static async Task Resize(JobContext c, CancellationToken ct, Func<int, int, (int W, int H)> size)

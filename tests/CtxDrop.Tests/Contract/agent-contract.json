@@ -1471,7 +1471,12 @@
     },
     "image.webp": {
       "batch": false,
-      "params": {}
+      "params": {
+        "quality": {
+          "type": "integer",
+          "default": "85"
+        }
+      }
     },
     "media.speech.subtitles": {
       "batch": false,

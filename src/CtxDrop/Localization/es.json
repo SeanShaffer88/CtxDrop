@@ -179,7 +179,7 @@
   "action.image.watermark": "Añadir marca de agua…",
   "action.image.watermark.detail": "Texto en la esquina inferior derecha",
   "action.image.webp": "Convertir a WebP",
-  "action.image.webp.detail": "Una imagen fija con pérdida; calidad 85",
+  "action.image.webp.detail": "Una imagen fija con pérdida",
   "action.playlist.build": "Crear lista de reproducción (.m3u8)",
   "action.playlist.build.detail": "En el orden en que se soltaron; solo nombres en una carpeta, rutas completas entre carpetas",
   "action.playlist.copy": "Copiar archivos de la lista",

@@ -266,6 +266,8 @@ public static partial class ImageOps
     /// (date taken, camera, exposure; never GPS) unless <paramref name="keepInfo"/> is false. The details are
     /// read from the source whatever container holds them — including HEIC/AVIF, whose pixels FFmpeg decoded.
     /// </summary>
+    internal const int DefaultWebpQuality = 85;
+
     public static async Task SaveAsync(JobContext c, Bitmap bmp, string path, string fmt, CancellationToken ct, int? quality = null, bool keepInfo = true)
     {
         switch (fmt)
@@ -275,7 +277,7 @@ public static partial class ImageOps
                 try
                 {
                     Save(bmp, tmp, "png", 0);
-                    await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.EncodeWebp(tmp, path, quality ?? 85), null, ct).ConfigureAwait(false);
+                    await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.EncodeWebp(tmp, path, quality ?? DefaultWebpQuality), null, ct).ConfigureAwait(false);
                     // FFmpeg encoded from a bare PNG, so the details go in as the WebP's EXIF chunk afterwards.
                     if (keepInfo && PhotoInfo.Read(c.Item.Path) is { Count: > 0 } webpInfo)
                     {

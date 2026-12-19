@@ -54,6 +54,7 @@ The right-click menu of the drop target has **AI tools**. It copies these exampl
 |---|---|
 | `ctxdrop_list_actions` | Lists the action ids with their parameters (`type`, `default`, `min`/`max`). It also tells you if an action needs FFmpeg or LibreOffice. Give `paths` to list only the actions that can use those files. |
 | `ctxdrop_detect_files` | Gives the kind and format of each file. CtxDrop finds them from the file content (magic bytes). It also examines the files in folders. |
+| `ctxdrop_plan_action` | Dry run of the same request: accepted and skipped inputs, output examples, and likely name conflicts. Does not run an action. |
 | `ctxdrop_run_action` | Runs `action` on `paths`, with optional `params` and `output_dir`. Gives each file that it made in `outputs`. |
 | `ctxdrop_extract_context` | Reads each file in `paths` and makes a context object (schema `ctxdrop.context/1`, refer to the next section). It does not change files. It also examines the files in folders. `problems` lists the files that it cannot read. |
 | `ctxdrop_list_chains` | Lists the saved action chains with their steps (action id, title, preset). |
@@ -96,6 +97,7 @@ All paths must be absolute. Each result is JSON, in `structuredContent` and in a
 ```text
 CtxDrop.exe actions [--json] [files…]
 CtxDrop.exe detect  [--json] <files…>
+CtxDrop.exe plan <action-id> [--set key=value] [--out-dir DIR] [--json] <files>
 CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json] <files…>
 CtxDrop.exe chains [--json]
 CtxDrop.exe run-chain <name> [--out-dir DIR] [--json] <files…>
@@ -104,6 +106,19 @@ CtxDrop.exe libreoffice [--json]
 CtxDrop.exe language [auto|<code>] [--json]
 CtxDrop.exe version | help | guide | mcp
 ```
+
+Use `plan` before `run` with the same paths, options, and destination:
+
+```powershell
+& $exe plan text.txt.html --out-dir "C:\out" --json "C:\work\sample.txt" | Out-String
+```
+
+MCP: call `ctxdrop_plan_action` with `action`, `paths`, and optional `params` and `output_dir`.
+The `ctxdrop.plan/1` result lists accepted input groups, skipped files (`not_applicable`), and path problems.
+`truncated: true` means the scan stopped at its file limit. `discovered_count` counts only files seen, not all files in the folder.
+Output names are examples, not reservations. Some actions and batches cannot estimate a name.
+Keep Both preserves existing files, but permission checks, fallback destinations, and final names are determined when the action runs.
+The plan may contain private paths and ordinary option values. Review it before sharing.
 
 For a log or another text file, use `text.filterlines` to copy matching lines.
 For example: `CtxDrop.exe run text.filterlines --set find=warning --set filtermode=keep --json "C:\Logs\app.log"`.

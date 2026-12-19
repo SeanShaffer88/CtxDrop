@@ -1,0 +1,78 @@
+using System.Text.Json.Nodes;
+
+namespace CtxDrop.Core;
+
+public static partial class Automation
+{
+    /// <summary>Read-only preflight. Never calls an action, reserves a path, or probes writability by creating a file.</summary>
+    public static JsonObject Plan(RunRequest req, Settings s, CancellationToken ct)
+    {
+        var (action, settings, values, groups, notApplicable, problems, truncated, _) = PrepareRun(req, s, ct);
+        var planner = new OutputPlanner(settings);
+        var outputs = new JsonArray();
+        bool mayChangeInputs = EffectLine.ChangesOriginals(action);
+        var picked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var group in groups)
+        {
+            ct.ThrowIfCancellationRequested();
+            var first = group[0];
+            string? directory = null, candidate = null, collision = null;
+            string estimate = "not_available";
+            // Some batch handlers derive the name or destination from the full selection.
+            if (!mayChangeInputs && (action.Mode != ActionMode.Batch || (group.Count == 1 && first.BaseDir == first.Dir)))
+            {
+                directory = planner.ConfiguredDir(first.Dir);
+                try
+                {
+                    if (ActionOutputPreview.CanSampleName(action) && action.PlannedOutput!(first, values) is { } name)
+                    {
+                        var preferred = Path.Combine(directory, OutputPlanner.SafeStem(name.Stem) + name.Ext);
+                        candidate = planner.PreviewPath(directory, name, ct, additionallyTaken: picked.Contains);
+                        if (!string.Equals(candidate, preferred, StringComparison.OrdinalIgnoreCase))
+                            collision = preferred;
+                        if (candidate is not null)
+                        {
+                            picked.Add(candidate);
+                            estimate = "example";
+                        }
+                        else estimate = "no_example_in_search_limit";
+                    }
+                }
+                catch (Exception ex) when (ex is ToolException or ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException)
+                {
+                    // A naming hint is not a promise: leave it unavailable rather than guessing.
+                    candidate = collision = null;
+                }
+            }
+
+            outputs.Add(new JsonObject
+            {
+                ["inputs"] = Strings(group.Select(i => i.Path)),
+                ["configured_directory"] = directory,
+                ["example_output"] = candidate,
+                ["likely_collision"] = collision,
+                ["estimate"] = estimate,
+            });
+        }
+
+        return new JsonObject
+        {
+            ["ok"] = true,
+            ["schema"] = "ctxdrop.plan/1",
+            ["dry_run"] = true,
+            ["action"] = action.Id,
+            ["may_change_inputs"] = mayChangeInputs,
+            ["params"] = new JsonObject([.. SensitiveParameters.ForDisplay(action, values)
+                .Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)JsonValue.Create(kv.Value)))]),
+            ["groups"] = outputs,
+            ["discovered_count"] = groups.Sum(g => g.Count) + notApplicable.Count,
+            ["accepted_count"] = groups.Sum(g => g.Count),
+            ["not_applicable"] = Strings(notApplicable),
+            ["problems"] = Strings(problems),
+            ["truncated"] = truncated,
+            ["output_override"] = string.IsNullOrWhiteSpace(req.OutputDir) ? null : settings.OutputFolder,
+            ["collision_policy"] = "keep_both",
+            ["note"] = "No action ran. Output examples do not reserve paths. Content, permissions, fallback, and final names are checked at run time.",
+        };
+    }
+}

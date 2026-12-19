@@ -23,6 +23,7 @@
   "tools": [
     { "name": "ctxdrop_list_actions", "description": "List the actions that apply to given files" },
     { "name": "ctxdrop_detect_files", "description": "Detect file kinds from their content" },
+    { "name": "ctxdrop_plan_action", "description": "Preview accepted inputs and likely outputs without writing files" },
     { "name": "ctxdrop_run_action", "description": "Run an action and return the output paths" },
     { "name": "ctxdrop_ffmpeg_status", "description": "Whether FFmpeg is available" },
     { "name": "ctxdrop_libreoffice_status", "description": "Whether LibreOffice is available" },

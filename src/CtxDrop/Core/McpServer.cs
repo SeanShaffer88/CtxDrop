@@ -215,14 +215,13 @@ public static class McpServer
 
     static async Task<JsonObject> CallToolAsync(string name, JsonObject args, Settings settings, CancellationToken ct)
     {
-        // Each call works on its own copy: run may redirect output for this call only.
-        // A disk-loaded caller settings is re-read, so edits made since the server
-        // started count. A caller settings that never came from disk (LoadFailed —
-        // its in-memory state is the whole story) is used as given.
+        // Re-read disk settings without initializing a config file, so discovery and
+        // planning are non-writing even on first launch. Runs use scoped overrides.
+        // When the caller explicitly marks settings as in-memory only, use them as given.
         var s = settings;
         if (!settings.LoadFailed)
         {
-            var (fresh, _) = SettingsStore.Load();
+            var (fresh, _) = SettingsStore.LoadReadOnly();
             if (!fresh.LoadFailed) s = fresh;
         }
         try
@@ -231,6 +230,9 @@ public static class McpServer
             {
                 "ctxdrop_list_actions" => Automation.ListActions(Paths(args, required: false), s),
                 "ctxdrop_detect_files" => Automation.Detect(Paths(args, required: true), s),
+                "ctxdrop_plan_action" => Automation.Plan(new Automation.RunRequest(
+                        (string?)args["action"] ?? throw new AutomationException("bad_arguments", "'action' must have a value.", Automation.ExitUsage),
+                        Paths(args, required: true), Params(args), (string?)args["output_dir"]), s, ct),
                 "ctxdrop_run_action" => await Automation.RunAsync(new Automation.RunRequest(
                         (string?)args["action"] ?? throw new AutomationException("bad_arguments", "'action' must have a value.", Automation.ExitUsage),
                         Paths(args, required: true), Params(args), (string?)args["output_dir"]), s, null, ct).ConfigureAwait(false),
@@ -350,6 +352,20 @@ public static class McpServer
             Tool("ctxdrop_detect_files", "Detect file types",
                 "Identifies each file's kind (video, image, audio, archive, text, document, other) and format from its content (magic bytes), not just its extension. Folders are expanded.",
                 new JsonObject { ["paths"] = PathsSchema("Absolute file or folder paths.") }, ["paths"], readOnly: true),
+            Tool("ctxdrop_plan_action", "Preview a CtxDrop action",
+                "Read-only dry run: validates selection and parameters, shows accepted and skipped inputs, and estimates output names and likely conflicts where available. No action runs and no files or folders are created. Availability and names can change by run time.",
+                new JsonObject
+                {
+                    ["action"] = new JsonObject { ["type"] = "string", ["description"] = "Action id from ctxdrop_list_actions." },
+                    ["paths"] = PathsSchema("Absolute file or folder paths to check."),
+                    ["params"] = new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["description"] = "Optional parameters (see the action's params).",
+                        ["additionalProperties"] = new JsonObject { ["type"] = new JsonArray("string", "number", "boolean") },
+                    },
+                    ["output_dir"] = new JsonObject { ["type"] = "string", ["description"] = "Optional absolute output folder. Not created by the plan." },
+                }, ["action", "paths"], readOnly: true),
             Tool("ctxdrop_run_action", "Run a CtxDrop action",
                 "Runs one action (id from ctxdrop_list_actions) on the files and returns every output path. Never overwrites: collisions get _2, _3… " +
                 "Per-file actions run once per file; batch actions (zip, hash) run once for all. Hash results come back in 'text'.",

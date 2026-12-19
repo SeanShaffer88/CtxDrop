@@ -990,6 +990,8 @@
   "choice.mineru_tier.flash": "Flash 기본 텍스트 (세부 정보 감소)",
   "param.privateBrowse": "찾아보기…",
   "param.privateFile": "비공개 비밀번호 파일 선택",
+  "param.resetOptions": "옵션 초기화",
+  "param.resetOptionsHint": "이 작업의 옵션을 기본값으로 되돌리고 마지막으로 사용한 설정을 지웁니다. 저장된 사전 설정은 유지됩니다.",
   "param.privateNotice": "비공개 입력은 이번 실행에만 사용합니다. 사전 설정이나 재개 대기열에 저장하지 않습니다.",
   "menu.category.extract": "추출",
   "menu.category.pages": "페이지",

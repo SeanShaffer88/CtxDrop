@@ -1106,7 +1106,7 @@
   "move.choose": "Elegir carpeta…",
   "move.manage": "Gestionar destinos…",
   "move.pick": "Elegir carpeta de destino",
-  "files.moveReview": "¿Mover exactamente {0} archivos seleccionados? Nunca se sobrescriben destinos existentes.",
+  "files.moveReview": "¿Mover exactamente {0} archivos seleccionados? Nunca se sobrescriben destinos existentes. Esta operación no se puede deshacer.",
   "files.recycleDestination": "Papelera de Windows",
   "files.deleteReview": "¿Enviar exactamente {0} archivos seleccionados a la Papelera? No se permite la eliminación permanente alternativa.",
   "files.working": "Procesando la selección revisada…",

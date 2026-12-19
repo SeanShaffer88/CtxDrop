@@ -1081,7 +1081,7 @@
   "move.choose": "폴더 선택…",
   "move.manage": "이동 위치 관리…",
   "move.pick": "대상 폴더 선택",
-  "files.moveReview": "선택한 파일 {0}개를 이동할까요? 기존 대상 파일은 덮어쓰지 않습니다.",
+  "files.moveReview": "선택한 파일 {0}개를 이동할까요? 기존 대상 파일은 덮어쓰지 않습니다. 이 작업은 실행 취소할 수 없습니다.",
   "files.recycleDestination": "Windows 휴지통",
   "files.deleteReview": "선택한 파일 {0}개를 휴지통으로 보낼까요? 영구 삭제로 대체하지 않습니다.",
   "files.working": "검토한 파일 선택을 처리 중…",

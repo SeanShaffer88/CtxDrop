@@ -1081,7 +1081,7 @@
   "move.choose": "フォルダーを選択…",
   "move.manage": "移動先を管理…",
   "move.pick": "移動先フォルダーを選択",
-  "files.moveReview": "選択した {0} ファイルを移動しますか？既存の移動先は上書きしません。",
+  "files.moveReview": "選択した {0} ファイルを移動しますか？既存の移動先は上書きしません。 この操作は元に戻せません。",
   "files.recycleDestination": "Windows ごみ箱",
   "files.deleteReview": "選択した {0} ファイルをごみ箱に送りますか？完全削除への切り替えは行いません。",
   "files.working": "確認済みのファイルを処理中…",

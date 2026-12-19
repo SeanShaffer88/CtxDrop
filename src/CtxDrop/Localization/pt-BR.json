@@ -1106,7 +1106,7 @@
   "move.choose": "Escolher pasta…",
   "move.manage": "Gerenciar destinos…",
   "move.pick": "Escolher pasta de destino",
-  "files.moveReview": "Mover exatamente {0} arquivos selecionados? Destinos existentes nunca são substituídos.",
+  "files.moveReview": "Mover exatamente {0} arquivos selecionados? Destinos existentes nunca são substituídos. Não é possível desfazer esta operação.",
   "files.recycleDestination": "Lixeira do Windows",
   "files.deleteReview": "Enviar exatamente {0} arquivos selecionados para a Lixeira? Sem alternativa de exclusão permanente.",
   "files.working": "Processando a seleção revisada…",

@@ -93,6 +93,8 @@
   "action.ebook.cover.detail": "Обложка книги рядом с книгой",
   "action.ebook.meta": "Задать название и автора…",
   "action.ebook.meta.detail": "Записывает копию с новыми значениями · нужен Calibre",
+  "action.file.font.metadata": "Проверить сведения о шрифте",
+  "action.file.font.metadata.detail": "Сохраняет семейство и начертание шрифта в JSON. Не устанавливает и не отображает шрифт.",
   "action.file.checksum": "Контрольная сумма…",
   "action.file.checksum.detail": "MD5, SHA-1, SHA-512 или CRC-32 в буфер",
   "action.file.context.json": "Извлечь контекст (JSON)",

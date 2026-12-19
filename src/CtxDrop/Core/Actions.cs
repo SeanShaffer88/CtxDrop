@@ -729,6 +729,7 @@ public static partial class ActionRegistry
 
         // ── Any file ─────────────────────────────────────────────────────────────
         AddShortcutMetadata(a);
+        AddFontMetadata(a);
         a.Add(new DropAction
         {
             Id = MsiPackageSummary.ActionId, Title = "Inspect MSI package", Section = Sections.File,

@@ -100,7 +100,20 @@ public static class Detector
         item.HasSqliteHeader = false;
         item.HasParquetHeader = false;
         item.HasShortcutMetadata = false;
+        item.HasFontMetadata = false;
         var ext = item.Ext;
+        if (FontMetadata.Supports(ext))
+        {
+            item.HasFontMetadata = FontMetadata.Read(item.Path, ext, CancellationToken.None, out bool ordinaryFont) is not null;
+            item.Kind = FileKind.Other;
+            item.Format = ext[1..];
+            if (!ordinaryFont)
+            {
+                item.Readable = false;
+                item.Note = "CtxDrop cannot read this font as an ordinary local file.";
+            }
+            return;
+        }
         item.HasMsiHeader = false;
         if (ext == ".msi" && OperatingSystem.IsWindows())
         {

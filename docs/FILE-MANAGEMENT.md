@@ -32,6 +32,20 @@ Choose **Inspect internet shortcut** for a local .url or **Inspect Windows short
 - The .lnk reader checks the first 76 bytes against [Microsoft's ShellLinkHeader layout](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-shllink/c3376b21-0931-45e4-b2fc-a48ac0e60d15) and reports stored flags, attributes, a size hint, and a window setting. It does not validate the body or report target paths, arguments, or icons.
 - Neither action opens, resolves, or contacts a target. A report is not a claim that a shortcut is safe or functional.
 
+## Inspect Fonts
+
+Choose **Inspect font** for an ordinary local .ttf or .otf, or run
+`CtxDrop.exe run file.font.metadata --json <font.ttf>`. The MCP action uses the same
+ID. CtxDrop writes a separate JSON report with the family and style fields it finds.
+It reads stored Unicode names only and prefers typographic names when available.
+It does not install, render, or verify the font, and does not report licensing,
+vendor, URLs, glyph data, or variable-font axes.
+
+The reader accepts standalone TrueType and OpenType up to 64 MiB with a bounded
+name table (64 KiB), at most 32 selected files. Font collections, WOFF, fonts with
+only legacy non-Unicode names, and paths that traverse mapped network drives or
+reparse points are not supported.
+
 ## Proposed: Undo a completed toolbar Move
 
 This is a design, not a supported feature. It does not use the Recycle Bin or the catalog action backup store.

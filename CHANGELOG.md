@@ -7,6 +7,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ### Added
 
+- Inspect local TTF and OTF font family and style without installing or rendering the font. The desktop, CLI, and MCP use the new action ID `file.font.metadata` and write a separate JSON report.
 - Warn when an explicitly selected file name suggests keys, passwords, or other secrets. The menu and dry run do not read the file for this notice or block its actions.
 - Export and review-import five appearance preferences without transferring paths, private data, or other settings.
 - Optionally skip an existing preferred filename in CLI and MCP plans and runs for five TXT conversions. Keep-both remains the default.

@@ -93,6 +93,8 @@
   "action.ebook.cover.detail": "Das Cover des Buchs, neben dem Buch abgelegt",
   "action.ebook.meta": "Titel und Autor festlegen…",
   "action.ebook.meta.detail": "Schreibt eine Kopie mit den neuen Werten · braucht Calibre",
+  "action.file.font.metadata": "Schriftart prüfen",
+  "action.file.font.metadata.detail": "Speichert die Schriftfamilie und den Stil als JSON. Installiert oder rendert die Schriftart nicht.",
   "action.file.checksum": "Prüfsumme…",
   "action.file.checksum.detail": "MD5, SHA-1, SHA-512 oder CRC-32, kopiert",
   "action.file.context.json": "Kontext extrahieren (JSON)",

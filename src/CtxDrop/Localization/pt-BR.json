@@ -984,6 +984,7 @@
   "param.model": "Caminho do modelo Whisper local",
   "param.language": "Idioma da fala",
   "param.silence": "Encontrar segmentos de silêncio",
+  "param.frame_ocr_seconds.hint": "Digite de 0 a 3600 segundos, com até três casas decimais. Use ponto decimal, por exemplo 12.5.",
   "param.frame_ocr_seconds": "Tempo em segundos",
   "param.video_frames": "Analisar quadros-chave",
   "param.frame_ocr": "Ler texto nos quadros-chave",

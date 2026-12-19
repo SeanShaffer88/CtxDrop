@@ -959,6 +959,7 @@
   "param.model": "ローカル Whisper モデルのパス",
   "param.language": "音声の言語",
   "param.silence": "無音区間を検索",
+  "param.frame_ocr_seconds.hint": "0～3600 秒を小数点以下 3 桁までで入力してください。小数点にはピリオドを使用します（例: 12.5）。",
   "param.frame_ocr_seconds": "時刻（秒）",
   "param.video_frames": "シーンのキーフレームを解析",
   "param.frame_ocr": "キーフレーム内の文字を読み取る",

@@ -984,6 +984,7 @@
   "param.model": "Chemin du modèle Whisper local",
   "param.language": "Langue de la parole",
   "param.silence": "Rechercher les silences",
+  "param.frame_ocr_seconds.hint": "Saisissez de 0 à 3600 secondes, avec trois décimales au maximum. Utilisez un point, par exemple 12.5.",
   "param.frame_ocr_seconds": "Position en secondes",
   "param.video_frames": "Analyser les images clés",
   "param.frame_ocr": "Lire le texte des images clés",

@@ -984,6 +984,7 @@
   "param.model": "Ruta del modelo local de Whisper",
   "param.language": "Idioma de la grabación",
   "param.silence": "Buscar segmentos de silencio",
+  "param.frame_ocr_seconds.hint": "Introduce entre 0 y 3600 segundos, con hasta tres decimales. Usa un punto decimal, por ejemplo 12.5.",
   "param.frame_ocr_seconds": "Tiempo en segundos",
   "param.video_frames": "Analizar fotogramas clave",
   "param.frame_ocr": "Leer texto en fotogramas clave",

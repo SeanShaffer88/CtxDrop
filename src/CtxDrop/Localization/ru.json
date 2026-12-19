@@ -1009,6 +1009,7 @@
   "param.model": "Путь к локальной модели Whisper",
   "param.language": "Язык речи",
   "param.silence": "Найти участки тишины",
+  "param.frame_ocr_seconds.hint": "Введите значение от 0 до 3600 секунд, не более трёх знаков после точки. Например, 12.5.",
   "param.frame_ocr_seconds": "Время в секундах",
   "param.video_frames": "Анализировать ключевые кадры сцен",
   "param.frame_ocr": "Читать текст в ключевых кадрах",

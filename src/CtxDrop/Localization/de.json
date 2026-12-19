@@ -984,6 +984,7 @@
   "param.model": "Lokaler Pfad zum Whisper-Modell",
   "param.language": "Sprache der Aufnahme",
   "param.silence": "Stille Abschnitte suchen",
+  "param.frame_ocr_seconds.hint": "Geben Sie 0 bis 3600 Sekunden mit bis zu drei Dezimalstellen ein, z. B. 12.5. Verwenden Sie einen Dezimalpunkt.",
   "param.frame_ocr_seconds": "Zeitpunkt in Sekunden",
   "param.video_frames": "Szenen-Schlüsselbilder analysieren",
   "param.frame_ocr": "Text in Schlüsselbildern lesen",

@@ -959,6 +959,7 @@
   "param.model": "로컬 Whisper 모델 경로",
   "param.language": "음성 언어",
   "param.silence": "무음 구간 찾기",
+  "param.frame_ocr_seconds.hint": "0~3600초를 소수점 이하 최대 3자리까지 입력하세요. 소수점은 마침표를 사용하세요(예: 12.5).",
   "param.frame_ocr_seconds": "시각(초)",
   "param.video_frames": "장면 키프레임 분석",
   "param.frame_ocr": "키프레임의 텍스트 읽기",

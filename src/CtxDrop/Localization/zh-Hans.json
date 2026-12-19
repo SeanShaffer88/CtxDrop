@@ -959,6 +959,7 @@
   "param.model": "本地 Whisper 模型路径",
   "param.language": "语音语言",
   "param.silence": "查找静音片段",
+  "param.frame_ocr_seconds.hint": "请输入 0 到 3600 秒，最多保留三位小数。使用英文句点作为小数点，例如 12.5。",
   "param.frame_ocr_seconds": "时间点（秒）",
   "param.video_frames": "分析场景关键帧",
   "param.frame_ocr": "读取关键帧中的文字",

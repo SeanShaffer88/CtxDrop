@@ -34,17 +34,22 @@ public static class McpServer
         "which CtxDrop never installs: check ctxdrop_libreoffice_status and tell the user how to install it if it is missing.";
 
     public static Task RunAsync(Stream input, Stream output, Settings settings, CancellationToken ct) =>
-        RunAsync(input, output, settings, ct, HandleCoreAsync);
+        RunAsync(input, output, settings, ct, (method, args, current, token) => HandleCoreAsync(method, args, current, token));
+
+    /// <summary>Serve the opt-in policy without loading settings, packs or optional tools.</summary>
+    public static Task RunRestrictedAsync(Stream input, Stream output, McpAccessPolicy policy, CancellationToken ct) =>
+        RunAsync(input, output, new Settings { LoadFailed = true }, ct,
+            (method, args, settings, token) => HandleCoreAsync(method, args, settings, token, policy), suppressLogging: true);
 
     internal static async Task RunAsync(Stream input, Stream output, Settings settings, CancellationToken ct,
-        Func<string, JsonObject, Settings, CancellationToken, Task<JsonObject>> handler)
+        Func<string, JsonObject, Settings, CancellationToken, Task<JsonObject>> handler, bool suppressLogging = false)
     {
         using var reader = new StreamReader(input, new UTF8Encoding(false), true, 1024, leaveOpen: true);
         using var writeGate = new SemaphoreSlim(1, 1);
         var inflight = new ConcurrentDictionary<string, CancellationTokenSource>();
         var tasks = new List<Task>();
         int legacyInitialized = 0;
-        Log.Info("MCP server started");
+        if (!suppressLogging) Log.Info("MCP server started");
 
         async Task Send(JsonObject msg)
         {
@@ -87,8 +92,8 @@ public static class McpServer
         // stdin closed: let requests already received finish and answer (a client may write and close at once).
         if (ct.IsCancellationRequested) foreach (var cts in inflight.Values) cts.Cancel();
         try { await Task.WhenAll(tasks).ConfigureAwait(false); }
-        catch (Exception ex) { Log.Error("MCP shutdown", ex); }
-        Log.Info("MCP server stopped");
+        catch (Exception ex) { if (!suppressLogging) Log.Error("MCP shutdown", ex); }
+        if (!suppressLogging) Log.Info("MCP server stopped");
 
         async Task Dispatch(JsonObject msg)
         {
@@ -123,8 +128,8 @@ public static class McpServer
             catch (OperationCanceledException) when (cts.IsCancellationRequested) { /* Cancellation is acknowledged by silence, not an internal error. */ }
             catch (Exception ex)
             {
-                Log.Error($"MCP {method}", ex);
-                await Send(ErrorResponse(id, -32603, ex.Message)).ConfigureAwait(false);
+                if (!suppressLogging) Log.Error($"MCP {method}", ex);
+                await Send(ErrorResponse(id, -32603, suppressLogging ? "Restricted MCP request failed." : ex.Message)).ConfigureAwait(false);
             }
             finally { inflight.TryRemove(key, out _); }
         }
@@ -179,12 +184,16 @@ public static class McpServer
         metadata[ServerInfoKey] = Identity();
     }
 
-    static async Task<JsonObject> HandleCoreAsync(string method, JsonObject prms, Settings settings, CancellationToken ct)
+    static async Task<JsonObject> HandleCoreAsync(string method, JsonObject prms, Settings settings, CancellationToken ct, McpAccessPolicy? policy = null)
     {
+        string instructions = policy is null ? Instructions :
+            "Restricted MCP mode: only named output schemas, bounded existing bundle search/projection, and explicit local text/code snapshots are enabled. " +
+            "Only startup allowed roots apply. No folder expansion, actions, packs, chains, downloads, optional engines or settings reload. " +
+            "File reads require ordinary folders on fixed local Windows NTFS; drive roots and links are unsupported. This is not an OS sandbox. Review private text before sharing.";
         switch (method)
         {
             case "server/discover":
-                return new JsonObject { ["supportedVersions"] = Versions(), ["capabilities"] = Capabilities(), ["instructions"] = Instructions,
+                return new JsonObject { ["supportedVersions"] = Versions(), ["capabilities"] = Capabilities(), ["instructions"] = instructions,
                     ["resultType"] = "complete", ["_meta"] = new JsonObject { [ServerInfoKey] = Identity() } };
             case "initialize":
             {
@@ -195,14 +204,28 @@ public static class McpServer
                     ["protocolVersion"] = version,
                     ["capabilities"] = new JsonObject { ["tools"] = new JsonObject { ["listChanged"] = false } },
                     ["serverInfo"] = new JsonObject { ["name"] = "ctxdrop", ["title"] = "CtxDrop", ["version"] = Automation.Version },
-                    ["instructions"] = Instructions,
+                    ["instructions"] = instructions,
                 };
             }
             case "ping":
                 return [];
             case "tools/list":
-                return new JsonObject { ["tools"] = ToolList() };
+                var tools = ToolList();
+                if (policy is not null)
+                {
+                    tools = new JsonArray(tools.Where(tool => McpAccessPolicy.QualifiedTools.Contains((string?)tool?["name"], StringComparer.Ordinal)).Select(tool => tool!.DeepClone()).ToArray());
+                    foreach (var tool in tools)
+                        tool!["description"] = instructions;
+                }
+                return new JsonObject { ["tools"] = tools };
             case "tools/call":
+                if (policy is not null)
+                {
+                    try { return ToolResult(await policy.CallAsync((string?)prms["name"] ?? "", prms["arguments"] as JsonObject ?? [], ct).ConfigureAwait(false), false); }
+                    catch (AutomationException ex) { return ToolResult(Automation.Error(ex.Code, ex.Message), true); }
+                    catch (OperationCanceledException) { throw; }
+                    catch { return ToolResult(Automation.Error("bad_arguments", "Invalid restricted context arguments."), true); }
+                }
                 return await CallToolAsync((string?)prms["name"] ?? "", prms["arguments"] as JsonObject ?? [], settings, ct).ConfigureAwait(false);
             case "resources/list":
                 return new JsonObject { ["resources"] = new JsonArray() };

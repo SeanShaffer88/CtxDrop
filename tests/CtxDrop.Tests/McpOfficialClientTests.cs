@@ -64,7 +64,7 @@ public class McpOfficialClientTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Contains("\"stopped\":true", frameLimit.Describe());
     }
 
-    async Task WithClient(string? protocolVersion, Func<McpClient, Task> body)
+    async Task WithClient(string? protocolVersion, Func<McpClient, Task> body, McpAccessPolicy? policy = null)
     {
         // Two one-way pipes: client → server and server → client.
         using var toServer = new AnonymousPipeServerStream(PipeDirection.Out);
@@ -75,7 +75,7 @@ public class McpOfficialClientTests(Xunit.Abstractions.ITestOutputHelper output)
         using var capture = new McpNegotiationCapture();
         using var recordedInput = capture.Wrap(serverIn, 0);
         using var recordedOutput = capture.Wrap(toClient, 1);
-        var server = Task.Run(() => McpServer.RunAsync(recordedInput, recordedOutput, new Settings(), stop.Token));
+        var server = Task.Run(() => policy is null ? McpServer.RunAsync(recordedInput, recordedOutput, new Settings(), stop.Token) : McpServer.RunRestrictedAsync(recordedInput, recordedOutput, policy, stop.Token));
 
         var transport = new StreamClientTransport(toServer, clientIn);
         McpClient? client = null;
@@ -127,6 +127,27 @@ public class McpOfficialClientTests(Xunit.Abstractions.ITestOutputHelper output)
             }
             if (primary is null && cleanupErrors.Count > 0) throw new InvalidOperationException("MCP fixture cleanup failed: " + string.Join(",", cleanupErrors));
         }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("2025-11-25")]
+    public async Task Official_client_uses_restricted_discovery_reads_and_denials(string? version)
+    {
+        using var directory = new TestDir();
+        string file = directory.File("read.txt", "owned restricted fixture");
+        using var policy = new McpAccessPolicy([directory.Path]);
+        await WithClient(version, async client =>
+        {
+            var tools = await client.ListToolsAsync();
+            Assert.Equal(3, tools.Count);
+            var read = await client.CallToolAsync("ctxdrop_extract_context", new Dictionary<string, object?> { ["paths"] = new[] { file } });
+            Assert.NotEqual(true, read.IsError);
+            Assert.Contains("owned restricted fixture", Assert.IsType<TextContentBlock>(Assert.Single(read.Content)).Text);
+            var denied = await client.CallToolAsync("ctxdrop_run_action", new Dictionary<string, object?> { ["paths"] = new[] { file }, ["action"] = "text.to.txt" });
+            Assert.True(denied.IsError);
+            Assert.Contains("operation_not_allowed", Assert.IsType<TextContentBlock>(Assert.Single(denied.Content)).Text);
+        }, policy);
     }
 
     [Theory]

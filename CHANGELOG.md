@@ -5,6 +5,10 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+### Added
+
+- Start MCP with `--restricted` and repeated `--allow-root` folders for bounded local text and existing bundle reads. Empty roots deny file access. Other operations are refused before settings, packs or optional engines load. Existing MCP mode stays unchanged. Windows fixed local NTFS folders are the qualified scope; this is not an OS sandbox.
+
 ## [1.9.0] - 2026-12-19
 
 ### Added

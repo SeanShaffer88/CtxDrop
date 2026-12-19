@@ -31,7 +31,11 @@ public static class Cli
     public static Task<int> RunAsync(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr, CancellationToken ct = default) =>
         RunAsync(args, stdout, stderr, () => LoadCommandSettings(args), ct);
 
+    internal static bool UsesRestrictedStartup(IReadOnlyList<string> args) =>
+        args.Skip(1).TakeWhile(value => value != "--").Any(value => value is "--restricted" or "--allow-root");
+
     internal static (Settings Settings, string? Warning) LoadCommandSettings(IReadOnlyList<string> args) =>
+        UsesRestrictedStartup(args) ? (new Settings { LoadFailed = true }, null) :
         (args.Count == 0 ? "" : args[0].Trim().ToLowerInvariant()) switch
         {
             "folder-inventory" => (new Settings(), null),
@@ -57,6 +61,16 @@ public static class Cli
                 throw new AutomationException("usage", "--output-manifest is available only with run --json.", Automation.ExitUsage);
             if (opts.SkipExisting && opts.Command is not ("run" or "plan"))
                 throw new AutomationException("usage", "--skip-existing is only for run or plan.", Automation.ExitUsage);
+            if ((opts.Restricted || opts.AllowedRoots.Count != 0) && (opts.Command != "mcp" || !opts.Restricted))
+                throw new AutomationException("usage", "Use mcp --restricted with optional --allow-root directories.", Automation.ExitUsage);
+            if (opts.Command == "mcp" && opts.Restricted)
+            {
+                if (opts.Rest.Count != 0 || opts.Params.Count != 0 || opts.OutDir is not null || opts.Force || opts.Json)
+                    throw new AutomationException("usage", "Restricted MCP accepts only --restricted and --allow-root directories.", Automation.ExitUsage);
+                using var policy = new McpAccessPolicy(opts.AllowedRoots);
+                await McpServer.RunRestrictedAsync(Console.OpenStandardInput(), Console.OpenStandardOutput(), policy, ct).ConfigureAwait(false);
+                return Automation.ExitOk;
+            }
             // Inventory is independent of registered actions and never loads or repairs settings.
             switch (opts.Command)
             {
@@ -463,12 +477,14 @@ public static class Cli
         w.Flush();
     }
 
-    sealed record Options(string Command, List<string> Rest, Dictionary<string, string> Params, string? OutDir, bool Json, bool Force, bool IncludeOutputManifest, bool SkipExisting);
+    sealed record Options(string Command, List<string> Rest, Dictionary<string, string> Params, string? OutDir, bool Json, bool Force, bool IncludeOutputManifest, bool SkipExisting, bool Restricted, List<string> AllowedRoots);
 
     static Options Parse(IReadOnlyList<string> args)
     {
         var rest = new List<string>();
         var ps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var allowedRoots = new List<string>();
+        bool restricted = false;
         string? outDir = null;
         bool json = false, force = false, literal = false, manifest = false, skipExisting = false;
         for (int i = 1; i < args.Count; i++)
@@ -478,6 +494,12 @@ public static class Cli
             switch (a)
             {
                 case "--": literal = true; break;
+                case "--restricted": restricted = true; break;
+                case "--allow-root":
+                    if (i + 1 >= args.Count || args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                        throw new AutomationException("usage", "--allow-root must have an absolute directory path.", Automation.ExitUsage);
+                    allowedRoots.Add(args[++i]);
+                    break;
                 case "--json": json = true; break;
                 case "--skip-existing": skipExisting = true; break;
                 case "--force": force = true; break;
@@ -516,7 +538,7 @@ public static class Cli
                     break;
             }
         }
-        return new Options(args.Count > 0 ? args[0].Trim().ToLowerInvariant() : "help", rest, ps, outDir, json, force, manifest, skipExisting);
+        return new Options(args.Count > 0 ? args[0].Trim().ToLowerInvariant() : "help", rest, ps, outDir, json, force, manifest, skipExisting, restricted, allowedRoots);
     }
 
     public static string Guide()
@@ -553,6 +575,7 @@ public static class Cli
           CtxDrop.exe undo [id] [--json]                undo the latest run (or one batch): restores
                                                        the original files and deletes the files that the run made
           CtxDrop.exe mcp                               Model Context Protocol server on stdin/stdout
+          CtxDrop.exe mcp --restricted [--allow-root DIR]  Opt-in bounded local read mode; repeat roots
           CtxDrop.exe guide                             full guide for AI agents (Markdown)
           CtxDrop.exe context [--set key=value] <files> create a cited context bundle (JSON); optional speech and frames are off
           CtxDrop.exe search <absolute-bundle> <query>   search local bundle chunks using literal terms

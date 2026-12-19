@@ -121,6 +121,16 @@ internal sealed class WindowsRestoreHandle : IDisposable
 
     internal long ReadableLength => stream?.Length ?? throw new IOException("A readable file is required.");
 
+    internal uint LinkCount
+    {
+        get
+        {
+            if (!GetStandardInfo(handle, 1, out var info, (uint)Marshal.SizeOf<StandardInfo>()))
+                throw Win32Error("Cannot check the opened file's links.");
+            return info.Links;
+        }
+    }
+
     internal void ReadAt(long offset, Span<byte> bytes)
     {
         if (stream is null) throw new IOException("A readable file is required.");
@@ -241,11 +251,15 @@ internal sealed class WindowsRestoreHandle : IDisposable
     struct NativeIdentity { public ulong Volume, Low, High; }
     [StructLayout(LayoutKind.Sequential)]
     struct BasicInfo { public long Creation, LastAccess, LastWrite, Change; public uint Flags; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct StandardInfo { public long AllocationSize, EndOfFile; public uint Links; public byte DeletePending, Directory; }
 
     [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
     static extern SafeFileHandle CreateFile(string path, uint access, uint share, nint security, uint creation, uint flags, nint template);
     [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]
     static extern bool GetAttributes(SafeFileHandle file, int kind, out Attributes data, uint size);
+    [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]
+    static extern bool GetStandardInfo(SafeFileHandle file, int kind, out StandardInfo data, uint size);
     [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]
     static extern bool GetIdentity(SafeFileHandle file, int kind, out NativeIdentity data, uint size);
     [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]

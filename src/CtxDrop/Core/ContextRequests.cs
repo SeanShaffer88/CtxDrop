@@ -32,6 +32,11 @@ public static class ContextRequests
     {
         if (!Path.IsPathFullyQualified(path)) throw Bad("Use an absolute bundle file path.");
         var bytes = await TextOps.ReadFileAsync(path, ct).ConfigureAwait(false);
+        return ParseBundle(bytes);
+    }
+
+    internal static JsonObject ParseBundle(ReadOnlySpan<byte> bytes)
+    {
         try
         {
             var value = JsonNode.Parse(bytes, documentOptions: new() { MaxDepth = 64 }) as JsonObject;

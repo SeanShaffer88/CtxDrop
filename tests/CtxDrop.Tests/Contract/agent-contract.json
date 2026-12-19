@@ -49,6 +49,7 @@
     "context",
     "deps",
     "detect",
+    "drive-info",
     "ffmpeg",
     "folder-inventory",
     "guide",
@@ -1596,6 +1597,10 @@
           "default": "512"
         }
       }
+    },
+    "text.code.structure": {
+      "batch": false,
+      "params": {}
     },
     "text.compare": {
       "batch": true,

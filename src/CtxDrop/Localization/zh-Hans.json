@@ -1013,6 +1013,8 @@
   "action.image.photo.detail": "仅相机、镜头和日期 · 无位置信息",
   "action.image.code.read": "读取二维码或条形码",
   "action.image.code.read.detail": "仅写出文本，绝不打开内容",
+  "action.text.code.structure": "保存代码结构",
+  "action.text.code.structure.detail": "以 JSON 列出可能的声明和导入及路由行号。不执行代码。",
   "action.text.code.make": "生成二维码或条形码…",
   "action.text.code.make.detail": "文本文件转PNG · 需要FFmpeg",
   "action.doc.pdf.delete": "删除PDF页面…",

@@ -1013,6 +1013,8 @@
   "action.image.photo.detail": "カメラ・レンズ・日付のみ · 位置情報なし",
   "action.image.code.read": "QRコード・バーコードを読む",
   "action.image.code.read.detail": "テキストのみ出力し、内容を開きません",
+  "action.text.code.structure": "コード構造を保存",
+  "action.text.code.structure.detail": "推定した宣言と、インポートやルートの行番号を JSON にまとめます。コードは実行しません。",
   "action.text.code.make": "QRコード・バーコードを作成…",
   "action.text.code.make.detail": "テキストファイルからPNG · FFmpegが必要",
   "action.doc.pdf.delete": "PDFのページを削除…",

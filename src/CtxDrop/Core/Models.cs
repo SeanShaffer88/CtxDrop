@@ -31,6 +31,7 @@ public sealed class InputItem
     internal bool HasParquetHeader { get; set; }
     internal bool HasShortcutMetadata { get; set; }
     internal bool HasFontMetadata { get; set; }
+    internal bool HasCodeStructure { get; set; }
     internal bool HasMsiHeader { get; set; }
 
     public string Name => System.IO.Path.GetFileName(Path);

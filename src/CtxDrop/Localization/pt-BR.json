@@ -1038,6 +1038,8 @@
   "action.image.photo.detail": "Somente câmera, lente e data · sem localização",
   "action.image.code.read": "Ler código QR ou de barras",
   "action.image.code.read.detail": "Grava somente texto; nunca abre o conteúdo",
+  "action.text.code.structure": "Salvar estrutura do código",
+  "action.text.code.structure.detail": "Lista possíveis declarações e linhas de importação e rotas em JSON. Não executa código.",
   "action.text.code.make": "Criar código QR ou de barras…",
   "action.text.code.make.detail": "Arquivo de texto para PNG · requer FFmpeg",
   "action.doc.pdf.delete": "Excluir páginas PDF…",

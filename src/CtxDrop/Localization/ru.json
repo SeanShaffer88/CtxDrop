@@ -1063,6 +1063,8 @@
   "action.image.photo.detail": "Только камера, объектив и дата · без местоположения",
   "action.image.code.read": "Прочитать QR-код или штрихкод",
   "action.image.code.read.detail": "Записывает только текст; никогда не открывает содержимое",
+  "action.text.code.structure": "Сохранить структуру кода",
+  "action.text.code.structure.detail": "Сохраняет вероятные объявления и строки импорта и маршрутов в JSON. Не выполняет код.",
   "action.text.code.make": "Создать QR-код или штрихкод…",
   "action.text.code.make.detail": "Текстовый файл в PNG · нужен FFmpeg",
   "action.doc.pdf.delete": "Удалить страницы PDF…",

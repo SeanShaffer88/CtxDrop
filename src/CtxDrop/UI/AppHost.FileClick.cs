@@ -3,7 +3,7 @@ namespace CtxDrop.UI;
 internal sealed partial class AppHost
 {
     FileClickHook? fileClickHook;
-    ContextMenuStrip? fileClickBackgroundMenu;
+    Form? fileClickBackgroundMenu;
     bool fileClickChoosing;
     CancellationTokenSource fileClickCancellation = new();
     int fileClickBusy, fileClickGeneration;
@@ -69,35 +69,61 @@ internal sealed partial class AppHost
     }
     void OpenFileClickBackgroundMenu(string folder, Point point, int generation)
     {
-        var menu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer() };
-        fileClickBackgroundMenu = menu;
-        void Add(string label, Action action) => menu.Items.Add(label, null, (_, _) =>
+        // A detached native context menu immediately loses foreground to Progman.
+        // Use a small, activatable window like the regular file action picker.
+        var menu = new Form
         {
-            menu.Close();
-            _ui.BeginInvoke(() =>
+            Text = "CtxDrop", ShowInTaskbar = false, TopMost = true, StartPosition = FormStartPosition.Manual,
+            FormBorderStyle = FormBorderStyle.FixedToolWindow, ClientSize = new Size(294, 134),
+            AutoScaleMode = AutoScaleMode.Dpi, AutoScaleDimensions = new SizeF(96, 96),
+            BackColor = Theme.Surface, ForeColor = Theme.Text, KeyPreview = true, Location = point,
+        };
+        fileClickBackgroundMenu = menu;
+        var choices = new TableLayoutPanel { RowCount = 3, ColumnCount = 1, Dock = DockStyle.Fill, Padding = new Padding(8) };
+        choices.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        menu.Controls.Add(choices);
+        Button Add(string label, Action action)
+        {
+            choices.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 3));
+            var button = Theme.MakeButton(label, menu.Font, (_, _) =>
             {
-                if (_exiting || generation != fileClickGeneration || AnyModalOpen()) return;
-                try { action(); }
-                catch (Exception error) when (error is IOException or InvalidOperationException or System.Runtime.InteropServices.ExternalException)
-                { Log.Error("Could not open the background action.", error); }
+                menu.Close();
+                _ui.BeginInvoke(() =>
+                {
+                    if (_exiting || generation != fileClickGeneration || AnyModalOpen()) return;
+                    try { action(); }
+                    catch (Exception error) when (error is IOException or InvalidOperationException or System.Runtime.InteropServices.ExternalException)
+                    { Log.Error("Could not open the background action.", error); }
+                });
             });
-        });
-        Add(Loc.T("tray.choose", "Choose files..."), () =>
+            button.AccessibleName = label;
+            button.Dock = DockStyle.Fill;
+            choices.Controls.Add(button, 0, choices.Controls.Count);
+            return button;
+        }
+        var first = Add(Loc.T("tray.choose", "Choose files..."), () =>
         {
             fileClickChoosing = true;
             try { ChooseFiles(null, new Rectangle(point, new Size(1, 1)), folder); }
             finally { fileClickChoosing = false; }
         });
-        // Build the menu without reading even clipboard metadata. Only this deliberate
-        // click activates the same paste flow as the drop target and tray.
+        // No Clipboard calls to build the popup, including type/presence probes.
         Add(Loc.T("target.paste", "Paste from clipboard"), PasteFromTray);
         Add(Loc.T("action.file.copypath", "Copy path"), () => ShellOps.CopyText(folder));
-        menu.Closed += (_, _) =>
+        menu.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; menu.Close(); }
+        };
+        menu.FormClosed += (_, _) =>
         {
             if (ReferenceEquals(fileClickBackgroundMenu, menu)) fileClickBackgroundMenu = null;
-            if (!_exiting && !_ui.IsDisposed) _ui.BeginInvoke(menu.Dispose);
         };
-        menu.Show(point);
+        _ = menu.Handle; // Create on the target monitor before clamping the DPI-scaled size.
+        menu.Location = Placement.Clamp(point, menu.Size, Screen.FromPoint(point).WorkingArea, 4);
+        menu.Show();
+        menu.Activate();
+        Native.SetForegroundWindow(menu.Handle);
+        first.Focus();
     }
 
     static bool ProbeChord(FileClickSettings value)

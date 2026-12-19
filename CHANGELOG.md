@@ -5,6 +5,9 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Export and review-import five appearance preferences without transferring paths, private data, or other settings.
+- Optionally skip an existing preferred filename in CLI and MCP plans and runs for five TXT conversions. Keep-both remains the default.
+
 ## [1.8.0] - 2026-12-19
 
 ### Added

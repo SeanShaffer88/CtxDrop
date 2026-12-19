@@ -26,21 +26,25 @@ public sealed class WatchPauseTests
     {
         using var dir = new TestDir();
         dir.File("ready.txt", "contents");
-        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var watch = new FolderWatchService(_ => true, async (_, _) =>
+        var runToken = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var watch = new FolderWatchService(_ => true, async (_, token) =>
         {
-            started.TrySetResult();
+            runToken.TrySetResult(token);
             await finish.Task;
-            completed.TrySetResult();
         }, () => true);
+        watch.StateChanged += () =>
+        {
+            if (watch.FilesRunThisSession == 1) completed.TrySetResult();
+        };
         watch.Start(Rule(dir.Path), scanExisting: true);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(8));
+        var token = await runToken.Task.WaitAsync(TimeSpan.FromSeconds(8));
 
         watch.Pause();
         finish.TrySetResult();
-        await completed.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        await completed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(token.IsCancellationRequested);
         Assert.Equal(WatchState.Paused, watch.State);
         Assert.Equal(1, watch.FilesRunThisSession);
     }

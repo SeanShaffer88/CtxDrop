@@ -150,7 +150,9 @@ public sealed class OutputPlanner(Settings settings, bool allowFallback)
         {
             var fi = new FileInfo(t.TempPath);
             if (!fi.Exists || fi.Length == 0) throw new ToolException("The output file is missing or empty.");
-            if (t.SkipExisting && DestinationExists(t.FinalPath)) throw new ExistingOutputException();
+            // Directories can surface as access-denied on Windows. File collisions are
+            // classified by the no-replace move itself, not by a racy File.Exists check.
+            if (t.SkipExisting && Directory.Exists(t.FinalPath)) throw new ExistingOutputException();
             try { File.Move(t.TempPath, t.FinalPath, overwrite: false); }
             catch (IOException ex) when (t.SkipExisting && ex.HResult is unchecked((int)0x80070050) or unchecked((int)0x800700B7))
             {

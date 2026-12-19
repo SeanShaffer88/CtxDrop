@@ -219,7 +219,12 @@ best for numeric and null values; use Excel for literal text cells without formu
 See [Text utilities](TEXT-UTILITIES.md#export-a-sqlite-table-or-inspect-table-names)
 for the file, table, and output limits.
 
-The built-in PDF text-layer route is `doc.pdf.txt.native`. It is separate from PDF OCR and the optional Poppler route.
+The built-in PDF text-layer routes are `doc.pdf.txt.native` (TXT),
+`doc.pdf.html.native` (standalone HTML), and `doc.pdf.docx.native` (editable Word text).
+They keep text, not images, formatting or layout. Reading order can differ. Image-only
+and password-protected PDFs produce no output. These routes do not start OCR or use
+Poppler, LibreOffice, or external data. The limits are 32 MiB, 200 pages, 100,000
+letters per page and 4 Mi characters of extracted text.
 
 ### Folder inventory report (Windows CLI)
 

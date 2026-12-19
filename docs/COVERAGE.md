@@ -12,14 +12,14 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (276 registered IDs with the default settings)
+## Packs (278 registered IDs with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
 | Core (any file) | `core` | 24 | - |
 | Media (video & audio) | `media` | 59 | FFmpeg (some actions) |
 | Image | `image` | 41 | FFmpeg (some actions) |
-| Documents | `docs` | 33 | LibreOffice (some actions) |
+| Documents | `docs` | 35 | LibreOffice (some actions) |
 | Text & data | `text` | 99 | FFmpeg (some actions) |
 | Archives | `archives` | 4 | - |
 | Optional tools | `optional` | 16 | ImageMagick, 7-Zip, Pandoc, Tesseract OCR, ExifTool, Poppler (pdftotext/pdftoppm), Calibre (ebook tools), Ghostscript |
@@ -78,10 +78,12 @@ selection rules and file content checks determine actual targets.
 | `doc.pdf.context.formvalues` | Extract context with visible form values (JSON) | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.decrypt` | Remove a PDF password… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.delete` | Delete PDF pages… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.pdf.docx.native` | Convert PDF text to Word (.docx) | docs | - | .pdf |
 | `doc.pdf.embedded` | Extract embedded PDF images… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.encrypt` | Add a PDF password… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.flatten` | Flatten PDF forms (qpdf) | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.formfields` | List PDF form fields | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.pdf.html.native` | Convert PDF text to HTML | docs | - | .pdf |
 | `doc.pdf.merge` | Merge PDFs | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.metadata` | Edit PDF title and author… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.ocr` | OCR PDF… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |

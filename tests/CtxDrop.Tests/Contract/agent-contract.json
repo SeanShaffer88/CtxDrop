@@ -744,6 +744,10 @@
         }
       }
     },
+    "doc.pdf.docx.native": {
+      "batch": false,
+      "params": {}
+    },
     "doc.pdf.embedded": {
       "batch": false,
       "params": {
@@ -771,6 +775,10 @@
       "params": {}
     },
     "doc.pdf.formfields": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.pdf.html.native": {
       "batch": false,
       "params": {}
     },

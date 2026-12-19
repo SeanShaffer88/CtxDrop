@@ -82,6 +82,9 @@ to run it with `run` / `ctxdrop_run_action`. Listing and planning create no outp
 or configuration and do not reserve names or execute an action. This slice has no
 automatic pivots, and the original handlers recheck input and environment.
 
+The Windows CLI keeps the existing console output encoding. If a path has
+non-ASCII text, configure a UTF-8 console or use MCP, whose wire uses UTF-8.
+
 All paths must be absolute. Each result is JSON, in `structuredContent` and in a text block. When a tool fails, it sets `isError` and gives `error.code` and `error.message`.
 
 ### Context objects (`ctxdrop.context/1`)

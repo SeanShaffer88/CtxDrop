@@ -711,6 +711,14 @@ public static partial class ActionRegistry
         });
         a.Add(new DropAction
         {
+            Id = "archive.zip.tar", Title = "Convert ZIP to TAR", Section = Sections.Archive,
+            Detail = "Save an uncompressed USTAR from ordinary ZIP files and folders. Names must use ASCII; ZIP metadata is not copied.",
+            Accepts = ZipToUstar.Accepts, Run = ZipToUstar.Run,
+            Selection = items => items.Count == 1 ? null : "accepts one ZIP archive",
+            PlannedOutput = (i, _) => PlannedName.FromOutput(i, ".tar", "_converted"),
+        });
+        a.Add(new DropAction
+        {
             Id = "archive.list", Title = "Copy list of contents", Section = Sections.Archive,
             Accepts = i => Usable(i) && i.Format == "zip", Run = ToolHandlers.ListZip,
         });

@@ -12,6 +12,8 @@
   "action.archive.extracttar": "여기에 압축 풀기",
   "action.archive.extracttar.detail": "새 폴더로",
   "action.archive.list": "내용 목록 복사",
+  "action.archive.zip.tar": "ZIP을 TAR로 변환",
+  "action.archive.zip.tar.detail": "일반 ZIP 파일과 폴더를 비압축 USTAR로 저장합니다. 이름에는 ASCII만 사용할 수 있으며 ZIP 메타데이터는 복사하지 않습니다.",
   "action.archive.tar.zip": "TAR를 ZIP으로 변환",
   "action.archive.tar.zip.detail": "압축되지 않은 USTAR 파일과 폴더만 지원합니다. 날짜, 권한 및 소유자 정보는 복사하지 않습니다.",
   "action.audio.cue.split": "CUE 시트로 분할",

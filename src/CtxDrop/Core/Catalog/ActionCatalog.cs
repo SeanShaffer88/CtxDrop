@@ -75,6 +75,7 @@ public static class ActionCatalog
         [LocalWhisper.TranscriptActionId] = LocalWhisper.TranscriptInputExtensions(),
         ["text.csv.sqlite"] = [".csv"],
         ["archive.tar.zip"] = [".tar"],
+        ["archive.zip.tar"] = [".zip"],
     };
 
     /// <summary>Descriptors for every action the registry produces under these settings (pack filter applied).</summary>

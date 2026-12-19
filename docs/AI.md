@@ -298,7 +298,9 @@ archive metadata. The original archive and any existing ZIP stay unchanged.
 The route refuses GNU and PAX extension records, sparse or special entries,
 links, ambiguous names, and incomplete archives. Limits are 128 MiB input,
 120 MiB member data, 2,000 entries, and a cooperative 30-second deadline.
-The option is not available for compressed TAR or for ZIP-to-TAR conversion.
+The option is not available for compressed TAR.
+
+For the reverse route, see [Convert ZIP to TAR](ZIP-TO-TAR.md).
 
 ### Correct subtitle timing drift
 

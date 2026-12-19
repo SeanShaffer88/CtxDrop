@@ -12,6 +12,8 @@
   "action.archive.extracttar": "Hier entpacken",
   "action.archive.extracttar.detail": "In einen neuen Ordner",
   "action.archive.list": "Inhaltsliste kopieren",
+  "action.archive.zip.tar": "ZIP in TAR umwandeln",
+  "action.archive.zip.tar.detail": "Speichert gewöhnliche Dateien und Ordner eines ZIP als unkomprimiertes USTAR. Namen müssen ASCII verwenden. ZIP-Metadaten werden nicht übernommen.",
   "action.archive.tar.zip": "TAR in ZIP umwandeln",
   "action.archive.tar.zip.detail": "Nur unkomprimierte USTAR-Dateien und -Ordner. Zeitstempel, Berechtigungen und Eigentümer werden nicht übernommen.",
   "action.audio.cue.split": "Nach Cue-Sheet aufteilen",

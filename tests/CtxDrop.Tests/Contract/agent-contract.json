@@ -247,6 +247,10 @@
       "batch": false,
       "params": {}
     },
+    "archive.zip.tar": {
+      "batch": false,
+      "params": {}
+    },
     "audio.cue.split": {
       "batch": false,
       "params": {}

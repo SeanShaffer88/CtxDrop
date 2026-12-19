@@ -857,6 +857,18 @@
       "batch": false,
       "params": {}
     },
+    "doc.xlsx.html.native": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.xlsx.json.native": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.xlsx.jsonl.native": {
+      "batch": false,
+      "params": {}
+    },
     "doc.xlsx.tsv.native": {
       "batch": false,
       "params": {}
@@ -1560,6 +1572,10 @@
       "batch": false,
       "params": {}
     },
+    "text.json.xlsx": {
+      "batch": false,
+      "params": {}
+    },
     "text.json.yaml": {
       "batch": false,
       "params": {}
@@ -1581,6 +1597,10 @@
       "params": {}
     },
     "text.jsonl.tsv": {
+      "batch": false,
+      "params": {}
+    },
+    "text.jsonl.xlsx": {
       "batch": false,
       "params": {}
     },

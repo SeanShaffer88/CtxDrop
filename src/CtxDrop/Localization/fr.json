@@ -1186,5 +1186,15 @@
   "action.text.tsv.sqlite": "Convertir TSV en SQLite",
   "action.text.tsv.sqlite.detail": "L’en-tête nomme les colonnes. Toutes les valeurs restent du texte.",
   "action.text.tsv.xlsx": "Convertir TSV en Excel (.xlsx)",
-  "action.text.tsv.xlsx.detail": "Les zéros initiaux et les valeurs qui ressemblent à des formules restent du texte."
+  "action.text.tsv.xlsx.detail": "Les zéros initiaux et les valeurs qui ressemblent à des formules restent du texte.",
+  "action.text.json.xlsx": "Convertir JSON en Excel (.xlsx)",
+  "action.text.json.xlsx.detail": "Enregistre les objets simples sous forme de texte. Les valeurs manquantes ou nulles restent vides.",
+  "action.doc.xlsx.json.native": "Convertir Excel en JSON",
+  "action.doc.xlsx.json.native.detail": "La première ligne nomme les champs. Les valeurs enregistrées restent du texte.",
+  "action.text.jsonl.xlsx": "Convertir JSON Lines en Excel (.xlsx)",
+  "action.text.jsonl.xlsx.detail": "Enregistre les objets simples sous forme de texte. Les valeurs manquantes ou nulles restent vides.",
+  "action.doc.xlsx.jsonl.native": "Convertir Excel en JSON Lines",
+  "action.doc.xlsx.jsonl.native.detail": "La première ligne nomme les champs. Les valeurs enregistrées restent du texte.",
+  "action.doc.xlsx.html.native": "Convertir Excel en tableau HTML",
+  "action.doc.xlsx.html.native.detail": "Crée un tableau autonome à partir des valeurs enregistrées d’une feuille."
 }

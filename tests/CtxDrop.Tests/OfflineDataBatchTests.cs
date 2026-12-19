@@ -24,8 +24,51 @@ public sealed class OfflineDataBatchTests
         { "text.ini.yaml", "ini", "yaml", "version=001\n[release]\nmode=stable\n", "stable" },
         { "text.tsv.xlsx", "tsv", "xlsx", "code\tlabel\n001\t=1+1\n", "001" },
         { "doc.xlsx.tsv.native", "xlsx", "tsv", "", "001\t=1+1" },
+        { "text.json.xlsx", "json", "xlsx", "[{\"code\":\"001\",\"label\":\"=1+1\"}]", "001" },
+        { "text.jsonl.xlsx", "jsonl", "xlsx", "{\"code\":\"001\",\"label\":\"=1+1\"}\n", "001" },
+        { "doc.xlsx.json.native", "xlsx", "json", "", "{\"code\":\"001\",\"label\":\"=1+1\"}" },
+        { "doc.xlsx.jsonl.native", "xlsx", "jsonl", "", "{\"code\":\"001\",\"label\":\"=1+1\"}" },
+        { "doc.xlsx.html.native", "xlsx", "html", "", "<td>001</td><td>=1+1</td>" },
         { "text.tsv.sqlite", "tsv", "sqlite", "code\tlabel\n001\t=1+1\n", "001" },
     };
+
+    [Fact]
+    public async Task Json_workbook_keeps_large_numbers_and_formula_like_strings_as_text()
+    {
+        using var dir = new TestDir();
+        string input = dir.File("flat.json", "[{\"check\":\"=1+1\",\"id\":9007199254740993},{\"late\":\"found\",\"id\":null}]");
+        var result = await Automation.RunAsync(new("text.json.xlsx", [input], new Dictionary<string, string>(), null), new Settings(), null, default);
+        Assert.True(result["ok"]!.GetValue<bool>(), result.ToJsonString());
+        string workbook = Assert.Single(result["outputs"]!.AsArray())!.GetValue<string>();
+        var cells = SpreadsheetCsv.Read(workbook, default);
+        Assert.Equal(new[] { "check", "id", "late" }, cells[0]);
+        Assert.Equal(new[] { "=1+1", "9007199254740993", "" }, cells[1]);
+        Assert.Equal(new[] { "", "", "found" }, cells[2]);
+        using var zip = System.IO.Compression.ZipFile.OpenRead(workbook);
+        using var sheet = zip.GetEntry("xl/worksheets/sheet1.xml")!.Open();
+        var xml = System.Xml.Linq.XDocument.Load(sheet);
+        Assert.DoesNotContain(xml.Descendants(), el => el.Name.LocalName == "f");
+        Assert.All(xml.Descendants().Where(el => el.Name.LocalName == "c"), cell => Assert.Equal("inlineStr", (string?)cell.Attribute("t")));
+    }
+
+    [Fact]
+    public async Task Xlsx_jsonl_keeps_sparse_cells_and_rejects_ambiguous_headers()
+    {
+        using var dir = new TestDir();
+        string input = Path.Combine(dir.Path, "sparse.xlsx");
+        SpreadsheetCsv.Write(input, [["a", "b", "c"], ["x", "", "z"], ["", "y"]], default);
+        var result = await Automation.RunAsync(new("doc.xlsx.jsonl.native", [input], new Dictionary<string, string>(), null), new Settings(), null, default);
+        Assert.True(result["ok"]!.GetValue<bool>(), result.ToJsonString());
+        var lines = await File.ReadAllLinesAsync(Assert.Single(result["outputs"]!.AsArray())!.GetValue<string>());
+        Assert.Equal(new[] { "{\"a\":\"x\",\"b\":\"\",\"c\":\"z\"}", "{\"a\":\"\",\"b\":\"y\",\"c\":\"\"}" }, lines);
+        string bad = Path.Combine(dir.Path, "duplicate.xlsx");
+        SpreadsheetCsv.Write(bad, [["a", "a"], ["one", "two"]], default);
+        var rejected = await Automation.RunAsync(new("doc.xlsx.jsonl.native", [bad], new Dictionary<string, string>(), null), new Settings(), null, default);
+        Assert.False(rejected["ok"]!.GetValue<bool>(), rejected.ToJsonString());
+        Assert.Contains("column 2", rejected.ToJsonString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(rejected["outputs"]!.AsArray());
+        Assert.False(File.Exists(Path.ChangeExtension(bad, ".jsonl")));
+    }
 
     [Fact]
     public void Quoted_multiline_cells_and_formula_like_values_are_literal()

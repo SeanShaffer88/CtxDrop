@@ -1211,5 +1211,15 @@
   "action.text.tsv.sqlite": "Преобразовать TSV в SQLite",
   "action.text.tsv.sqlite.detail": "Заголовок задаёт имена столбцов. Все значения сохраняются как текст.",
   "action.text.tsv.xlsx": "Преобразовать TSV в Excel (.xlsx)",
-  "action.text.tsv.xlsx.detail": "Начальные нули и значения, похожие на формулы, сохраняются как текст."
+  "action.text.tsv.xlsx.detail": "Начальные нули и значения, похожие на формулы, сохраняются как текст.",
+  "action.text.json.xlsx": "Преобразовать JSON в Excel (.xlsx)",
+  "action.text.json.xlsx.detail": "Сохраняет плоские записи как текст. Пропущенные и нулевые значения остаются пустыми.",
+  "action.doc.xlsx.json.native": "Преобразовать Excel в JSON",
+  "action.doc.xlsx.json.native.detail": "Первая строка задаёт имена полей. Сохранённые значения экспортируются как текст.",
+  "action.text.jsonl.xlsx": "Преобразовать JSON Lines в Excel (.xlsx)",
+  "action.text.jsonl.xlsx.detail": "Сохраняет плоские записи как текст. Пропущенные и нулевые значения остаются пустыми.",
+  "action.doc.xlsx.jsonl.native": "Преобразовать Excel в JSON Lines",
+  "action.doc.xlsx.jsonl.native.detail": "Первая строка задаёт имена полей. Сохранённые значения экспортируются как текст.",
+  "action.doc.xlsx.html.native": "Преобразовать Excel в таблицу HTML",
+  "action.doc.xlsx.html.native.detail": "Создаёт самостоятельную таблицу из сохранённых значений листа."
 }

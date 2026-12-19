@@ -1186,5 +1186,15 @@
   "action.text.tsv.sqlite": "TSV in SQLite umwandeln",
   "action.text.tsv.sqlite.detail": "Die Kopfzeile liefert die Spaltennamen. Alle Werte bleiben Text.",
   "action.text.tsv.xlsx": "TSV in Excel (.xlsx) umwandeln",
-  "action.text.tsv.xlsx.detail": "Werte mit führenden Nullen und formelartigem Inhalt bleiben Text."
+  "action.text.tsv.xlsx.detail": "Werte mit führenden Nullen und formelartigem Inhalt bleiben Text.",
+  "action.text.json.xlsx": "JSON in Excel (.xlsx) umwandeln",
+  "action.text.json.xlsx.detail": "Speichert flache Datensätze als Text. Fehlende und Nullwerte bleiben leer.",
+  "action.doc.xlsx.json.native": "Excel in JSON umwandeln",
+  "action.doc.xlsx.json.native.detail": "Die erste Zeile liefert Feldnamen. Gespeicherte Werte bleiben Text.",
+  "action.text.jsonl.xlsx": "JSON Lines in Excel (.xlsx) umwandeln",
+  "action.text.jsonl.xlsx.detail": "Speichert flache Datensätze als Text. Fehlende und Nullwerte bleiben leer.",
+  "action.doc.xlsx.jsonl.native": "Excel in JSON Lines umwandeln",
+  "action.doc.xlsx.jsonl.native.detail": "Die erste Zeile liefert Feldnamen. Gespeicherte Werte bleiben Text.",
+  "action.doc.xlsx.html.native": "Excel in HTML-Tabelle umwandeln",
+  "action.doc.xlsx.html.native.detail": "Erstellt eine eigenständige Tabelle aus gespeicherten Arbeitsblattwerten."
 }

@@ -1186,5 +1186,15 @@
   "action.text.tsv.sqlite": "Convertir TSV a SQLite",
   "action.text.tsv.sqlite.detail": "La cabecera define las columnas. Todos los valores se conservan como texto.",
   "action.text.tsv.xlsx": "Convertir TSV a Excel (.xlsx)",
-  "action.text.tsv.xlsx.detail": "Los ceros iniciales y los valores que parecen fórmulas se conservan como texto."
+  "action.text.tsv.xlsx.detail": "Los ceros iniciales y los valores que parecen fórmulas se conservan como texto.",
+  "action.text.json.xlsx": "Convertir JSON a Excel (.xlsx)",
+  "action.text.json.xlsx.detail": "Guarda registros planos como texto. Los valores ausentes y nulos quedan en blanco.",
+  "action.doc.xlsx.json.native": "Convertir Excel a JSON",
+  "action.doc.xlsx.json.native.detail": "Usa la primera fila para nombrar los campos. Exporta los valores guardados como texto.",
+  "action.text.jsonl.xlsx": "Convertir JSON Lines a Excel (.xlsx)",
+  "action.text.jsonl.xlsx.detail": "Guarda registros planos como texto. Los valores ausentes y nulos quedan en blanco.",
+  "action.doc.xlsx.jsonl.native": "Convertir Excel a JSON Lines",
+  "action.doc.xlsx.jsonl.native.detail": "Usa la primera fila para nombrar los campos. Exporta los valores guardados como texto.",
+  "action.doc.xlsx.html.native": "Convertir Excel a tabla HTML",
+  "action.doc.xlsx.html.native.detail": "Crea una tabla independiente con los valores guardados de una hoja."
 }

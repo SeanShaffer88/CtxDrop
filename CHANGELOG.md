@@ -5,6 +5,11 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+### Added
+
+- Convert flat JSON and JSON Lines records to Excel. Keep cell values as text.
+- Export one visible Excel worksheet to JSON, JSON Lines, or a standalone HTML table. Use stored values, not recalculated formulas.
+
 ## [1.3.0] - 2026-12-18
 
 ### Added

@@ -1161,5 +1161,15 @@
   "action.text.tsv.sqlite": "TSV → SQLite 변환",
   "action.text.tsv.sqlite.detail": "헤더를 열 이름으로 사용합니다. 모든 값은 텍스트로 유지합니다.",
   "action.text.tsv.xlsx": "TSV → Excel (.xlsx) 변환",
-  "action.text.tsv.xlsx.detail": "앞자리의 0과 수식처럼 보이는 값도 텍스트로 유지합니다."
+  "action.text.tsv.xlsx.detail": "앞자리의 0과 수식처럼 보이는 값도 텍스트로 유지합니다.",
+  "action.text.json.xlsx": "JSON → Excel (.xlsx) 변환",
+  "action.text.json.xlsx.detail": "중첩되지 않은 레코드를 텍스트로 저장합니다. 누락 또는 null 값은 빈 셀에 저장합니다.",
+  "action.doc.xlsx.json.native": "Excel → JSON 변환",
+  "action.doc.xlsx.json.native.detail": "첫 행을 필드 이름으로 사용하고 저장된 값을 텍스트로 내보냅니다.",
+  "action.text.jsonl.xlsx": "JSON Lines → Excel (.xlsx) 변환",
+  "action.text.jsonl.xlsx.detail": "중첩되지 않은 레코드를 텍스트로 저장합니다. 누락 또는 null 값은 빈 셀에 저장합니다.",
+  "action.doc.xlsx.jsonl.native": "Excel → JSON Lines 변환",
+  "action.doc.xlsx.jsonl.native.detail": "첫 행을 필드 이름으로 사용하고 저장된 값을 텍스트로 내보냅니다.",
+  "action.doc.xlsx.html.native": "Excel → HTML 표 변환",
+  "action.doc.xlsx.html.native.detail": "워크시트에 저장된 값으로 독립형 HTML 표를 만듭니다."
 }

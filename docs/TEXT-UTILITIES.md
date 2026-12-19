@@ -118,3 +118,14 @@ action exports stored values only; it does not recalculate formulas or keep
 formatting. SQLite output requires the Windows SQLite system component. Input
 size and row limits apply. Failure leaves the source and existing outputs
 unchanged.
+
+Excel can also export one visible worksheet to JSON, JSON Lines or an HTML
+table. The first row supplies field names or column labels. JSON and JSON
+Lines require nonempty, unique names. Values are stored as text. Missing
+cells stay blank without shifting later columns. Formulas use only saved
+results; layout and formatting are not exported.
+
+Flat JSON and JSON Lines can produce an XLSX workbook. The first occurrence
+of each field determines its column. All cells use text, so formula-like
+values and long numbers remain literal. Missing fields and null values
+become blank cells. Nested fields are not supported.

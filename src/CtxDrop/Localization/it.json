@@ -1186,5 +1186,15 @@
   "action.text.tsv.sqlite": "Converti TSV in SQLite",
   "action.text.tsv.sqlite.detail": "Le intestazioni definiscono le colonne. Tutti i valori restano testo.",
   "action.text.tsv.xlsx": "Converti TSV in Excel (.xlsx)",
-  "action.text.tsv.xlsx.detail": "Gli zeri iniziali e i valori simili a formule restano testo."
+  "action.text.tsv.xlsx.detail": "Gli zeri iniziali e i valori simili a formule restano testo.",
+  "action.text.json.xlsx": "Converti JSON in Excel (.xlsx)",
+  "action.text.json.xlsx.detail": "Salva i record piatti come testo. I valori mancanti o nulli restano vuoti.",
+  "action.doc.xlsx.json.native": "Converti Excel in JSON",
+  "action.doc.xlsx.json.native.detail": "Usa la prima riga per i nomi dei campi. Esporta i valori memorizzati come testo.",
+  "action.text.jsonl.xlsx": "Converti JSON Lines in Excel (.xlsx)",
+  "action.text.jsonl.xlsx.detail": "Salva i record piatti come testo. I valori mancanti o nulli restano vuoti.",
+  "action.doc.xlsx.jsonl.native": "Converti Excel in JSON Lines",
+  "action.doc.xlsx.jsonl.native.detail": "Usa la prima riga per i nomi dei campi. Esporta i valori memorizzati come testo.",
+  "action.doc.xlsx.html.native": "Converti Excel in tabella HTML",
+  "action.doc.xlsx.html.native.detail": "Crea una tabella autonoma dai valori salvati del foglio."
 }

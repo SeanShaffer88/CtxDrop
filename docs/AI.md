@@ -174,4 +174,12 @@ Ordinary context objects and bundles exclude PDF form dictionary metadata and an
 CLI `context`/`bundle` callers may explicitly pass `--set pdf_form_values=true`. MCP callers may set `params.pdf_form_values` to true on `ctxdrop_extract_context` or `ctxdrop_bundle_context`. The option defaults to false and is never enabled by ordinary GUI context/bundle creation. Page-visible text remains ordinary page content; this boundary does not redact printed answers. Inventory names are bounded to 1 Mi UTF-16 characters in aggregate and 8 MiB encoded JSON; explicit values have a 4 Mi character aggregate guard. PDF parsing is in-process and is not a hostile-input sandbox.
 The additional direct routes are `text.csv.xlsx`, `doc.xlsx.csv.native`, `text.xml.json`, `text.jsonl.csv`, `text.tsv.json`, `text.csv.sqlite`.
 
+SQLite exports are available on supported Windows builds. Run `data.sqlite.tables` to get
+the exact stored names first. Then call an export such as `data.sqlite.json`, optionally
+setting `params.table` to that exact name (CLI: `--set table=NAME`). The defaults accept a
+single stored table, not a database snapshot with a WAL. JSON, JSON Lines, and YAML are
+best for numeric and null values; use Excel for literal text cells without formulas.
+See [Text utilities](TEXT-UTILITIES.md#export-a-sqlite-table-or-inspect-table-names)
+for the file, table, and output limits.
+
 The built-in PDF text-layer route is `doc.pdf.txt.native`. It is separate from PDF OCR and the optional Poppler route.

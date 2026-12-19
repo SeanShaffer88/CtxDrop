@@ -12,7 +12,7 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (255 actions with the default settings)
+## Packs (269 actions with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
@@ -20,7 +20,7 @@ are on by default**._
 | Media (video & audio) | `media` | 59 | FFmpeg (some actions) |
 | Image | `image` | 41 | FFmpeg (some actions) |
 | Documents | `docs` | 33 | LibreOffice (some actions) |
-| Text & data | `text` | 81 | FFmpeg (some actions) |
+| Text & data | `text` | 95 | FFmpeg (some actions) |
 | Archives | `archives` | 4 | - |
 | Optional tools | `optional` | 16 | ImageMagick, 7-Zip, Pandoc, Tesseract OCR, ExifTool, Poppler (pdftotext/pdftoppm), Calibre (ebook tools), Ghostscript |
 
@@ -207,10 +207,20 @@ computer, run `CtxDrop.exe deps`.
 | `text.md.docx` | Markdown to DOCX (Pandoc) | optional | Pandoc | .md .markdown |
 | `text.md.epub` | Markdown to EPUB (Pandoc) | optional | Pandoc | .md .markdown |
 | `text.md.html` | Markdown to HTML (Pandoc) | optional | Pandoc | .md .markdown |
+| `data.sqlite.csv` | Convert SQLite to CSV | text | - | .sqlite .sqlite3 .db |
+| `data.sqlite.html` | Convert SQLite to HTML table | text | - | .sqlite .sqlite3 .db |
+| `data.sqlite.json` | Convert SQLite to JSON | text | - | .sqlite .sqlite3 .db |
+| `data.sqlite.jsonl` | Convert SQLite to JSON Lines | text | - | .sqlite .sqlite3 .db |
+| `data.sqlite.md` | Convert SQLite to Markdown table | text | - | .sqlite .sqlite3 .db |
+| `data.sqlite.tables` | List SQLite tables as JSON | text | - | .sqlite .sqlite3 .db |
+| `data.sqlite.tsv` | Convert SQLite to TSV | text | - | .sqlite .sqlite3 .db |
+| `data.sqlite.xlsx` | Convert SQLite to Excel (.xlsx) | text | - | .sqlite .sqlite3 .db |
+| `data.sqlite.yaml` | Convert SQLite to YAML | text | - | .sqlite .sqlite3 .db |
 | `doc.xlsx.csv.native` | Convert Excel to CSV | text | - | .xlsx |
 | `doc.xlsx.html.native` | Convert Excel to HTML table | text | - | .xlsx |
 | `doc.xlsx.json.native` | Convert Excel to JSON | text | - | .xlsx |
 | `doc.xlsx.jsonl.native` | Convert Excel to JSON Lines | text | - | .xlsx |
+| `doc.xlsx.md.native` | Convert Excel to Markdown table | text | - | .xlsx |
 | `doc.xlsx.tsv.native` | Convert Excel to TSV | text | - | .xlsx |
 | `doc.xlsx.yaml.native` | Convert Excel to YAML | text | - | .xlsx |
 | `playlist.build` | Make playlist (.m3u8) | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
@@ -244,6 +254,7 @@ computer, run `CtxDrop.exe deps`.
 | `text.jsonl.csv` | Convert JSON Lines to CSV | text | - | .jsonl |
 | `text.jsonl.html` | Convert JSON Lines to HTML table | text | - | .jsonl |
 | `text.jsonl.json` | Convert JSON Lines to JSON | text | - | .jsonl |
+| `text.jsonl.md` | Convert JSON Lines to Markdown table | text | - | .jsonl |
 | `text.jsonl.sqlite` | Convert JSON Lines to SQLite | text | - | .jsonl |
 | `text.jsonl.tsv` | Convert JSON Lines to TSV | text | - | .jsonl |
 | `text.jsonl.xlsx` | Convert JSON Lines to Excel (.xlsx) | text | - | .jsonl |
@@ -266,6 +277,7 @@ computer, run `CtxDrop.exe deps`.
 | `text.tsv.html` | Convert TSV to HTML table | text | - | .tsv |
 | `text.tsv.json` | Convert TSV to JSON | text | - | .tsv |
 | `text.tsv.jsonl` | Convert TSV to JSON Lines | text | - | .tsv |
+| `text.tsv.md` | Convert TSV to Markdown table | text | - | .tsv |
 | `text.tsv.sqlite` | Convert TSV to SQLite | text | - | .tsv |
 | `text.tsv.xlsx` | Convert TSV to Excel (.xlsx) | text | - | .tsv |
 | `text.tsv.yaml` | Convert TSV to YAML | text | - | .tsv |
@@ -279,10 +291,12 @@ computer, run `CtxDrop.exe deps`.
 | `text.xml.json` | Convert XML to JSON | text | - | .xml |
 | `text.xml.min` | Minify XML | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.xml.pretty` | Format XML | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.xml.yaml` | Convert XML to YAML | text | - | .xml |
 | `text.yaml.csv` | Convert YAML to CSV | text | - | .yaml .yml |
 | `text.yaml.html` | Convert YAML to HTML table | text | - | .yaml .yml |
 | `text.yaml.json` | Convert YAML to JSON | text | - | .yaml .yml |
 | `text.yaml.jsonl` | Convert YAML to JSON Lines | text | - | .yaml .yml |
+| `text.yaml.md` | Convert YAML to Markdown table | text | - | .yaml .yml |
 | `text.yaml.min` | Minify YAML | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.yaml.pretty` | Format YAML | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.yaml.sqlite` | Convert YAML to SQLite | text | - | .yaml .yml |

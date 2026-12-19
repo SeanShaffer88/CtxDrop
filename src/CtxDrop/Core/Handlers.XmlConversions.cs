@@ -4,6 +4,19 @@ internal static partial class Handlers
 {
     internal static async Task XmlToJson(JobContext context, CancellationToken ct)
     {
+        var json = await ReadXmlStructure(context, ct).ConfigureAwait(false);
+        await File.WriteAllBytesAsync(context.NewOutput(".json", "_converted").TempPath, json, ct).ConfigureAwait(false);
+    }
+
+    internal static async Task XmlToYaml(JobContext context, CancellationToken ct)
+    {
+        var json = await ReadXmlStructure(context, ct).ConfigureAwait(false);
+        string yaml = StructuredDataConversions.JsonToYaml(System.Text.Encoding.UTF8.GetString(json), ct);
+        await WriteText(context.NewOutput(".yaml", "_converted"), yaml, ct).ConfigureAwait(false);
+    }
+
+    private static async Task<byte[]> ReadXmlStructure(JobContext context, CancellationToken ct)
+    {
         using var input = new FileStream(context.Item.Path, FileMode.Open, FileAccess.Read, FileShare.Read,
             16 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
         long length = input.Length;
@@ -15,7 +28,6 @@ internal static partial class Handlers
         if (input.ReadByte() != -1)
             throw new ToolException("The XML file changed during conversion. Try again after it stops changing.");
 
-        var json = XmlStructuralConversion.ToJson(bytes, ct);
-        await File.WriteAllBytesAsync(context.NewOutput(".json", "_converted").TempPath, json, ct).ConfigureAwait(false);
+        return XmlStructuralConversion.ToJson(bytes, ct);
     }
 }

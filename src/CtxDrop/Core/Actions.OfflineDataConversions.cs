@@ -17,6 +17,14 @@ public static partial class ActionRegistry
         Add("text.jsonl.html", "Convert JSON Lines to HTML table", "Make a standalone table from flat objects.", ".jsonl", ".html", OfflineDataFormat.JsonlHtml);
         Add("text.ini.json", "Convert INI to JSON", "Keep global keys and named sections separate. Values stay text.", ".ini", ".json", OfflineDataFormat.IniJson);
         Add("text.ini.yaml", "Convert INI to YAML", "Keep global keys and named sections separate. Values stay text.", ".ini", ".yaml", OfflineDataFormat.IniYaml);
+        Add("text.tsv.md", "Convert TSV to Markdown table", "Make a Markdown table from fields under the header row.", ".tsv", ".md", OfflineDataFormat.TsvMarkdown);
+        Add("text.jsonl.md", "Convert JSON Lines to Markdown table", "Make a Markdown table from flat objects. Missing and null values become blank cells.", ".jsonl", ".md", OfflineDataFormat.JsonlMarkdown);
+        AddYaml("text.yaml.md", "Convert YAML to Markdown table", "Make a Markdown table from a list of flat objects. Missing and null become blank cells.", ".md");
+        AddNative("doc.xlsx.md.native", "Convert Excel to Markdown table", "Display stored values from one visible worksheet without its formatting.", ".xlsx", ".md",
+            (context, ct) => Handlers.XlsxToTable(context, ".md", false, ct), FileKind.Document, SpreadsheetCsv.MaxArchiveBytes);
+        AddNative("text.xml.yaml", "Convert XML to YAML", "Save the XML structure, namespaces, and ordered content as YAML.", ".xml", ".yaml", Handlers.XmlToYaml);
+        AddSqliteExports(actions);
+
         AddNative("text.tsv.xlsx", "Convert TSV to Excel (.xlsx)", "Save fields as text, including leading zeros and formula-like values.", ".tsv", ".xlsx", Handlers.TsvToXlsx);
         AddNative("doc.xlsx.tsv.native", "Convert Excel to TSV", "Export stored values from one visible sheet. Import untrusted values as text.", ".xlsx", ".tsv",
             Handlers.XlsxToTsv, FileKind.Document, SpreadsheetCsv.MaxArchiveBytes);

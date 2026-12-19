@@ -14,7 +14,11 @@ internal sealed class ParamDialog : Form
     public Dictionary<string, string> Values { get; private set; } = [];
 
     public ParamDialog(DropAction action, IReadOnlyDictionary<string, string> initial, int fileCount,
-        Settings settings, Action<Action<Settings>> remember, bool batchReview = false)
+        Settings settings, Action<Action<Settings>> remember)
+        : this(action, initial, fileCount, settings, remember, batchReview: false) { }
+
+    public ParamDialog(DropAction action, IReadOnlyDictionary<string, string> initial, int fileCount,
+        Settings settings, Action<Action<Settings>> remember, bool batchReview)
     {
         _action = action;
         _settings = settings;

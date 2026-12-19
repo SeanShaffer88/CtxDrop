@@ -2116,6 +2116,15 @@
         }
       }
     },
+    "video.frame.ocr": {
+      "batch": false,
+      "params": {
+        "frame_ocr_seconds": {
+          "type": "choice",
+          "default": ""
+        }
+      }
+    },
     "video.frames": {
       "batch": false,
       "params": {

@@ -17,6 +17,22 @@ public static partial class ActionRegistry
         });
         actions.Add(new DropAction
         {
+            Id = VideoFrameText.ActionId, Title = "Read text from one video frame",
+            Detail = "Save English OCR from the first frame at or after the chosen time in a local MP4 (up to 256 MiB).",
+            Section = Sections.Video, Accepts = VideoFrameText.Accepts, MenuPath = ["extract"],
+            Selection = items => items.Count == 1 ? null : "Select one supported MP4.",
+            SelectionNote = "one supported MP4",
+            NeedsFfmpeg = _ => true, RequiredCapability = Capability.Tesseract,
+            Params = [new(VideoFrameText.TimestampKey, "Timestamp in seconds", ParamKind.Text, "",
+                Hint: "Enter 0–3600 seconds with up to three decimal places, for example 12.5.")],
+            Run = Handlers.ExtractOneVideoFrameText,
+            Descriptor = new(VideoFrameText.ActionId, "Read text from one video frame", Sections.Video, "media", [".mp4"],
+                Capability.Tesseract, ActionKind.Native, NativeHandlerId: VideoFrameText.ActionId),
+            PlannedOutput = (i, p) => p.TryGetValue(VideoFrameText.TimestampKey, out string? time) &&
+                VideoFrameText.TryTimestamp(time, out _) ? PlannedName.FromSuffix(i, VideoFrameText.Suffix, ".txt") : null,
+        });
+        actions.Add(new DropAction
+        {
             Id="doc.pdf.context.formvalues",Title="Extract context with visible form values (JSON)",Detail="Explicitly includes supported visible answers; excludes private and hidden fields",
             Section=Sections.Document,Accepts=i=>i.Readable&&i.Kind==FileKind.Document&&i.Format=="pdf",MenuPath=["extract","context"],
             Run=Handlers.ExtractPdfContextFormValues,PlannedOutput=(i,_)=>PlannedName.FromSuffix(i,"_context_form_values",".json"),
@@ -57,6 +73,17 @@ public static partial class ActionRegistry
 
 internal static partial class Handlers
 {
+    public static async Task ExtractOneVideoFrameText(JobContext c, CancellationToken ct)
+    {
+        var tesseract = ToolResolver.Resolve(Capability.Tesseract, c.Settings)
+            ?? throw new ToolException("Frame OCR needs Tesseract with English language data.");
+        var text = await VideoFrameText.ReadAsync(c.Item.Path, c.Str(VideoFrameText.TimestampKey), c.FfmpegExe, tesseract, ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        var output = c.NewSuffixed(VideoFrameText.Suffix, ".txt");
+        await using var file = new FileStream(output.TempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, useAsync: true);
+        await file.WriteAsync(System.Text.Encoding.UTF8.GetBytes(text), ct).ConfigureAwait(false);
+    }
+
     public static async Task InspectParquet(JobContext c, CancellationToken ct)
     {
         var metadata = await ParquetInspection.ReadAsync(c.Item, ct).ConfigureAwait(false);

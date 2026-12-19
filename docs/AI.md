@@ -248,3 +248,17 @@ tree. The command refuses an existing report and never modifies the source.
   coverage. This is not a snapshot of a folder that is changing during the scan.
 - This command is CLI-only. Files passed to CtxDrop are not treated as a request
   to scan their parent folder.
+
+### Convert TAR to ZIP
+
+Use `CtxDrop.exe run archive.tar.zip --json <input.tar>` or the same action ID
+with `ctxdrop_run_action`. The Archives menu offers it for detected TAR files.
+This route accepts uncompressed standard USTAR with regular files and folders
+only. It writes a separate ZIP without extracting entry paths to disk. It
+recompresses file data and does not copy dates, permissions, owners, or other
+archive metadata. The original archive and any existing ZIP stay unchanged.
+
+The route refuses GNU and PAX extension records, sparse or special entries,
+links, ambiguous names, and incomplete archives. Limits are 128 MiB input,
+120 MiB member data, 2,000 entries, and a cooperative 30-second deadline.
+The option is not available for compressed TAR or for ZIP-to-TAR conversion.

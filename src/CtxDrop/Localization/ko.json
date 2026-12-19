@@ -12,6 +12,8 @@
   "action.archive.extracttar": "여기에 압축 풀기",
   "action.archive.extracttar.detail": "새 폴더로",
   "action.archive.list": "내용 목록 복사",
+  "action.archive.tar.zip": "TAR를 ZIP으로 변환",
+  "action.archive.tar.zip.detail": "압축되지 않은 USTAR 파일과 폴더만 지원합니다. 날짜, 권한 및 소유자 정보는 복사하지 않습니다.",
   "action.audio.cue.split": "CUE 시트로 분할",
   "action.audio.cue.split.detail": "옆에 있는 .cue 파일의 트랙",
   "action.audio.denoise": "소음 줄이기…",

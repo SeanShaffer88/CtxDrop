@@ -7,6 +7,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ### Added
 
+- Convert uncompressed USTAR files to ZIP without extracting their entries. Only ordinary files and folders are supported; archive metadata is not copied.
 - Save a searchable PDF's text layer as standalone HTML or editable Word text. These offline actions do not preserve formatting, images, or layout, and do not run OCR. They are available on the desktop, CLI, and MCP.
 - Add a Windows CLI folder inventory with relative paths, empty-folder and temporary-name hints, bounded link-safe scans, and optional non-overwriting JSON output.
 

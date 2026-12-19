@@ -1230,6 +1230,8 @@
   "action.data.sqlite.jsonl.detail": "Schreibt pro Zeile ein JSON-Objekt. Mindestens eine Zeile ist nötig.",
   "action.data.sqlite.yaml": "SQLite in YAML konvertieren",
   "action.data.sqlite.yaml.detail": "Exportiert eine Tabelle. Text, Zahlen und Nullwerte bleiben erhalten.",
+  "action.data.parquet.inspect": "Parquet-Schema und Zeilenzahlen prüfen",
+  "action.data.parquet.inspect.detail": "Footer-Metadaten als JSON speichern, ohne Tabellendaten zu lesen.",
   "action.data.sqlite.csv": "SQLite in CSV konvertieren",
   "action.data.sqlite.csv.detail": "Nullwerte bleiben leer. Nicht vertrauenswürdige Daten als Text importieren.",
   "action.data.sqlite.tsv": "SQLite in TSV konvertieren",

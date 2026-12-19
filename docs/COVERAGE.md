@@ -12,7 +12,7 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (276 actions with the default settings)
+## Packs (277 actions with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
@@ -20,7 +20,7 @@ are on by default**._
 | Media (video & audio) | `media` | 59 | FFmpeg (some actions) |
 | Image | `image` | 41 | FFmpeg (some actions) |
 | Documents | `docs` | 33 | LibreOffice (some actions) |
-| Text & data | `text` | 99 | FFmpeg (some actions) |
+| Text & data | `text` | 100 | FFmpeg (some actions) |
 | Archives | `archives` | 4 | - |
 | Optional tools | `optional` | 16 | ImageMagick, 7-Zip, Pandoc, Tesseract OCR, ExifTool, Poppler (pdftotext/pdftoppm), Calibre (ebook tools), Ghostscript |
 
@@ -210,6 +210,7 @@ computer, run `CtxDrop.exe deps`.
 | `text.md.docx` | Markdown to DOCX (Pandoc) | optional | Pandoc | .md .markdown |
 | `text.md.epub` | Markdown to EPUB (Pandoc) | optional | Pandoc | .md .markdown |
 | `text.md.html` | Markdown to HTML (Pandoc) | optional | Pandoc | .md .markdown |
+| `data.parquet.inspect` | Inspect Parquet schema and row counts | text | - | .parquet |
 | `data.sqlite.csv` | Convert SQLite to CSV | text | - | .sqlite .sqlite3 .db |
 | `data.sqlite.html` | Convert SQLite to HTML table | text | - | .sqlite .sqlite3 .db |
 | `data.sqlite.json` | Convert SQLite to JSON | text | - | .sqlite .sqlite3 .db |

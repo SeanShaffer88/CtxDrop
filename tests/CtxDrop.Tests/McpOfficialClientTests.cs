@@ -162,6 +162,35 @@ public class McpOfficialClientTests(Xunit.Abstractions.ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task Official_client_discovers_and_runs_footer_only_Parquet_inspection()
+    {
+        using var dir = new TestDir();
+        var input = await ParquetInspectionTests.WriteFixture(dir);
+        var source = await File.ReadAllBytesAsync(input);
+        var other = dir.File("not-parquet.parquet", "not a Parquet file"u8.ToArray());
+        await WithClient(null, async client =>
+        {
+            string[] paths = [input, other];
+            var request = new Dictionary<string, object?> { ["paths"] = paths };
+            var listed = await client.CallToolAsync("ctxdrop_list_actions", request);
+            Assert.NotEqual(true, listed.IsError);
+            var list = System.Text.Json.Nodes.JsonNode.Parse(Assert.IsType<TextContentBlock>(Assert.Single(listed.Content)).Text)!;
+            var entry = Assert.Single(list["actions"]!.AsArray(), a => (string?)a?["id"] == ParquetInspectionTests.Id)!;
+            Assert.Equal(input, (string?)Assert.Single(entry["applies_to"]!.AsArray()));
+            request["action"] = ParquetInspectionTests.Id;
+            request["output_dir"] = dir.Path;
+            var run = await client.CallToolAsync("ctxdrop_run_action", request);
+            Assert.NotEqual(true, run.IsError);
+            var result = System.Text.Json.Nodes.JsonNode.Parse(Assert.IsType<TextContentBlock>(Assert.Single(run.Content)).Text)!;
+            Assert.True((bool?)result["ok"]);
+            Assert.Equal(other, (string?)Assert.Single(result["not_applicable"]!.AsArray()));
+            string report = (string)Assert.Single(result["outputs"]!.AsArray())!;
+            ParquetInspectionTests.AssertReport(await File.ReadAllTextAsync(report));
+            Assert.Equal(source, await File.ReadAllBytesAsync(input));
+        });
+    }
+
+    [Fact]
     public async Task Official_client_lists_then_runs_native_txt_to_markdown()
     {
         using var dir = new TestDir();

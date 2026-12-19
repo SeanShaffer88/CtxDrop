@@ -465,6 +465,7 @@ public static partial class Automation
         {
             Path=item.Path, BaseDir=Validate(origin.BaseDirectory,item.Path), Root=origin.Root is null?null:Validate(origin.Root,item.Path),
             Size=item.Size, Kind=item.Kind, Format=item.Format, Animated=item.Animated, Readable=item.Readable, CloudOnly=item.CloudOnly, Note=item.Note, IsContextBundle=item.IsContextBundle,
+            HasParquetHeader=item.HasParquetHeader,
         };
     }
 

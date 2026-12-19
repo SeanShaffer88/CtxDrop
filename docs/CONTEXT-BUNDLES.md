@@ -63,3 +63,18 @@ Named JSON Schemas are **Contacts**, **Action items**, **Line items** and **Risk
 - Parquet.Net 6.1.0: [official package and license metadata](https://www.nuget.org/packages/Parquet.Net/6.1.0). Public APIs were checked against the package's net10.0 XML documentation and a real generated nullable-column fixture.
 - whisper.cpp: [official CLI](https://github.com/ggml-org/whisper.cpp/tree/v1.9.6/examples/cli). A locally compiled 1.9.6 CPU build and a separately verified tiny.en model transcribed an original generated speech fixture into timestamped chunks.
 - FFmpeg 9.1 and installed Tesseract produced scene timestamps and OCR text from an original synthetic two-scene video. These checks establish those selected engine paths, not every engine, model, language or platform combination.
+
+## Inspect a Parquet file without extracting rows
+
+Choose **Inspect → Inspect Parquet schema and row counts**, or run
+`CtxDrop.exe run data.parquet.inspect --json <file.parquet>`. MCP clients can
+discover it with `ctxdrop_list_actions` and run it with `ctxdrop_run_action`.
+It creates a separate `_parquet_metadata.json` report without changing the input.
+
+The report lists column paths, physical types, repetition, and the declared
+row and row-group counts. CtxDrop checks that the row-group counts add up to
+the total in the [Parquet file footer](https://parquet.apache.org/docs/file-format/).
+It does not read data pages or export row values, column statistics,
+or custom metadata. It does not establish that data pages are intact.
+Use a local, readable `.parquet` file with a plain footer, no more than 64 MiB
+for the file and 1 MiB for the footer. Review column names before sharing the report.

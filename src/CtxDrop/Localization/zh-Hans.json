@@ -1205,6 +1205,8 @@
   "action.data.sqlite.jsonl.detail": "每行写入一个 JSON 对象。至少需要一行数据。",
   "action.data.sqlite.yaml": "将 SQLite 转换为 YAML",
   "action.data.sqlite.yaml.detail": "导出一张表，保留文本、数值和 null 值。",
+  "action.data.parquet.inspect": "检查 Parquet 架构和行数",
+  "action.data.parquet.inspect.detail": "不读取表格数据，将文件尾部的元数据保存为 JSON。",
   "action.data.sqlite.csv": "将 SQLite 转换为 CSV",
   "action.data.sqlite.csv.detail": "null 导出为空白。请将不可信数据作为文本导入。",
   "action.data.sqlite.tsv": "将 SQLite 转换为 TSV",

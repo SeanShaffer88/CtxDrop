@@ -5,6 +5,18 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-18
+
+### Added
+
+- Convert TXT to a standalone HTML page or a searchable PDF without Office. The PDF converter reports unsupported text rather than dropping characters. Use HTML when that happens.
+- Convert CSV to an Excel workbook or SQLite database. Excel output keeps leading zeros and formula-like values as text.
+- Convert one visible Excel worksheet to CSV. The converter exports stored values, not formatting, and does not recalculate formulas.
+- Convert CSV and TSV in either direction, TSV to JSON, and JSON Lines to CSV.
+- Convert JSON and JSON-compatible YAML in either direction, and XML structure to JSON.
+- Extract the text layer from PDF to TXT without Poppler or Office. Scanned pages still need OCR.
+- New conversions are available in the Windows app and the MCP bundle. They leave source files unchanged and do not overwrite existing files.
+
 ## [1.1.0] - 2026-12-18
 
 ### Added

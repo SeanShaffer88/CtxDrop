@@ -597,6 +597,13 @@ public static partial class ActionRegistry
         AddPdfUtilities(a);
         // ── Text and data ────────────────────────────────────────────────────────
         AddPlainTextConversions(a);
+        AddNativePdfTextConversion(a);
+        AddDelimitedConversions(a);
+        AddStructuredConversions(a);
+        AddSpreadsheetConversions(a);
+        AddXmlConversions(a);
+        AddCsvSqliteConversion(a);
+        AddTabularJsonConversions(a);
         a.Add(Text("text.vtt", "Convert to WebVTT (.vtt)", "Subtitles for the web", Handlers.SrtToVtt, i => IsText(i, ".srt"),
             planned: (i, _) => PlannedName.FromOutput(i, ".vtt", "_converted")));
         a.Add(Text("text.srt", "Convert to SubRip (.srt)", "Subtitles for players and editors", Handlers.VttToSrt, i => IsText(i, ".vtt"),

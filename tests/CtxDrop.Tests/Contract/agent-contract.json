@@ -799,6 +799,10 @@
       "batch": false,
       "params": {}
     },
+    "doc.pdf.txt.native": {
+      "batch": false,
+      "params": {}
+    },
     "doc.pdf.watermark.image": {
       "batch": false,
       "params": {
@@ -846,6 +850,10 @@
       "params": {}
     },
     "doc.xlsx": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.xlsx.csv.native": {
       "batch": false,
       "params": {}
     },
@@ -1412,6 +1420,18 @@
       "batch": false,
       "params": {}
     },
+    "text.csv.sqlite": {
+      "batch": false,
+      "params": {}
+    },
+    "text.csv.tsv": {
+      "batch": false,
+      "params": {}
+    },
+    "text.csv.xlsx": {
+      "batch": false,
+      "params": {}
+    },
     "text.csv2json": {
       "batch": false,
       "params": {}
@@ -1508,7 +1528,15 @@
       "batch": false,
       "params": {}
     },
+    "text.json.yaml": {
+      "batch": false,
+      "params": {}
+    },
     "text.json2csv": {
+      "batch": false,
+      "params": {}
+    },
+    "text.jsonl.csv": {
       "batch": false,
       "params": {}
     },
@@ -1647,11 +1675,27 @@
       "batch": false,
       "params": {}
     },
+    "text.tsv.csv": {
+      "batch": false,
+      "params": {}
+    },
+    "text.tsv.json": {
+      "batch": false,
+      "params": {}
+    },
     "text.txt.docx": {
       "batch": false,
       "params": {}
     },
+    "text.txt.html": {
+      "batch": false,
+      "params": {}
+    },
     "text.txt.md": {
+      "batch": false,
+      "params": {}
+    },
+    "text.txt.pdf": {
       "batch": false,
       "params": {}
     },
@@ -1667,11 +1711,19 @@
       "batch": false,
       "params": {}
     },
+    "text.xml.json": {
+      "batch": false,
+      "params": {}
+    },
     "text.xml.min": {
       "batch": false,
       "params": {}
     },
     "text.xml.pretty": {
+      "batch": false,
+      "params": {}
+    },
+    "text.yaml.json": {
       "batch": false,
       "params": {}
     },

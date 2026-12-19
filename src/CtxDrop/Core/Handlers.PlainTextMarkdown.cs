@@ -42,35 +42,35 @@ internal static partial class Handlers
     }
 
 
-    static async Task<string> ReadPlainTextForConversion(JobContext context, CancellationToken ct)
+    static async Task<string> ReadPlainTextForConversion(JobContext context, CancellationToken ct, string label = "TXT")
     {
         using var input = new FileStream(context.Item.Path, FileMode.Open, FileAccess.Read, FileShare.Read,
             16 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
         long length = input.Length;
         if (length > PlainTextConversionMaxBytes)
-            throw new ToolException("Use a TXT file that is 4 MiB or smaller.");
+            throw new ToolException($"Use a {label} file that is 4 MiB or smaller.");
         var bytes = new byte[(int)length];
         await input.ReadExactlyAsync(bytes.AsMemory(), ct).ConfigureAwait(false);
         if (input.ReadByte() != -1)
-            throw new ToolException("The TXT file changed during conversion. Try again after it stops changing.");
-        var decoded = DecodePlainTextForConversion(bytes);
+            throw new ToolException($"The {label} file changed during conversion. Try again after it stops changing.");
+        var decoded = DecodePlainTextForConversion(bytes, label);
         for (int i = 0; i < decoded.Length; i++)
         {
             if ((i & 0xfff) == 0) ct.ThrowIfCancellationRequested();
             if (char.IsControl(decoded[i]) && decoded[i] is not ('\r' or '\n' or '\t'))
-                throw new ToolException("This TXT file contains binary or unsupported control characters. No output was saved.");
+                throw new ToolException($"This {label} file contains binary or unsupported control characters. No output was saved.");
         }
         ct.ThrowIfCancellationRequested();
         return decoded;
     }
 
 
-    internal static string DecodePlainTextForConversion(ReadOnlySpan<byte> input)
+    internal static string DecodePlainTextForConversion(ReadOnlySpan<byte> input, string label = "TXT")
     {
         Encoding encoding = StrictMarkdownUtf8;
         if (input.StartsWith(new byte[] { 0xff, 0xfe, 0, 0 }) ||
             input.StartsWith(new byte[] { 0, 0, 0xfe, 0xff }))
-            throw new ToolException("UTF-32 TXT is not supported. Save the source as UTF-8 first.");
+            throw new ToolException($"UTF-32 {label} is not supported. Save the source as UTF-8 first.");
         if (input.StartsWith(new byte[] { 0xef, 0xbb, 0xbf })) input = input[3..];
         else if (input.StartsWith(new byte[] { 0xff, 0xfe })) { encoding = StrictMarkdownUtf16Le; input = input[2..]; }
         else if (input.StartsWith(new byte[] { 0xfe, 0xff })) { encoding = StrictMarkdownUtf16Be; input = input[2..]; }

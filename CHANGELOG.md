@@ -7,7 +7,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ### Added
 
-- Save a source fileΓÇÖs approximate code structure as a separate JSON report with `text.code.structure` in the desktop menu, CLI, or MCP. Never runs the source.
+- Save a source file’s approximate code structure as a separate JSON report with `text.code.structure` in the desktop menu, CLI, or MCP. Never runs the source.
 
 ## [1.9.0] - 2026-12-19
 

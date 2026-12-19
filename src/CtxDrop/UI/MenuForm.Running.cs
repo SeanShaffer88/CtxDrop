@@ -65,13 +65,16 @@ internal sealed partial class MenuForm
             _filter.Focus();
             return;
         }
+        string? outputDirectory = null;
         if (reviewBatch)
         {
-            if (!await ConfirmBatchOutputAsync(a, targets, values))
+            var review = await ConfirmBatchOutputAsync(a, targets, values);
+            if (!review.Accepted)
             {
                 if (!IsDisposed) _filter.Focus();
                 return;
             }
+            outputDirectory = review.Directory;
             if (IsDisposed || !ToolsReady()) return;
             if (a.Params.Count > 0) RememberValues();
         }
@@ -90,10 +93,10 @@ internal sealed partial class MenuForm
             await RunSampleAsync(a, targets, values);
             return;
         }
-        await RunJobsAsync(a, targets, values);
+        await RunJobsAsync(a, targets, values, outputDirectory: outputDirectory);
     }
 
-    async Task<bool> ConfirmBatchOutputAsync(DropAction action, List<InputItem> targets,
+    async Task<(bool Accepted, string? Directory)> ConfirmBatchOutputAsync(DropAction action, List<InputItem> targets,
         IReadOnlyDictionary<string, string> values)
     {
         _modal = true;
@@ -102,14 +105,26 @@ internal sealed partial class MenuForm
             var ct = _inspectionCancellation.Token;
             var discovered = _items.Count;
             var truncated = _ingest?.Truncated == true;
-            var settings = _settings;
-            var plan = await Task.Run(
-                () => BatchOutputReview.Describe(action, targets, discovered, truncated, settings, values, ct), ct);
-            if (IsDisposed || Disposing || ct.IsCancellationRequested || _phase != Phase.Menu) return false;
-            var run = new TaskDialogButton(Loc.T("review.run", "Run"));
-            return TaskDialog.ShowDialog(this, BatchOutputReview.Page(action, plan, run)) == run;
+            string? outputDirectory = null;
+            while (true)
+            {
+                var settings = outputDirectory is null ? _settings : _settings.WithOutputDirectory(outputDirectory);
+                var plan = await Task.Run(
+                    () => BatchOutputReview.Describe(action, targets, discovered, truncated, settings, values, ct), ct);
+                if (IsDisposed || Disposing || ct.IsCancellationRequested || _phase != Phase.Menu) return (false, null);
+                var run = new TaskDialogButton(Loc.T("review.run", "Run"));
+                var choose = BatchOutputReview.CanChooseFolder(action)
+                    ? new TaskDialogButton(Loc.T("review.batchChooseFolder", "Choose output folder…")) : null;
+                var clicked = TaskDialog.ShowDialog(this, BatchOutputReview.Page(action, plan, run, choose, outputDirectory is not null));
+                if (clicked == run) return (true, outputDirectory);
+                if (choose is null || clicked != choose || IsDisposed || Disposing) return (false, null);
+                using var picker = new BatchOutputFolderDialog(outputDirectory);
+                var selected = picker.ShowDialog(this);
+                if (selected == DialogResult.OK) outputDirectory = picker.SelectedDirectory;
+                else if (selected == DialogResult.Retry) outputDirectory = null;
+            }
         }
-        catch (OperationCanceledException) { return false; }
+        catch (OperationCanceledException) { return (false, null); }
         finally { _modal = false; }
     }
 
@@ -132,13 +147,26 @@ internal sealed partial class MenuForm
     /// false the caller takes over when the jobs end (the sample step does); with
     /// <paramref name="append"/> the new job rows join the ones already listed
     /// (the sample's row stays for "Run the rest").</summary>
-    async Task RunJobsAsync(DropAction a, List<InputItem> targets, IReadOnlyDictionary<string, string> values, string? resumeId = null, bool finish = true, bool append = false, bool allowOutputFallback = true)
+    async Task RunJobsAsync(DropAction a, List<InputItem> targets, IReadOnlyDictionary<string, string> values, string? resumeId = null, bool finish = true, bool append = false, bool allowOutputFallback = true, string? outputDirectory = null)
     {
+        if (outputDirectory is not null &&
+            (!BatchOutputReview.CanChooseFolder(a) || BatchOutputReview.ValidateFolder(outputDirectory) is null))
+        {
+            _pendingRemainder = null;
+            ShowError(Loc.T("review.batchChooseFolder", "Choose output folder…"),
+                Loc.T("review.batchInvalidFolder", "Choose an existing, regular local folder outside protected locations."));
+            return;
+        }
+        var runSettings = outputDirectory is null ? _settings : _settings.WithOutputDirectory(outputDirectory);
         // A partial resume hands over the files it held back; take them now,
         // before anything can start a second run with a stale handover.
         var remainder = _pendingRemainder;
         _pendingRemainder = null;
         if (!TryEnter(Phase.Running)) return;
+        // With an explicit folder, trim the interrupted run only after the route
+        // has been revalidated. This leaves all files queued if it is unavailable.
+        if (outputDirectory is not null && resumeId is not null && remainder is not null)
+            PendingRuns.KeepOnly(resumeId, remainder);
         _resultRunId = null;
         _completedTransfer = [];
         var queued = new PendingRun
@@ -154,6 +182,7 @@ internal sealed partial class MenuForm
                 ? [.. targets.Select(t => t.Path)]
                 : [.. targets.Select(t => t.Path).Union(remainder, StringComparer.OrdinalIgnoreCase)],
             Parameters = new Dictionary<string, string>(values),
+            OutputDirectory = outputDirectory,
         };
         _pendingRunId = queued.Id;
         if (!SensitiveParameters.HasSensitiveParameters(a) && !PendingRuns.Save(queued)) Log.Error("The running action could not be added to the persistent queue.");
@@ -184,7 +213,7 @@ internal sealed partial class MenuForm
 
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
-        await Task.WhenAll(groups.Select((g, i) => RunOneAsync(a, g, values, _jobs[offset + i], ct, allowOutputFallback)));
+        await Task.WhenAll(groups.Select((g, i) => RunOneAsync(a, g, values, _jobs[offset + i], ct, allowOutputFallback && outputDirectory is null, runSettings)));
         if (_pendingRunId is { } pendingId)
         {
             // A partial resume leaves the saved run holding exactly the files
@@ -200,7 +229,7 @@ internal sealed partial class MenuForm
         if (finish) EnterDone();
     }
 
-    async Task RunOneAsync(DropAction a, IReadOnlyList<InputItem> group, IReadOnlyDictionary<string, string> values, JobRow job, CancellationToken ct, bool allowOutputFallback)
+    async Task RunOneAsync(DropAction a, IReadOnlyList<InputItem> group, IReadOnlyDictionary<string, string> values, JobRow job, CancellationToken ct, bool allowOutputFallback, Settings runSettings)
     {
         var progress = new Progress<double>(_ =>
         {
@@ -219,7 +248,7 @@ internal sealed partial class MenuForm
             InvalidateJob(job);
             UpdateRunningSubtitle();
         });
-        var result = await _host.Runner.RunAsync(a, group, values, _settings, _tools, progress, ct, batchProgress, _pendingRunId, allowOutputFallback);
+        var result = await _host.Runner.RunAsync(a, group, values, runSettings, _tools, progress, ct, batchProgress, _pendingRunId, allowOutputFallback);
         if (IsDisposed) return;
         job.Result = result;
         if (job.Status == JobStatus.Queued && result.Status != JobStatus.Canceled)

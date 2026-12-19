@@ -1152,6 +1152,7 @@
   "move.default.music": "Musik",
   "move.default.videos": "Videos",
   "move.limit": "Höchstens 128 eigene Ziele sind erlaubt.",
+  "menu.category.favorites": "Favoriten",
   "menu.favoriteBadge": "Favorit",
   "menu.recentBadge": "Kürzlich verwendet {0}",
   "action.doc.pdf.formfields": "PDF-Formularfelder auflisten",

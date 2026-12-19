@@ -1152,6 +1152,7 @@
   "move.default.music": "Musica",
   "move.default.videos": "Video",
   "move.limit": "Sono consentite al massimo 128 destinazioni personalizzate.",
+  "menu.category.favorites": "Preferiti",
   "menu.favoriteBadge": "Preferito",
   "menu.recentBadge": "Recente {0}",
   "action.doc.pdf.formfields": "Elenca i campi dei moduli PDF",

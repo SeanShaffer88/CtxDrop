@@ -2,7 +2,7 @@
 
 Both desktop hosts render the same `ActionMenuTree` over the unchanged action registry. The tree is presentation metadata: it does not resolve private parameters, install tools, execute actions or perform file I/O. The flat CLI/MCP catalogs retain the same action IDs and execution contracts. Optional `DropAction.MenuPath` adds category keys without changing a positional constructor.
 
-A genuine single input family shows operation categories directly. PDF opens with Extract, Pages, Convert, Optimize, Protect, Edit and OCR; PNG starts with Convert, Resize, Crop & Canvas, Rotate & Flip and Adjust. Output formats, presets and other variations stay in cascading submenus. Favorites mark their existing leaves and do not promote variants into a second flat menu. Search retains ancestor paths. Mixed drops show only actual eligible families with distinct file counts; cross-family actions appear once with their complete accepted selection. Common File tools appear once, last, after a divider when contextual categories precede them.
+A genuine single input family shows operation categories directly. PDF opens with Extract, Pages, Convert, Optimize, Protect, Edit and OCR; PNG starts with Convert, Resize, Crop & Canvas, Rotate & Flip and Adjust. Output formats, presets and other variations stay in cascading submenus. Right-click an action to add it to Favorites. When an action can run on the current selection, it moves to the Favorites branch at the top, in pin order. It is not also listed under its usual category. Searching shows matching actions under their usual categories, and clearing the search restores Favorites. Unavailable favorites stay in their usual categories with the reason they cannot run. Mixed drops show only actual eligible families with distinct file counts; cross-family actions appear once with their complete accepted selection. Common File tools appear once, last, after a divider when contextual categories precede them.
 
 Missing dependencies disable their action leaves inside the appropriate category. The Settings entry remains available for configuring tools. The menu does not ask for password files or replay saved private values while browsing. Category navigation never executes an action. A leaf uses the existing review, parameter, sample, execution, recovery and undo pipeline with its exact filtered input subset.
 
@@ -47,7 +47,7 @@ CLI and MCP dry runs include the same notice when a selected name matches.
 
 ## Example Trees
 
-These selected branches use registered actions for one genuine PDF or PNG. Other contextual branches remain available. Missing dependencies disable their leaves. A narrow screen collects remaining contextual categories under More Categories before the divided File branch.
+These selected branches use registered actions for one genuine PDF or PNG. Other contextual branches remain available. Missing dependencies disable their leaves. A narrow screen collects remaining contextual categories under More Categories before the divided File branch. Favorites stays at the top and does not move under More Categories.
 
 ```text
 report.pdf
@@ -71,7 +71,7 @@ image.png
 └─ Icon footer: Copy | Move ▸ | Rename | Properties | Delete
 ```
 
-The footer labels above explain the icons; the actual five buttons have no visible text. Tooltips and accessible names identify them. Rename is not duplicated in the primary menu. Favorite and recent-use markers stay on their existing action leaves. See [file management](FILE-MANAGEMENT.md) for review, checksum and destination behavior.
+The footer labels above explain the icons; the actual five buttons have no visible text. Tooltips and accessible names identify them. Rename is not duplicated in the primary menu. Favorite and recent-use markers stay on the action leaves, including those shown in Favorites. See [file management](FILE-MANAGEMENT.md) for review, checksum and destination behavior.
 
 Actual Windows dark-mode screenshots: [PDF menu](images/menu-context-pdf.jpg), [PNG menu](images/menu-context-png.jpg). Colors follow the user's Windows appearance or saved overrides.
 

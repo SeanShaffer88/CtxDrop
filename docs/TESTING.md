@@ -76,3 +76,7 @@ committed file with the output of the generator, and fails if they are different
 The Drop-Box and its Settings preview share `TileFace.Paint`. Put new surface effects in `SurfacePainter`, not in the window's sizing or drag handlers. The popup action selection uses the same effects. Keep the old saved theme IDs as aliases; the picker shows their closest design without rewriting the user's colors. Windows theme following is separate from the six designs.
 
 Use `dotnet test CtxDrop.slnx -c Release` for the palette and compatibility tests. They render six distinct surfaces with identical colors at 100%, 150%, and 200% scale, and check the stated label contrast. The hosted Layout proof checks accessible theme names and small-window controls in English and German. It does not test physical monitor changes or run Narrator.
+
+## Native qualification evidence
+
+Standard app tests skip two opt-in desktop tests. The private desktop harness must run those checks separately; a green standard suite does not replace them. Hosted batch-review and Layout proof runs establish only their tested revision and injected UI behavior. Release 1.9.0 retained separate native folder and batch-review evidence at its implementation checkpoint. No exact release-head batch/Layout dispatch is asserted. Narrator speech, physical hold-click gestures, and physical mixed-DPI transitions require separate observed native checks.

@@ -61,6 +61,7 @@ internal sealed partial class MenuForm
         _filter.Focus();
         if (_items.Count > 0)
             Announce(_title, _items.Count == 1 ? _items[0].Name : _title.Text);
+        ShowPdfScanHint();
         if (_resumeRun != null) BeginInvoke(() => { if (_autoResume) AutoResume(); else OfferResume(); });
         if (_preferredActionId is { } preferred)
             BeginInvoke(() =>

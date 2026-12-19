@@ -235,7 +235,8 @@ public static class McpServer
                         Paths(args, required: true), Params(args), (string?)args["output_dir"]), s, ct),
                 "ctxdrop_run_action" => await Automation.RunAsync(new Automation.RunRequest(
                         (string?)args["action"] ?? throw new AutomationException("bad_arguments", "'action' must have a value.", Automation.ExitUsage),
-                        Paths(args, required: true), Params(args), (string?)args["output_dir"]), s, null, ct).ConfigureAwait(false),
+                        Paths(args, required: true), Params(args), (string?)args["output_dir"])
+                        { IncludeOutputManifest = OutputManifestRequested(args) }, s, null, ct).ConfigureAwait(false),
                 "ctxdrop_extract_context" => await Automation.ExtractContextAsync(Paths(args, required: true), s, Params(args).Count==0?null:ContextRequests.Options(Params(args)),ct).ConfigureAwait(false),
                 "ctxdrop_bundle_context" => await ContextBundleOperations.CreateAsync(Paths(args, required: true), s, ContextRequests.Options(Params(args)), ct).ConfigureAwait(false),
                 "ctxdrop_search_context" => await ContextRequests.SearchAsync((string?)args["bundle_path"] ?? "", (string?)args["query"] ?? "", 20, ct).ConfigureAwait(false),
@@ -280,6 +281,13 @@ public static class McpServer
         ["structuredContent"] = structured,
         ["isError"] = isError,
     };
+
+    static bool OutputManifestRequested(JsonObject args)
+    {
+        if (!args.TryGetPropertyValue("include_output_manifest", out var node)) return false;
+        if (node is JsonValue value && value.TryGetValue<bool>(out var option)) return option;
+        throw new AutomationException("bad_arguments", "'include_output_manifest' must be a boolean.", Automation.ExitUsage);
+    }
 
     static List<string> Paths(JsonObject args, bool required)
     {
@@ -380,6 +388,11 @@ public static class McpServer
                         ["additionalProperties"] = new JsonObject { ["type"] = new JsonArray("string", "number", "boolean") },
                     },
                     ["output_dir"] = new JsonObject { ["type"] = "string", ["description"] = "Optional absolute folder for the outputs (created if missing). Default: beside each input." },
+                    ["include_output_manifest"] = new JsonObject
+                    {
+                        ["type"] = "boolean", ["default"] = false,
+                        ["description"] = "Return measured output hashes when available. Does not write a sidecar or include hashes for failed jobs.",
+                    },
                 }, ["action", "paths"], readOnly: false),
             Tool("ctxdrop_extract_context", "Extract context objects",
                 "Reads each file into a context object (schema ctxdrop.context/1): the file's SHA-256 id, format and kind, and a list of chunks. " +

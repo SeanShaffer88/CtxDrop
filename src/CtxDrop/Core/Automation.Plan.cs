@@ -18,8 +18,20 @@ public static partial class Automation
             var first = group[0];
             string? directory = null, candidate = null, collision = null;
             string estimate = "not_available";
+            string? refusal = action.MayTouchInputs
+                ? group.Select(item => MutationPathPolicy.System.Check(item.Path)).OfType<string>().FirstOrDefault()
+                : null;
+            if (refusal is null && !Preflight.HasNoOutput(action))
+                refusal = MutationPathPolicy.System.Check(planner.ConfiguredDir(first.Dir));
+            if (refusal == MutationPathPolicy.MissingDrive && string.IsNullOrWhiteSpace(req.OutputDir))
+            {
+                // The fallback itself is only decided at run time; do not invent an example.
+                estimate = "fallback_may_be_used";
+                refusal = null;
+            }
+            if (refusal is not null) estimate = "blocked";
             // Some batch handlers derive the name or destination from the full selection.
-            if (!mayChangeInputs && (action.Mode != ActionMode.Batch || (group.Count == 1 && first.BaseDir == first.Dir)))
+            if (estimate == "not_available" && !Preflight.HasNoOutput(action) && !mayChangeInputs && (action.Mode != ActionMode.Batch || (group.Count == 1 && first.BaseDir == first.Dir)))
             {
                 directory = planner.ConfiguredDir(first.Dir);
                 try
@@ -38,21 +50,29 @@ public static partial class Automation
                         else estimate = "no_example_in_search_limit";
                     }
                 }
-                catch (Exception ex) when (ex is ToolException or ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException)
+                catch (ToolException ex)
+                {
+                    refusal = ex.Message;
+                    estimate = "blocked";
+                    candidate = collision = null;
+                }
+                catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException)
                 {
                     // A naming hint is not a promise: leave it unavailable rather than guessing.
                     candidate = collision = null;
                 }
             }
 
-            outputs.Add(new JsonObject
+            var output = new JsonObject
             {
                 ["inputs"] = Strings(group.Select(i => i.Path)),
                 ["configured_directory"] = directory,
                 ["example_output"] = candidate,
                 ["likely_collision"] = collision,
                 ["estimate"] = estimate,
-            });
+            };
+            if (refusal is not null) output["refusal"] = refusal;
+            outputs.Add(output);
         }
 
         return new JsonObject

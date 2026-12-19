@@ -20,6 +20,17 @@ public sealed class SettingsNavigationTests
     }
 
     [Fact]
+    public void Settings_search_matches_accent_case_and_terms_across_the_breadcrumb()
+    {
+        string[] row = ["Enable file-click shortcut"];
+        Assert.True(SettingsForm.SettingsSearchScore("fíle-click shortcuts", row, "Mouse", "Shortcuts") > 0);
+        Assert.True(SettingsForm.SettingsSearchScore("file-click", row, "Mouse", "Shortcuts")
+            > SettingsForm.SettingsSearchScore("file-click", ["Other row"], "file-click", "Shortcuts"));
+        Assert.Equal(0, SettingsForm.SettingsSearchScore("missing shortcuts", row, "Mouse", "Shortcuts"));
+        Assert.Equal(0, SettingsForm.SettingsSearchScore("  ", row, "Mouse", "Shortcuts"));
+    }
+
+    [Fact]
     public void Compact_subpages_keep_all_measured_groups_in_order_without_overflow()
     {
         // Real font/control preferred sizes feed the same layout partition used

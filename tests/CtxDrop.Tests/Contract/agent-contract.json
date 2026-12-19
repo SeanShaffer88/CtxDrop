@@ -32,6 +32,7 @@
     "--help",
     "--json",
     "--out-dir",
+    "--output-manifest",
     "--set",
     "--version",
     "-h",
@@ -47,6 +48,7 @@
     "deps",
     "detect",
     "ffmpeg",
+    "folder-inventory",
     "guide",
     "help",
     "language",
@@ -169,6 +171,7 @@
     "ctxdrop_run_action": {
       "inputs": {
         "action": "string",
+        "include_output_manifest": "boolean",
         "output_dir": "string",
         "params": "object",
         "paths": "array"
@@ -232,6 +235,10 @@
       "params": {}
     },
     "archive.list": {
+      "batch": false,
+      "params": {}
+    },
+    "archive.tar.zip": {
       "batch": false,
       "params": {}
     },
@@ -748,6 +755,10 @@
         }
       }
     },
+    "doc.pdf.docx.native": {
+      "batch": false,
+      "params": {}
+    },
     "doc.pdf.embedded": {
       "batch": false,
       "params": {
@@ -775,6 +786,10 @@
       "params": {}
     },
     "doc.pdf.formfields": {
+      "batch": false,
+      "params": {}
+    },
+    "doc.pdf.html.native": {
       "batch": false,
       "params": {}
     },
@@ -1069,6 +1084,10 @@
     },
     "file.manifest": {
       "batch": true,
+      "params": {}
+    },
+    "file.msi.summary": {
+      "batch": false,
       "params": {}
     },
     "file.peinfo": {
@@ -1490,6 +1509,19 @@
             "vtt",
             "ass"
           ]
+        }
+      }
+    },
+    "sub.retime": {
+      "batch": false,
+      "params": {
+        "timing_scale": {
+          "type": "number",
+          "default": "100"
+        },
+        "timing_offset": {
+          "type": "number",
+          "default": "0"
         }
       }
     },
@@ -2000,6 +2032,10 @@
       "params": {}
     },
     "text.yaml.sqlite": {
+      "batch": false,
+      "params": {}
+    },
+    "text.yaml.toml.via-json": {
       "batch": false,
       "params": {}
     },

@@ -140,7 +140,7 @@ internal sealed partial class MenuForm
     {
         if(_phase!=Phase.Menu||_fileToolbarBusy)return;
         var rows=_fileSelection.Files.Select(file=>(file.Path,FileManagement.MoveDestination(file,destination))).ToArray();
-        if(!ReviewFileOperation(Loc.T("files.move","Move files"),Loc.F("files.moveReview","Move exactly {0} selected files? Existing destinations are never overwritten.",rows.Length),rows,Loc.T("files.move","Move files")))return;
+        if(!ReviewFileOperation(Loc.T("files.move","Move files"),Loc.F("files.moveReview","Move exactly {0} selected files? Existing destinations are never overwritten. CtxDrop cannot undo a completed Move.",rows.Length),rows,Loc.T("files.move","Move files")))return;
         await RunFileManagement(ct=>FileManagement.MoveAsync(_fileSelection,destination,_filePlatform,ct));
     }
     async Task DeleteSelectedFiles()

@@ -9,6 +9,7 @@ internal static class Program
 {
     static async Task<int> Main(string[] args)
     {
+        if(args.Length==2&&args[0]=="--cross-volume")return await CrossVolumeProof.Run(args[1]);
         if(args.Length==2&&args[0]=="--move-owned")
         {
             var moveRoot=Path.GetDirectoryName(Path.GetFullPath(args[1]))!;if(!moveRoot.Contains("ctxdrop/work/native-file-probe-",StringComparison.OrdinalIgnoreCase)&&!moveRoot.Contains("ctxdrop\\work\\native-file-probe-",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Owned receipt only.");

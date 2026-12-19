@@ -155,7 +155,8 @@ public sealed class JobRunner(int maxParallel)
     internal async Task<JobResult> RunAsync(DropAction action, IReadOnlyList<InputItem> items,
         IReadOnlyDictionary<string, string> parameters, Settings settings, Tools tools,
         IProgress<double> progress, CancellationToken ct,
-        IProgress<(int Completed, int Total, string? Current)>? batchProgress, string? runId, bool allowOutputFallback)
+        IProgress<(int Completed, int Total, string? Current)>? batchProgress, string? runId, bool allowOutputFallback,
+        List<OutputManifest.Evidence>? outputEvidence = null)
     {
         try { await _gate.WaitAsync(ct).ConfigureAwait(false); }
         catch (OperationCanceledException) { return JobResult.Canceled; }
@@ -180,7 +181,7 @@ public sealed class JobRunner(int maxParallel)
             && new PerformanceGuard(PerformanceLimits.FromSettings(settings)).CheckItems(items) is { } warning)
             return Finish(new JobResult(JobStatus.Failed, [], warning, null));
 
-        var planner = new OutputPlanner(settings, allowOutputFallback);
+        var planner = new OutputPlanner(settings, allowOutputFallback && action.Id != MsiPackageSummary.ActionId);
 
         // Pre-flight: nothing has touched a file yet, and a failed check keeps it that way.
         if (Preflight.Check(action, items, settings, tools, planner) is { } refusal)
@@ -247,6 +248,11 @@ public sealed class JobRunner(int maxParallel)
                 BackupStore.RecordOutputs(batch, ctx.Targets.Where(t => t.Committed));
                 BackupStore.Save(batch);
                 BackupStore.Prune(settings);
+                // Return only evidence from this successful job, measured after publication
+                // under the ordinary backup/undo handle. Do not reopen paths or read a journal.
+                if (status == JobStatus.Done)
+                    outputEvidence?.AddRange(batch.Outputs.Select(output => new OutputManifest.Evidence(
+                        output.Path, output.IsFolder, output.Fingerprint?.Size, output.Sha256)));
                 // The saved batch is a completed restore target; its id rides the result
                 // so the done notice can offer to undo this exact run.
                 return Finish(new JobResult(status, outputs, msg, ctx.ClipboardText, BackupBatchId: batch.Id));

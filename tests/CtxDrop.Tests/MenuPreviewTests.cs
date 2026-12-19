@@ -66,12 +66,27 @@ public class MenuPreviewTests
                     ((ToolStripMenuItem)context.Items[0]).PerformClick();Pump(()=>settings.PinnedActions.Count==0);
                     ((ToolStripMenuItem)context.Items[1]).PerformClick();Pump(()=>settings.HiddenActions.Count==0);
                 }
-                var menu=(MenuStrip)Field("_treeMenu")!;foreach(var item in menu.Items.Cast<ToolStripItem>().ToArray())item.Dispose();menu.Items.Clear();
-                var create=type.GetMethod("TreeItem",flags)!;
-                var root=(ToolStripMenuItem)create.Invoke(form,[new ActionMenuBranch("extract","menu.category.extract","Extract",[new ActionMenuLeaf(current,[first])]),true])!;menu.Items.Add(root);
+                stage="favorites root and search reset";
+                var menu=(MenuStrip)Field("_treeMenu")!;
+                var rebuild=type.GetMethod("RebuildMenuTree",flags)!;
+                var filter=(TextBox)Field("_filter")!;
+                settings.PinnedActions=[current.Id];
+                rebuild.Invoke(form,null);
+                ToolStripMenuItem FirstBranch()=>menu.Items.OfType<ToolStripMenuItem>().First();
+                var root=FirstBranch();
+                Assert.Equal("favorites",Assert.IsType<ActionMenuBranch>(root.Tag).Id);
+                Assert.Equal(Loc.T("menu.category.favorites","Favorites"),root.AccessibleName);
+                var pinned=Assert.IsType<ActionMenuLeaf>(Assert.Single(root.DropDownItems.Cast<ToolStripItem>()).Tag);
+                Assert.Same(current,pinned.Action);Assert.Equal([first],pinned.Targets);
+                filter.Text="Current";
+                Assert.DoesNotContain(menu.Items.OfType<ToolStripMenuItem>(), item => item.Tag is ActionMenuBranch { Id: "favorites" });
+                filter.Clear();
+                root=FirstBranch();
+                Assert.Equal("favorites",Assert.IsType<ActionMenuBranch>(root.Tag).Id);
+                Assert.Equal(0,ran);
                 var buttons=(FlowLayoutPanel)Field("_buttons")!;using var button=new Button{Text="Focus proof",TabStop=true};buttons.Controls.Add(button);button.Focus();Assert.True(button.Focused);
                 var process=type.GetMethod("ProcessCmdKey",flags)!;object[] arguments=[Message.Create(form.Handle,0,IntPtr.Zero,IntPtr.Zero),Keys.Enter];process.Invoke(form,arguments);Assert.Equal(0,ran);Assert.False(root.DropDown.Visible);
-                var filter=(TextBox)Field("_filter")!;filter.Focus();Assert.True(filter.Focused);root.Select();process.Invoke(form,[Message.Create(form.Handle,0,IntPtr.Zero,IntPtr.Zero),Keys.Enter]);Assert.True(root.DropDown.Visible);Assert.Equal(0,ran);
+                filter.Focus();Assert.True(filter.Focused);root.Select();process.Invoke(form,[Message.Create(form.Handle,0,IntPtr.Zero,IntPtr.Zero),Keys.Enter]);Assert.True(root.DropDown.Visible);Assert.Equal(0,ran);
                 ((ToolStripMenuItem)root.DropDownItems[0]).PerformClick();Pump(()=>ran==1);Assert.Equal([first],actual);Assert.Equal(original,File.ReadAllBytes(first.Path));Assert.False(Directory.Exists(Path.Combine(dir.Path,"uncreated")));
                 form.Dispose();done.TrySetResult();
             }

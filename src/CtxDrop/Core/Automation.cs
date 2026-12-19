@@ -350,6 +350,9 @@ public static partial class Automation
     {
         /// <summary>Optional, validated folder boundaries from an explicitly prepared drop snapshot.</summary>
         public IReadOnlyDictionary<string, InputOrigin>? Origins { get; init; }
+
+        /// <summary>Include measured output hashes in the run result; writes no sidecar.</summary>
+        public bool IncludeOutputManifest { get; init; }
     }
 
     public static Task<JsonObject> RunAsync(RunRequest req, Settings s, IProgress<string>? log, CancellationToken ct) =>
@@ -367,7 +370,8 @@ public static partial class Automation
     {
         var (action, settings, values, groups, notApplicable, problems, truncated, tools) = PrepareRun(req, s, ct);
         s = settings;
-        if (!string.IsNullOrWhiteSpace(req.OutputDir)) Directory.CreateDirectory(s.OutputFolder!);
+        // OutputPlanner creates the destination after its mutation-path check. An override
+        // must not create folders before preflight (or at all for a clipboard-only action).
         var runner = new JobRunner(s.MaxParallelJobs);
         // One journal record for the whole call: the groups are one run the user
         // asked for, however they parallelize.
@@ -375,12 +379,15 @@ public static partial class Automation
         var results = await Task.WhenAll(groups.Select(async g =>
         {
             log?.Report($"{action.Id}: {(g.Count == 1 ? g[0].Name : $"{g.Count} files")}");
-            var r = await runner.RunAsync(action, g, values, s, tools, new Progress<double>(), ct, runId: runId).ConfigureAwait(false);
-            return (Group: g, Result: r);
+            List<OutputManifest.Evidence>? evidence = req.IncludeOutputManifest ? [] : null;
+            var r = await runner.RunAsync(action, g, values, s, tools, new Progress<double>(), ct,
+                batchProgress: null, runId: runId, allowOutputFallback: string.IsNullOrWhiteSpace(req.OutputDir),
+                outputEvidence: evidence).ConfigureAwait(false);
+            return (Group: g, Result: r, Evidence: evidence);
         })).ConfigureAwait(false);
 
         var arr = new JsonArray();
-        foreach (var (g, r) in results)
+        foreach (var (g, r, _) in results)
         {
             arr.Add(new JsonObject
             {
@@ -393,7 +400,7 @@ public static partial class Automation
             });
         }
         bool failed = results.Any(x => x.Result.Status is JobStatus.Failed or JobStatus.Canceled);
-        return new JsonObject
+        var response = new JsonObject
         {
             ["ok"] = !failed,
             ["action"] = action.Id,
@@ -404,6 +411,9 @@ public static partial class Automation
             ["problems"] = Strings(problems),
             ["truncated"] = truncated,
         };
+        if (req.IncludeOutputManifest)
+            response["output_manifest"] = OutputManifest.Build(results.Select(x => (x.Result, x.Evidence)));
+        return response;
     }
 
     sealed record PreparedRun(DropAction Action, Settings Settings, Dictionary<string, string> Values,
@@ -422,12 +432,16 @@ public static partial class Automation
         if (!string.IsNullOrWhiteSpace(req.OutputDir))
             s = s.WithOutputDirectory(Path.GetFullPath(Environment.ExpandEnvironmentVariables(req.OutputDir)));
 
+        bool msiSummary = action.Id == MsiPackageSummary.ActionId;
+        if (msiSummary && s.OutputLocation == "folder" && !string.IsNullOrWhiteSpace(s.OutputFolder))
+            MsiPackageSummary.RequireOutput(Environment.ExpandEnvironmentVariables(s.OutputFolder));
+
         if (!string.IsNullOrWhiteSpace(req.OutputDir) && File.Exists(s.OutputFolder))
             throw new AutomationException("bad_output_dir", "The output folder is an existing file. Choose a folder instead.", ExitUsage);
 
         ct.ThrowIfCancellationRequested();
         var values = ResolveParams(action, req.Params);
-        var (items, problems, truncated) = Inspect(req.Paths, s);
+        var (items, problems, truncated) = msiSummary ? MsiPackageSummary.PrepareInputs(req.Paths, ct) : Inspect(req.Paths, s);
         if (req.Origins is not null)
             items = items.Select(item => req.Origins.TryGetValue(item.Path, out var origin) ? ApplyOrigin(item, origin) : item).ToList();
         var accepted = items.Where(action.Accepts).ToList();
@@ -444,7 +458,13 @@ public static partial class Automation
                     : $"'{action.Id}' cannot use these files: {kinds}. To list the actions that can use them, run: CtxDrop.exe actions --json <files>");
         }
 
-        var tools = new Tools(FfmpegLocator.Find(s), action.NeedsOffice ? OfficeLocator.Find(s) : null);
+        if (msiSummary)
+        {
+            var outputCheck = new OutputPlanner(s, allowFallback: false);
+            foreach (var item in accepted) MsiPackageSummary.RequireOutput(outputCheck.ConfiguredDir(item.Dir));
+        }
+        var tools = msiSummary ? new Tools(null, null)
+            : new Tools(FfmpegLocator.Find(s), action.NeedsOffice ? OfficeLocator.Find(s) : null);
         if (tools.Ffmpeg is null && accepted.Any(action.NeedsFfmpeg))
             throw new AutomationException("ffmpeg_missing",
                 $"'{action.Id}' needs FFmpeg, which is not installed. To install it, run: CtxDrop.exe ffmpeg install", ExitNeedsFfmpeg);
@@ -471,6 +491,7 @@ public static partial class Automation
             Size=item.Size, Kind=item.Kind, Format=item.Format, Animated=item.Animated, Readable=item.Readable, CloudOnly=item.CloudOnly, Note=item.Note, IsContextBundle=item.IsContextBundle,
             HasParquetHeader=item.HasParquetHeader,
             HasShortcutMetadata=item.HasShortcutMetadata,
+            HasMsiHeader=item.HasMsiHeader,
         };
     }
 

@@ -55,7 +55,7 @@ The right-click menu of the drop target has **AI tools**. It copies these exampl
 | `ctxdrop_list_actions` | Lists the action ids with their parameters (`type`, `default`, `min`/`max`). It also tells you if an action needs FFmpeg or LibreOffice. Give `paths` to list only the actions that can use those files. |
 | `ctxdrop_detect_files` | Gives the kind and format of each file. CtxDrop finds them from the file content (magic bytes). It also examines the files in folders. |
 | `ctxdrop_plan_action` | Dry run of the same request: accepted and skipped inputs, output examples, and likely name conflicts. Does not run an action. |
-| `ctxdrop_run_action` | Runs `action` on `paths`, with optional `params` and `output_dir`. Gives each file that it made in `outputs`. |
+| `ctxdrop_run_action` | Runs `action` on `paths`, with optional `params`, `output_dir`, and `include_output_manifest`. Gives each file that it made in `outputs`. |
 | `ctxdrop_extract_context` | Reads each file in `paths` and makes a context object (schema `ctxdrop.context/1`, refer to the next section). It does not change files. It also examines the files in folders. `problems` lists the files that it cannot read. |
 | `ctxdrop_list_chains` | Lists the saved action chains with their steps (action id, title, preset). |
 | `ctxdrop_run_chain` | Runs the saved chain `name` on `paths`. The steps run in sequence as one job with one undo backup, and the outputs of each step go to the next step. **Ask the user first.** |
@@ -66,8 +66,9 @@ The right-click menu of the drop target has **AI tools**. It copies these exampl
 ### Discover direct conversions
 
 Run `CtxDrop.exe actions --json <file>` or call `ctxdrop_list_actions` with `paths`.
-The additive `conversion_discovery` field reports the first five directed routes:
-CSV to TSV, TSV to CSV, and TXT to Markdown, HTML or PDF. The existing
+The additive `conversion_discovery` field lists vetted directed routes:
+CSV to TSV, TSV to CSV, TXT to Markdown, HTML or PDF, YAML to JSON,
+JSON to TOML, and YAML to TOML via JSON. The existing
 `actions` list is unchanged and still includes other converters.
 
 Each inspected file has a declared format and separate evidence. Only validated
@@ -81,6 +82,14 @@ Use the exact action ID with `plan` / `ctxdrop_plan_action`, then choose whether
 to run it with `run` / `ctxdrop_run_action`. Listing and planning create no output
 or configuration and do not reserve names or execute an action. This slice has no
 automatic pivots, and the original handlers recheck input and environment.
+
+For YAML to TOML, choose `text.yaml.toml.via-json`. The list names its two
+steps; only that explicit action can run them. It accepts one JSON-compatible
+YAML mapping, at most 64 KiB, and keeps the intermediate JSON in memory
+(up to 1 MiB accepted). It writes only the final TOML file. Comments and
+formatting are not kept, and TOML readers use ordinary float precision.
+Aliases, tags, duplicate keys, nulls and unsupported numbers are refused.
+Other pairs do not use an automatic or external fallback.
 
 The Windows CLI keeps the existing console output encoding. If a path has
 non-ASCII text, configure a UTF-8 console or use MCP, whose wire uses UTF-8.
@@ -120,7 +129,7 @@ All paths must be absolute. Each result is JSON, in `structuredContent` and in a
 CtxDrop.exe actions [--json] [files…]
 CtxDrop.exe detect  [--json] <files…>
 CtxDrop.exe plan <action-id> [--set key=value] [--out-dir DIR] [--json] <files>
-CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json] <files…>
+CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json [--output-manifest]] <files…>
 CtxDrop.exe chains [--json]
 CtxDrop.exe run-chain <name> [--out-dir DIR] [--json] <files…>
 CtxDrop.exe ffmpeg [status|install] [--json]
@@ -178,6 +187,23 @@ This is an example of a `run` result:
 
 `status` is one of these values: `done`, `skipped` (there was nothing to do, for example compression did not make the file smaller), `failed` or `canceled`.
 
+### Optional measured output manifest
+
+Use `run --json --output-manifest`, or set the MCP `ctxdrop_run_action` argument
+`include_output_manifest` to true. The response adds `output_manifest`
+(`ctxdrop.output-manifest/1`). It uses the SHA-256 and byte count measured
+for the current run's successful file outputs by the existing undo pipeline.
+Each row points to `results[result_index].outputs[output_index]` (zero-based)
+instead of disclosing another copy of a filename or full path.
+
+A row can be `measured`, `unavailable` (no usable measurement), or
+`folder_not_hashed`. Only measured rows have `bytes` and `sha256`. Failed,
+skipped, and canceled jobs do not add receipt rows. The manifest does not
+write a separate file or re-open a saved journal. It reports bytes observed
+when undo recorded the path after publication. It does not guard against a
+concurrent replacement around that measurement. Normal action results remain unchanged.
+For a separate checksum file for files you select, use `file.manifest`.
+
 ## Behavior that you can trust
 
 - **CtxDrop never writes over a file.** If `demo.gif` exists, the output is `demo_2.gif`. Read the real names in `outputs`.
@@ -219,4 +245,86 @@ best for numeric and null values; use Excel for literal text cells without formu
 See [Text utilities](TEXT-UTILITIES.md#export-a-sqlite-table-or-inspect-table-names)
 for the file, table, and output limits.
 
-The built-in PDF text-layer route is `doc.pdf.txt.native`. It is separate from PDF OCR and the optional Poppler route.
+The built-in PDF text-layer routes are `doc.pdf.txt.native` (TXT),
+`doc.pdf.html.native` (standalone HTML), and `doc.pdf.docx.native` (editable Word text).
+They keep text, not images, formatting or layout. Reading order can differ. Image-only
+and password-protected PDFs produce no output. These routes do not start OCR or use
+Poppler, LibreOffice, or external data. The limits are 32 MiB, 200 pages, 100,000
+letters per page and 4 Mi characters of extracted text.
+
+### Folder inventory report (Windows CLI)
+
+`CtxDrop.exe folder-inventory <directory> [--out-dir EXISTING-DIRECTORY] [--json]`
+scans one explicitly selected folder on a local, fixed NTFS volume. The command
+always prints JSON. If you supply `--out-dir`, it also writes a new
+`FolderInventory.json` there. Choose an existing folder outside the scanned
+tree. The command refuses an existing report and never modifies the source.
+
+- Paths in the report are relative to the selected folder. Review the names
+  before sharing a report. The command does not open file contents.
+- Empty directories are confirmed only when enumeration finishes. A
+  `likely_temporary` flag is a name hint for `.tmp`, `.temp`, or `.swp`, not
+  a recommendation to delete. This command does not delete anything.
+- It does not follow junctions or links or check their targets, so it cannot
+  say whether a link is broken. Offline and recall-marked entries are skipped.
+  Network paths, drive roots, and unsafe ancestors are refused.
+- The walk stops at 2,000 entries, eight levels, or a five-second scan budget
+  checked between filesystem calls. One slow operating-system call can go
+  beyond the budget. `truncated`, `limits`, and `skipped` identify incomplete
+  coverage. This is not a snapshot of a folder that is changing during the scan.
+- This command is CLI-only. Files passed to CtxDrop are not treated as a request
+  to scan their parent folder.
+
+### Convert TAR to ZIP
+
+Use `CtxDrop.exe run archive.tar.zip --json <input.tar>` or the same action ID
+with `ctxdrop_run_action`. The Archives menu offers it for detected TAR files.
+This route accepts uncompressed standard USTAR with regular files and folders
+only. It writes a separate ZIP without extracting entry paths to disk. It
+recompresses file data and does not copy dates, permissions, owners, or other
+archive metadata. The original archive and any existing ZIP stay unchanged.
+
+The route refuses GNU and PAX extension records, sparse or special entries,
+links, ambiguous names, and incomplete archives. Limits are 128 MiB input,
+120 MiB member data, 2,000 entries, and a cooperative 30-second deadline.
+The option is not available for compressed TAR or for ZIP-to-TAR conversion.
+
+### Correct subtitle timing drift
+
+Use the subtitle action in the Windows menu or run
+`CtxDrop.exe run sub.retime --set timing_scale=102 --set timing_offset=-0.25 --json sample.srt`.
+MCP uses the same ID and parameter keys. This is separate from `sub.shift`,
+which moves every cue by the same amount. The existing SRT/WebVTT conversion
+actions do not change.
+
+The new time is the original time multiplied by the percent divided by 100,
+then moved by the offset in seconds. In this example the cue at 60 seconds
+moves to 60.950 seconds. The action writes a separate, UTF-8 SRT or WebVTT
+copy with normalized line endings. It reports cues that end at or before zero
+and cues whose starts are moved to zero. It does not run FFmpeg.
+
+It accepts UTF-8 and BOM-marked UTF-16 files up to 4 MiB and 20,000 cues.
+Malformed timing causes the whole file to fail without output. WebVTT
+timestamp maps and inline cue timestamps require other tools. Ordinary
+WebVTT cue identifiers, cue settings, NOTE, STYLE and REGION blocks stay in
+the copy. This does not automatically find the correct scale or offset.
+
+### Inspect an MSI package
+
+Select **Inspect MSI package** in the Windows menu, or run
+`CtxDrop.exe run file.msi.summary --json <package.msi>`. The MCP action uses the
+same ID. It creates a separate JSON report with the MSI product code and
+version, and the upgrade code and numeric language ID when present. These
+values are declared by the package. They do not verify the publisher, the
+signature, or a safe installation.
+
+The action accepts explicit local NTFS .msi files up to 64 MiB each, with
+paths shorter than 260 characters and up to 32 files per selection. It refuses linked paths, online-only files, MSI-shaped
+files without valid product metadata, transforms, and patches, even when
+renamed to .msi. It uses the
+[read-only Windows Installer database mode](https://learn.microsoft.com/en-us/windows/win32/api/msiquery/nf-msiquery-msiopendatabasew)
+and queries four fixed properties. It does not install anything, open
+embedded files, execute package actions, or resolve network sources. The
+10-second deadline is checked between database calls; an individual Windows
+call can take longer. The report only goes to a checked local output folder,
+and existing files are not overwritten.

@@ -5,6 +5,25 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-19
+
+### Added
+
+- Inspect Windows MSI product codes, version, and language in a separate JSON report without running the installer.
+- Show applicable, runnable favorites at the top of the action menu without duplicate entries. Searching still uses the normal category paths.
+- Search Settings. Press Ctrl+F, search visible setting labels and section names, and press Enter to jump to the setting.
+- Correct drift in SRT and WebVTT subtitles by scaling cue times and then applying a fixed offset. Saves a new subtitle file and leaves the source unchanged.
+- Opt in to measured output SHA-256 and byte counts in CLI JSON or MCP run results. Nothing extra is written beside the outputs.
+- Convert one YAML mapping to TOML with an explicit offline two-step route. The intermediate JSON stays in memory, and the original file is not modified.
+- Convert uncompressed USTAR files to ZIP without extracting their entries. Only ordinary files and folders are supported; archive metadata is not copied.
+- Save a searchable PDF's text layer as standalone HTML or editable Word text. These offline actions do not preserve formatting, images, or layout, and do not run OCR. They are available on the desktop, CLI, and MCP.
+- Add a Windows CLI folder inventory with relative paths, empty-folder and temporary-name hints, bounded link-safe scans, and optional non-overwriting JSON output.
+
+### Changed
+
+- Refuse protected Windows folders and ambiguous paths when writing outputs or moving, renaming, or sending files to the Recycle Bin. Dry runs report known path refusals without creating folders.
+- The Move review now explains that a completed Move is not a CtxDrop Undo operation. An in-flight failure can still roll back; backup-based Undo for supported actions is separate.
+
 ## [1.7.0] - 2026-12-19
 
 ### Added

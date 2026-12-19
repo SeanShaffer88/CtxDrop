@@ -2,8 +2,8 @@ using System.Text.Json.Nodes;
 
 namespace CtxDrop.Core;
 
-internal enum ConversionFormatId { Txt, Csv, Tsv, Markdown, Html, Pdf }
-internal enum ConversionFidelity { ValuesPreserved, LiteralTextWrapped, Rendered }
+internal enum ConversionFormatId { Txt, Csv, Tsv, Markdown, Html, Pdf, Yaml, Json, Toml }
+internal enum ConversionFidelity { ValuesPreserved, LiteralTextWrapped, NormalizedStructure, Rendered }
 internal enum ConversionRequirement { Native, WindowsCourierNew }
 
 internal sealed record ConversionFormat(ConversionFormatId Id, string Key, string Extension,
@@ -14,12 +14,18 @@ internal sealed record ConversionEdge(ConversionFormatId From, ConversionFormatI
     ConversionFidelity Fidelity, ConversionRequirement Requirement, int RelativeCost,
     string Description);
 
-internal sealed record ConversionRoute(ConversionEdge Edge, bool Available, string? Reason);
+internal sealed record ConversionPath(IReadOnlyList<ConversionEdge> Steps, string ActionId)
+{
+    internal ConversionEdge Last => Steps[^1];
+    internal ConversionFidelity Fidelity => Steps.Max(step => step.Fidelity);
+    internal int Cost => Steps.Sum(step => step.RelativeCost);
+}
+internal sealed record ConversionRoute(ConversionPath Path, bool Available, string? Reason);
 
-/// <summary>A deliberately curated directed graph, with one explicit executable edge per route.</summary>
+/// <summary>A curated directed graph. Only named, vetted native pairs may compose.</summary>
 internal static class ConversionCatalog
 {
-    const int MaxInspectedBytesPerFile = 64 * 1024;
+    const int MaxInspectedBytesPerFile = NativeConversionPivots.MaxInputBytes;
     const int MaxInspectedBytes = 2 * 1024 * 1024;
     const int MaxInspectedFiles = 128;
 
@@ -31,6 +37,9 @@ internal static class ConversionCatalog
         new(ConversionFormatId.Markdown, "markdown", ".md", "text/markdown", "document", [".markdown"], ["text/x-markdown"]),
         new(ConversionFormatId.Html, "html", ".html", "text/html", "document", [".htm"], []),
         new(ConversionFormatId.Pdf, "pdf", ".pdf", "application/pdf", "document", [], []),
+        new(ConversionFormatId.Yaml, "yaml", ".yaml", "application/yaml", "data", [".yml"], ["text/yaml"]),
+        new(ConversionFormatId.Json, "json", ".json", "application/json", "data", [], []),
+        new(ConversionFormatId.Toml, "toml", ".toml", "application/toml", "data", [], []),
     ];
 
     static readonly ConversionEdge[] Edges =
@@ -50,6 +59,12 @@ internal static class ConversionCatalog
         new(ConversionFormatId.Txt, ConversionFormatId.Pdf, "text.txt.pdf",
             ConversionFidelity.Rendered, ConversionRequirement.WindowsCourierNew, 2,
             "Renders searchable pages. Tabs and line wrapping change. Unsupported text or glyphs are rejected at run time."),
+        new(ConversionFormatId.Yaml, ConversionFormatId.Json, "text.yaml.json",
+            ConversionFidelity.NormalizedStructure, ConversionRequirement.Native, 1,
+            "Keeps JSON-compatible values. YAML comments and style are not kept; aliases and tags are refused."),
+        new(ConversionFormatId.Json, ConversionFormatId.Toml, "text.json.toml",
+            ConversionFidelity.NormalizedStructure, ConversionRequirement.Native, 1,
+            "Writes a configuration object. TOML readers use ordinary floating-point precision; null is refused."),
     ];
 
     static readonly IReadOnlyDictionary<ConversionFormatId, ConversionFormat> ById = Formats.ToDictionary(f => f.Id);
@@ -58,6 +73,31 @@ internal static class ConversionCatalog
         .ToDictionary(x => x.ext, x => x.f, StringComparer.OrdinalIgnoreCase);
     static readonly IReadOnlyDictionary<ConversionFormatId, ConversionEdge[]> Outgoing = Edges
         .GroupBy(e => e.From).ToDictionary(g => g.Key, g => g.ToArray());
+
+    // No reflection over handlers or action chains: only this exact pair has an audited native
+    // composite executor and private intermediate. Adding an edge is not an opt-in to pivoting.
+    static readonly IReadOnlyDictionary<(string First, string Second), string> VettedPivots =
+        new Dictionary<(string, string), string>
+        {
+            [("text.yaml.json", "text.json.toml")] = NativeConversionPivots.YamlToTomlActionId,
+        };
+
+    static IEnumerable<ConversionPath> Paths(ConversionFormatId source)
+    {
+        if (!Outgoing.TryGetValue(source, out var firstSteps)) yield break;
+        foreach (var first in firstSteps)
+        {
+            yield return new([first], first.ActionId);
+            if (first.Requirement != ConversionRequirement.Native ||
+                !Outgoing.TryGetValue(first.To, out var secondSteps)) continue;
+            foreach (var second in secondSteps)
+            {
+                if (second.To == source || second.Requirement != ConversionRequirement.Native ||
+                    !VettedPivots.TryGetValue((first.ActionId, second.ActionId), out var id)) continue;
+                yield return new([first, second], id);
+            }
+        }
+    }
 
     internal static JsonObject Discover(IReadOnlyList<InputItem> items, IReadOnlyList<DropAction> actions,
         CancellationToken ct, bool? pdfFontAvailable = null)
@@ -72,11 +112,12 @@ internal static class ConversionCatalog
         {
             ct.ThrowIfCancellationRequested();
             if (!ByExtension.TryGetValue(item.Ext, out var format) ||
-                !Outgoing.TryGetValue(format.Id, out var edges)) continue;
+                !Outgoing.ContainsKey(format.Id)) continue;
 
             // Text containers don't have a unique signature. Keep the declared format separate
             // from content evidence; a text extension by itself must never offer a route.
             string status, reason;
+            string? text = null;
             if (item.CloudOnly || !item.Readable)
                 (status, reason) = ("unavailable", "The file is online-only or unreadable.");
             else if (item.Kind != FileKind.Text || item.Format != "text")
@@ -89,7 +130,7 @@ internal static class ConversionCatalog
             {
                 filesInspected++;
                 bytesRemaining -= (int)item.Size;
-                (status, reason) = CheckInput(item, format.Id, ct);
+                (status, reason, text) = CheckInput(item, format.Id, ct);
             }
 
             var entry = new JsonObject
@@ -104,24 +145,29 @@ internal static class ConversionCatalog
 
             if (status == "validated")
             {
-                foreach (var edge in edges.OrderBy(e => e.Fidelity).ThenBy(e => e.RelativeCost)
-                    .ThenBy(e => e.ActionId, StringComparer.Ordinal))
+                // Only the fixed native transforms are called here; never invoke DropAction.Run.
+                foreach (var path in Paths(format.Id).OrderBy(p => p.Fidelity).ThenBy(p => p.Steps.Count)
+                    .ThenBy(p => p.Cost).ThenBy(p => p.ActionId, StringComparer.Ordinal))
                 {
-                    // An engine can be unavailable even when the file is valid text.
-                    // Never offer a route whose existing action isn't actually selected by the same file.
-                    var matches = configured[edge.ActionId].ToArray();
-                    if (matches.Length != 1) continue;
+                    var matches = configured[path.ActionId].ToArray();
+                    if (matches.Length != 1 || path.Steps.Any(step => configured[step.ActionId].Count() != 1)) continue;
                     var action = matches[0];
-                    if (edge.Requirement == ConversionRequirement.WindowsCourierNew && !canRenderPdf)
+                    if (path.Last.Requirement == ConversionRequirement.WindowsCourierNew && !canRenderPdf)
                     {
-                        entry["unavailable_routes"]!.AsArray().Add(RouteJson(new(edge, false,
+                        entry["unavailable_routes"]!.AsArray().Add(RouteJson(new(path, false,
                             "The stock Windows Courier New font is required.")));
                         continue;
                     }
                     if (action.Targets([item]).Count != 1 ||
                         action.PlannedOutput?.Invoke(item, new Dictionary<string, string>()) is not { } output ||
-                        output.Folder || output.Ext != ById[edge.To].Extension) continue;
-                    entry["routes"]!.AsArray().Add(RouteJson(new(edge, true, null)));
+                        output.Folder || output.Ext != ById[path.Last.To].Extension) continue;
+                    if (!RouteCompatible(path, text!, ct))
+                    {
+                        entry["unavailable_routes"]!.AsArray().Add(RouteJson(new(path, false,
+                            "The input does not fit this route's object, value or size limits.")));
+                        continue;
+                    }
+                    entry["routes"]!.AsArray().Add(RouteJson(new(path, true, null)));
                 }
             }
             results.Add(entry);
@@ -129,48 +175,66 @@ internal static class ConversionCatalog
         return new JsonObject
         {
             ["schema"] = "ctxdrop.conversions/1",
-            ["max_hops"] = 1,
+            ["max_hops"] = 2,
             ["formats"] = new JsonArray([.. Formats.Select(FormatJson)]),
             ["inputs"] = results,
         };
     }
 
-    static (string Status, string Reason) CheckInput(InputItem item, ConversionFormatId format, CancellationToken ct)
+    static (string Status, string Reason, string? Text) CheckInput(InputItem item, ConversionFormatId format, CancellationToken ct)
     {
         if (OperatingSystem.IsWindows() && item.Path.StartsWith(@"\\", StringComparison.Ordinal))
-            return ("unavailable", "Conversion discovery does not open UNC or device paths.");
+            return ("unavailable", "Conversion discovery does not open UNC or device paths.", null);
         try
         {
             var attrs = File.GetAttributes(item.Path);
             if (Detector.IsCloudOnly(attrs) || (attrs & (FileAttributes.ReparsePoint | FileAttributes.Device)) != 0)
-                return ("unavailable", "Conversion discovery does not open cloud, device or linked files.");
+                return ("unavailable", "Conversion discovery does not open cloud, device or linked files.", null);
             using var stream = new FileStream(item.Path, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (stream.Length != item.Size)
-                return ("unverified", "The file size changed during discovery. List actions again.");
+                return ("unverified", "The file size changed during discovery. List actions again.", null);
             var bytes = new byte[(int)item.Size];
             stream.ReadExactly(bytes);
             ct.ThrowIfCancellationRequested();
             if (stream.ReadByte() != -1)
-                return ("unverified", "The file size changed during discovery. List actions again.");
+                return ("unverified", "The file size changed during discovery. List actions again.", null);
 
             // Reuse execution's strict decoder and delimiters. An audio/image/archive header
             // that gets mistaken for text by the legacy extension hint still has to pass validation.
             var text = Handlers.DecodePlainTextForConversion(bytes);
             foreach (char ch in text)
                 if (char.IsControl(ch) && ch is not ('\r' or '\n' or '\t'))
-                    return ("rejected", "The file contains unsupported control characters.");
+                    return ("rejected", "The file contains unsupported control characters.", null);
             if (format is ConversionFormatId.Csv or ConversionFormatId.Tsv &&
                 Handlers.ParseDelimitedRows(text, format == ConversionFormatId.Csv ? ',' : '\t', ct).Count == 0)
-                return ("rejected", "The file has no delimited records to convert.");
-            return ("validated", "The complete text passed the checks for its declared input format.");
+                return ("rejected", "The file has no delimited records to convert.", null);
+            return ("validated", "The complete text passed the checks for its declared input format.", text);
         }
         catch (ToolException)
         {
-            return ("rejected", "The file did not pass the encoding or delimited-text checks.");
+            return ("rejected", "The file did not pass the encoding or delimited-text checks.", null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            return ("unverified", "The file could not be checked safely. List actions again if it becomes available.");
+            return ("unverified", "The file could not be checked safely. List actions again if it becomes available.", null);
+        }
+    }
+
+    static bool RouteCompatible(ConversionPath path, string source, CancellationToken ct)
+    {
+        try
+        {
+            return path.ActionId switch
+            {
+                "text.yaml.json" => StructuredDataConversions.YamlToJson(source, ct).Length != 0,
+                "text.json.toml" => Handlers.RenderConfig(source, ".toml", ct).Length != 0,
+                NativeConversionPivots.YamlToTomlActionId => NativeConversionPivots.YamlToToml(source, ct).Length != 0,
+                _ => true,
+            };
+        }
+        catch (Exception ex) when (ex is ToolException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            return false;
         }
     }
 
@@ -184,28 +248,31 @@ internal static class ConversionCatalog
 
     static JsonObject RouteJson(ConversionRoute route)
     {
-        var edge = route.Edge;
+        var path = route.Path;
+        var edge = path.Last;
         var target = ById[edge.To];
         return new JsonObject
         {
-            ["action"] = edge.ActionId,
+            ["action"] = path.ActionId,
+            ["steps"] = new JsonArray([.. path.Steps.Select(step => JsonValue.Create(step.ActionId))]),
             ["target"] = target.Key,
             ["extension"] = target.Extension,
             ["mime_type"] = target.MimeType,
             ["family"] = target.Family,
-            ["hops"] = 1,
-            ["fidelity"] = edge.Fidelity switch
+            ["hops"] = path.Steps.Count,
+            ["fidelity"] = path.Fidelity switch
             {
                 ConversionFidelity.ValuesPreserved => "values_preserved",
                 ConversionFidelity.LiteralTextWrapped => "literal_text_wrapped",
+                ConversionFidelity.NormalizedStructure => "normalized_structure",
                 _ => "rendered",
             },
             ["requirement"] = edge.Requirement == ConversionRequirement.WindowsCourierNew
                 ? "windows_courier_new" : "native",
             ["available"] = route.Available,
-            ["review_fidelity"] = edge.Fidelity == ConversionFidelity.Rendered,
+            ["review_fidelity"] = path.Fidelity is ConversionFidelity.NormalizedStructure or ConversionFidelity.Rendered,
             ["reason"] = route.Reason,
-            ["detail"] = edge.Description,
+            ["detail"] = string.Join(" ", path.Steps.Select(step => step.Description)),
             ["revalidate_on_run"] = true,
         };
     }

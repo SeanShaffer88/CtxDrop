@@ -34,6 +34,11 @@ public static class MenuContentEvidence
             if (result.ContainsKey(item.Path)) continue;
             if (i >= MaxItems) { result[item.Path] = No("The menu inspection file limit was reached."); continue; }
             if (budget.Exhausted) { result[item.Path] = No("The shared menu inspection byte limit was reached."); continue; }
+            if (item.Ext == ".msi")
+            {
+                result[item.Path] = item.HasMsiHeader ? Yes() : No("A supported local MSI header was not found.");
+                continue;
+            }
             if (!item.Readable || item.CloudOnly) { result[item.Path] = No("Content was not inspected because this file is unavailable or online-only."); continue; }
             try
             {

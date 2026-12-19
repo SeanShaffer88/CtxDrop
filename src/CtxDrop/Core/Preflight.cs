@@ -11,6 +11,11 @@ namespace CtxDrop.Core;
 /// </summary>
 public static class Preflight
 {
+    // These built-in actions do not reserve a result file; they must not write a directory probe.
+    internal static bool HasNoOutput(DropAction action) => action.Id is
+        "file.hash" or "file.checksum" or "checksum.verify" or "text.stats" or "file.peinfo";
+
+
     /// <summary>Null when the run may proceed; otherwise the reason it must not start.</summary>
     public static string? Check(DropAction action, IReadOnlyList<InputItem> items, Settings settings, Tools tools, OutputPlanner planner)
     {
@@ -18,6 +23,8 @@ public static class Preflight
 
         foreach (var item in items)
         {
+            if (action.MayTouchInputs && MutationPathPolicy.System.Check(item.Path) is { } blocked)
+                return blocked;
             if (!File.Exists(item.Path)) return $"The file no longer exists: {Path.GetFileName(item.Path)}";
             if (item.CloudOnly) return $"{Path.GetFileName(item.Path)} is not on this computer. {Detector.NotOnThisComputer}";
             if (!item.Readable) return $"CtxDrop cannot read {Path.GetFileName(item.Path)} (locked or access denied).";
@@ -50,6 +57,7 @@ public static class Preflight
         // Room for the output: outputs land beside the inputs (or in the configured output
         // folder), and a conversion needs roughly its input's size again. Refuse up front
         // rather than halfway through a batch.
+        if (HasNoOutput(action)) return null;
         try
         {
             var (dir, _) = planner.ResolveDir(accepted[0].Dir);

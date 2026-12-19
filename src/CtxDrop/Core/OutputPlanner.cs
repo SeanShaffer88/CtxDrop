@@ -43,10 +43,12 @@ public sealed class OutputPlanner(Settings settings, bool allowFallback)
     internal string? PreviewPath(string dir,PlannedName name,CancellationToken ct,int maximumCandidates=32, Func<string, bool>? additionallyTaken = null)
     {
         if(maximumCandidates is <1 or >64)throw new ArgumentOutOfRangeException(nameof(maximumCandidates));
+        CheckOutputPath(dir);
         string stem=SafeStem(name.Stem);
         for(int i=1;i<=maximumCandidates;i++)
         {
             ct.ThrowIfCancellationRequested();string candidate=Path.Combine(dir,(i==1?stem:$"{stem}_{i}")+name.Ext);
+            CheckOutputPath(candidate);
             if(!File.Exists(candidate)&&!Directory.Exists(candidate)&&!IsReserved(candidate)&&additionallyTaken?.Invoke(candidate)!=true)return candidate;
         }
         return null;
@@ -54,8 +56,14 @@ public sealed class OutputPlanner(Settings settings, bool allowFallback)
     public (string Dir, bool Fallback) ResolveDir(string sourceDir)
     {
         var dir = ConfiguredDir(sourceDir);
-        if (IsWritable(dir)) return (dir, false);
+        var refusal = MutationPathPolicy.System.Check(dir);
+        // A missing local drive may use the existing fallback, but never attempt to write to it.
+        // Protected, mapped, linked or ambiguous paths are refused, not redirected silently.
+        if (refusal is not null && (refusal != MutationPathPolicy.MissingDrive || !allowFallback))
+            throw new ToolException(refusal);
+        if (refusal is null && IsWritable(dir)) return (dir, false);
         if (!allowFallback) throw new ToolException($"CtxDrop cannot write in the original output folder: {dir}");
+        CheckOutputPath(FallbackDir);
         if (IsWritable(FallbackDir)) return (FallbackDir, true);
         throw new ToolException($"No writable output folder (tried {dir} and {FallbackDir}).");
     }
@@ -89,16 +97,27 @@ public sealed class OutputPlanner(Settings settings, bool allowFallback)
         // Taken: on disk already, or held by another job — whose reservation this call
         // then takes for itself, so two jobs running side by side never share a name.
         var final = PickFreeName(dir, stem, ext,
-            p => File.Exists(p) || Directory.Exists(p) || !Reserved.TryAdd(p, 0));
+            p =>
+            {
+                CheckOutputPath(p);
+                return File.Exists(p) || Directory.Exists(p) || !Reserved.TryAdd(p, 0);
+            });
 
         var tag = Guid.NewGuid().ToString("N")[..6];
         var temp = Path.Combine(dir, $"{stem}.ctxdrop-{tag}.partial{ext}");
-        if (folder) Directory.CreateDirectory(temp);
-        return new OutputTarget { FinalPath = final, TempPath = temp, IsFolder = folder, Fallback = fallback };
+        try
+        {
+            CheckOutputPath(temp);
+            if (folder) Directory.CreateDirectory(temp);
+            return new OutputTarget { FinalPath = final, TempPath = temp, IsFolder = folder, Fallback = fallback };
+        }
+        catch { Reserved.TryRemove(final, out _); throw; }
     }
 
     public static void Commit(OutputTarget t)
     {
+        CheckOutputPath(t.TempPath);
+        CheckOutputPath(t.FinalPath);
         if (t.IsFolder)
         {
             if (!Directory.Exists(t.TempPath) || !Directory.EnumerateFileSystemEntries(t.TempPath).Any())
@@ -118,6 +137,7 @@ public sealed class OutputPlanner(Settings settings, bool allowFallback)
     {
         try
         {
+            MutationPathPolicy.System.Demand(t.TempPath);
             if (t.IsFolder) { if (Directory.Exists(t.TempPath)) Directory.Delete(t.TempPath, recursive: true); }
             else if (File.Exists(t.TempPath)) File.Delete(t.TempPath);
         }
@@ -134,6 +154,11 @@ public sealed class OutputPlanner(Settings settings, bool allowFallback)
         var invalid = Path.GetInvalidFileNameChars();
         var clean = new string(stem.Select(c => Array.IndexOf(invalid, c) >= 0 ? '_' : c).ToArray()).Trim().TrimEnd('.');
         return clean.Length == 0 ? "output" : clean;
+    }
+
+    static void CheckOutputPath(string path)
+    {
+        if (MutationPathPolicy.System.Check(path) is { } reason) throw new ToolException(reason);
     }
 
     bool IsWritable(string dir)

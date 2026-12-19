@@ -12,16 +12,16 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (279 registered IDs with the default settings)
+## Packs (285 registered IDs with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
-| Core (any file) | `core` | 26 | - |
-| Media (video & audio) | `media` | 59 | FFmpeg (some actions) |
+| Core (any file) | `core` | 27 | - |
+| Media (video & audio) | `media` | 60 | FFmpeg (some actions) |
 | Image | `image` | 41 | FFmpeg (some actions) |
-| Documents | `docs` | 33 | LibreOffice (some actions) |
-| Text & data | `text` | 100 | FFmpeg (some actions) |
-| Archives | `archives` | 4 | - |
+| Documents | `docs` | 35 | LibreOffice (some actions) |
+| Text & data | `text` | 101 | FFmpeg (some actions) |
+| Archives | `archives` | 5 | - |
 | Optional tools | `optional` | 16 | ImageMagick, 7-Zip, Pandoc, Tesseract OCR, ExifTool, Poppler (pdftotext/pdftoppm), Calibre (ebook tools), Ghostscript |
 
 External packs from the pack folder, custom actions and saved chains add their own actions to
@@ -40,6 +40,7 @@ selection rules and file content checks determine actual targets.
 | `archive.extract` | Extract here | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
 | `archive.extracttar` | Extract here | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
 | `archive.list` | Copy list of contents | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
+| `archive.tar.zip` | Convert TAR to ZIP | archives | - | .tar |
 | `comic.extract` | Extract comic pages | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
 | `checksum.verify` | Verify checksums | core | - | * |
 | `context.bundle` | Extract a context bundle… | core | - | * |
@@ -56,6 +57,7 @@ selection rules and file content checks determine actual targets.
 | `file.hash` | SHA-256 hash | core | - | * |
 | `file.lnk.metadata` | Inspect Windows shortcut | core | - | .lnk |
 | `file.manifest` | Save checksum file (.sha256) | core | - | * |
+| `file.msi.summary` | Inspect MSI package | core | - | .msi |
 | `file.openwith` | Open with… | core | - | * |
 | `file.peinfo` | Program details | core | - | * |
 | `file.rename` | Rename… | core | - | * |
@@ -80,10 +82,12 @@ selection rules and file content checks determine actual targets.
 | `doc.pdf.context.formvalues` | Extract context with visible form values (JSON) | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.decrypt` | Remove a PDF password… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.delete` | Delete PDF pages… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.pdf.docx.native` | Convert PDF text to Word (.docx) | docs | - | .pdf |
 | `doc.pdf.embedded` | Extract embedded PDF images… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.encrypt` | Add a PDF password… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.flatten` | Flatten PDF forms (qpdf) | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.formfields` | List PDF form fields | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
+| `doc.pdf.html.native` | Convert PDF text to HTML | docs | - | .pdf |
 | `doc.pdf.merge` | Merge PDFs | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.metadata` | Edit PDF title and author… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
 | `doc.pdf.ocr` | OCR PDF… | docs | - | .doc .docm .docx .dot .dotx .fodp .fods .fodt .odp .ods .odt .otp .ots .ott .pdf .potx .pps .ppsx .ppt .pptm .pptx .rtf .wpd .wps .xls .xlsm .xlsx .xlt .xltx |
@@ -168,6 +172,7 @@ selection rules and file content checks determine actual targets.
 | `image.avif` | Convert to AVIF | media | FFmpeg | .png .jpg .jpeg .bmp .gif .tif .tiff .webp .heic .heif |
 | `media.speech.subtitles` | Transcribe speech to subtitles… | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
 | `sub.convert` | Convert subtitles… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `sub.retime` | Correct subtitle timing drift… | media | - | .srt .vtt |
 | `sub.shift` | Change subtitle times… | media | - | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
 | `video.aac` | Extract audio (AAC) | media | FFmpeg | .mp4 .m4v .mkv .webm .mov .avi .wmv .flv .mpg .mpeg .m2ts .mts |
 | `video.compress` | Compress for sharing | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
@@ -314,6 +319,7 @@ selection rules and file content checks determine actual targets.
 | `text.yaml.min` | Minify YAML | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.yaml.pretty` | Format YAML | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.yaml.sqlite` | Convert YAML to SQLite | text | - | .yaml .yml |
+| `text.yaml.toml.via-json` | Convert YAML to TOML via JSON | text | - | .yaml .yml |
 | `text.yaml.tsv` | Convert YAML to TSV | text | - | .yaml .yml |
 | `text.yaml.xlsx` | Convert YAML to Excel (.xlsx) | text | - | .yaml .yml |
 

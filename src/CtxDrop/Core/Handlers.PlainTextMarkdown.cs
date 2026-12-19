@@ -42,13 +42,17 @@ internal static partial class Handlers
     }
 
 
-    static async Task<string> ReadPlainTextForConversion(JobContext context, CancellationToken ct, string label = "TXT")
+    static async Task<string> ReadPlainTextForConversion(JobContext context, CancellationToken ct, string label = "TXT",
+        int maxBytes = PlainTextConversionMaxBytes)
     {
         using var input = new FileStream(context.Item.Path, FileMode.Open, FileAccess.Read, FileShare.Read,
             16 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
         long length = input.Length;
-        if (length > PlainTextConversionMaxBytes)
-            throw new ToolException($"Use a {label} file that is 4 MiB or smaller.");
+        if (length > maxBytes)
+        {
+            string limit = maxBytes == PlainTextConversionMaxBytes ? "4 MiB" : (maxBytes / 1024).ToString(CultureInfo.InvariantCulture) + " KiB";
+            throw new ToolException($"Use a {label} file that is {limit} or smaller.");
+        }
         var bytes = new byte[(int)length];
         await input.ReadExactlyAsync(bytes.AsMemory(), ct).ConfigureAwait(false);
         if (input.ReadByte() != -1)

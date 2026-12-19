@@ -67,10 +67,13 @@ public static class ActionCatalog
         ["text.txt.docx"] = [".txt"], ["text.txt.html"] = [".txt"], ["text.txt.pdf"] = [".txt"],
         ["text.csv.tsv"] = [".csv"], ["text.tsv.csv"] = [".tsv"],
         ["text.json.yaml"] = [".json"], ["text.yaml.json"] = [".yaml", ".yml"],
-        ["doc.pdf.txt.native"] = [".pdf"], ["text.xml.json"] = [".xml"],
+        ["doc.pdf.txt.native"] = [".pdf"], ["doc.pdf.html.native"] = [".pdf"], ["doc.pdf.docx.native"] = [".pdf"],
+        ["text.xml.json"] = [".xml"],
         ["text.csv.xlsx"] = [".csv"], ["doc.xlsx.csv.native"] = [".xlsx"],
         ["text.tsv.json"] = [".tsv"], ["text.jsonl.csv"] = [".jsonl"],
+        ["sub.retime"] = [".srt", ".vtt"],
         ["text.csv.sqlite"] = [".csv"],
+        ["archive.tar.zip"] = [".tar"],
     };
 
     /// <summary>Descriptors for every action the registry produces under these settings (pack filter applied).</summary>

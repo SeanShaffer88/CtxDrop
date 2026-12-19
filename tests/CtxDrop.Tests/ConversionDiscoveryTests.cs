@@ -17,7 +17,7 @@ public sealed class ConversionDiscoveryTests
         var listing = JsonNode.Parse(stdout.ToString())!;
         var discovery = listing["conversion_discovery"]!;
         Assert.Equal("ctxdrop.conversions/1", (string?)discovery["schema"]);
-        Assert.Equal(1, (int?)discovery["max_hops"]);
+        Assert.Equal(2, (int?)discovery["max_hops"]);
         var checkedInput = Assert.Single(discovery["inputs"]!.AsArray())!;
         Assert.Equal("validated", (string?)checkedInput["evidence"]);
         var routes = checkedInput["routes"]!.AsArray();

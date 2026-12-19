@@ -273,6 +273,20 @@ public static partial class ActionRegistry
                 ? null
                 : PlannedName.FromSuffix(i, "_shifted", i.Ext),
         });
+        a.Add(new DropAction
+        {
+            Id = "sub.retime", Title = "Correct subtitle timing drift…", Section = Sections.Video,
+            Detail = "Scale SRT or WebVTT cue times, then apply an offset. Does not edit the source.",
+            Run = Handlers.RetimeSubtitles,
+            Accepts = i => IsText(i, ".srt", ".vtt") && i.Size is > 0 and <= Handlers.PlainTextConversionMaxBytes,
+            Params = [new("timing_scale", "Timing scale (%)", ParamKind.Number, "100", 25, 400,
+                Hint: "use more than 100 for cues that become early"),
+                new("timing_offset", "Offset in seconds", ParamKind.Number, "0", -3600, 3600,
+                    Hint: "applied after scaling")],
+            PlannedOutput = (i, p) => SubtitleRetime.TryReadParams(PStr(p, "timing_scale"), PStr(p, "timing_offset"),
+                out var scale, out var offset) && (scale != 100 || offset != 0)
+                ? PlannedName.FromSuffix(i, "_retimed", i.Ext) : null,
+        });
         a.Add(Video("video.subs.extract", "Extract subtitles", "One file per subtitle track · into a folder", Handlers.ExtractSubtitles,
             planned: (i, _) => PlannedName.FolderOf(i, "_subs")));
         a.Add(new DropAction
@@ -689,6 +703,13 @@ public static partial class ActionRegistry
         });
         a.Add(new DropAction
         {
+            Id = "archive.tar.zip", Title = "Convert TAR to ZIP", Section = Sections.Archive,
+            Detail = "Supports uncompressed USTAR files and folders only. Does not copy dates, permissions, or ownership.",
+            Accepts = TarToZip.Accepts, Run = TarToZip.Run,
+            PlannedOutput = (i, _) => PlannedName.FromOutput(i, ".zip", "_converted"),
+        });
+        a.Add(new DropAction
+        {
             Id = "archive.list", Title = "Copy list of contents", Section = Sections.Archive,
             Accepts = i => Usable(i) && i.Format == "zip", Run = ToolHandlers.ListZip,
         });
@@ -707,6 +728,17 @@ public static partial class ActionRegistry
 
         // ── Any file ─────────────────────────────────────────────────────────────
         AddShortcutMetadata(a);
+        a.Add(new DropAction
+        {
+            Id = MsiPackageSummary.ActionId, Title = "Inspect MSI package", Section = Sections.File,
+            Detail = "Save product codes, version, and language. Does not run the installer.",
+            Accepts = MsiPackageSummary.Accepts, Run = MsiPackageSummary.Export,
+            Selection = items => items.Count > MsiPackageSummary.MaxSelection ? "accepts at most 32 individual MSI files" : null,
+            Descriptor = new ActionDescriptor(MsiPackageSummary.ActionId, "Inspect MSI package", Sections.File,
+                PackCatalog.PackForSection(Sections.File).Id, [".msi"], Capability.None, ActionKind.Native,
+                OutputExtension: "json", NativeHandlerId: MsiPackageSummary.ActionId),
+            PlannedOutput = (i, _) => PlannedName.FromSuffix(i, "_msi-summary", ".json"),
+        });
         bool HasContext(InputItem i) => Usable(i) && ContextObjects.Supports(i);
         a.Add(new DropAction
         {

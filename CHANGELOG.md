@@ -14,6 +14,10 @@ The release workflow copies the section matching the tag into the GitHub release
 - Choose a local folder for an eligible desktop batch without changing the default. A reviewed retry keeps its chosen folder.
 - Save a plain-text transcript from supported local audio or video on Windows. Requires existing whisper.cpp, FFmpeg, and a model; never downloads them or changes the source.
 
+### Changed
+
+- Job execution errors and rejected outputs write short diagnostic codes instead of file paths or exception text. Resume still keeps the local paths it needs. This does not remove earlier logs.
+
 ## [1.8.0] - 2026-12-19
 
 ### Added

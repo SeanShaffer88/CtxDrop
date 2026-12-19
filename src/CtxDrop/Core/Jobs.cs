@@ -245,12 +245,12 @@ public sealed class JobRunner(int maxParallel)
                 if (t.SkipExisting && OutputPlanner.DestinationExists(t.FinalPath)) throw new ExistingOutputException();
                 if (await OutputVerifier.VerifyAsync(t, tools, ct).ConfigureAwait(false) is { } problem)
                 {
-                    var kept = BackupStore.Quarantine(batch, t);
+                    BackupStore.Quarantine(batch, t);
                     batch.Status = "failed";
                     batch.Note = problem;
                     BackupStore.RecordInputResults(batch);
                     BackupStore.Save(batch);
-                    Log.Error($"{action.Id} output rejected for {items[0].Path}: {problem} (kept at {kept})");
+                    Log.JobOutputRejected(action.Id);
                     return Finish(new JobResult(JobStatus.Failed, [],
                         $"The result is not correct: {problem} CtxDrop put the result in the backup folder. Your original file did not change.", null));
                 }
@@ -294,8 +294,8 @@ public sealed class JobRunner(int maxParallel)
             // A run that failed after an outside program may have touched the inputs keeps
             // its batch, so the originals can still be restored from it.
             if (inputsBackedUp) { batch.Status = "failed"; batch.Note = SensitiveParameters.Redact(Friendly(ex)); BackupStore.RecordInputResults(batch); BackupStore.Save(batch); }
-            Log.Error($"{action.Id} failed on {items[0].Path}", ex);
             var failure = JobFailure.FromException(ex);
+            Log.JobFailed(action.Id, failure.Kind, ex);
             return Finish(new JobResult(JobStatus.Failed, [], failure.Message, null, failure));
         }
         finally

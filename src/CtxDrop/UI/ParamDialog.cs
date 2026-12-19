@@ -14,7 +14,7 @@ internal sealed class ParamDialog : Form
     public Dictionary<string, string> Values { get; private set; } = [];
 
     public ParamDialog(DropAction action, IReadOnlyDictionary<string, string> initial, int fileCount,
-        Settings settings, Action<Action<Settings>> remember)
+        Settings settings, Action<Action<Settings>> remember, bool batchReview = false)
     {
         _action = action;
         _settings = settings;
@@ -130,7 +130,8 @@ internal sealed class ParamDialog : Form
         reset.Name = "ResetActionOptions";
         reset.AccessibleDescription = Loc.T("param.resetOptionsHint", "Restore default values and forget the last-used options for this action. Saved presets stay.");
         reset.TabIndex = 2;
-        var ok = Theme.MakeButton(Loc.T("button.run", "Run"), Font, (_, _) => Accept());
+        var okText = batchReview ? Loc.T("review.batchNext", "Review files") : Loc.T("button.run", "Run");
+        var ok = Theme.MakeButton(okText, Font, (_, _) => Accept());
         var cancel = Theme.MakeButton(Loc.T("button.cancel", "Cancel"), Font, (_, _) => { DialogResult = DialogResult.Cancel; Close(); });
         ok.TabIndex = 0; // the panel flows right-to-left, so Run reads first, then Cancel
         cancel.TabIndex = 1;

@@ -1015,6 +1015,8 @@
   "choice.mineru_tier.flash": "Flash-nativer Text (weniger Details)",
   "param.privateBrowse": "Durchsuchen…",
   "param.privateFile": "Private Passwortdatei auswählen",
+  "param.resetOptions": "Optionen zurücksetzen",
+  "param.resetOptionsHint": "Stellt die Standardwerte wieder her und vergisst die zuletzt verwendeten Optionen für diese Aktion. Gespeicherte Vorlagen bleiben erhalten.",
   "param.privateNotice": "Private Eingaben gelten nur für diesen Vorgang. Sie werden nicht in Vorlagen oder der Fortsetzungswarteschlange gespeichert.",
   "menu.category.extract": "Extrahieren",
   "menu.category.pages": "Seiten",

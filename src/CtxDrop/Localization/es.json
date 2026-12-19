@@ -1015,6 +1015,8 @@
   "choice.mineru_tier.flash": "Texto nativo Flash (menos detalle)",
   "param.privateBrowse": "Examinar…",
   "param.privateFile": "Elegir archivo privado de contraseña",
+  "param.resetOptions": "Restablecer opciones",
+  "param.resetOptionsHint": "Restaura los valores predeterminados y olvida las últimas opciones de esta acción. Conserva los ajustes preestablecidos guardados.",
   "param.privateNotice": "Los datos privados solo se usan en esta ejecución. No se guardan en ajustes predefinidos ni en la cola para reanudar.",
   "menu.category.extract": "Extraer",
   "menu.category.pages": "Páginas",

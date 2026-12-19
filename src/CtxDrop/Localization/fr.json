@@ -1015,6 +1015,8 @@
   "choice.mineru_tier.flash": "Texte natif Flash (moins de détails)",
   "param.privateBrowse": "Parcourir…",
   "param.privateFile": "Choisir le fichier privé du mot de passe",
+  "param.resetOptions": "Réinitialiser les options",
+  "param.resetOptionsHint": "Rétablit les valeurs par défaut et oublie les dernières options de cette action. Les préréglages enregistrés sont conservés.",
   "param.privateNotice": "Les données privées servent uniquement à cette exécution. Elles ne sont pas enregistrées dans les préréglages ni dans la file de reprise.",
   "menu.category.extract": "Extraire",
   "menu.category.pages": "Pages",

@@ -15,7 +15,7 @@ public sealed class AutomationException(string code, string message, int exitCod
 /// exactly what the menu does (same actions, same never-overwrite output rules) as plain JSON.
 /// All text here is English and stable; it is never localized.
 /// </summary>
-public static class Automation
+public static partial class Automation
 {
     public const int ExitOk = 0, ExitFailed = 1, ExitUsage = 2, ExitNeedsFfmpeg = 3, ExitNeedsOffice = 4;
 
@@ -186,7 +186,9 @@ public static class Automation
         var result = new JsonObject();
         if (paths.Count > 0)
         {
-            var (it, problems, _) = Inspect(paths, s);
+            var (it, problems, truncated) = Inspect(paths, s);
+            result["truncated"] = truncated;
+            result["discovered_count"] = it.Count;
             items = it;
             result["inputs"] = new JsonArray([.. it.Select(ItemJson)]);
             result["problems"] = Strings(problems);
@@ -359,47 +361,9 @@ public static class Automation
 
     static async Task<JsonObject> RunCoreAsync(RunRequest req, Settings s, IProgress<string>? log, string? journalId, CancellationToken ct)
     {
-        if (req.Paths.Count == 0) throw new AutomationException("no_paths", "Give at least one file or folder path.", ExitUsage);
-        var all = ActionRegistry.Create(s);
-        var action = all.FirstOrDefault(a => a.Id.Equals(req.ActionId, StringComparison.OrdinalIgnoreCase));
-        if (action is null)
-            throw new AutomationException("unknown_action", $"There is no action '{req.ActionId}'. To list the actions, run: CtxDrop.exe actions --json", ExitUsage);
-        if (action.Run is null)
-            throw new AutomationException("ui_only_action", $"'{action.Id}' operates only from the menu. It acts on the desktop, not on files.", ExitUsage);
-
-        if (!string.IsNullOrWhiteSpace(req.OutputDir))
-        {
-            var dir = Path.GetFullPath(Environment.ExpandEnvironmentVariables(req.OutputDir));
-            Directory.CreateDirectory(dir);
-            s.OutputLocation = "folder";
-            s.OutputFolder = dir;
-        }
-
-        var values = ResolveParams(action, req.Params);
-        var (items, problems, truncated) = Inspect(req.Paths, s);
-        if (req.Origins is not null)
-            items = items.Select(item => req.Origins.TryGetValue(item.Path, out var origin) ? ApplyOrigin(item, origin) : item).ToList();
-        var accepted = items.Where(action.Accepts).ToList();
-        var notApplicable = items.Where(i => !action.Accepts(i)).Select(i => i.Path).ToList();
-        if (accepted.Count > 0 && action.Selection?.Invoke(accepted) is { } why)
-            throw new AutomationException("not_applicable", $"'{action.Id}' {why}.", ExitUsage);
-        if (accepted.Count == 0)
-        {
-            var kinds = string.Join(", ", items.Select(i => $"{i.Name} ({i.Kind.ToString().ToLowerInvariant()}{(i.Format.Length > 0 ? "/" + i.Format : "")})"));
-            throw new AutomationException("not_applicable",
-                items.Count == 0
-                    ? "CtxDrop cannot read a file at any of the paths. " + string.Join("; ", problems)
-                    : $"'{action.Id}' cannot use these files: {kinds}. To list the actions that can use them, run: CtxDrop.exe actions --json <files>");
-        }
-
-        var tools = new Tools(FfmpegLocator.Find(s), action.NeedsOffice ? OfficeLocator.Find(s) : null);
-        if (tools.Ffmpeg is null && accepted.Any(action.NeedsFfmpeg))
-            throw new AutomationException("ffmpeg_missing",
-                $"'{action.Id}' needs FFmpeg, which is not installed. To install it, run: CtxDrop.exe ffmpeg install", ExitNeedsFfmpeg);
-        if (action.NeedsOffice && tools.Office is null)
-            throw new AutomationException("libreoffice_missing", string.Format(CultureInfo.InvariantCulture, "'{0}' needs LibreOffice, which is not installed. Install it (free) with: winget install TheDocumentFoundation.LibreOffice, or from https://www.libreoffice.org. Then try again.", action.Id), ExitNeedsOffice);
-
-        var groups = action.Mode == ActionMode.Batch ? [accepted] : accepted.Select(i => new List<InputItem> { i }).ToList();
+        var (action, settings, values, groups, notApplicable, problems, truncated, tools) = PrepareRun(req, s, ct);
+        s = settings;
+        if (!string.IsNullOrWhiteSpace(req.OutputDir)) Directory.CreateDirectory(s.OutputFolder!);
         var runner = new JobRunner(s.MaxParallelJobs);
         // One journal record for the whole call: the groups are one run the user
         // asked for, however they parallelize.
@@ -436,6 +400,55 @@ public static class Automation
             ["problems"] = Strings(problems),
             ["truncated"] = truncated,
         };
+    }
+
+    sealed record PreparedRun(DropAction Action, Settings Settings, Dictionary<string, string> Values,
+        List<List<InputItem>> Groups, List<string> NotApplicable, List<string> Problems, bool Truncated, Tools Tools);
+
+    static PreparedRun PrepareRun(RunRequest req, Settings s, CancellationToken ct)
+    {
+        if (req.Paths.Count == 0) throw new AutomationException("no_paths", "Give at least one file or folder path.", ExitUsage);
+        var all = ActionRegistry.Create(s);
+        var action = all.FirstOrDefault(a => a.Id.Equals(req.ActionId, StringComparison.OrdinalIgnoreCase));
+        if (action is null)
+            throw new AutomationException("unknown_action", $"There is no action '{req.ActionId}'. To list the actions, run: CtxDrop.exe actions --json", ExitUsage);
+        if (action.Run is null)
+            throw new AutomationException("ui_only_action", $"'{action.Id}' operates only from the menu. It acts on the desktop, not on files.", ExitUsage);
+
+        if (!string.IsNullOrWhiteSpace(req.OutputDir))
+            s = s.WithOutputDirectory(Path.GetFullPath(Environment.ExpandEnvironmentVariables(req.OutputDir)));
+
+        if (!string.IsNullOrWhiteSpace(req.OutputDir) && File.Exists(s.OutputFolder))
+            throw new AutomationException("bad_output_dir", "The output folder is an existing file. Choose a folder instead.", ExitUsage);
+
+        ct.ThrowIfCancellationRequested();
+        var values = ResolveParams(action, req.Params);
+        var (items, problems, truncated) = Inspect(req.Paths, s);
+        if (req.Origins is not null)
+            items = items.Select(item => req.Origins.TryGetValue(item.Path, out var origin) ? ApplyOrigin(item, origin) : item).ToList();
+        var accepted = items.Where(action.Accepts).ToList();
+        var acceptedPaths = accepted.Select(i => i.Path).ToHashSet(PathIdentity.Comparer);
+        var notApplicable = items.Where(i => !acceptedPaths.Contains(i.Path)).Select(i => i.Path).ToList();
+        if (accepted.Count > 0 && action.Selection?.Invoke(accepted) is { } why)
+            throw new AutomationException("not_applicable", $"'{action.Id}' {why}.", ExitUsage);
+        if (accepted.Count == 0)
+        {
+            var kinds = string.Join(", ", items.Select(i => $"{i.Name} ({i.Kind.ToString().ToLowerInvariant()}{(i.Format.Length > 0 ? "/" + i.Format : "")})"));
+            throw new AutomationException("not_applicable",
+                items.Count == 0
+                    ? "CtxDrop cannot read a file at any of the paths. " + string.Join("; ", problems)
+                    : $"'{action.Id}' cannot use these files: {kinds}. To list the actions that can use them, run: CtxDrop.exe actions --json <files>");
+        }
+
+        var tools = new Tools(FfmpegLocator.Find(s), action.NeedsOffice ? OfficeLocator.Find(s) : null);
+        if (tools.Ffmpeg is null && accepted.Any(action.NeedsFfmpeg))
+            throw new AutomationException("ffmpeg_missing",
+                $"'{action.Id}' needs FFmpeg, which is not installed. To install it, run: CtxDrop.exe ffmpeg install", ExitNeedsFfmpeg);
+        if (action.NeedsOffice && tools.Office is null)
+            throw new AutomationException("libreoffice_missing", string.Format(CultureInfo.InvariantCulture, "'{0}' needs LibreOffice, which is not installed. Install it (free) with: winget install TheDocumentFoundation.LibreOffice, or from https://www.libreoffice.org. Then try again.", action.Id), ExitNeedsOffice);
+
+        var groups = action.Mode == ActionMode.Batch ? [accepted] : accepted.Select(i => new List<InputItem> { i }).ToList();
+        return new(action, s, values, groups, notApplicable, problems, truncated, tools);
     }
 
     static InputItem ApplyOrigin(InputItem item, InputOrigin origin)

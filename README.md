@@ -12,9 +12,9 @@ Choose a Windows 11 x64 download from [Releases](https://github.com/SeanShaffer8
 
 **If you use stable 0.22.1:** Do not use Undo or Restore after a rename in that version. Use File Explorer to rename the file back. If the old name is in use, keep both files. See the [0.22.1 release warning](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1#before-you-use-undo-on-a-rename).
 
-Version 1.0 is being qualified. Its current source includes the Windows features below; staged packages are not published releases. Exact-package lifecycle, physical input and Narrator remain release gates tracked in [the roadmap](ROADMAP.md#current-release-work). The release support policy covers the tested single-display setup; physical mixed-DPI monitor transitions remain unqualified. A separate virtual-display test tool is being prepared; its results will be identified as virtual, not physical monitor qualification.
+Version 1.5.0 passed clean install, upgrade from 1.4.0, and removal through Windows 11 Settings. See the [1.5.0 release](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.5.0). Physical mixed-DPI transitions and Narrator speech are still separate checks. The [quality checklist](docs/QUALITY-GAP-CHECKLIST.md) tracks these and other limits.
 
-English is the supported language for 1.0. The nine other translations remain available as community previews; native-speaker review of their warnings and recovery prompts is pending. Their layout checks do not establish translation accuracy.
+English is the supported language. The nine other translations remain available as community previews; native-speaker review of their warnings and recovery prompts is pending. Their layout checks do not establish translation accuracy.
 
 Open CtxDrop and drop a file onto the floating box. Choose an action and check where it will save the result. Video and audio actions need FFmpeg. Some document actions need [LibreOffice](#libreoffice).
 

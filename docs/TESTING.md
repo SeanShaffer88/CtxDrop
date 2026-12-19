@@ -1,6 +1,6 @@
 # Testing Strategy
 
-CtxDrop has one test project. The tests have three tiers, by what each test needs:
+The solution contains app, domain, background-removal, and portable test projects. The app tests have three tiers, by what each test needs:
 
 | Tier | Where | Scope | Runs in CI |
 |------|-------|-------|-----------|
@@ -25,7 +25,7 @@ $env:CTXDROP_TEST_CULTURE = 'tr-TR'; dotnet test CtxDrop.slnx; Remove-Item Env:C
 
 ## Test all actions (the catalog)
 
-There are approximately 140 actions. There is no E2E test for each action. These tests
+The [generated coverage list](COVERAGE.md) has the registered action count for default settings. The menu only shows actions that fit the input, and compatibility aliases may share one menu entry. There is no E2E test for each action. These tests
 cover them:
 
 1. **Catalog lint** (on each push): each descriptor from the live registry has a unique id

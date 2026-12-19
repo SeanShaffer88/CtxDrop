@@ -810,6 +810,34 @@ function TestDoneNoticeUndo([bool]$editAfterRun) {
     }
 }
 
+# Only the Avalonia buttons use semantic invocation. These handlers are asynchronous:
+# showing their modal window yields instead of blocking the invoking UIA call.
+# Keep the native WinForms clicks on the mouse route described above.
+function FindDesktopRestoreButton([int]$procId, [string]$id, [string]$windowTitle) {
+    $condition = New-Object System.Windows.Automation.PropertyCondition($UI::AutomationIdProperty, $id)
+    foreach ($window in TopWindows $procId) {
+        $scopes = if (!$windowTitle -or $window.Current.Name -ceq $windowTitle) { $window } else {
+            # Avalonia's owned modal can be surfaced below its owner in the UIA tree
+            # instead of as a separate child of RootElement.
+            FindByName $window $windowTitle | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Window }
+        }
+        foreach ($scope in $scopes) {
+            foreach ($button in $scope.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
+                if ($button.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
+                    $button.Current.IsEnabled -and -not $button.Current.IsOffscreen) { $button }
+            }
+        }
+    }
+}
+
+function InvokeDesktopRestoreButton($button) {
+    $invoke = $null
+    if (-not $button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) {
+        throw 'The Avalonia Restore button does not expose a keyboard-accessible invocation.'
+    }
+    ([System.Windows.Automation.InvokePattern]$invoke).Invoke()
+}
+
 # The same two cases through the Avalonia preview's Backups tab.
 function TestDesktopRestore([string]$app, [bool]$editAfterRun) {
     Write-Host "Avalonia Restore: edit after run = $editAfterRun"
@@ -828,13 +856,16 @@ function TestDesktopRestore([string]$app, [bool]$editAfterRun) {
         $tab = WaitFor { FindText $proc.Id 'Backups' } 30
         if (-not $tab) { throw 'The Backups tab did not appear.' }
         ClickElement $tab
-        $script:step = 'click Restore and confirm'
-        $restore = WaitFor { FindButtons $proc.Id ('Restore' + [char]0x2026) | Select-Object -First 1 } 10
-        if (-not $restore) { throw 'The Restore button is not available.' }
-        ClickElement $restore
-        $confirm = WaitFor { FindButtons $proc.Id 'Restore' | Select-Object -First 1 } 10
-        if (-not $confirm) { throw 'The Restore confirmation did not appear.' }
-        ClickElement $confirm
+        $script:step = 'invoke the accessible Restore action'
+        $restore = WaitFor { FindDesktopRestoreButton $proc.Id 'RestoreSelectedBackup' '' | Select-Object -First 1 } 10
+        if (-not $restore) { DumpTree $proc.Id; throw 'The Restore button is not available.' }
+        InvokeDesktopRestoreButton $restore
+        $script:step = 'wait for Restore Backup and confirm'
+        $confirm = WaitFor { FindDesktopRestoreButton $proc.Id 'ConfirmRestoreBackup' 'Restore Backup' | Select-Object -First 1 } 10
+        if (-not $confirm) { DumpTree $proc.Id; throw 'The Restore confirmation did not appear.' }
+        $beforeConfirm = if ($editAfterRun) { 'my newer edit' } else { 'changed' }
+        Check ((Content $file) -eq $beforeConfirm) 'Restore does not change the file before confirmation'
+        InvokeDesktopRestoreButton $confirm
         if ($editAfterRun) {
             $message = WaitFor { FindText $proc.Id '*kept the current file*' } 10
             Check ($null -ne $message) 'the preview says that the newer file was kept'

@@ -30,6 +30,112 @@ public class AutomationTests
         Assert.Equal(isCommand, Cli.IsCommand(args));
 
     [Fact]
+    public void Read_only_settings_load_does_not_initialize_a_config_file()
+    {
+        using var dir = new TestDir();
+        var config = Path.Combine(dir.Path, "fresh-install", "config.json");
+        var (settings, warning) = SettingsStore.LoadReadOnly(config);
+        Assert.Null(warning);
+        Assert.Equal("glass", settings.Theme);
+        Assert.Empty(Directory.GetFileSystemEntries(dir.Path));
+    }
+
+    [Fact]
+    public async Task Plan_uses_real_selection_and_keep_both_names_without_touching_disk()
+    {
+        using var dir = new TestDir();
+        var input = dir.File("example.txt", "read only"u8.ToArray());
+        var existing = dir.File("example.md", "keep me"u8.ToArray());
+        var s = new Settings();
+        var plan = Automation.Plan(new("text.txt.md", [input, existing], new Dictionary<string, string>(), null),
+            s, CancellationToken.None);
+        Assert.True(plan["dry_run"]!.GetValue<bool>());
+        Assert.Equal("keep_both", (string?)plan["collision_policy"]);
+        var group = Assert.Single(plan["groups"]!.AsArray())!;
+        var estimate = Path.Combine(dir.Path, "example_2.md");
+        Assert.Equal(estimate, (string?)group["example_output"]);
+        Assert.Equal(existing, (string?)group["likely_collision"]);
+        Assert.Equal(existing, (string?)Assert.Single(plan["not_applicable"]!.AsArray()));
+        Assert.Equal(2, Directory.GetFileSystemEntries(dir.Path).Length);
+        var executed = await Automation.RunAsync(new("text.txt.md", [input], new Dictionary<string, string>(), null),
+            s, null, CancellationToken.None);
+        Assert.Equal(estimate, (string?)Assert.Single(executed["outputs"]!.AsArray()));
+        Assert.Equal("keep me", File.ReadAllText(existing));
+        Assert.Equal("read only", File.ReadAllText(input));
+    }
+
+    [Fact]
+    public async Task Cli_plan_does_not_create_output_folder_and_run_override_does_not_leak()
+    {
+        using var dir = new TestDir();
+        var input = dir.File("example.txt", "read only"u8.ToArray());
+        var outDir = Path.Combine(dir.Path, "new-output");
+        var settings = new Settings();
+        var stdout = new StringWriter();
+        var code = await Cli.RunAsync(["plan", "text.txt.html", "--out-dir", outDir, "--json", input], stdout,
+            new StringWriter(), () => (settings, null));
+        Assert.Equal(0, code);
+        var plan = JsonNode.Parse(stdout.ToString())!;
+        Assert.Equal("ctxdrop.plan/1", (string?)plan["schema"]);
+        Assert.Equal(outDir, (string?)plan["output_override"]);
+        Assert.Equal(Path.Combine(outDir, "example.html"), (string?)plan["groups"]![0]!["example_output"]);
+        Assert.False(Directory.Exists(outDir));
+
+        var run = await Automation.RunAsync(new("text.txt.html", [input], new Dictionary<string, string>(), outDir),
+            settings, null, CancellationToken.None);
+        Assert.True(run["ok"]!.GetValue<bool>());
+        Assert.True(File.Exists(Path.Combine(outDir, "example.html")));
+        Assert.Equal("beside", settings.OutputLocation);
+        Assert.Null(settings.OutputFolder);
+        var next = Automation.Plan(new("text.txt.html", [input], new Dictionary<string, string>(), null), settings, CancellationToken.None);
+        Assert.Equal(Path.Combine(dir.Path, "example.html"), (string?)next["groups"]![0]!["example_output"]);
+    }
+
+    [Fact]
+    public void Plan_and_action_discovery_report_folder_scan_truncation()
+    {
+        using var dir = new TestDir();
+        dir.File("one.txt", "one"u8.ToArray());
+        dir.File("two.txt", "two"u8.ToArray());
+        var settings = new Settings { MaxFolderFiles = 1 };
+        foreach (var result in new[] { Automation.ListActions([dir.Path], settings),
+            Automation.Plan(new("text.txt.html", [dir.Path], new Dictionary<string, string>(), null), settings, CancellationToken.None) })
+        {
+            Assert.True(result["truncated"]!.GetValue<bool>());
+            Assert.Equal(1, result["discovered_count"]!.GetValue<int>());
+        }
+        Assert.Equal(2, Directory.GetFileSystemEntries(dir.Path).Length);
+    }
+
+    [Fact]
+    public void Plan_warns_when_an_action_can_modify_the_source_without_doing_it()
+    {
+        using var dir = new TestDir();
+        var input = dir.File("source.txt", "untouched"u8.ToArray());
+        var plan = Automation.Plan(new("file.rename", [input],
+            new Dictionary<string, string> { ["find"] = "source", ["replace"] = "renamed" }, null),
+            new Settings(), CancellationToken.None);
+        Assert.True(plan["may_change_inputs"]!.GetValue<bool>());
+        Assert.Null(plan["groups"]![0]!["example_output"]);
+        Assert.Equal("untouched", File.ReadAllText(input));
+        Assert.False(File.Exists(Path.Combine(dir.Path, "renamed.txt")));
+    }
+
+    [Fact]
+    public void Multi_file_batch_plan_does_not_guess_output_names()
+    {
+        using var dir = new TestDir();
+        var a = dir.File("a.txt", "one"u8.ToArray());
+        var b = dir.File("b.txt", "two"u8.ToArray());
+        var plan = Automation.Plan(new("file.zip", [a, b], new Dictionary<string, string>(), null),
+            new Settings(), CancellationToken.None);
+        var group = Assert.Single(plan["groups"]!.AsArray())!;
+        Assert.Equal(2, group["inputs"]!.AsArray().Count);
+        Assert.Null(group["example_output"]);
+        Assert.Equal(2, Directory.GetFileSystemEntries(dir.Path).Length);
+    }
+
+    [Fact]
     public void Gui_ffmpeg_install_is_recognized()
     {
         Assert.True(Cli.IsGuiFfmpegInstall(["ffmpeg", "install", "--gui", "--language", "de"]));
@@ -171,7 +277,7 @@ public class AutomationTests
         Assert.Equal(McpServer.SupportedProtocolVersions[0], (string)unknown["protocolVersion"]!);
 
         var tools = (await McpServer.HandleAsync("tools/list", [], new Settings(), CancellationToken.None))["tools"]!.AsArray();
-        Assert.Equal(["ctxdrop_list_actions", "ctxdrop_detect_files", "ctxdrop_run_action", "ctxdrop_extract_context", "ctxdrop_bundle_context", "ctxdrop_search_context", "ctxdrop_context_schema", "ctxdrop_ffmpeg_status", "ctxdrop_libreoffice_status", "ctxdrop_list_backups", "ctxdrop_undo_backup", "ctxdrop_delete_backup", "ctxdrop_install_ffmpeg", "ctxdrop_list_chains", "ctxdrop_run_chain"],
+        Assert.Equal(["ctxdrop_list_actions", "ctxdrop_detect_files", "ctxdrop_plan_action", "ctxdrop_run_action", "ctxdrop_extract_context", "ctxdrop_bundle_context", "ctxdrop_search_context", "ctxdrop_context_schema", "ctxdrop_ffmpeg_status", "ctxdrop_libreoffice_status", "ctxdrop_list_backups", "ctxdrop_undo_backup", "ctxdrop_delete_backup", "ctxdrop_install_ffmpeg", "ctxdrop_list_chains", "ctxdrop_run_chain"],
             tools.Select(t => (string)t!["name"]!));
     }
 

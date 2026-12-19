@@ -10,6 +10,7 @@
   "error_codes": [
     "bad_arguments",
     "bad_origin",
+    "bad_output_dir",
     "ffmpeg_missing",
     "libreoffice_missing",
     "no_paths",
@@ -51,6 +52,7 @@
     "language",
     "libreoffice",
     "mcp",
+    "plan",
     "run",
     "run-chain",
     "schema",
@@ -147,6 +149,20 @@
     "ctxdrop_list_chains": {
       "inputs": {},
       "required": [],
+      "readOnly": true,
+      "destructive": false
+    },
+    "ctxdrop_plan_action": {
+      "inputs": {
+        "action": "string",
+        "output_dir": "string",
+        "params": "object",
+        "paths": "array"
+      },
+      "required": [
+        "action",
+        "paths"
+      ],
       "readOnly": true,
       "destructive": false
     },

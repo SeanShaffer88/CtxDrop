@@ -990,6 +990,8 @@
   "choice.mineru_tier.flash": "Flash原生文本（较少细节）",
   "param.privateBrowse": "浏览…",
   "param.privateFile": "选择私密密码文件",
+  "param.resetOptions": "重置选项",
+  "param.resetOptionsHint": "恢复默认值并清除此操作上次使用的选项。已保存的预设会保留。",
   "param.privateNotice": "私密输入仅用于本次运行，不会保存到预设或恢复队列中。",
   "menu.category.extract": "提取",
   "menu.category.pages": "页面",

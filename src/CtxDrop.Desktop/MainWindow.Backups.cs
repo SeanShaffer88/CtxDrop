@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Automation;
 using Avalonia.Layout;
 using CtxDrop.Core;
 
@@ -14,6 +15,7 @@ public sealed partial class MainWindow
 
     Control BackupsPanel()
     {
+        AutomationProperties.SetAutomationId(_restore, "RestoreSelectedBackup");
         _backups.SelectionChanged+=(_,_)=>UpdateBackupSelection();
         _restore.Click+=async(_,_)=>await RestoreSelectedAsync();
         var details=new StackPanel(){Spacing=14,Children={new TextBlock(){Text="Undo a Run",FontSize=20},_restore,_backupReport}};
@@ -35,7 +37,9 @@ public sealed partial class MainWindow
     {
         if(_runCancel is not null||_reviewing||SelectedBackup is not {Status:"completed"} batch)return;
         var dialog=new Window(){Title="Restore Backup",Width=440,Height=240,MinWidth=360,MinHeight=220,WindowStartupLocation=WindowStartupLocation.CenterOwner};
-        var restore=new Button(){Content="Restore",MinWidth=90};restore.Click+=(_,_)=>dialog.Close(true);
+        var restore=new Button(){Content="Restore",MinWidth=90};
+        AutomationProperties.SetAutomationId(restore, "ConfirmRestoreBackup");
+        restore.Click+=(_,_)=>dialog.Close(true);
         var cancel=new Button(){Content="Cancel",IsCancel=true,IsDefault=true,MinWidth=90};cancel.Click+=(_,_)=>dialog.Close(false);
         dialog.Content=new Grid(){Margin=new Thickness(18),RowDefinitions=new RowDefinitions("*,Auto"),RowSpacing=14,Children={
             At(new TextBlock(){Text=$"{batch.ActionTitle}\n\nRestore can replace files that this run changed with saved copies. It can delete files that this run made.",TextWrapping=Avalonia.Media.TextWrapping.Wrap},0),

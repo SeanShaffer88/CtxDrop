@@ -990,6 +990,8 @@
   "choice.mineru_tier.flash": "Flashネイティブテキスト（詳細少なめ）",
   "param.privateBrowse": "参照…",
   "param.privateFile": "パスワードのプライベートファイルを選択",
+  "param.resetOptions": "オプションをリセット",
+  "param.resetOptionsHint": "この操作の設定を既定値に戻し、前回の設定を消去します。保存済みのプリセットは残ります。",
   "param.privateNotice": "プライベート入力は今回の実行にのみ使用します。プリセットや再開キューには保存しません。",
   "menu.category.extract": "抽出",
   "menu.category.pages": "ページ",

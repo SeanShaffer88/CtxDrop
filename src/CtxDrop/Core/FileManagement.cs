@@ -136,9 +136,11 @@ public static class FileManagement
                 using var final = OpenVerified(destination, file, platform);
                 committed = true; sourceRemoved = true; staged = false;
             }
-            catch (IOException) when (File.Exists(stage) && !File.Exists(destination) && !Directory.Exists(destination))
+            catch (IOException ex) when (WindowsCrossVolumeStreams.IsCrossDeviceRename(ex)
+                && File.Exists(stage) && !File.Exists(destination) && !Directory.Exists(destination))
             {
                 // Cross-volume moves cannot rename. Copy to a private destination partial and verify before committing.
+                WindowsCrossVolumeStreams.RequireOnlyDefaultDataStream(source.SafeFileHandle);
                 using var output = new FileStream(partial, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
                 partialIdentity = platform.Identity(output.SafeFileHandle);
                 using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -157,18 +159,25 @@ public static class FileManagement
                 output.Position = 0;
                 byte[] expected = digest.GetHashAndReset(); byte[] actual = await SHA256.HashDataAsync(output, ct).ConfigureAwait(false);
                 if (!CryptographicOperations.FixedTimeEquals(expected, actual)) throw new IOException("The destination copy did not verify.");
+                // Preserve the recorded timestamp on our private file, never adjust a committed destination.
+                File.SetLastWriteTimeUtc(output.SafeFileHandle, file.LastWriteUtc);
+                output.Flush(flushToDisk: true);
                 output.Dispose();
                 ct.ThrowIfCancellationRequested();
                 using (var check = new FileStream(partial, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
-                    if (platform.Identity(check.SafeFileHandle) != partialIdentity) throw new IOException("The destination partial changed before commit.");
+                    if (platform.Identity(check.SafeFileHandle) != partialIdentity
+                        || File.GetLastWriteTimeUtc(check.SafeFileHandle) != file.LastWriteUtc)
+                        throw new IOException("The destination partial changed or cannot preserve the source write time; the source is retained.");
                 platform.RenameVerified(partial, destination, partialIdentity);
                 destinationCreated = true;
                 using var verifiedDestination = new FileStream(destination, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 65536, true);
                 byte[] finalHash = await SHA256.HashDataAsync(verifiedDestination, ct).ConfigureAwait(false);
                 if (platform.Identity(verifiedDestination.SafeFileHandle) != partialIdentity
+                    || File.GetLastWriteTimeUtc(verifiedDestination.SafeFileHandle) != file.LastWriteUtc
                     || !CryptographicOperations.FixedTimeEquals(expected, finalHash))
                     throw new IOException("The committed destination did not verify; the source is retained.");
                 committed = true;
+                WindowsCrossVolumeStreams.RequireOnlyDefaultDataStream(source.SafeFileHandle);
                 platform.RemoveMovedSource(stage, file.Identity); sourceRemoved = true; staged = false;
             }
         }

@@ -5,6 +5,9 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Preview actions with CLI `plan` or MCP `ctxdrop_plan_action` without writing files. See skipped inputs, available output examples, and likely naming conflicts.
+- Report truncated folder scans in action discovery. Run-specific output folders do not change the next run's defaults.
+- Reset an action's last-used options to defaults without changing named presets.
 - Open file-picker, clipboard, and folder-path actions with the held shortcut on empty Explorer or desktop space.
 
 ## [1.5.0] - 2026-12-19

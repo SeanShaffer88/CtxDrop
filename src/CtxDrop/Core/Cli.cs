@@ -8,7 +8,7 @@ namespace CtxDrop.Core;
 /// </summary>
 public static class Cli
 {
-    static readonly string[] Commands = ["help", "version", "actions", "detect", "run", "chains", "run-chain", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo", "context", "bundle", "search", "schema"];
+    static readonly string[] Commands = ["help", "version", "actions", "detect", "plan", "run", "chains", "run-chain", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo", "context", "bundle", "search", "schema"];
 
     /// <summary>
     /// True when argv is a command rather than files to open. Explorer, Send To and drops always pass
@@ -154,6 +154,8 @@ public static class Cli
                             stdout.WriteLine("\nFFmpeg is not installed. The actions marked (ffmpeg) need it. To install it, run: CtxDrop.exe ffmpeg install");
                         if (r["libreoffice_found"]?.GetValue<bool>() == false)
                             stdout.WriteLine($"\nLibreOffice is not installed. The actions marked (libreoffice) need it. To install it, run: winget install {OfficeLocator.WingetId}");
+                        if (r["truncated"]?.GetValue<bool>() == true)
+                            stdout.WriteLine("Folder scan stopped at the limit; not all files were checked.");
                         PrintChains(stdout, r["chains"]!.AsArray());
                     }
                     return Automation.ExitOk;
@@ -180,6 +182,33 @@ public static class Cli
                     if (json) Write(stdout, r);
                     else PrintResults(r);
                     return r["ok"]!.GetValue<bool>() ? Automation.ExitOk : Automation.ExitFailed;
+                }
+
+                case "plan":
+                {
+                    if (opts.Rest.Count < 1) throw new AutomationException("usage", "Usage: CtxDrop.exe plan <action-id> [--set key=value] [--out-dir DIR] [--json] <files>", Automation.ExitUsage);
+                    var request = new Automation.RunRequest(opts.Rest[0], [.. opts.Rest.Skip(1)], opts.Params, opts.OutDir);
+                    var plan = Automation.Plan(request, settings, ct);
+                    if (json) Write(stdout, plan);
+                    else
+                    {
+                        stdout.WriteLine($"Dry run: {plan["action"]}. {plan["accepted_count"]} of {plan["discovered_count"]} discovered files accepted.");
+                        foreach (var group in plan["groups"]!.AsArray().OfType<JsonObject>())
+                        {
+                            foreach (var input in group["inputs"]!.AsArray()) stdout.WriteLine($"  Input: {input}");
+                            if (group["example_output"] is { } example) stdout.WriteLine($"  Example output: {example}");
+                            else if (group["configured_directory"] is { } directory) stdout.WriteLine($"  Configured folder: {directory} (no output name estimate)");
+                            else stdout.WriteLine("  Output location depends on the action.");
+                            if (group["likely_collision"] is { } clash) stdout.WriteLine($"  Name already in use or planned: {clash}");
+                        }
+                        foreach (var skipped in plan["not_applicable"]!.AsArray()) stdout.WriteLine($"  Skipped: {skipped}");
+                        foreach (var problem in plan["problems"]!.AsArray()) stdout.WriteLine($"  Problem: {problem}");
+                        if (plan["truncated"]!.GetValue<bool>()) stdout.WriteLine("Folder scan stopped at the limit; not all files were checked.");
+                        if (plan["may_change_inputs"]!.GetValue<bool>())
+                            stdout.WriteLine("Review before running: this action may change the original files.");
+                        stdout.WriteLine("Naming policy: keep both. " + (string?)plan["note"]);
+                    }
+                    return Automation.ExitOk;
                 }
 
                 case "run":
@@ -468,6 +497,7 @@ public static class Cli
         Scripting and AI agents (plain text, or one JSON object with --json)
           CtxDrop.exe actions [--json] [files…]        list actions (with files, only the actions that can use them)
           CtxDrop.exe detect  [--json] <files…>        file type of each file (from the content, not only the extension)
+          CtxDrop.exe plan <action-id> [--set key=value] [--out-dir DIR] [--json] <files>
           CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json] <files…>
                                                        run an action and show the files that it made
           CtxDrop.exe chains [--json]                  list the saved action chains and their steps

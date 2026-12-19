@@ -10,6 +10,15 @@ public sealed class Settings
     public string SubfolderName { get; set; } = "CtxDrop";
     public string? OutputFolder { get; set; }
 
+    // Execution overrides change only these two scalar settings, not the caller's saved defaults.
+    internal Settings WithOutputDirectory(string directory)
+    {
+        var copy = (Settings)MemberwiseClone();
+        copy.OutputLocation = "folder";
+        copy.OutputFolder = directory;
+        return copy;
+    }
+
     public bool CloseOnFocusLoss { get; set; } = true;
     public bool CloseWhenDone { get; set; }
     public string? FfmpegPath { get; set; }

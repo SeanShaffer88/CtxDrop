@@ -179,10 +179,15 @@ public class McpOfficialClientTests(Xunit.Abstractions.ITestOutputHelper output)
             var route = Assert.Single(listed["actions"]!.AsArray(), a => (string?)a?["id"] == "text.txt.md")!;
             Assert.Equal(input, Assert.Single(route["applies_to"]!.AsArray())!.GetValue<string>());
             Assert.Equal("no", (string?)route["needs_ffmpeg"]);
-            var run = await client.CallToolAsync("ctxdrop_run_action", new Dictionary<string, object?>
-            {
-                ["paths"] = files, ["action"] = (string?)route["id"]
-            });
+            var call = new Dictionary<string, object?> { ["paths"] = files, ["action"] = (string?)route["id"] };
+            var preview = await client.CallToolAsync("ctxdrop_plan_action", call);
+            Assert.NotEqual(true, preview.IsError);
+            var plan = System.Text.Json.Nodes.JsonNode.Parse(Assert.IsType<TextContentBlock>(Assert.Single(preview.Content)).Text)!;
+            Assert.True(plan["dry_run"]!.GetValue<bool>());
+            Assert.Equal(Path.Combine(dir.Path, "example_2.md"), (string?)plan["groups"]![0]!["example_output"]);
+            Assert.Equal(other, (string?)Assert.Single(plan["not_applicable"]!.AsArray()));
+            Assert.False(File.Exists(Path.Combine(dir.Path, "example_2.md")));
+            var run = await client.CallToolAsync("ctxdrop_run_action", call);
             Assert.NotEqual(true, run.IsError);
             var result = System.Text.Json.Nodes.JsonNode.Parse(Assert.IsType<TextContentBlock>(Assert.Single(run.Content)).Text)!;
             Assert.True(result["ok"]!.GetValue<bool>());

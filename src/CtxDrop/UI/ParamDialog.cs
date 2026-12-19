@@ -126,6 +126,10 @@ internal sealed class ParamDialog : Form
             presetButtons.Controls.AddRange([_presets, _presetName, apply, save, delete]);
         }
 
+        var reset = Theme.MakeButton(Loc.T("param.resetOptions", "Reset options"), Font, (_, _) => ResetOptions());
+        reset.Name = "ResetActionOptions";
+        reset.AccessibleDescription = Loc.T("param.resetOptionsHint", "Restore default values and forget the last-used options for this action. Saved presets stay.");
+        reset.TabIndex = 2;
         var ok = Theme.MakeButton(Loc.T("button.run", "Run"), Font, (_, _) => Accept());
         var cancel = Theme.MakeButton(Loc.T("button.cancel", "Cancel"), Font, (_, _) => { DialogResult = DialogResult.Cancel; Close(); });
         ok.TabIndex = 0; // the panel flows right-to-left, so Run reads first, then Cancel
@@ -134,6 +138,8 @@ internal sealed class ParamDialog : Form
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Top, WrapContents = false };
         buttons.Controls.Add(cancel);
         buttons.Controls.Add(ok);
+        if (action.Params.Count > 0) buttons.Controls.Add(reset);
+        else reset.Dispose();
         CancelButton = cancel;
 
         // Tab order follows the reading order: presets, then fields, then Run/Cancel.
@@ -201,7 +207,19 @@ internal sealed class ParamDialog : Form
         if (_presets.SelectedItem is not string name ||
             !_settings.ParameterPresets.TryGetValue(_action.Id, out var presets)) return;
         var values = presets.FirstOrDefault(p => p.Name == name)?.Values;
-        if (values is null) return;
+        if (values is not null) ApplyValues(values);
+    }
+
+    void ResetOptions()
+    {
+        ApplyValues(_action.Params.ToDictionary(p => p.Key, p => p.Default));
+        var id = _action.Id;
+        _settings.LastParams.Remove(id);
+        _remember(s => s.LastParams.Remove(id));
+    }
+
+    void ApplyValues(IReadOnlyDictionary<string, string> values)
+    {
         foreach (var p in _action.Params)
         {
             if (p.Sensitive) { if (_inputs.TryGetValue(p.Key, out var secret)) secret.Text = ""; continue; }

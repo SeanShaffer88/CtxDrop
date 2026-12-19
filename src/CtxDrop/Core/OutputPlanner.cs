@@ -40,14 +40,14 @@ public sealed class OutputPlanner(Settings settings, bool allowFallback)
 
     /// <summary>A sample path using the run's naming rules. It reserves and writes nothing.</summary>
     internal string PreviewPath(string dir,PlannedName name)=>PreviewPath(dir,name,CancellationToken.None)??throw new ToolException("No bounded output example is available.");
-    internal string? PreviewPath(string dir,PlannedName name,CancellationToken ct,int maximumCandidates=32)
+    internal string? PreviewPath(string dir,PlannedName name,CancellationToken ct,int maximumCandidates=32, Func<string, bool>? additionallyTaken = null)
     {
         if(maximumCandidates is <1 or >64)throw new ArgumentOutOfRangeException(nameof(maximumCandidates));
         string stem=SafeStem(name.Stem);
         for(int i=1;i<=maximumCandidates;i++)
         {
             ct.ThrowIfCancellationRequested();string candidate=Path.Combine(dir,(i==1?stem:$"{stem}_{i}")+name.Ext);
-            if(!File.Exists(candidate)&&!Directory.Exists(candidate)&&!IsReserved(candidate))return candidate;
+            if(!File.Exists(candidate)&&!Directory.Exists(candidate)&&!IsReserved(candidate)&&additionallyTaken?.Invoke(candidate)!=true)return candidate;
         }
         return null;
     }

@@ -18,6 +18,10 @@ try {
     })
     $reports = @(& "$PSScriptRoot/Get-CoverageReports.ps1" -ResultsDirectory $root)
     if ($reports.Count -ne 4) { throw 'Valid reports were not returned.' }
+    $extra = Join-Path $root 'coverage.cobertura.xml'
+    [IO.File]::WriteAllText($extra, $valid)
+    Reject 'extra byte-identical report'
+    [IO.File]::Delete($extra)
     [IO.File]::WriteAllText($paths[0], '')
     Reject 'empty report'
     [IO.File]::WriteAllText($paths[0], '<coverage>')
@@ -29,7 +33,7 @@ try {
     [IO.File]::WriteAllText($paths[0], $valid)
     [IO.File]::Delete($paths[3])
     Reject 'missing project report'
-    Write-Output 'Coverage guards passed: valid, missing, empty, malformed, unmeasured and DTD reports.'
+    Write-Output 'Coverage guards passed: valid, missing, extra byte-identical, empty, malformed, unmeasured and DTD reports.'
 } finally {
     # Remove only the original, uniquely named test directory.
     $resolved = [IO.Path]::GetFullPath($root)

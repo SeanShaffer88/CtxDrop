@@ -23,7 +23,17 @@ while ($pending.Count -gt 0) {
     }
 }
 $reports = @($found | Sort-Object FullName)
-if ($reports.Count -ne $ExpectedCount) { throw "Expected $ExpectedCount Cobertura reports; found $($reports.Count)." }
+if ($reports.Count -ne $ExpectedCount) {
+    # Metadata only: bounded diagnostics preserve the strict report-count gate.
+    foreach ($report in ($reports | Select-Object -First 16)) {
+        $relative = [IO.Path]::GetRelativePath($root.FullName, $report.FullName)
+        if ($relative.Length -gt 256) { $relative = $relative.Substring(0, 256) }
+        $hash = if ($report.Length -le 32MB) { (Get-FileHash -LiteralPath $report.FullName -Algorithm SHA256).Hash } else { 'SkippedOversized' }
+        $metadata = [ordered]@{ RelativePath = $relative; SizeBytes = $report.Length; Sha256 = $hash }
+        Write-Host ('Coverage report metadata: ' + (ConvertTo-Json -InputObject $metadata -Compress))
+    }
+    throw "Expected $ExpectedCount Cobertura reports; found $($reports.Count)."
+}
 foreach ($report in $reports) {
     if ($report.Length -eq 0 -or $report.Length -gt 32MB -or ($report.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Coverage report is empty, oversized or a link.' }
     $settings = [Xml.XmlReaderSettings]::new()

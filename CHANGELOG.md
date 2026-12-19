@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Opt in to measured output SHA-256 and byte counts in CLI JSON or MCP run results. Nothing extra is written beside the outputs.
+
 ## [1.8.0] - 2026-12-19
 
 ### Added

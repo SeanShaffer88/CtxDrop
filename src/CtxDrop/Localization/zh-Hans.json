@@ -1087,7 +1087,7 @@
   "move.choose": "选择文件夹…",
   "move.manage": "管理移动位置…",
   "move.pick": "选择目标文件夹",
-  "files.moveReview": "移动选中的 {0} 个文件？绝不覆盖已有目标。",
+  "files.moveReview": "移动选中的 {0} 个文件？绝不覆盖已有目标。 此操作无法撤销。",
   "files.recycleDestination": "Windows 回收站",
   "files.deleteReview": "将选中的 {0} 个文件送入回收站？绝不改用永久删除。",
   "files.working": "正在处理已核对的文件…",

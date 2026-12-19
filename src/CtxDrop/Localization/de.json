@@ -1112,7 +1112,7 @@
   "move.choose": "Ordner auswählen…",
   "move.manage": "Zielordner verwalten…",
   "move.pick": "Zielordner auswählen",
-  "files.moveReview": "Genau {0} ausgewählte Dateien verschieben? Vorhandene Ziele werden niemals überschrieben.",
+  "files.moveReview": "Genau {0} ausgewählte Dateien verschieben? Vorhandene Ziele werden niemals überschrieben. Für diesen Vorgang gibt es kein Rückgängig.",
   "files.recycleDestination": "Windows-Papierkorb",
   "files.deleteReview": "Genau {0} ausgewählte Dateien in den Papierkorb verschieben? Kein endgültiges Löschen als Ersatz.",
   "files.working": "Geprüfte Dateiauswahl wird verarbeitet…",

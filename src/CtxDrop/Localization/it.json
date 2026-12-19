@@ -1112,7 +1112,7 @@
   "move.choose": "Scegli cartella…",
   "move.manage": "Gestisci destinazioni…",
   "move.pick": "Scegli una cartella di destinazione",
-  "files.moveReview": "Spostare esattamente {0} file selezionati? Le destinazioni esistenti non vengono mai sovrascritte.",
+  "files.moveReview": "Spostare esattamente {0} file selezionati? Le destinazioni esistenti non vengono mai sovrascritte. Questa operazione non può essere annullata.",
   "files.recycleDestination": "Cestino di Windows",
   "files.deleteReview": "Inviare esattamente {0} file selezionati al Cestino? Nessuna eliminazione definitiva alternativa.",
   "files.working": "Elaborazione della selezione verificata…",

@@ -1299,5 +1299,7 @@
   "action.data.sqlite.tables": "Elenca le tabelle SQLite in JSON",
   "action.data.sqlite.tables.detail": "Elenca nomi, tipi e numero di colonne senza leggere le righe salvate.",
   "param.table": "Nome della tabella",
-  "param.table.hint": "Nome esatto. Lascia vuoto se il database contiene una sola tabella."
+  "param.table.hint": "Nome esatto. Lascia vuoto se il database contiene una sola tabella.",
+  "action.text.yaml.toml.via-json": "Converti YAML in TOML via JSON",
+  "action.text.yaml.toml.via-json.detail": "Una mappa YAML fino a 64 KiB. Commenti e stile non vengono conservati. TOML usa la normale precisione in virgola mobile."
 }

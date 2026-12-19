@@ -1274,5 +1274,7 @@
   "action.data.sqlite.tables": "SQLite 테이블을 JSON으로 나열",
   "action.data.sqlite.tables.detail": "이름, 종류 및 열 수를 나열합니다. 저장된 행은 읽지 않습니다.",
   "param.table": "테이블 이름",
-  "param.table.hint": "정확한 이름을 입력하세요. 테이블이 하나뿐이면 비워 두세요."
+  "param.table.hint": "정확한 이름을 입력하세요. 테이블이 하나뿐이면 비워 두세요.",
+  "action.text.yaml.toml.via-json": "JSON을 거쳐 YAML을 TOML로 변환",
+  "action.text.yaml.toml.via-json.detail": "64 KiB 이하의 YAML 매핑 하나만 지원합니다. 주석과 스타일은 보존하지 않습니다. TOML은 일반 부동 소수점 정밀도를 사용합니다."
 }

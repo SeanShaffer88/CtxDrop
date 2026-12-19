@@ -1299,5 +1299,7 @@
   "action.data.sqlite.tables": "SQLite-Tabellen als JSON auflisten",
   "action.data.sqlite.tables.detail": "Listet Namen, Typen und Spaltenanzahl auf, ohne gespeicherte Zeilen zu lesen.",
   "param.table": "Tabellenname",
-  "param.table.hint": "Exakter Name. Bei einer Datenbank mit nur einer Tabelle leer lassen."
+  "param.table.hint": "Exakter Name. Bei einer Datenbank mit nur einer Tabelle leer lassen.",
+  "action.text.yaml.toml.via-json": "YAML über JSON in TOML konvertieren",
+  "action.text.yaml.toml.via-json.detail": "Eine YAML-Zuordnung bis 64 KiB. Kommentare und Stil gehen verloren. TOML nutzt übliche Gleitkommagenauigkeit."
 }

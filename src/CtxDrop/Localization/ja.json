@@ -1274,5 +1274,7 @@
   "action.data.sqlite.tables": "SQLiteのテーブル一覧をJSONで出力",
   "action.data.sqlite.tables.detail": "名前、種類、列数を一覧表示します。保存された行は読み取りません。",
   "param.table": "テーブル名",
-  "param.table.hint": "正確な名前を入力してください。テーブルが1つだけの場合は空欄にできます。"
+  "param.table.hint": "正確な名前を入力してください。テーブルが1つだけの場合は空欄にできます。",
+  "action.text.yaml.toml.via-json": "JSON を経由して YAML を TOML に変換",
+  "action.text.yaml.toml.via-json.detail": "64 KiB 以下の YAML マッピング 1 件。コメントと書式は保持されません。TOML は標準の浮動小数点精度を使用します。"
 }

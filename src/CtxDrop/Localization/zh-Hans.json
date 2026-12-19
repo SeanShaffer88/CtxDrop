@@ -1274,5 +1274,7 @@
   "action.data.sqlite.tables": "以 JSON 列出 SQLite 表",
   "action.data.sqlite.tables.detail": "列出名称、类型和列数，不读取已存储的数据行。",
   "param.table": "表名",
-  "param.table.hint": "请输入准确的表名。如果数据库只有一张表，请留空。"
+  "param.table.hint": "请输入准确的表名。如果数据库只有一张表，请留空。",
+  "action.text.yaml.toml.via-json": "经 JSON 将 YAML 转换为 TOML",
+  "action.text.yaml.toml.via-json.detail": "仅支持一份不超过 64 KiB 的 YAML 映射。不保留注释和样式。TOML 使用标准浮点精度。"
 }

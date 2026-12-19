@@ -41,13 +41,13 @@ public sealed class NativeConversionPivotTests
             () => (settings, null)));
         var result = JsonNode.Parse(stdout.ToString())!;
         Assert.Equal(expected, (string?)Assert.Single(result["outputs"]!.AsArray()));
-        Assert.Equal("""
+        Assert.Equal(("""
             "code" = "001"
             "count" = 42
             "enabled" = true
             "owners" = ["Café", "Garden"]
             "layout" = {"width" = 4, "height" = 5}
-            """ + "\n", File.ReadAllText(expected).Replace("\r\n", "\n"));
+            """ + "\n").Replace("\r\n", "\n"), File.ReadAllText(expected).Replace("\r\n", "\n"));
         Assert.Equal(before, File.ReadAllBytes(path));
         Assert.Equal("# leave alone", File.ReadAllText(existing));
         Assert.Equal(3, Directory.GetFileSystemEntries(dir.Path).Length);

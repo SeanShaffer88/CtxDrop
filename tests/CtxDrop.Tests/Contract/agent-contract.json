@@ -32,6 +32,7 @@
     "--help",
     "--json",
     "--out-dir",
+    "--output-manifest",
     "--set",
     "--version",
     "-h",
@@ -170,6 +171,7 @@
     "ctxdrop_run_action": {
       "inputs": {
         "action": "string",
+        "include_output_manifest": "boolean",
         "output_dir": "string",
         "params": "object",
         "paths": "array"

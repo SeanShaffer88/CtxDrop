@@ -7,6 +7,7 @@ The release workflow copies the section matching the tag into the GitHub release
 
 - Added Settings search. Press Ctrl+F, search visible setting labels and section names, and press Enter to jump to the setting.
 - Correct drift in SRT and WebVTT subtitles by scaling cue times and then applying a fixed offset. Saves a new subtitle file and leaves the source unchanged.
+- Opt in to measured output SHA-256 and byte counts in CLI JSON or MCP run results. Nothing extra is written beside the outputs.
 
 ## [1.8.0] - 2026-12-19
 

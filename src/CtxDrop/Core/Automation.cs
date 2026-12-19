@@ -350,6 +350,9 @@ public static partial class Automation
     {
         /// <summary>Optional, validated folder boundaries from an explicitly prepared drop snapshot.</summary>
         public IReadOnlyDictionary<string, InputOrigin>? Origins { get; init; }
+
+        /// <summary>Include measured output hashes in the run result; writes no sidecar.</summary>
+        public bool IncludeOutputManifest { get; init; }
     }
 
     public static Task<JsonObject> RunAsync(RunRequest req, Settings s, IProgress<string>? log, CancellationToken ct) =>
@@ -376,13 +379,15 @@ public static partial class Automation
         var results = await Task.WhenAll(groups.Select(async g =>
         {
             log?.Report($"{action.Id}: {(g.Count == 1 ? g[0].Name : $"{g.Count} files")}");
+            List<OutputManifest.Evidence>? evidence = req.IncludeOutputManifest ? [] : null;
             var r = await runner.RunAsync(action, g, values, s, tools, new Progress<double>(), ct,
-                batchProgress: null, runId: runId, allowOutputFallback: string.IsNullOrWhiteSpace(req.OutputDir)).ConfigureAwait(false);
-            return (Group: g, Result: r);
+                batchProgress: null, runId: runId, allowOutputFallback: string.IsNullOrWhiteSpace(req.OutputDir),
+                outputEvidence: evidence).ConfigureAwait(false);
+            return (Group: g, Result: r, Evidence: evidence);
         })).ConfigureAwait(false);
 
         var arr = new JsonArray();
-        foreach (var (g, r) in results)
+        foreach (var (g, r, _) in results)
         {
             arr.Add(new JsonObject
             {
@@ -395,7 +400,7 @@ public static partial class Automation
             });
         }
         bool failed = results.Any(x => x.Result.Status is JobStatus.Failed or JobStatus.Canceled);
-        return new JsonObject
+        var response = new JsonObject
         {
             ["ok"] = !failed,
             ["action"] = action.Id,
@@ -406,6 +411,9 @@ public static partial class Automation
             ["problems"] = Strings(problems),
             ["truncated"] = truncated,
         };
+        if (req.IncludeOutputManifest)
+            response["output_manifest"] = OutputManifest.Build(results.Select(x => (x.Result, x.Evidence)));
+        return response;
     }
 
     sealed record PreparedRun(DropAction Action, Settings Settings, Dictionary<string, string> Values,

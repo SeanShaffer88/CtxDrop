@@ -55,7 +55,7 @@ The right-click menu of the drop target has **AI tools**. It copies these exampl
 | `ctxdrop_list_actions` | Lists the action ids with their parameters (`type`, `default`, `min`/`max`). It also tells you if an action needs FFmpeg or LibreOffice. Give `paths` to list only the actions that can use those files. |
 | `ctxdrop_detect_files` | Gives the kind and format of each file. CtxDrop finds them from the file content (magic bytes). It also examines the files in folders. |
 | `ctxdrop_plan_action` | Dry run of the same request: accepted and skipped inputs, output examples, and likely name conflicts. Does not run an action. |
-| `ctxdrop_run_action` | Runs `action` on `paths`, with optional `params` and `output_dir`. Gives each file that it made in `outputs`. |
+| `ctxdrop_run_action` | Runs `action` on `paths`, with optional `params`, `output_dir`, and `include_output_manifest`. Gives each file that it made in `outputs`. |
 | `ctxdrop_extract_context` | Reads each file in `paths` and makes a context object (schema `ctxdrop.context/1`, refer to the next section). It does not change files. It also examines the files in folders. `problems` lists the files that it cannot read. |
 | `ctxdrop_list_chains` | Lists the saved action chains with their steps (action id, title, preset). |
 | `ctxdrop_run_chain` | Runs the saved chain `name` on `paths`. The steps run in sequence as one job with one undo backup, and the outputs of each step go to the next step. **Ask the user first.** |
@@ -120,7 +120,7 @@ All paths must be absolute. Each result is JSON, in `structuredContent` and in a
 CtxDrop.exe actions [--json] [files…]
 CtxDrop.exe detect  [--json] <files…>
 CtxDrop.exe plan <action-id> [--set key=value] [--out-dir DIR] [--json] <files>
-CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json] <files…>
+CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json [--output-manifest]] <files…>
 CtxDrop.exe chains [--json]
 CtxDrop.exe run-chain <name> [--out-dir DIR] [--json] <files…>
 CtxDrop.exe ffmpeg [status|install] [--json]
@@ -177,6 +177,23 @@ This is an example of a `run` result:
 ```
 
 `status` is one of these values: `done`, `skipped` (there was nothing to do, for example compression did not make the file smaller), `failed` or `canceled`.
+
+### Optional measured output manifest
+
+Use `run --json --output-manifest`, or set the MCP `ctxdrop_run_action` argument
+`include_output_manifest` to true. The response adds `output_manifest`
+(`ctxdrop.output-manifest/1`). It uses the SHA-256 and byte count measured
+for the current run's successful file outputs by the existing undo pipeline.
+Each row points to `results[result_index].outputs[output_index]` (zero-based)
+instead of disclosing another copy of a filename or full path.
+
+A row can be `measured`, `unavailable` (no usable measurement), or
+`folder_not_hashed`. Only measured rows have `bytes` and `sha256`. Failed,
+skipped, and canceled jobs do not add receipt rows. The manifest does not
+write a separate file or re-open a saved journal. It reports bytes observed
+when undo recorded the path after publication. It does not guard against a
+concurrent replacement around that measurement. Normal action results remain unchanged.
+For a separate checksum file for files you select, use `file.manifest`.
 
 ## Behavior that you can trust
 

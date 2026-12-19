@@ -46,6 +46,8 @@ public static class Cli
         try
         {
             var opts = Parse(args);
+            if (opts.IncludeOutputManifest && (opts.Command != "run" || !opts.Json))
+                throw new AutomationException("usage", "--output-manifest is available only with run --json.", Automation.ExitUsage);
             // Inventory is independent of registered actions and never loads or repairs settings.
             switch (opts.Command)
             {
@@ -235,7 +237,10 @@ public static class Cli
                 case "run":
                 {
                     if (opts.Rest.Count < 1) throw new AutomationException("usage", "Usage: CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json] <files…>", Automation.ExitUsage);
-                    var req = new Automation.RunRequest(opts.Rest[0], [.. opts.Rest.Skip(1)], opts.Params, opts.OutDir);
+                    var req = new Automation.RunRequest(opts.Rest[0], [.. opts.Rest.Skip(1)], opts.Params, opts.OutDir)
+                    {
+                        IncludeOutputManifest = opts.IncludeOutputManifest,
+                    };
                     var progress = json ? null : new Progress<string>(m => stderr.WriteLine(m));
                     var r = await Automation.RunAsync(req, settings, progress, ct).ConfigureAwait(false);
                     if (json) Write(stdout, r);
@@ -446,14 +451,14 @@ public static class Cli
         w.Flush();
     }
 
-    sealed record Options(string Command, List<string> Rest, Dictionary<string, string> Params, string? OutDir, bool Json, bool Force);
+    sealed record Options(string Command, List<string> Rest, Dictionary<string, string> Params, string? OutDir, bool Json, bool Force, bool IncludeOutputManifest);
 
     static Options Parse(IReadOnlyList<string> args)
     {
         var rest = new List<string>();
         var ps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         string? outDir = null;
-        bool json = false, force = false, literal = false;
+        bool json = false, force = false, literal = false, manifest = false;
         for (int i = 1; i < args.Count; i++)
         {
             var a = args[i];
@@ -463,6 +468,7 @@ public static class Cli
                 case "--": literal = true; break;
                 case "--json": json = true; break;
                 case "--force": force = true; break;
+                case "--output-manifest": manifest = true; break;
                 case "--gui": break;
                 case "--set" or "-p":
                 {
@@ -497,7 +503,7 @@ public static class Cli
                     break;
             }
         }
-        return new Options(args.Count > 0 ? args[0].Trim().ToLowerInvariant() : "help", rest, ps, outDir, json, force);
+        return new Options(args.Count > 0 ? args[0].Trim().ToLowerInvariant() : "help", rest, ps, outDir, json, force, manifest);
     }
 
     public static string Guide()
@@ -519,7 +525,7 @@ public static class Cli
           CtxDrop.exe actions [--json] [files…]        list actions (with files, only the actions that can use them)
           CtxDrop.exe detect  [--json] <files…>        file type of each file (from the content, not only the extension)
           CtxDrop.exe plan <action-id> [--set key=value] [--out-dir DIR] [--json] <files>
-          CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json] <files…>
+          CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--json [--output-manifest]] <files…>
                                                        run an action and show the files that it made
           CtxDrop.exe chains [--json]                  list the saved action chains and their steps
           CtxDrop.exe run-chain <name> [--out-dir DIR] [--json] <files…>

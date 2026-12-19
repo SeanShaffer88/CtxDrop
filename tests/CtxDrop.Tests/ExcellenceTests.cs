@@ -218,11 +218,11 @@ public class ExcellenceTests
     public void Every_parameter_has_a_valid_default_or_an_explicit_required_input()
     {
         var problems = new List<string>();
-        // Local model paths and identities have no safe inferred default or automatic download.
+        // Model paths and identities, search queries, and an OCR frame time require an explicit choice.
         var explicitInputs = new HashSet<(string Action, string Parameter)>
         {
-            ("context.bundle.search", "query"),
-            ("media.speech.subtitles", "model"), ("image.upscale.local", "esrgan_models"),
+            ("context.bundle.search", "query"), ("video.frame.ocr", "frame_ocr_seconds"),
+            ("media.speech.subtitles", "model"), ("media.speech.transcript", "model"), ("image.upscale.local", "esrgan_models"),
             ("image.background.local", "onnx_model"), ("image.background.local", "onnx_sha256"),
             ("doc.layout.local", "mineru_models"), ("audio.stems.local", "demucs_repo"),
             ("audio.stems.local", "demucs_model"), ("audio.stems.local", "demucs_sha256"),

@@ -70,7 +70,92 @@ public class OptionalEngineTests
     }
 
     [Fact]
-    public void Miner_offline_configuration_has_a_string_endpoint_and_literal_model_path()
+    public void Speech_transcript_has_a_separate_bounded_audio_video_route()
+    {
+        var action = ActionRegistry.Create(new Settings()).Single(a => a.Id == LocalWhisper.TranscriptActionId);
+        InputItem Item(string name, FileKind kind, bool cloud = false, long size = 20, string? root = null) =>
+            new() { Path = Path.GetFullPath(name), BaseDir = Path.GetFullPath("."), Size = size, Kind = kind, CloudOnly = cloud, Root = root };
+        var audio = Item("clip.wav", FileKind.Audio);
+        var video = Item("clip.mp4", FileKind.Video);
+        Assert.Equal(Capability.Whisper, action.RequiredCapability);
+        Assert.True(action.NeedsFfmpeg(audio));
+        var catalog = ActionCatalog.Describe(action);
+        Assert.Equal(Capability.Whisper, catalog.Requires);
+        Assert.Contains(".mp4", catalog.InputExtensions);
+        Assert.DoesNotContain(".m4b", catalog.InputExtensions);
+        Assert.Equal(OperatingSystem.IsWindows(), action.Accepts(audio));
+        Assert.Equal(OperatingSystem.IsWindows(), action.Accepts(video));
+        Assert.False(action.Accepts(Item("clip.wav", FileKind.Audio, cloud: true)));
+        Assert.False(action.Accepts(Item("clip.wav", FileKind.Audio, size: 268435457)));
+        Assert.False(action.Accepts(Item("clip.wav", FileKind.Audio, root: "folder")));
+        Assert.False(action.Accepts(Item("playlist.m3u8", FileKind.Audio)));
+        Assert.False(action.Accepts(Item("note.txt", FileKind.Text)));
+        Assert.Equal(new[] { "model", "language" }, action.Params.Select(p => p.Key));
+        Assert.Equal(".txt", action.PlannedOutput!(audio, new Dictionary<string, string>())!.Value.Ext);
+        Assert.Equal("mov", LocalWhisper.TranscriptDemuxer(".m4a"));
+        Assert.Null(LocalWhisper.TranscriptDemuxer(".ffconcat"));
+    }
+
+    [Fact]
+    public void Speech_transcript_menu_requires_both_installed_tools_without_running_them()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var action = ActionRegistry.Create(new Settings()).Single(a => a.Id == LocalWhisper.TranscriptActionId);
+        var media = new InputItem { Path = Path.GetFullPath("clip.mp4"), BaseDir = Path.GetFullPath("."), Size = 10, Kind = FileKind.Video };
+        var installed = Enum.GetValues<Capability>().ToDictionary(c => c, _ => (string?)null);
+        var bothMissing = ActionMenuTree.UnavailableReasons([action], [media], new CapabilityRegistry(installed, []));
+        Assert.Contains("FFmpeg", bothMissing[action.Id]);
+        Assert.Contains("Whisper", bothMissing[action.Id]);
+        installed[Capability.Ffmpeg] = Path.GetFullPath("ffmpeg.exe");
+        Assert.Contains("Whisper", ActionMenuTree.UnavailableReasons([action], [media], new CapabilityRegistry(installed, []))[action.Id]);
+        installed[Capability.Whisper] = Path.GetFullPath("whisper-cli.exe");
+        Assert.Empty(ActionMenuTree.UnavailableReasons([action], [media], new CapabilityRegistry(installed, [])));
+    }
+
+    [Fact]    public async Task Speech_plain_text_checks_utf8_and_never_replaces_an_existing_file()
+    {
+        using var directory = new TestDir();
+        var text = directory.File("result.txt", new byte[] { 0xef, 0xbb, 0xbf, 0x43, 0x61, 0x66, 0xc3, 0xa9, 0x0a });
+        var destination = Path.Combine(directory.Path, "fixed.txt");
+        await LocalWhisper.SavePlainTextAsync(text, destination, CancellationToken.None);
+        Assert.Equal(new byte[] { 0x43, 0x61, 0x66, 0xc3, 0xa9, 0x0a }, await File.ReadAllBytesAsync(destination));
+        await Assert.ThrowsAsync<IOException>(() => LocalWhisper.SavePlainTextAsync(text, destination, CancellationToken.None));
+        Assert.Equal(new byte[] { 0x43, 0x61, 0x66, 0xc3, 0xa9, 0x0a }, await File.ReadAllBytesAsync(destination));
+    }
+
+    [Fact]
+    public async Task Speech_plain_text_refuses_blank_binary_and_canceled_output_without_creating_a_file()
+    {
+        using var directory = new TestDir();
+        var destination = Path.Combine(directory.Path, "absent.txt");
+        byte[][] invalid = [[], [32, 10], [0xc0, 0x80], [65, 0, 66]];
+        for (int i = 0; i < invalid.Length; i++)
+        {
+            var text = directory.File($"invalid-{i}.txt", invalid[i]);
+            await Assert.ThrowsAsync<ToolException>(() => LocalWhisper.SavePlainTextAsync(text, destination, CancellationToken.None));
+            Assert.False(File.Exists(destination));
+        }
+        var valid = directory.File("valid.txt", new byte[] { 65, 10 });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            LocalWhisper.SavePlainTextAsync(valid, destination, new CancellationToken(true)));
+        Assert.False(File.Exists(destination));
+    }
+
+    [Fact]
+    public void Speech_input_preflight_reports_no_folder_expansion_or_network_lookup()
+    {
+        using var directory = new TestDir();
+        var audio = directory.File("local.wav", new byte[] { 1 });
+        var (items, _, truncated) = LocalWhisper.PrepareTranscriptInputs(
+            [audio, directory.Path, @"\\unreachable.invalid\media\clip.wav"], CancellationToken.None);
+        Assert.Equal(3, items.Count);
+        Assert.False(truncated);
+        Assert.Equal(OperatingSystem.IsWindows(), items[0].Readable);
+        Assert.False(items[1].Readable);
+        Assert.False(items[2].Readable);
+    }
+
+    [Fact]    public void Miner_offline_configuration_has_a_string_endpoint_and_literal_model_path()
     {
         const string models = "C:/local models/with-é-and-'quote";
         var yaml = new YamlDotNet.RepresentationModel.YamlStream();

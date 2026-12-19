@@ -79,6 +79,35 @@ public static class Log
     public static void Info(string message) => Write("INFO", message);
     public static void Error(string message, Exception? ex = null) => Write("ERROR", ex is null ? message : $"{message}: {ex}");
 
+    // Job diagnostics use bounded identifiers, never exception text, stack traces,
+    // input paths, output locations, user labels, parameters, or tool output.
+    internal static void JobFailed(string actionId, JobFailureKind kind, Exception exception) =>
+        Write("ERROR", $"job_failure action={SafeJobAction(actionId)} phase=execute code={new JobFailure(kind, "").Code} exception={ExceptionClass(exception)}");
+
+    internal static void JobOutputRejected(string actionId) =>
+        Write("ERROR", $"job_failure action={SafeJobAction(actionId)} phase=verify code=output_rejected");
+
+    static string SafeJobAction(string id)
+    {
+        // Saved chain IDs are derived from user names, unlike built-in identifiers.
+        if (id.StartsWith("chain.", StringComparison.OrdinalIgnoreCase)) return "chain";
+        if (id.StartsWith("custom.", StringComparison.OrdinalIgnoreCase)) return "custom";
+        return id.Length is > 0 and <= 96 && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_') ? id : "other";
+    }
+
+    static string ExceptionClass(Exception exception) => exception switch
+    {
+        ToolException => nameof(ToolException),
+        FileNotFoundException => nameof(FileNotFoundException),
+        DirectoryNotFoundException => nameof(DirectoryNotFoundException),
+        IOException => nameof(IOException),
+        UnauthorizedAccessException => nameof(UnauthorizedAccessException),
+        HttpRequestException => nameof(HttpRequestException),
+        ArgumentException => nameof(ArgumentException),
+        InvalidOperationException => nameof(InvalidOperationException),
+        _ => nameof(Exception),
+    };
+
     static void Write(string level, string message)
     {
         try

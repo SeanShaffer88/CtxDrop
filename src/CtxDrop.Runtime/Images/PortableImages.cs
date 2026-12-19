@@ -106,14 +106,16 @@ internal static class PortableImages
     {
         string fmt=format??ImageOps.KeepFormat(c.Item);
         var output=conversion?c.NewOutput(ImageOps.ExtFor(fmt),suffix):c.NewSuffixed(suffix,ImageOps.ExtFor(fmt));
-        return EncodeAsync(c,c.Item.Path,output.TempPath,filter,fmt,quality??c.Settings.JpegQuality,ct);
+        bool webpConversion=conversion && fmt=="webp";
+        return EncodeAsync(c,c.Item.Path,output.TempPath,filter,fmt,
+            webpConversion ? ImageOps.WebpConversionQuality(c) : quality??c.Settings.JpegQuality,ct,webpConversion);
     }
-    internal static async Task EncodeAsync(JobContext c,string input,string output,string? filter,string format,int quality,CancellationToken ct)
+    internal static async Task EncodeAsync(JobContext c,string input,string output,string? filter,string format,int quality,CancellationToken ct,bool webpConversion=false)
     {
         List<string> args=["-i",input,"-map_metadata","-1","-frames:v","1"];
         if(filter is not null) args.AddRange(["-vf",filter]);
         if(format == "jpeg") args.AddRange(["-q:v",Math.Clamp(31-(quality*29/100),2,31).ToString(CultureInfo.InvariantCulture)]);
-        if(format == "webp") args.AddRange(["-quality",Math.Clamp(quality,1,100).ToString(CultureInfo.InvariantCulture)]);
+        if(format == "webp") args.AddRange(["-quality",Math.Clamp(quality,webpConversion?0:1,100).ToString(CultureInfo.InvariantCulture)]);
         args.Add(output);
         await Ffmpeg.RunAsync(ResolveFfmpeg(c.Settings),args,c.Progress,ct);
     }

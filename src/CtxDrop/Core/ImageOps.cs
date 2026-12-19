@@ -275,7 +275,7 @@ public static partial class ImageOps
                 try
                 {
                     Save(bmp, tmp, "png", 0);
-                    await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.EncodeWebp(tmp, path, quality ?? 85), null, ct).ConfigureAwait(false);
+                    await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.EncodeWebp(tmp, path, quality ?? DefaultWebpQuality(c.Settings)), null, ct).ConfigureAwait(false);
                     // FFmpeg encoded from a bare PNG, so the details go in as the WebP's EXIF chunk afterwards.
                     if (keepInfo && PhotoInfo.Read(c.Item.Path) is { Count: > 0 } webpInfo)
                     {

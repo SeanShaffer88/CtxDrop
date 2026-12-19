@@ -4,6 +4,7 @@ These actions run only when invoked. Discovery never installs or starts an engin
 
 | Action | Dependency key | Adapter interface | Required options |
 |---|---|---|---|
+| `media.speech.transcript` | `whisper`, plus FFmpeg | whisper.cpp `whisper-cli`; tested Windows CPU build `b5907` | Existing local `model`; `language` defaults to `en` |
 | `media.speech.subtitles` | `whisper`, plus FFmpeg | whisper.cpp 1.9.6 `whisper-cli` | Local `model`, `language`, SRT/VTT choice |
 | `image.ocr.umi` | `umi-ocr` | Umi-OCR Rapid 2.1.5 `/api/ocr` | Existing HTTP service on an explicit loopback IP |
 | `text.grammar.local` | `languagetool`, `java` | LanguageTool 6.6 command-line JAR, Java 21 | Language code |
@@ -18,6 +19,23 @@ FFmpeg and ffprobe are needed for audio preparation, image validation and media 
 
 For example, set `dependencyPaths.whisper` to your local `whisper-cli.exe` and select its existing model in the action dialog. No default model is silently selected. A hash establishes model identity; it does not establish model safety, accuracy, rights or redistribution permission. Whisper uses a bounded owned model snapshot and verifies its identity before and after execution. Demucs similarly freezes its selected weights into an owned repository and requires an expected SHA-256 plus explicit trust because its legacy PyTorch model format can execute code. Its scoped legacy-loader override never changes the parent environment.
 
+**Transcribe speech to text** saves a separate UTF-8 `_transcript.txt` file without timestamps.
+Use `media.speech.transcript` in the CLI and in MCP action calls. It is supported on Windows for
+individual local WAV, MP3, FLAC, Ogg/Opus, MP4/M4A/MOV, Matroska, and WebM files on fixed NTFS
+drives, up to 256 MiB. It reads the first audio track. Video without audio fails without a transcript.
+No model or executable is installed by this action. Links, network paths, online-only files, and playlist
+inputs are not accepted; external MOV data references are disabled. Blank or invalid UTF-8 output
+is rejected. Speech recognition can be wrong; review the output before relying on it. Use the existing
+subtitle action for timestamps. Windows CLI and MCP checks used a synthetic English WAV and MP4,
+FFmpeg, and the [upstream `b5907` prerelease](https://github.com/ggml-org/whisper.cpp/releases/tag/b5907)
+CPU engine with `ggml-tiny.en.bin`. Both produced plain UTF-8 text, preserved the inputs, and removed
+temporary speech files on success. This tests one engine/model pair and selected formats, not accuracy,
+other languages or models, or the stock v1.9.6 binary for this action. Tools and models are not bundled.
+
+```powershell
+CtxDrop.exe plan media.speech.transcript --set "model=C:\Models\ggml-base.en.bin" "C:\Media\interview.mp4"
+CtxDrop.exe run media.speech.transcript --set "model=C:\Models\ggml-base.en.bin" "C:\Media\interview.mp4"
+```
 Umi-OCR must already be running. Only explicit `http://127.0.0.1:PORT` or IPv6 loopback addresses are accepted. DNS names, credentials, paths, queries, redirects and proxies are rejected. Images are capped at 16 MiB and responses at 4 MiB. This is the sole added HTTP adapter; it never starts a GUI or persistent service. The stock Windows 2.1.5 fixture required an 8.3 launch alias because its Rapid plugin failed under a long path. This is a qualification limitation of that fixture, not a product workaround.
 
 LanguageTool receives a bounded UTF-8 text snapshot and writes a JSON report. Suggestions never modify the source. Java home and temporary storage are scoped to owned operation staging. Real-ESRGAN needs both selected `.param` and `.bin` files; no implicit model fetching is supported. Its x4 family uses scale four; animevideov3 uses the matching scale-specific model files. Native model paths are restricted below the stock CLI's fixed buffer length. Its output must match the requested dimensions and remain within 20 million pixels. The real fixture qualified animevideov3 at scale two, not every model family.

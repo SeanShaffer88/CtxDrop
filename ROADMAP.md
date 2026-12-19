@@ -5,7 +5,7 @@ This file shows the next work for CtxDrop, approximately in sequence of priority
 
 ## Current release work
 
-[CtxDrop 1.6.0](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.6.0) is the current stable Windows 11 x64 release at the December 19, 2026 checkpoint. It adds Desktop and Explorer background targeting, explicit clipboard actions, no-write CLI/MCP plans, and per-action option reset. The exact published packages passed the recorded Windows lifecycle and MCP checks; that does not qualify new packages.
+[CtxDrop 1.8.0](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.8.0) is the current stable Windows 11 x64 release at the December 19, 2026 checkpoint. It adds Settings search, applicable favorites, subtitle drift correction, measured output hashes, and new PDF, archive, MSI and folder workflows. The exact published packages passed Windows installer, PortableApps, and MCP checks. That evidence does not qualify later packages.
 
 Use the [action gap checklist](docs/ACTION-GAP-CHECKLIST.md) and [quality gap checklist](docs/QUALITY-GAP-CHECKLIST.md) as the active backlog. The old beta/1.0 handoffs and historical feature tables below are evidence of their checkpoints, not a second to-do list. The [generated coverage](docs/COVERAGE.md) counts registered IDs, not executable routes on a particular computer or end-to-end proofs.
 

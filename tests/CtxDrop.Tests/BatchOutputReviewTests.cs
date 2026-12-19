@@ -32,6 +32,44 @@ public sealed class BatchOutputReviewTests
     }
 
     [Fact]
+    public void Folder_choice_is_limited_and_validation_never_creates_a_destination()
+    {
+        using var dir = new TestDir();
+        var settings = Make.Settings();
+        Assert.True(BatchOutputReview.CanChooseFolder(Action("text.txt.html", settings)));
+        Assert.True(BatchOutputReview.CanChooseFolder(Action("text.filterlines", settings)));
+        Assert.False(BatchOutputReview.CanChooseFolder(Action("text.csv.tsv", settings)));
+        Assert.False(BatchOutputReview.CanChooseFolder(Action("image.resize", settings)));
+        Assert.False(BatchOutputReview.CanChooseFolder(Action("file.rename", settings)));
+        Assert.Equal(dir.Path, BatchOutputReview.ValidateFolder(dir.Path));
+        var absent = Path.Combine(dir.Path, "not-created");
+        Assert.Null(BatchOutputReview.ValidateFolder(absent));
+        Assert.Null(BatchOutputReview.ValidateFolder("relative"));
+        Assert.Null(BatchOutputReview.ValidateFolder(Environment.GetFolderPath(Environment.SpecialFolder.Windows)));
+        Assert.Null(BatchOutputReview.ValidateFolder(dir.File("existing.txt", "existing")));
+        Assert.False(Directory.Exists(absent));
+
+        var action = Action("text.txt.html", settings);
+        var input = Make.Item(dir.File("one.txt", "sample"), dir.Path);
+        var plan = BatchOutputReview.Describe(action, [input], 1, false,
+            settings.WithOutputDirectory(dir.Path), Make.NoParams, default);
+        var prior = Loc.Current;
+        try
+        {
+            Loc.Apply("en");
+            var choose = new TaskDialogButton("Choose output folder…");
+            var page = BatchOutputReview.Page(action, plan, new TaskDialogButton("Run"), choose, overridden: true);
+            Assert.Contains("for this run only", page.Text);
+            Assert.Contains(dir.Path, page.Text);
+            Assert.Contains("one.html", page.Text);
+            Assert.Contains(choose, page.Buttons);
+            Assert.Equal("beside", settings.OutputLocation);
+            Assert.Null(settings.OutputFolder);
+        }
+        finally { Loc.Apply(prior); }
+    }
+
+    [Fact]
     public void Exact_snapshot_preview_counts_the_subset_and_picks_keep_both_examples_without_writing()
     {
         using var d = new TestDir();
@@ -102,5 +140,43 @@ public sealed class BatchOutputReviewTests
         var page = BatchOutputReview.Page(action, plan, run);
         Assert.NotSame(run, page.DefaultButton);
         Assert.True(page.AllowCancel);
+    }
+
+    [Fact]
+    public void Conflict_scan_shows_existing_and_duplicate_names_beyond_the_output_examples()
+    {
+        using var d = new TestDir();
+        string output = Directory.CreateDirectory(Path.Combine(d.Path, "out")).FullName;
+        string existing = d.File("out/occupied.html", "existing");
+        var inputs = Enumerable.Range(0, BatchOutputReview.CollisionCheckLimit + 1)
+            .Select(i =>
+            {
+                string name = i is 6 or 7 ? "repeated.txt" : i == 8 ? "occupied.txt" : $"unique{i}.txt";
+                string folder = Path.Combine(d.Path, $"input{i}");
+                return new InputItem { Path = Path.Combine(folder, name), BaseDir = folder };
+            }).ToArray();
+        var settings = Make.Settings().WithOutputDirectory(output);
+        var action = Action("text.txt.html", settings);
+        var plan = BatchOutputReview.Describe(action, inputs, inputs.Length, false, settings, Make.NoParams, default);
+        Assert.Equal(BatchOutputReview.ExampleLimit, plan.Examples.Count);
+        Assert.Equal(BatchOutputReview.CollisionCheckLimit, plan.Checked);
+        Assert.Equal(2, plan.ConflictCount);
+        Assert.Equal(["repeated.html", "occupied.html"], plan.Conflicts.Select(x => x.Output));
+        Assert.Equal([Path.GetFullPath(existing)], Directory.GetFiles(output));
+        Assert.Equal("existing", File.ReadAllText(existing));
+        var language = Loc.Current;
+        try
+        {
+            Loc.Apply("en");
+            var keep = new TaskDialogButton("Keep Both");
+            var skip = new TaskDialogButton("Skip Conflicts");
+            var page = BatchOutputReview.Page(action, plan, keep, skip: skip);
+            Assert.Contains("Output name conflicts: 2. Files checked: 256 of 257.", page.Text);
+            Assert.Contains("repeated.html", page.Text);
+            Assert.Contains("occupied.html", page.Text);
+            Assert.Equal([keep, skip, TaskDialogButton.Cancel], page.Buttons.Cast<TaskDialogButton>());
+            Assert.Same(page.Buttons[2], page.DefaultButton);
+        }
+        finally { Loc.Apply(language); }
     }
 }

@@ -232,11 +232,12 @@ public static class McpServer
                 "ctxdrop_detect_files" => Automation.Detect(Paths(args, required: true), s),
                 "ctxdrop_plan_action" => Automation.Plan(new Automation.RunRequest(
                         (string?)args["action"] ?? throw new AutomationException("bad_arguments", "'action' must have a value.", Automation.ExitUsage),
-                        Paths(args, required: true), Params(args), (string?)args["output_dir"]), s, ct),
+                        Paths(args, required: true), Params(args), (string?)args["output_dir"]) { SkipExisting = SkipExistingRequested(args) }, s, ct),
                 "ctxdrop_run_action" => await Automation.RunAsync(new Automation.RunRequest(
                         (string?)args["action"] ?? throw new AutomationException("bad_arguments", "'action' must have a value.", Automation.ExitUsage),
                         Paths(args, required: true), Params(args), (string?)args["output_dir"])
-                        { IncludeOutputManifest = OutputManifestRequested(args) }, s, null, ct).ConfigureAwait(false),
+                        { IncludeOutputManifest = OutputManifestRequested(args), SkipExisting = SkipExistingRequested(args) },
+                        s, null, ct).ConfigureAwait(false),
                 "ctxdrop_extract_context" => await Automation.ExtractContextAsync(Paths(args, required: true), s, Params(args).Count==0?null:ContextRequests.Options(Params(args)),ct).ConfigureAwait(false),
                 "ctxdrop_bundle_context" => await ContextBundleOperations.CreateAsync(Paths(args, required: true), s, ContextRequests.Options(Params(args)), ct).ConfigureAwait(false),
                 "ctxdrop_search_context" => await ContextRequests.SearchAsync((string?)args["bundle_path"] ?? "", (string?)args["query"] ?? "", 20, ct).ConfigureAwait(false),
@@ -281,6 +282,13 @@ public static class McpServer
         ["structuredContent"] = structured,
         ["isError"] = isError,
     };
+
+    static bool SkipExistingRequested(JsonObject args)
+    {
+        if (!args.TryGetPropertyValue("skip_existing", out var node)) return false;
+        if (node is JsonValue value && value.TryGetValue<bool>(out var enabled)) return enabled;
+        throw new AutomationException("bad_arguments", "'skip_existing' must be a boolean.", Automation.ExitUsage);
+    }
 
     static bool OutputManifestRequested(JsonObject args)
     {
@@ -372,6 +380,7 @@ public static class McpServer
                         ["description"] = "Optional parameters (see the action's params).",
                         ["additionalProperties"] = new JsonObject { ["type"] = new JsonArray("string", "number", "boolean") },
                     },
+                    ["skip_existing"] = new JsonObject { ["type"] = "boolean", ["description"] = "Skip an occupied preferred output name instead of keeping both. Limited to TXT conversions (Markdown, RTF, Word, HTML, PDF). Default false." },
                     ["output_dir"] = new JsonObject { ["type"] = "string", ["description"] = "Optional absolute output folder. Not created by the plan." },
                 }, ["action", "paths"], readOnly: true),
             Tool("ctxdrop_run_action", "Run a CtxDrop action",
@@ -387,6 +396,7 @@ public static class McpServer
                         ["description"] = "Optional parameter values by key (see the action's params). Times accept seconds or m:ss.",
                         ["additionalProperties"] = new JsonObject { ["type"] = new JsonArray("string", "number", "boolean") },
                     },
+                    ["skip_existing"] = new JsonObject { ["type"] = "boolean", ["description"] = "Skip an occupied preferred output name instead of keeping both. Limited to TXT conversions (Markdown, RTF, Word, HTML, PDF). Default false." },
                     ["output_dir"] = new JsonObject { ["type"] = "string", ["description"] = "Optional absolute folder for the outputs (created if missing). Default: beside each input." },
                     ["include_output_manifest"] = new JsonObject
                     {

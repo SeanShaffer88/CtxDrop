@@ -12,12 +12,12 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (285 registered IDs with the default settings)
+## Packs (288 registered IDs with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
-| Core (any file) | `core` | 27 | - |
-| Media (video & audio) | `media` | 60 | FFmpeg (some actions) |
+| Core (any file) | `core` | 28 | - |
+| Media (video & audio) | `media` | 62 | FFmpeg, Tesseract OCR, whisper.cpp (local model required) (some actions) |
 | Image | `image` | 41 | FFmpeg (some actions) |
 | Documents | `docs` | 35 | LibreOffice (some actions) |
 | Text & data | `text` | 101 | FFmpeg (some actions) |
@@ -54,6 +54,7 @@ selection rules and file content checks determine actual targets.
 | `file.copyquoted` | Copy as quoted path | core | - | * |
 | `file.dupes` | Find duplicate files | core | - | * |
 | `file.encode` | Encode or decode… | core | - | * |
+| `file.font.metadata` | Inspect font | core | - | .ttf .otf |
 | `file.hash` | SHA-256 hash | core | - | * |
 | `file.lnk.metadata` | Inspect Windows shortcut | core | - | .lnk |
 | `file.manifest` | Save checksum file (.sha256) | core | - | * |
@@ -171,6 +172,7 @@ selection rules and file content checks determine actual targets.
 | `audiobook.merge` | Merge into audiobook | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
 | `image.avif` | Convert to AVIF | media | FFmpeg | .png .jpg .jpeg .bmp .gif .tif .tiff .webp .heic .heif |
 | `media.speech.subtitles` | Transcribe speech to subtitles… | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
+| `media.speech.transcript` | Transcribe speech to text. | media | whisper.cpp (local model required) | .flac .m4a .mkv .mov .mp3 .mp4 .oga .ogg .opus .wav .webm |
 | `sub.convert` | Convert subtitles… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
 | `sub.retime` | Correct subtitle timing drift… | media | - | .srt .vtt |
 | `sub.shift` | Change subtitle times… | media | - | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
@@ -181,6 +183,7 @@ selection rules and file content checks determine actual targets.
 | `video.denoise` | Reduce noise | media | FFmpeg | .mp4 .m4v .mkv .webm .mov .avi .wmv .flv .mpg .mpeg .m2ts .mts |
 | `video.fit` | Shrink to a set size… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
 | `video.flip` | Flip video… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.frame.ocr` | Read text from one video frame | media | Tesseract OCR | .mp4 |
 | `video.frames` | Extract frames… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
 | `video.gif` | Make GIF | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
 | `video.gif.custom` | Make GIF… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |

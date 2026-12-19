@@ -72,6 +72,7 @@ public static class ActionCatalog
         ["text.csv.xlsx"] = [".csv"], ["doc.xlsx.csv.native"] = [".xlsx"],
         ["text.tsv.json"] = [".tsv"], ["text.jsonl.csv"] = [".jsonl"],
         ["sub.retime"] = [".srt", ".vtt"],
+        [LocalWhisper.TranscriptActionId] = LocalWhisper.TranscriptInputExtensions(),
         ["text.csv.sqlite"] = [".csv"],
         ["archive.tar.zip"] = [".tar"],
     };
@@ -84,7 +85,8 @@ public static class ActionCatalog
     public static ActionDescriptor Describe(DropAction action)
     {
         if (action.Descriptor is not null) return action.Descriptor;
-        var requires = action.NeedsOffice ? Capability.LibreOffice
+        var requires = action.Id == LocalWhisper.TranscriptActionId ? Capability.Whisper
+            : action.NeedsOffice ? Capability.LibreOffice
             : ProbeFfmpeg(action) ? Capability.Ffmpeg
             : Capability.None;
         return new ActionDescriptor(

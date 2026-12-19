@@ -17,6 +17,7 @@
     "not_applicable",
     "not_found",
     "settings_not_saved",
+    "skip_existing_unsupported",
     "ui_only_action",
     "unknown_action",
     "unknown_chain",
@@ -34,6 +35,7 @@
     "--out-dir",
     "--output-manifest",
     "--set",
+    "--skip-existing",
     "--version",
     "-h",
     "-o",
@@ -159,7 +161,8 @@
         "action": "string",
         "output_dir": "string",
         "params": "object",
-        "paths": "array"
+        "paths": "array",
+        "skip_existing": "boolean"
       },
       "required": [
         "action",
@@ -174,7 +177,8 @@
         "include_output_manifest": "boolean",
         "output_dir": "string",
         "params": "object",
-        "paths": "array"
+        "paths": "array",
+        "skip_existing": "boolean"
       },
       "required": [
         "action",
@@ -1074,6 +1078,10 @@
         }
       }
     },
+    "file.font.metadata": {
+      "batch": false,
+      "params": {}
+    },
     "file.hash": {
       "batch": true,
       "params": {}
@@ -1467,7 +1475,12 @@
     },
     "image.webp": {
       "batch": false,
-      "params": {}
+      "params": {
+        "quality": {
+          "type": "integer",
+          "default": "85"
+        }
+      }
     },
     "media.speech.subtitles": {
       "batch": false,
@@ -1487,6 +1500,19 @@
             "srt",
             "vtt"
           ]
+        }
+      }
+    },
+    "media.speech.transcript": {
+      "batch": false,
+      "params": {
+        "model": {
+          "type": "choice",
+          "default": ""
+        },
+        "language": {
+          "type": "choice",
+          "default": "en"
         }
       }
     },
@@ -2113,6 +2139,15 @@
             "horizontal",
             "vertical"
           ]
+        }
+      }
+    },
+    "video.frame.ocr": {
+      "batch": false,
+      "params": {
+        "frame_ocr_seconds": {
+          "type": "choice",
+          "default": ""
         }
       }
     },

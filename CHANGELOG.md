@@ -5,6 +5,26 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-19
+
+### Added
+
+- Read English text from one frame in a local Windows MP4. Choose a timestamp; CtxDrop saves a separate text file using installed FFmpeg and Tesseract.
+- Inspect one selected folder from the Windows tray. Lists relative names, empty folders, and possible temporary files without changing them.
+- Inspect local TTF and OTF font family and style without installing or rendering the font. The desktop, CLI, and MCP use the new action ID `file.font.metadata` and write a separate JSON report.
+- Warn when an explicitly selected file name suggests keys, passwords, or other secrets. The menu and dry run do not read the file for this notice or block its actions.
+- Export and review-import five appearance preferences without transferring paths, private data, or other settings.
+- Optionally skip an existing preferred filename in CLI and MCP plans and runs for five TXT conversions. Keep-both remains the default.
+- Offer a desktop PDF OCR hint when bounded local evidence confirms an image-only layout. The hint never starts OCR or downloads tools.
+- Choose a local folder for an eligible desktop batch without changing the default. A reviewed retry keeps its chosen folder.
+- Save a plain-text transcript from supported local audio or video on Windows. Requires existing whisper.cpp, FFmpeg, and a model; never downloads them or changes the source.
+- Preview output name conflicts in desktop batches for five TXT conversions. Keep Both uses new names; Skip Conflicts leaves occupied names alone. Neither replaces a file.
+
+### Changed
+
+- Label PNG conversion as one 8-bit-per-channel still and WebP conversion as one lossy still. Choose WebP quality (0–100) in the menu, CLI, or MCP. Defaults are unchanged: 85 in the native Windows app, or the existing image-quality setting in the standalone cross-platform runtime.
+- Job execution errors and rejected outputs write short diagnostic codes instead of file paths or exception text. Resume still keeps the local paths it needs. This does not remove earlier logs.
+
 ## [1.8.0] - 2026-12-19
 
 ### Added

@@ -327,7 +327,7 @@ public static class AppPaths
     public static string TempDir => Portable ? Path.Combine(LocalDir, "temp") : Path.Combine(Path.GetTempPath(), "CtxDrop");
 }
 
-public static class SettingsStore
+public static partial class SettingsStore
 {
     static readonly object Gate = new();
 

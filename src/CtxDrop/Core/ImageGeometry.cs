@@ -3,6 +3,10 @@ namespace CtxDrop.Core;
 /// <summary>Shared image size and naming rules; no codec or window dependency.</summary>
 public static partial class ImageOps
 {
+    internal static int DefaultWebpQuality(Settings settings) => RequiresExternalCodec ? settings.JpegQuality : 85;
+    internal static int WebpConversionQuality(JobContext context) =>
+        Math.Clamp(context.Int("quality", DefaultWebpQuality(context.Settings)), 0, 100);
+
     /// <summary>Formats supported by the native Windows metadata action and the portable codec adapter.</summary>
     public static bool CanStripMetadata(InputItem item) => item.Format is "png" or "jpeg" or "gif" or "bmp" or "tiff" or "ico";
     public static bool RequiresExternalCodec =>

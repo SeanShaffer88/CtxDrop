@@ -82,6 +82,16 @@ internal sealed partial class MenuForm
                 ForeColor = Theme.Warning,
             });
         }
+        bool hasPrivacyNotice = SensitiveSelectionNotice.Applies(_items, _raw);
+        if (hasPrivacyNotice)
+            _treeMenu.Items.Add(new ToolStripLabel(SensitiveSelectionNotice.Heading)
+            {
+                AutoSize = false, Height = S(35), TextAlign = ContentAlignment.MiddleLeft,
+                AccessibleName = SensitiveSelectionNotice.Heading,
+                AccessibleDescription = SensitiveSelectionNotice.Message,
+                ToolTipText = SensitiveSelectionNotice.Message,
+                ForeColor = Theme.Warning,
+            });
         // A named cascade stays before the final File branch. ToolStrip's anonymous overflow button
         // always comes last and can hide its own caption in a vertical menu.
         LayoutFileFooter(S(440));
@@ -92,7 +102,7 @@ internal sealed partial class MenuForm
         var favorites=_menuRoots.OfType<ActionMenuBranch>().FirstOrDefault(node=>node.Id=="favorites");
         // A favorite branch is a fixed first action row, never hidden under More categories.
         if(favorites is not null)_treeMenu.Items.Add(TreeItem(favorites,root:true));
-        int rows=Math.Max(1,(budget-(favorites is null?0:S(35))-(universal is null?0:S(44))-(notices.Count>0?S(44):0))/S(35));
+        int rows=Math.Max(1,(budget-(favorites is null?0:S(35))-(universal is null?0:S(44))-(notices.Count>0?S(44):0)-(hasPrivacyNotice?S(35):0))/S(35));
         int visible=contextual.Length>rows?Math.Max(0,rows-1):contextual.Length;
         foreach(var node in contextual.Take(visible))_treeMenu.Items.Add(TreeItem(node,root:true));
         if(visible<contextual.Length)

@@ -21,6 +21,13 @@ _2, _3, and so on. Examples are not reserved and can change when the action
 runs. Cancel does not start a job or save the options entered for this run.
 Single-file, sample-first, and change-originals flows are unchanged.
 
+For batches of TXT to Markdown, RTF, Word, HTML, or PDF, and for line
+filtering, **Choose output folder** uses an existing local folder for this
+run only. Review the updated output examples before selecting **Run**.
+**Use Settings folders** restores the original route. Cancel creates no output
+and does not save the folder. An interrupted run remembers its explicit
+folder for resume; if it is unavailable, CtxDrop does not redirect the output.
+
 The native regression check uses the test-only portable profile and an
 aitools off-screen Windows desktop. Set CTXDROP_OFFSCREEN_NATIVE_TESTS=1
 in the test runner's environment and filter for BatchOutputReviewNativeTests.
@@ -31,6 +38,12 @@ Do not run this check on a visible desktop.
 `MenuContentEvidence.Inspect` performs bounded background inspection with cancellation and an aggregate read budget. Signature-based formats require matching content evidence; Office ZIP containers require bounded structural names. Extension-only binary claims, unavailable cloud-only files and unknown content retain safe file operations with an inspection notice. This is contextual eligibility evidence, not complete document validation or a hostile parser sandbox. The legacy detector and automation API remain compatible.
 
 Windows uses native ToolStrip cascades, keyboard navigation and menu accessibility objects. Surfaces add restrained bevel/highlight details using the current system or saved theme. High contrast uses solid system colors. Native keyboard/mouse, physical display transitions and assistive-technology qualification are separate checks; an object role or screenshot alone does not establish accessibility.
+
+A privacy notice can appear for an explicitly selected key, password database,
+or configuration file. It is a hint from the file name only, not a claim that
+the file contains a secret. It does not read the file, change the available
+actions, or put the name in the notice. Review files before sharing results.
+CLI and MCP dry runs include the same notice when a selected name matches.
 
 ## Example Trees
 

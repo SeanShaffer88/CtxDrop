@@ -48,7 +48,7 @@ internal static class ShortcutMetadata
 
     // No UNC/device source, mapped network drive, online placeholder, or reparse traversal for this reader.
     // Walk from the root downward, so checking an ordinary child never intentionally crosses a linked parent.
-    static bool IsLocalOrdinarySource(string path)
+    internal static bool IsLocalOrdinarySource(string path)
     {
         if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal)
             || path.StartsWith("//", StringComparison.Ordinal)) return false;

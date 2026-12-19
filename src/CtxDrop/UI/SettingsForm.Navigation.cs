@@ -55,7 +55,7 @@ internal sealed partial class SettingsForm
             int selected = index;
             var button = new RadioButton { Appearance = Appearance.Button, AutoSize = true };
             button.CheckedChanged += (_, _) =>
-            { if (!_arrangingPage && button.Checked && _sliceIndex != selected) { RestoreTransientPreview(); _sliceIndex = selected; ArrangePage(); } };
+            { if (!_arrangingPage && button.Checked && _sliceIndex != selected) { RestoreTransientPreview(); _searchDestination = null; _searchFocusPending = false; _sliceIndex = selected; ArrangePage(); } };
             _sliceButtons.Add(button); _pageTabs.Controls.Add(button);
         }
         _navigation.AccessibleName = Loc.T("settings.pages", "Settings Pages");
@@ -86,14 +86,21 @@ internal sealed partial class SettingsForm
             _previewColumn.Controls.Add(preview);
         }
         content.Controls.Add(_pageHeading, 0, 0); content.Controls.Add(_pageTabs, 0, 1); content.Controls.Add(body, 0, 2);
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3 };
         root.ColumnStyles.Add(_navigationColumn);
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
         _navigation.Margin = new Padding(0, 0, 14, 0);
-        root.Controls.Add(_navigation, 0, 0); root.Controls.Add(content, 1, 0);
-        root.Controls.Add(buttons, 0, 1); root.SetColumnSpan(buttons, 2);
+        root.Controls.Add(BuildSettingsSearchBox(), 0, 0);
+        root.SetColumnSpan(_settingsSearch, 2);
+        root.Controls.Add(_navigation, 0, 1);
+        var contentHost = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        contentHost.Controls.Add(content);
+        contentHost.Controls.Add(BuildSettingsSearchResults(content));
+        root.Controls.Add(contentHost, 1, 1);
+        root.Controls.Add(buttons, 0, 2); root.SetColumnSpan(buttons, 2);
         Controls.Add(root);
         foreach (var group in _pages.SelectMany(p => p.Groups))
         {
@@ -104,6 +111,12 @@ internal sealed partial class SettingsForm
         _navigation.SelectedIndexChanged += (_, _) =>
         {
             RestoreTransientPreview();
+            if (!_openingSearchResult)
+            {
+                _searchDestination = null;
+                _searchFocusPending = false;
+                if (HasSettingsQuery) _settingsSearch.Clear();
+            }
             _activePage = _navigation.SelectedItem as SettingsPage;
             _previewColumn.Visible = _activePage == appearance || _activePage == dropBox;
             _sliceIndex = 0;
@@ -207,6 +220,12 @@ internal sealed partial class SettingsForm
             }
             _slices = PartitionSettingsGroups(heights, available, gap, _activePage.Separate)
                 .Select(indices => indices.Select(index => measuredGroups[index]).ToList()).ToList();
+            if (_searchDestination is { } destination && destination.Page == _activePage)
+            {
+                int matchingSlice = _slices.FindIndex(slice => slice.Any(g =>
+                    g.Content == destination.Part || g.Parts?.Contains(destination.Part) == true));
+                if (matchingSlice >= 0) _sliceIndex = matchingSlice;
+            }
             _sliceIndex = Math.Clamp(_sliceIndex, 0, Math.Max(0, _slices.Count - 1));
             _pageTabs.Visible = _slices.Count > 1;
             for (int index = 0; index < _sliceButtons.Count; index++)
@@ -233,6 +252,7 @@ internal sealed partial class SettingsForm
             // A wrapped native selector can consume another row. Measure the
             // resulting body once more; no recurring timer or idle work.
             if (_pageBody.ClientSize != measuredBody) QueuePageLayout();
+            else if (!_pageLayoutQueued) FinishSettingsSearchFocus();
         }
     }
 

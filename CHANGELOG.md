@@ -5,6 +5,9 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Added Settings search. Press Ctrl+F, search visible setting labels and section names, and press Enter to jump to the setting.
+
+
 ## [1.8.0] - 2026-12-19
 
 ### Added

@@ -138,6 +138,7 @@ The menu shows applicable categories for the inspected file type. Convert, Resiz
 - The icon toolbar offers Copy files, Move, Rename, Properties and Delete. Tooltips and accessible names identify each icon. Move preflights destinations; Delete uses the platform trash with confirmation and has no permanent-delete fallback. These operations act on the current displayed file snapshot.
 - For a large batch, the menu shows the file that CtxDrop works on and the number of completed files. To cancel, push Esc.
 - After the run: push **O** to open the folder, or **C** to copy the output paths.
+- In Settings, press **Ctrl+F** to search the labels and section names. Use the arrows to select a result, **Enter** to go to it, or **Esc** to clear the search. Search does not change a setting.
 
 If a restart stops a run, CtxDrop saves the run on the computer. The next time that CtxDrop starts, it asks if you want to continue or delete each saved run. When a run continues, CtxDrop can do again some work that it completed just before the app closed.
 

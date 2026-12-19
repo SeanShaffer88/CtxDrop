@@ -1,0 +1,120 @@
+name: Artifact transport canary
+
+on:
+  workflow_dispatch: {}
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - '.github/workflows/portable.yml'
+      - '.github/workflows/artifact-transport.yml'
+      - 'tools/StagedRelease.ps1'
+      - 'scripts/Test-ReleaseWorkflows.ps1'
+
+# This workflow uses only invented bytes. It cannot publish, sign, or qualify an installer.
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  make-fixtures:
+    runs-on: windows-latest
+    timeout-minutes: 7
+    strategy:
+      matrix:
+        group: [windows, portable]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Create synthetic files named like release packages
+        shell: pwsh
+        env:
+          CANARY_GROUP: ${{{ matrix.group }}
+        run: |
+          . ./tools/StagedRelease.ps1
+          $names = @(Get-CtxDropStagedPackageNames '1.2.3')
+          $selected = if ($env:CANARY_GROUP -ceq 'windows') { $names[0..2] } else { $names[3..4] }
+          $out = New-Item -ItemType Directory -Path fixture
+          foreach ($name in $selected) {
+            [IO.File]::WriteAllText((Join-Path $out $name), "Synthetic artifact fixture: $name")
+          }
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: fixture-${{{ matrix.group }}
+          path: fixture/
+          if-no-files-found: error
+          retention-days: 2
+
+  assemble:
+    needs: make-fixtures
+    runs-on: windows-latest
+    timeout-minutes: 7
+    outputs:
+      artifact-id: ${{{ steps.staged.outputs.artifact-id }}
+      artifact-digest: ${{{ steps.staged.outputs.artifact-digest }}
+      setup-sha256: ${{{ steps.receipt.outputs.setup-sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: fixture-*
+          path: inputs
+      - name: Verify both producers and write a staged receipt
+        id: receipt
+        shell: pwsh
+        run: |
+          . ./tools/StagedRelease.ps1
+          $version = '1.2.3'
+          $names = @(Get-CtxDropStagedPackageNames $version)
+          $ready = New-Item -ItemType Directory -Path ready
+          $received = @(Get-ChildItem -LiteralPath inputs -File -Recurse)
+          if ($received.Count -ne $names.Count) { throw 'Expected five synthetic package inputs.' }
+          $checksums = foreach ($name in $names) {
+            $entries = @($received | Where-Object Name -CEQ $name)
+            if ($entries.Count -ne 1 -or [IO.File]::ReadAllText($entries[0].FullName) -cne "Synthetic artifact fixture: $name") {
+              throw "Wrong or duplicate artifact: $name"
+            }
+            $dest = Join-Path $ready $name
+            Copy-Item -LiteralPath $entries[0].FullName -Destination $dest
+            "$(Get-CtxDropReleaseHash $dest)  $name"
+          }
+          [IO.File]::WriteAllLines((Join-Path $ready 'SHA256SUMS'), [string[]]$checksums)
+          [IO.File]::WriteAllText((Join-Path $ready 'release-notes.md'), 'Artifact transport canary only. Do not publish.')
+          $setup = Write-CtxDropStagedReleaseReceipt $ready $version $env:GITHUB_SHA $env:GITHUB_RUN_ID
+          "setup-sha256=$setup" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        id: staged
+        with:
+          name: synthetic-staged-package-check
+          path: ready/
+          if-no-files-found: error
+          retention-days: 2
+
+  verify-archive-bytes:
+    needs: assemble
+    runs-on: windows-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch the exact staged archive and verify its digest and receipt
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{{ github.token }}
+          ARCHIVE_ID: ${{{ needs.assemble.outputs.artifact-id }}
+          ARCHIVE_DIGEST: ${{{ needs.assemble.outputs.artifact-digest }}
+          SETUP_SHA: ${{{ needs.assemble.outputs.setup-sha256 }}
+        run: |
+          . ./tools/StagedRelease.ps1
+          if ($env:ARCHIVE_ID -cnotmatch '^[1-9][0-9]{0,18}$') { throw 'Invalid artifact identity.' }
+          $digest = $env:ARCHIVE_DIGEST -replace '^sha256:', ''
+          if ($digest -cnotmatch '^[a-f0-9]{64}$' -or $env:SETUP_SHA -cnotmatch '^[a-f0-9]{64}$') {
+            throw 'Stage did not produce its exact digests.'
+          }
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:ARCHIVE_ID/zip" > raw-stage.zip
+          if ($LASTEXITCODE) { throw 'Unable to download the archived bytes.' }
+          Expand-CtxDropVerifiedRelease raw-stage.zip checked '1.2.3' $env:GITHUB_SHA $env:GITHUB_RUN_ID $digest $env:SETUP_SHA
+          Write-Output 'Five synthetic packages passed transport, raw archive digest, receipt, and extraction checks.'

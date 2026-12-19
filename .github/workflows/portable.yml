@@ -70,7 +70,7 @@ jobs:
           ./tools/package-desktop.ps1 -Runtime $rid -Version $version -Destination artifacts/packages -IncludeBackgroundRemoval
           if ($LASTEXITCODE) { throw 'Desktop package failed' }
           "CTXDROP_DESKTOP_ROOT=$(Join-Path (Get-Location) "artifacts/packages/CtxDrop-$version-$rid")" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()
         with:
           name: portable-${{ matrix.os }}

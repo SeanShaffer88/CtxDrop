@@ -29,7 +29,7 @@ public sealed class ConfigExportTests
             "n" = 9223372036854775807
             "f" = 1e-2
 
-            """, result);
+            """.ReplaceLineEndings("\n"), result);
     }
 
     [Theory]

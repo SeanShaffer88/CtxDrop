@@ -11,15 +11,15 @@ Source: desktop action audit, 2026-12-19. The action count is not a coverage goa
 | LNK, URL, MSI, fonts, drives | No dedicated actions verified. Start with read-only metadata; do not resolve/execute destinations, install packages or fonts, or traverse a drive by default. |
 | KEY | No route verified. Identify actual Keynote packages before offering preview/export; don't claim support for arbitrary .key inputs. |
 | Parquet and code | Context extractors exist; add discoverable Inspect actions with bounded fixtures. Do not execute code. |
-| SVG | Optional SVG  PNG through ImageMagick exists. Check dependency visibility on the installed selection and reject unsafe remote/external references before broadening. |
+| SVG | Optional SVG to PNG through ImageMagick exists. Check dependency visibility on the installed selection and reject unsafe remote/external references before broadening. |
 | Ebooks | Calibre inputs include EPUB/AZW3 for ebook conversion. Verify the installed menu and cover/metadata routes before adding formats. |
-| SQLite outputs | SQLite already is an output of several CSV/TSV/JSON/JSONL/YAML table routes. SQLite source inspection/exports are in PR #135. This follow-up adds XLSX  SQLite. Audit whether a separate .db filename option is useful; it is the same SQLite format. |
+| SQLite outputs | SQLite already is an output of several CSV/TSV/JSON/JSONL/YAML table routes. SQLite source inspection/exports are in PR #135. This follow-up adds XLSX to SQLite. Audit whether a separate .db filename option is useful; it is the same SQLite format. |
 | SRT/VTT convert and shift | Native routes already exist. Group them together under Subtitles and suggest the compatible conversion and timing shift on a subtitle drop. |
-| PDF  DOCX/HTML | No direct route verified. Plan separately for text/layout reconstruction and scans; label imperfect results, not editable fidelity. |
-| JSON/YAML  INI; JSON  TOML | Added: INI supports global fields and one level of sections, or CtxDrop's INI import shape. TOML requires an object and rejects null and out-of-range integers. |
-| Markdown  DOCX/HTML/PDF | Optional DOCX and HTML through Pandoc exist. PDF was not verified. Prefer a safe render that blocks external loads; report needed tool when missing. |
+| PDF to DOCX/HTML | No direct route verified. Plan separately for text/layout reconstruction and scans; label imperfect results, not editable fidelity. |
+| JSON/YAML to INI; JSON to TOML | Added: INI supports global fields and one level of sections, or CtxDrop's INI import shape. TOML requires an object and rejects null and out-of-range integers. |
+| Markdown to DOCX/HTML/PDF | Optional DOCX and HTML through Pandoc exist. PDF was not verified. Prefer a safe render that blocks external loads; report needed tool when missing. |
 | Audio/video transcript; video frame OCR | Whisper subtitle export accepts audio and video (local model + FFmpeg); raw TXT transcript isn't a distinct action. Video frame OCR is currently a Context option, not a direct menu action. |
-| Make 7Z | Existing 7-Zip action now appears under File  Compress and can show the missing-tool reason. |
+| Make 7Z | Existing 7-Zip action now appears under File to Compress and can show the missing-tool reason. |
 | Make TAR.BZ2/TAR.XZ; archive conversion, add and repair | Added TAR.BZ2/TAR.XZ writing with local 7-Zip, also readable for Context. Archive-to-archive conversion, add, and repair are separate. Do not edit source archives in place or claim damaged data can always be recovered. |
 | Batch convert, resize and pattern rename | Per-file actions can already consume multiple matching inputs. A named batch workflow needs a summary of targets, destinations, name collisions and skipped files. Check rename preview and rollback before broadening. |
 | Folder bundle, list and ZIP report | Context tooling expands folders for extraction, and ZIP/manifest actions exist. Verify an explicit folder workflow with relative paths, empty directories, link exclusions and a report. |

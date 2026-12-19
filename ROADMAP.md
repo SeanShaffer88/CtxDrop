@@ -1,4 +1,5 @@
 # Roadmap
+See the [quality gap checklist](docs/QUALITY-GAP-CHECKLIST.md) for the 1.5.0 usability, safety, accessibility, and automation audit.
 
 This file shows the next work for CtxDrop, approximately in sequence of priority. When work is complete, it moves to the [changelog](CHANGELOG.md).
 
@@ -225,7 +226,7 @@ Logging abstractions as dependencies).
 ## A wider utility library (a larger track)
 
 Make the action list larger, until it is a full library of everyday utilities, in three tiers by the program
-that runs them. CtxDrop already has approximately 140 actions, so this section lists **only what is
+that runs them. See [generated coverage](docs/COVERAGE.md) for the current registered action count. This section lists **only what is
 missing**. CtxDrop is a .NET desktop app, so it uses the engines that it already has: plain .NET code,
 Windows image decoding, FFmpeg, and the optional tools that it finds (Ghostscript, Poppler, Pandoc,
 Tesseract, ExifTool). Node and Python libraries (Sharp, Pillow, pypdf) are not a good fit. The engines above

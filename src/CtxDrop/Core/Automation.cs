@@ -178,7 +178,10 @@ public static partial class Automation
     };
 
     /// <summary>All runnable actions, or (with paths) only those that apply to at least one of the files.</summary>
-    public static JsonObject ListActions(IReadOnlyList<string> paths, Settings s)
+    public static JsonObject ListActions(IReadOnlyList<string> paths, Settings s) =>
+        ListActions(paths, s, CancellationToken.None);
+
+    internal static JsonObject ListActions(IReadOnlyList<string> paths, Settings s, CancellationToken ct)
     {
         var actions = RunnableActions(s);
         var arr = new JsonArray();
@@ -192,6 +195,7 @@ public static partial class Automation
             items = it;
             result["inputs"] = new JsonArray([.. it.Select(ItemJson)]);
             result["problems"] = Strings(problems);
+            result["conversion_discovery"] = ConversionCatalog.Discover(it, actions, ct);
         }
 
         foreach (var a in actions)

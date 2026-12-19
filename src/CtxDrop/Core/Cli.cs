@@ -32,7 +32,7 @@ public static class Cli
         RunAsync(args, stdout, stderr, () => LoadCommandSettings(args), ct);
 
     internal static (Settings Settings, string? Warning) LoadCommandSettings(IReadOnlyList<string> args) =>
-        args.Count > 0 && args[0].Trim().ToLowerInvariant() is "plan" or "mcp"
+        args.Count > 0 && args[0].Trim().ToLowerInvariant() is "plan" or "mcp" or "actions"
             ? SettingsStore.LoadReadOnly()
             : SettingsStore.Load();
 
@@ -143,7 +143,7 @@ public static class Cli
 
                 case "actions":
                 {
-                    var r = Automation.ListActions(opts.Rest, settings);
+                    var r = Automation.ListActions(opts.Rest, settings, ct);
                     if (json) Write(stdout, r);
                     else
                     {

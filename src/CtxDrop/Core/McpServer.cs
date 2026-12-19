@@ -228,7 +228,7 @@ public static class McpServer
         {
             JsonObject result = name switch
             {
-                "ctxdrop_list_actions" => Automation.ListActions(Paths(args, required: false), s),
+                "ctxdrop_list_actions" => Automation.ListActions(Paths(args, required: false), s, ct),
                 "ctxdrop_detect_files" => Automation.Detect(Paths(args, required: true), s),
                 "ctxdrop_plan_action" => Automation.Plan(new Automation.RunRequest(
                         (string?)args["action"] ?? throw new AutomationException("bad_arguments", "'action' must have a value.", Automation.ExitUsage),

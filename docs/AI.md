@@ -63,6 +63,28 @@ The right-click menu of the drop target has **AI tools**. It copies these exampl
 | `ctxdrop_libreoffice_status` | Tells you if LibreOffice is installed and how the user can install it. Document conversions need LibreOffice. CtxDrop never installs it. |
 | `ctxdrop_install_ffmpeg` | Downloads the known FFmpeg build (~114 MB), compares its SHA-256 value with the expected value and installs it. **Ask the user first.** |
 
+### Discover direct conversions
+
+Run `CtxDrop.exe actions --json <file>` or call `ctxdrop_list_actions` with `paths`.
+The additive `conversion_discovery` field reports the first five directed routes:
+CSV to TSV, TSV to CSV, and TXT to Markdown, HTML or PDF. The existing
+`actions` list is unchanged and still includes other converters.
+
+Each inspected file has a declared format and separate evidence. Only validated
+inputs get available routes. Files above the discovery limit (64 KiB each,
+128 files and 2 MiB total) remain unverified, not reported as invalid.
+PDF requires the stock Windows Courier New font and can reject unsupported
+glyphs at run time. Each route includes its action ID, fidelity and limitations.
+Review rendered conversions before choosing them.
+
+Use the exact action ID with `plan` / `ctxdrop_plan_action`, then choose whether
+to run it with `run` / `ctxdrop_run_action`. Listing and planning create no output
+or configuration and do not reserve names or execute an action. This slice has no
+automatic pivots, and the original handlers recheck input and environment.
+
+The Windows CLI keeps the existing console output encoding. If a path has
+non-ASCII text, configure a UTF-8 console or use MCP, whose wire uses UTF-8.
+
 All paths must be absolute. Each result is JSON, in `structuredContent` and in a text block. When a tool fails, it sets `isError` and gives `error.code` and `error.message`.
 
 ### Context objects (`ctxdrop.context/1`)

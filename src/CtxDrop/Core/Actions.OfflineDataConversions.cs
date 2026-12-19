@@ -28,8 +28,28 @@ public static partial class ActionRegistry
         AddSheet("doc.xlsx.jsonl.native", "Convert Excel to JSON Lines", "Use the first row as field names. Export stored values as text.", ".jsonl", true);
         AddNative("doc.xlsx.html.native", "Convert Excel to HTML table", "Make a standalone table from one worksheet's stored values.", ".xlsx", ".html",
             (context, ct) => Handlers.XlsxToTable(context, ".html", false, ct), FileKind.Document, SpreadsheetCsv.MaxArchiveBytes);
+        AddNative("text.csv.yaml", "Convert CSV to YAML", "Use the header as field names. Keep all cell values as text.", ".csv", ".yaml",
+            (context, ct) => Handlers.DelimitedToYaml(context, ',', ct));
+        AddNative("text.tsv.yaml", "Convert TSV to YAML", "Use the header as field names. Keep all cell values as text.", ".tsv", ".yaml",
+            (context, ct) => Handlers.DelimitedToYaml(context, '\t', ct));
+        AddSheet("doc.xlsx.yaml.native", "Convert Excel to YAML", "Use the first row as field names. Export stored values as text.", ".yaml", false);
+        AddYaml("text.yaml.jsonl", "Convert YAML to JSON Lines", "Write each object in the list on a separate line.", ".jsonl");
+        AddYaml("text.yaml.csv", "Convert YAML to CSV", "Use a list of flat objects. Import untrusted values as text.", ".csv");
+        AddYaml("text.yaml.tsv", "Convert YAML to TSV", "Use a list of flat objects. Import untrusted values as text.", ".tsv");
+        AddYaml("text.yaml.html", "Convert YAML to HTML table", "Make a standalone table from a list of flat objects.", ".html");
+        AddYaml("text.yaml.xlsx", "Convert YAML to Excel (.xlsx)", "Save flat records as text cells. Missing and null values become blank cells.", ".xlsx");
         if (WindowsSqliteWriter.IsAvailable)
+        {
             AddNative("text.tsv.sqlite", "Convert TSV to SQLite", "Use the header as column names. Keep all field values as text.", ".tsv", ".sqlite", Handlers.TsvToSqlite);
+            AddNative("text.json.sqlite", "Convert JSON to SQLite", "Save flat records as a table. All values stay text.", ".json", ".sqlite",
+                (context, ct) => Handlers.RecordsToSqlite(context, false, ct));
+            AddNative("text.jsonl.sqlite", "Convert JSON Lines to SQLite", "Save flat records as a table. All values stay text.", ".jsonl", ".sqlite",
+                (context, ct) => Handlers.RecordsToSqlite(context, true, ct));
+            AddYaml("text.yaml.sqlite", "Convert YAML to SQLite", "Save flat records as a table. All values stay text.", ".sqlite");
+        }
+
+        void AddYaml(string id, string title, string detail, string target) =>
+            AddNative(id, title, detail, ".yaml", target, (context, ct) => Handlers.YamlRecords(context, target, ct), yamlAlias: true);
 
         void AddSheet(string id, string title, string detail, string target, bool lines) =>
             AddNative(id, title, detail, ".xlsx", target,
@@ -40,14 +60,14 @@ public static partial class ActionRegistry
 
         void AddNative(string id, string title, string detail, string source, string target,
             Func<JobContext, CancellationToken, Task> run, FileKind kind = FileKind.Text,
-            long maxInput = Handlers.PlainTextConversionMaxBytes) => actions.Add(new DropAction
+            long maxInput = Handlers.PlainTextConversionMaxBytes, bool yamlAlias = false) => actions.Add(new DropAction
         {
             Id = id, Title = title, Detail = detail, Section = Sections.Text, MenuPath = ["convert", "data"],
-            Accepts = item => item.Readable && !item.CloudOnly && item.Kind == kind && item.Ext == source &&
+            Accepts = item => item.Readable && !item.CloudOnly && item.Kind == kind && (item.Ext == source || yamlAlias && item.Ext == ".yml") &&
                 item.Size is >= 0 && item.Size <= maxInput,
             Run = run,
             PlannedOutput = (input, _) => PlannedName.FromOutput(input, target, "_converted"),
-            Descriptor = new ActionDescriptor(id, title, Sections.Text, "text", [source], Capability.None,
+            Descriptor = new ActionDescriptor(id, title, Sections.Text, "text", yamlAlias ? [source, ".yml"] : [source], Capability.None,
                 ActionKind.Native, OutputExtension: target[1..], NativeHandlerId: id),
         });
     }

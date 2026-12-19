@@ -29,6 +29,17 @@ public sealed class OfflineDataBatchTests
         { "doc.xlsx.json.native", "xlsx", "json", "", "{\"code\":\"001\",\"label\":\"=1+1\"}" },
         { "doc.xlsx.jsonl.native", "xlsx", "jsonl", "", "{\"code\":\"001\",\"label\":\"=1+1\"}" },
         { "doc.xlsx.html.native", "xlsx", "html", "", "<td>001</td><td>=1+1</td>" },
+        { "text.csv.yaml", "csv", "yaml", "code,label\n001,word\n", "\"001\"" },
+        { "text.tsv.yaml", "tsv", "yaml", "code\tlabel\n001\tword\n", "\"001\"" },
+        { "doc.xlsx.yaml.native", "xlsx", "yaml", "", "\"001\"" },
+        { "text.yaml.jsonl", "yaml", "jsonl", "- id: 9007199254740993\n  note: {ready: true}\n", "\"note\":{\"ready\":true}" },
+        { "text.yaml.csv", "yml", "csv", "- code: 001\n  label: 'x,y'\n", "001,\"x,y\"" },
+        { "text.yaml.tsv", "yaml", "tsv", "- code: 001\n  label: false\n", "001\tfalse" },
+        { "text.yaml.html", "yml", "html", "- code: 001\n  label: '<em>x</em>'\n", "&lt;em&gt;x&lt;/em&gt;" },
+        { "text.yaml.xlsx", "yml", "xlsx", "- code: 001\n  label: '=1+1'\n", "001" },
+        { "text.json.sqlite", "json", "sqlite", "[{\"code\":\"001\",\"label\":\"=1+1\"}]", "001" },
+        { "text.jsonl.sqlite", "jsonl", "sqlite", "{\"code\":\"001\",\"label\":\"=1+1\"}\n", "001" },
+        { "text.yaml.sqlite", "yaml", "sqlite", "- code: 001\n  label: '=1+1'\n", "001" },
         { "text.tsv.sqlite", "tsv", "sqlite", "code\tlabel\n001\t=1+1\n", "001" },
     };
 
@@ -111,6 +122,11 @@ public sealed class OfflineDataBatchTests
     [InlineData("text.ini.json", "ini", "json", "[group]\na=1\n[GROUP]\nb=2", "repeats")]
     [InlineData("text.ini.yaml", "ini", "yaml", "A=1\na=2", "repeated")]
     [InlineData("text.jsonl.json", "jsonl", "json", "{\"memo\":\"raw\nnewline\"}", "line 1")]
+    [InlineData("text.yaml.csv", "yaml", "csv", "- code: 1\n- code: [2, 3]", "flat")]
+    [InlineData("text.yaml.xlsx", "yml", "xlsx", "- code: 1\n  code: 2", "duplicate")]
+    [InlineData("text.yaml.jsonl", "yaml", "jsonl", "- &thing {a: 1}\n- *thing", "anchors")]
+    [InlineData("text.yaml.tsv", "yaml", "tsv", "- id: 1\n---\n- id: 2", "more than one")]
+    [InlineData("text.csv.yaml", "csv", "yaml", "id,id\n1,2", "unique")]
     public async Task Bad_data_keeps_existing_output_and_leaves_no_partial_files(
         string id, string inputExt, string outputExt, string input, string message)
     {
@@ -178,7 +194,8 @@ public sealed class OfflineDataBatchTests
             var action = Assert.Single(actions, a => a.Id == (string)values[0]);
             Assert.Equal(new[] { "convert", "data" }, action.MenuPath);
             var descriptor = ActionCatalog.Describe(action);
-            Assert.Equal("." + (string)values[1], Assert.Single(descriptor.InputExtensions));
+            string[] inputs = (string)values[1] is "yaml" or "yml" ? [".yaml", ".yml"] : ["." + (string)values[1]];
+            Assert.Equal(inputs, descriptor.InputExtensions);
             Assert.Equal((string)values[2], descriptor.OutputExtension);
             Assert.Equal(Capability.None, descriptor.Requires);
         }

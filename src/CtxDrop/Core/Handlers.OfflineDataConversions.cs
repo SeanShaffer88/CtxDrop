@@ -84,11 +84,73 @@ internal static partial class Handlers
         try
         {
             var rows = FlatJsonTable(input, lines, ct).ToArray();
-            SpreadsheetCsv.Write(context.NewOutput(".xlsx", "_converted").TempPath, rows, ct);
+            SaveRecordWorkbook(context, rows, ct);
         }
         catch (JsonException) { throw new ToolException("Expected a valid JSON array of objects. No output was saved."); }
         catch (InvalidOperationException) { throw new ToolException("The input contains an invalid JSON string. No output was saved."); }
         catch (Exception ex) when (ex is InvalidDataException or XmlException or EncoderFallbackException) { throw new ToolException(ex.Message); }
+    }
+
+    internal static async Task DelimitedToYaml(JobContext context, char delimiter, CancellationToken ct)
+    {
+        string input = await ReadPlainTextForConversion(context, ct, delimiter == ',' ? "CSV" : "TSV").ConfigureAwait(false);
+        string yaml = StructuredDataConversions.JsonToYaml(WriteRowObjects(RectangularRows(input, delimiter, ct), false, ct, compact: true), ct);
+        await WriteText(context.NewOutput(".yaml", "_converted"), yaml, ct).ConfigureAwait(false);
+    }
+
+    internal static async Task YamlRecords(JobContext context, string target, CancellationToken ct)
+    {
+        string input = await ReadPlainTextForConversion(context, ct, "YAML").ConfigureAwait(false);
+        string json = StructuredDataConversions.YamlToJson(input, ct);
+        if (target == ".jsonl")
+        {
+            string data = JsonObjects(json, false, true, ct);
+            await WriteText(context.NewOutput(target, "_converted"), data, ct).ConfigureAwait(false);
+            return;
+        }
+
+        var rows = FlatJsonTable(json, false, ct);
+        switch (target)
+        {
+            case ".xlsx":
+                SaveRecordWorkbook(context, rows.ToArray(), ct);
+                return;
+            case ".sqlite":
+                SaveRecordSqlite(context, rows.ToArray(), ct);
+                return;
+            case ".csv":
+            case ".tsv":
+                string delimited = RenderDelimitedRows(rows, target == ".csv" ? ',' : '\t', "\n", ct);
+                await WriteText(context.NewOutput(target, "_converted"), delimited, ct).ConfigureAwait(false);
+                return;
+            case ".html":
+                string html = HtmlTable(rows, ct);
+                await WriteText(context.NewOutput(target, "_converted"), html, ct).ConfigureAwait(false);
+                return;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(target));
+        }
+    }
+
+    internal static async Task RecordsToSqlite(JobContext context, bool lines, CancellationToken ct)
+    {
+        string input = await ReadPlainTextForConversion(context, ct, lines ? "JSON Lines" : "JSON").ConfigureAwait(false);
+        try { SaveRecordSqlite(context, FlatJsonTable(input, lines, ct).ToArray(), ct); }
+        catch (JsonException) { throw new ToolException("Expected a valid JSON array of objects. No output was saved."); }
+        catch (InvalidOperationException) { throw new ToolException("The input contains an invalid JSON string. No output was saved."); }
+        catch (EncoderFallbackException) { throw new ToolException("The input contains invalid Unicode. No output was saved."); }
+    }
+
+    static void SaveRecordSqlite(JobContext context, IReadOnlyList<string[]> rows, CancellationToken ct)
+    {
+        WindowsSqliteWriter.ValidateRows(rows, ct);
+        WindowsSqliteWriter.Write(context.NewOutput(".sqlite", "_converted").TempPath, rows, ct);
+    }
+
+    static void SaveRecordWorkbook(JobContext context, IReadOnlyList<string[]> rows, CancellationToken ct)
+    {
+        try { SpreadsheetCsv.Write(context.NewOutput(".xlsx", "_converted").TempPath, rows, ct); }
+        catch (Exception ex) when (ex is InvalidDataException or XmlException) { throw new ToolException(ex.Message); }
     }
 
     internal static async Task XlsxToTable(JobContext context, string target, bool lines, CancellationToken ct)
@@ -97,7 +159,12 @@ internal static partial class Handlers
         try { rows = SpreadsheetCsv.Read(context.Item.Path, ct); }
         catch (Exception ex) when (ex is InvalidDataException or XmlException) { throw new ToolException(ex.Message); }
         if (rows.Count == 0) throw new ToolException("The worksheet needs a header row. No output was saved.");
-        string content = target == ".html" ? HtmlTable(rows, ct) : WriteRowObjects(rows, lines, ct);
+        string content = target switch
+        {
+            ".html" => HtmlTable(rows, ct),
+            ".yaml" => StructuredDataConversions.JsonToYaml(WriteRowObjects(rows, false, ct, compact: true), ct),
+            _ => WriteRowObjects(rows, lines, ct),
+        };
         await WriteText(context.NewOutput(target, "_converted"), content, ct).ConfigureAwait(false);
     }
 
@@ -118,7 +185,7 @@ internal static partial class Handlers
     static string DelimitedJsonl(string input, char delimiter, CancellationToken ct) =>
         WriteRowObjects(RectangularRows(input, delimiter, ct), true, ct);
 
-    static string WriteRowObjects(IReadOnlyList<string[]> rows, bool lines, CancellationToken ct)
+    static string WriteRowObjects(IReadOnlyList<string[]> rows, bool lines, CancellationToken ct, bool compact = false)
     {
         var header = rows[0];
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -134,7 +201,7 @@ internal static partial class Handlers
         for (int row = 1; row < rows.Count; row++)
         {
             ct.ThrowIfCancellationRequested();
-            if (!lines) output.Add(row == 1 ? "\n  " : ",\n  ");
+            if (!lines) output.Add(compact ? (row == 1 ? "" : ",") : (row == 1 ? "\n  " : ",\n  "));
             buffer.Clear();
             using var json = new Utf8JsonWriter(buffer);
             json.WriteStartObject();
@@ -150,7 +217,7 @@ internal static partial class Handlers
             output.Add(Encoding.UTF8.GetString(buffer.WrittenSpan));
             if (lines) output.Add("\n");
         }
-        if (!lines) output.Add(rows.Count == 1 ? "]\n" : "\n]\n");
+        if (!lines) output.Add(compact ? "]" : (rows.Count == 1 ? "]\n" : "\n]\n"));
         return output.ToString();
     }
 

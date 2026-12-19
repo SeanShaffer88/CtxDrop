@@ -873,6 +873,10 @@
       "batch": false,
       "params": {}
     },
+    "doc.xlsx.yaml.native": {
+      "batch": false,
+      "params": {}
+    },
     "ebook.convert": {
       "batch": false,
       "params": {
@@ -1456,6 +1460,10 @@
       "batch": false,
       "params": {}
     },
+    "text.csv.yaml": {
+      "batch": false,
+      "params": {}
+    },
     "text.csv2json": {
       "batch": false,
       "params": {}
@@ -1568,6 +1576,10 @@
       "batch": false,
       "params": {}
     },
+    "text.json.sqlite": {
+      "batch": false,
+      "params": {}
+    },
     "text.json.tsv": {
       "batch": false,
       "params": {}
@@ -1593,6 +1605,10 @@
       "params": {}
     },
     "text.jsonl.json": {
+      "batch": false,
+      "params": {}
+    },
+    "text.jsonl.sqlite": {
       "batch": false,
       "params": {}
     },
@@ -1767,6 +1783,10 @@
       "batch": false,
       "params": {}
     },
+    "text.tsv.yaml": {
+      "batch": false,
+      "params": {}
+    },
     "text.txt.docx": {
       "batch": false,
       "params": {}
@@ -1807,7 +1827,19 @@
       "batch": false,
       "params": {}
     },
+    "text.yaml.csv": {
+      "batch": false,
+      "params": {}
+    },
+    "text.yaml.html": {
+      "batch": false,
+      "params": {}
+    },
     "text.yaml.json": {
+      "batch": false,
+      "params": {}
+    },
+    "text.yaml.jsonl": {
       "batch": false,
       "params": {}
     },
@@ -1816,6 +1848,18 @@
       "params": {}
     },
     "text.yaml.pretty": {
+      "batch": false,
+      "params": {}
+    },
+    "text.yaml.sqlite": {
+      "batch": false,
+      "params": {}
+    },
+    "text.yaml.tsv": {
+      "batch": false,
+      "params": {}
+    },
+    "text.yaml.xlsx": {
       "batch": false,
       "params": {}
     },

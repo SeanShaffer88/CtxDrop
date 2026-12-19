@@ -129,3 +129,15 @@ Flat JSON and JSON Lines can produce an XLSX workbook. The first occurrence
 of each field determines its column. All cells use text, so formula-like
 values and long numbers remain literal. Missing fields and null values
 become blank cells. Nested fields are not supported.
+
+CSV, TSV and Excel can also export rows as a YAML list of objects. The first
+row supplies nonempty, unique field names. Output quotes cell strings so a
+YAML reader does not treat numbers, booleans, or empty strings as typed values.
+
+YAML or YML can convert a list of objects to JSON Lines, including nested
+fields. For CSV, TSV, HTML, XLSX and SQLite, use a list of flat objects.
+Columns follow their first occurrence. Missing fields and null values become
+blank cells. CSV and TSV can be interpreted by spreadsheet software; import
+untrusted output as text. XLSX and SQLite store values as text. JSON and
+JSON Lines can also write a SQLite table using flat objects. SQLite requires
+the Windows SQLite system component and rejects names that collide in SQLite.

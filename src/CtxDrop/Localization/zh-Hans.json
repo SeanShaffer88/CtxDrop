@@ -12,6 +12,8 @@
   "action.archive.extracttar": "解压到此处",
   "action.archive.extracttar.detail": "到新文件夹",
   "action.archive.list": "复制内容列表",
+  "action.archive.zip.tar": "将 ZIP 转换为 TAR",
+  "action.archive.zip.tar.detail": "将 ZIP 中的普通文件和目录保存为未压缩的 USTAR。名称必须使用 ASCII。不会复制 ZIP 元数据。",
   "action.archive.tar.zip": "将 TAR 转换为 ZIP",
   "action.archive.tar.zip.detail": "仅支持未压缩的 USTAR 文件和文件夹。不复制日期、权限或所有者信息。",
   "action.audio.cue.split": "按 CUE 表分割",

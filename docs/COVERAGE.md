@@ -12,7 +12,7 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (288 registered IDs with the default settings)
+## Packs (289 registered IDs with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
@@ -21,7 +21,7 @@ are on by default**._
 | Image | `image` | 41 | FFmpeg (some actions) |
 | Documents | `docs` | 35 | LibreOffice (some actions) |
 | Text & data | `text` | 101 | FFmpeg (some actions) |
-| Archives | `archives` | 5 | - |
+| Archives | `archives` | 6 | - |
 | Optional tools | `optional` | 16 | ImageMagick, 7-Zip, Pandoc, Tesseract OCR, ExifTool, Poppler (pdftotext/pdftoppm), Calibre (ebook tools), Ghostscript |
 
 External packs from the pack folder, custom actions and saved chains add their own actions to
@@ -41,6 +41,7 @@ selection rules and file content checks determine actual targets.
 | `archive.extracttar` | Extract here | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
 | `archive.list` | Copy list of contents | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
 | `archive.tar.zip` | Convert TAR to ZIP | archives | - | .tar |
+| `archive.zip.tar` | Convert ZIP to TAR | archives | - | .zip |
 | `comic.extract` | Extract comic pages | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
 | `checksum.verify` | Verify checksums | core | - | * |
 | `context.bundle` | Extract a context bundle… | core | - | * |

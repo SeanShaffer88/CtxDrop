@@ -12,6 +12,8 @@
   "action.archive.extracttar": "Extraer aquí",
   "action.archive.extracttar.detail": "En una carpeta nueva",
   "action.archive.list": "Copiar lista de contenido",
+  "action.archive.zip.tar": "Convertir ZIP a TAR",
+  "action.archive.zip.tar.detail": "Guarda archivos y carpetas normales de un ZIP en un USTAR sin comprimir. Los nombres deben usar ASCII. No se copian los metadatos ZIP.",
   "action.archive.tar.zip": "Convertir TAR a ZIP",
   "action.archive.tar.zip.detail": "Solo archivos y carpetas USTAR sin compresión. No se copian las fechas, los permisos ni los propietarios.",
   "action.audio.cue.split": "Dividir por hoja cue",

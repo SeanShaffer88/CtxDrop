@@ -12,6 +12,8 @@
   "action.archive.extracttar": "Extrair aqui",
   "action.archive.extracttar.detail": "Em uma nova pasta",
   "action.archive.list": "Copiar lista de conteúdo",
+  "action.archive.zip.tar": "Converter ZIP em TAR",
+  "action.archive.zip.tar.detail": "Salva arquivos e pastas comuns do ZIP em um USTAR sem compressão. Os nomes devem usar ASCII. Os metadados ZIP não são copiados.",
   "action.archive.tar.zip": "Converter TAR em ZIP",
   "action.archive.tar.zip.detail": "Somente arquivos e pastas USTAR sem compressão. Datas, permissões e proprietários não são copiados.",
   "action.audio.cue.split": "Dividir pela folha cue",

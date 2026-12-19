@@ -1,5 +1,4 @@
 using System.Formats.Tar;
-using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 
@@ -15,7 +14,6 @@ internal static class TarToZip
     static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     internal sealed record Member(string Name, bool Directory, long Length);
-    sealed record Seen(string Name, bool Directory, bool Explicit);
 
     internal static bool Accepts(InputItem input) => input.Readable && input.Ext == ".tar" &&
         input.Kind == FileKind.Archive && input.Format == "tar" && input.Size <= InputLimit;
@@ -64,7 +62,7 @@ internal static class TarToZip
         if (source.Length > inputLimit || source.Length < Block * 2 || source.Length % Block != 0)
             throw new ToolException("Use a complete uncompressed USTAR archive up to 128 MiB.");
         var members = new List<Member>();
-        var seen = new Dictionary<string, Seen>(StringComparer.OrdinalIgnoreCase);
+        var names = new ArchiveMemberNames();
         byte[] header = new byte[Block];
         long total = 0;
         while (true)
@@ -105,7 +103,7 @@ internal static class TarToZip
             var prefix = ReadString(header.AsSpan(345, 155));
             var raw = prefix.Length == 0 ? shortName : prefix + "/" + shortName;
             if (shortName.Length == 0) throw new InvalidDataException();
-            var name = CheckName(raw, directory, seen);
+            var name = names.Check(raw, directory);
             members.Add(new(name, directory, length));
             long payloadBlocks = (length + Block - 1) / Block * Block;
             if (payloadBlocks > source.Length - source.Position) throw new InvalidDataException();
@@ -172,41 +170,4 @@ internal static class TarToZip
         if (raw[end..].ContainsAnyExcept((byte)0)) throw new InvalidDataException();
         return StrictUtf8.GetString(raw[..end]);
     }
-
-    static string CheckName(string raw, bool directory, Dictionary<string, Seen> seen)
-    {
-        string name = directory && raw.EndsWith('/') ? raw[..^1] : raw;
-        var segments = name.Split('/');
-        if (segments.Length > 32 || !name.IsNormalized(NormalizationForm.FormKC) ||
-            name.IndexOfAny(['\\', ':', '<', '>', '"', '|', '?', '*']) >= 0 ||
-            name.EnumerateRunes().Any(c => Rune.GetUnicodeCategory(c) is UnicodeCategory.Control or UnicodeCategory.Format))
-            throw UnsafeName();
-        string path = "";
-        for (int i = 0; i < segments.Length; i++)
-        {
-            string segment = segments[i];
-            if (segment.Length == 0 || segment != segment.Trim() || segment.EndsWith('.') ||
-                segment.Contains('~') || DeviceName(segment))
-                throw UnsafeName();
-            path = i == 0 ? segment : path + "/" + segment;
-            bool leaf = i == segments.Length - 1;
-            bool dir = !leaf || directory;
-            if (seen.TryGetValue(path, out var prior) &&
-                (prior.Name != path || prior.Directory != dir || (leaf && prior.Explicit)))
-                throw UnsafeName();
-            if (leaf || prior is null) seen[path] = new(path, dir, leaf);
-        }
-        return name;
-    }
-
-    static bool DeviceName(string segment)
-    {
-        string stem = segment.Split('.', 2)[0].TrimEnd().ToUpperInvariant();
-        return stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||
-            (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) ||
-             stem.StartsWith("LPT", StringComparison.Ordinal)) && stem[3] is >= '0' and <= '9');
-    }
-
-    static ToolException UnsafeName() =>
-        new("The archive contains an unsafe or ambiguous entry name. No ZIP was saved.");
 }

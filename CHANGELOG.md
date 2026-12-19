@@ -5,6 +5,10 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+### Added
+
+- Convert ordinary ZIP files and folders directly to uncompressed USTAR. The new TAR retains member names, folder entries, and file bytes, but uses fixed dates and permissions and does not copy other ZIP metadata.
+
 ## [1.9.0] - 2026-12-19
 
 ### Added

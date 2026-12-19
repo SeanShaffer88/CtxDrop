@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-19
+
 ### Added
 
 - Read English text from one frame in a local Windows MP4. Choose a timestamp; CtxDrop saves a separate text file using installed FFmpeg and Tesseract.

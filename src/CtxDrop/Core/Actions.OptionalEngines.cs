@@ -25,6 +25,9 @@ public static partial class ActionRegistry
             [new("model", "Local whisper model path", ParamKind.Text, ""), new("language", "Speech language", ParamKind.Text, "en"),
                 new("subtitle_format", "Subtitle format", ParamKind.Choice, "srt", Choices: ["srt", "vtt"])], ffmpeg: true,
             planned: (i, p) => PlannedName.FromSuffix(i, "_speech", p.GetValueOrDefault("subtitle_format") == "vtt" ? ".vtt" : ".srt"));
+        Add(LocalWhisper.TranscriptActionId, "Transcribe speech to text.", "Save plain text with local whisper.cpp, FFmpeg, and an existing model", Sections.Audio, Capability.Whisper,
+            LocalWhisper.AcceptsTranscript, Handlers.SpeechTranscript, "_transcript", ".txt",
+            [new("model", "Local whisper model path", ParamKind.Text, ""), new("language", "Speech language", ParamKind.Text, "en")], ffmpeg: true);
         Add("image.ocr.umi", "Read text with local Umi-OCR", "Uses your already running loopback HTTP service", Sections.Image, Capability.UmiOcr,
             i => i.Kind == FileKind.Image, Handlers.UmiOcr, "_umi_ocr", ".txt");
         Add("text.grammar.local", "Check grammar with local LanguageTool…", "JSON suggestions; does not change the source", Sections.Text, Capability.LanguageTool,

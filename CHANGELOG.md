@@ -5,6 +5,10 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+### Added
+
+- Save a plain-text transcript from supported local audio or video on Windows. Requires existing whisper.cpp, FFmpeg, and a model; never downloads them or changes the source.
+
 ## [1.8.0] - 2026-12-19
 
 ### Added

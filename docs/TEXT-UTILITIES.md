@@ -89,3 +89,32 @@ TXT to HTML saves a UTF-8, standalone page with literal text. It does not run ma
   names, namespace declarations, and ordered text, CDATA, comment and
   processing-instruction nodes. DTDs and external entities are not processed.
   XML parsing normalizes line endings and character references.
+
+## More offline data conversions
+
+In Windows, look under **Convert > Data**. MCP lists the same actions for the
+selected files. These conversions do not need Office, external commands or a
+network connection.
+
+| Input | New outputs |
+| --- | --- |
+| CSV | JSON Lines, standalone HTML table |
+| TSV | JSON Lines, standalone HTML table, XLSX, SQLite |
+| JSON array of objects | JSON Lines, TSV, standalone HTML table |
+| JSON Lines (one object per record) | JSON array, YAML list, TSV, standalone HTML table |
+| INI | JSON, YAML |
+| XLSX | TSV from one visible worksheet |
+
+CSV and TSV cells stay literal in JSON Lines, HTML, Excel and SQLite output.
+Quoted fields retain separators and line breaks. JSON Lines, HTML and SQLite
+reject unequal rows. Excel can hold rows of different lengths. JSON object keys must be unique. TSV and HTML from JSON or JSON Lines
+accept only flat records; missing and null values become blank cells. Large
+JSON number tokens are kept without rounding. Import untrusted TSV as text:
+spreadsheet apps may interpret formula-like values when opening it.
+
+INI output separates global keys from named sections, keeps all values as
+strings, and rejects ambiguous duplicate keys or sections. The Excel input
+action exports stored values only; it does not recalculate formulas or keep
+formatting. SQLite output requires the Windows SQLite system component. Input
+size and row limits apply. Failure leaves the source and existing outputs
+unchanged.

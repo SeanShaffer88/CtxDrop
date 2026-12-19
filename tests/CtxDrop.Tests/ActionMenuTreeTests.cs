@@ -99,4 +99,16 @@ public class ActionMenuTreeTests
         }
     }
 
+    [Fact]
+    public void Csv_data_conversions_use_the_data_submenu_without_offering_tsv_only_actions()
+    {
+        using var dir = new TestDir();
+        var csv = Item(dir.File("rows.csv", "name,id\nBumble,001\n"));
+        var tree = Tree([csv]);
+        var data = Branch(Branch(tree, "convert").Children, "data");
+        var leaves = Leaves(data.Children).ToArray();
+        Assert.Same(csv, Assert.Single(Assert.Single(leaves, l => l.Action.Id == "text.csv.jsonl").Targets));
+        Assert.Contains(leaves, l => l.Action.Id == "text.csv.html");
+        Assert.DoesNotContain(leaves, l => l.Action.Id == "text.tsv.xlsx");
+    }
 }

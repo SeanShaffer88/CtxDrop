@@ -5,6 +5,11 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+### Added
+
+- Add 16 offline conversion actions for CSV, TSV, JSON, JSON Lines, INI and Excel. Output options include HTML tables, YAML, SQLite and Excel.
+- Show matching new actions under **Convert > Data** in Windows and expose them through the same MCP action catalog.
+
 ## [1.2.0] - 2026-12-18
 
 ### Added

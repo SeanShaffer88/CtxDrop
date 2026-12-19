@@ -12,7 +12,7 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (223 actions with the default settings)
+## Packs (239 actions with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
@@ -20,7 +20,7 @@ are on by default**._
 | Media (video & audio) | `media` | 59 | FFmpeg (some actions) |
 | Image | `image` | 41 | FFmpeg (some actions) |
 | Documents | `docs` | 33 | LibreOffice (some actions) |
-| Text & data | `text` | 49 | FFmpeg (some actions) |
+| Text & data | `text` | 65 | FFmpeg (some actions) |
 | Archives | `archives` | 4 | - |
 | Optional tools | `optional` | 16 | ImageMagick, 7-Zip, Pandoc, Tesseract OCR, ExifTool, Poppler (pdftotext/pdftoppm), Calibre (ebook tools), Ghostscript |
 
@@ -208,12 +208,15 @@ computer, run `CtxDrop.exe deps`.
 | `text.md.epub` | Markdown to EPUB (Pandoc) | optional | Pandoc | .md .markdown |
 | `text.md.html` | Markdown to HTML (Pandoc) | optional | Pandoc | .md .markdown |
 | `doc.xlsx.csv.native` | Convert Excel to CSV | text | - | .xlsx |
+| `doc.xlsx.tsv.native` | Convert Excel to TSV | text | - | .xlsx |
 | `playlist.build` | Make playlist (.m3u8) | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `playlist.copy` | Copy playlist files | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.case` | Change case… | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.code.make` | Make a QR code or barcode… | text | FFmpeg | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.compare` | Compare files… | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.crlf` | Line endings: CRLF (Windows) | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.csv.html` | Convert CSV to HTML table | text | - | .csv |
+| `text.csv.jsonl` | Convert CSV to JSON Lines | text | - | .csv |
 | `text.csv.sqlite` | Convert CSV to SQLite | text | - | .csv |
 | `text.csv.tsv` | Convert CSV to TSV | text | - | .csv |
 | `text.csv.xlsx` | Convert CSV to Excel (.xlsx) | text | - | .csv |
@@ -222,11 +225,20 @@ computer, run `CtxDrop.exe deps`.
 | `text.filterlines` | Filter lines… | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.format` | Format text… | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.grammar.local` | Check grammar with local LanguageTool… | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.ini.json` | Convert INI to JSON | text | - | .ini |
+| `text.ini.yaml` | Convert INI to YAML | text | - | .ini |
+| `text.json.html` | Convert JSON to HTML table | text | - | .json |
+| `text.json.jsonl` | Convert JSON to JSON Lines | text | - | .json |
 | `text.json.min` | Minify JSON | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.json.pretty` | Format JSON | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.json.tsv` | Convert JSON to TSV | text | - | .json |
 | `text.json.yaml` | Convert JSON to YAML | text | - | .json |
 | `text.json2csv` | Convert JSON to CSV | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.jsonl.csv` | Convert JSON Lines to CSV | text | - | .jsonl |
+| `text.jsonl.html` | Convert JSON Lines to HTML table | text | - | .jsonl |
+| `text.jsonl.json` | Convert JSON Lines to JSON | text | - | .jsonl |
+| `text.jsonl.tsv` | Convert JSON Lines to TSV | text | - | .jsonl |
+| `text.jsonl.yaml` | Convert JSON Lines to YAML | text | - | .jsonl |
 | `text.lf` | Line endings: LF (Unix) | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.lines` | Sort and clean lines… | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.lines.filter` | Keep or remove lines… | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
@@ -242,7 +254,11 @@ computer, run `CtxDrop.exe deps`.
 | `text.stripmarkdown` | Strip Markdown | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.table.markdown` | Convert to Markdown table | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.tsv.csv` | Convert TSV to CSV | text | - | .tsv |
+| `text.tsv.html` | Convert TSV to HTML table | text | - | .tsv |
 | `text.tsv.json` | Convert TSV to JSON | text | - | .tsv |
+| `text.tsv.jsonl` | Convert TSV to JSON Lines | text | - | .tsv |
+| `text.tsv.sqlite` | Convert TSV to SQLite | text | - | .tsv |
+| `text.tsv.xlsx` | Convert TSV to Excel (.xlsx) | text | - | .tsv |
 | `text.txt.docx` | Convert TXT to Word (.docx) | text | - | .txt |
 | `text.txt.html` | Convert TXT to HTML | text | - | .txt |
 | `text.txt.md` | Convert TXT to Markdown | text | - | .txt |

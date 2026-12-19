@@ -278,4 +278,54 @@ public class McpOfficialClientTests(Xunit.Abstractions.ITestOutputHelper output)
         });
     }
 
+    [Theory]
+    [MemberData(nameof(OfflineDataBatchTests.Cases), MemberType = typeof(OfflineDataBatchTests))]
+    public async Task Official_client_runs_offline_action_batch(
+        string id, string inputExt, string outputExt, string source, string expected)
+    {
+        using var dir = new TestDir();
+        byte[] inputBytes = [0xef, 0xbb, 0xbf, .. System.Text.Encoding.UTF8.GetBytes(source)];
+        string input;
+        if (inputExt == "xlsx")
+        {
+            input = Path.Combine(dir.Path, "rows.xlsx");
+            SpreadsheetCsv.Write(input, [["code", "label"], ["001", "=1+1"]], default);
+            inputBytes = await File.ReadAllBytesAsync(input);
+        }
+        else input = dir.File("rows." + inputExt, inputBytes);
+
+        var keep = dir.File("rows." + outputExt, "existing output"u8.ToArray());
+        var foreign = dir.File("unrelated.txt", "not data"u8.ToArray());
+        await WithClient(null, async client =>
+        {
+            var paths = new[] { input, foreign };
+            var list = await client.CallToolAsync("ctxdrop_list_actions", new Dictionary<string, object?> { ["paths"] = paths });
+            Assert.NotEqual(true, list.IsError);
+            var listed = System.Text.Json.Nodes.JsonNode.Parse(Assert.IsType<TextContentBlock>(Assert.Single(list.Content)).Text)!;
+            var route = Assert.Single(listed["actions"]!.AsArray(), row => (string?)row?["id"] == id)!;
+            Assert.Equal(input, Assert.Single(route["applies_to"]!.AsArray())!.GetValue<string>());
+            Assert.False(route["needs_libreoffice"]!.GetValue<bool>());
+
+            var call = await client.CallToolAsync("ctxdrop_run_action", new Dictionary<string, object?>
+                { ["paths"] = paths, ["action"] = id });
+            Assert.NotEqual(true, call.IsError);
+            var saved = System.Text.Json.Nodes.JsonNode.Parse(Assert.IsType<TextContentBlock>(Assert.Single(call.Content)).Text)!;
+            Assert.True(saved["ok"]!.GetValue<bool>(), saved.ToJsonString());
+            Assert.Equal(foreign, Assert.Single(saved["not_applicable"]!.AsArray())!.GetValue<string>());
+            string output = Assert.Single(saved["outputs"]!.AsArray())!.GetValue<string>();
+            Assert.Equal(Path.Combine(dir.Path, "rows_2." + outputExt), output);
+            if (outputExt == "xlsx")
+                Assert.Equal(new[] { "001", "=1+1" }, SpreadsheetCsv.Read(output, default)[1]);
+            else if (outputExt == "sqlite")
+            {
+                Assert.Equal(new[] { "ok" }, Assert.Single(CsvSqliteTests.Query(output, "PRAGMA integrity_check")));
+                Assert.Equal(new[] { "001", "=1+1", "text" }, Assert.Single(CsvSqliteTests.Query(output, "SELECT code,label,typeof(code) FROM data")));
+            }
+            else
+                Assert.Contains(expected, await File.ReadAllTextAsync(output));
+            Assert.Equal("existing output", await File.ReadAllTextAsync(keep));
+            Assert.Equal(inputBytes, await File.ReadAllBytesAsync(input));
+            Assert.Equal(4, Directory.GetFiles(dir.Path).Length);
+        });
+    }
 }

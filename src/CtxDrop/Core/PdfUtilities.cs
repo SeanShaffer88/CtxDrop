@@ -17,7 +17,7 @@ public static class PdfUtilities
 
     // PDF dates and XMP use Gregorian file-format values, never the caller's calendar.
     // CurrentCulture is execution-context local; UI and default thread cultures stay untouched.
-    sealed class InvariantIoCulture : IDisposable
+    internal sealed class InvariantIoCulture : IDisposable
     {
         readonly CultureInfo _previous = CultureInfo.CurrentCulture;
         public InvariantIoCulture() => CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;

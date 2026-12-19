@@ -122,7 +122,8 @@ internal static class PlainTextPdf
 
         cancellationToken.ThrowIfCancellationRequested();
         using var limited = new PdfOutputStream(output, cancellationToken);
-        document.Save(limited, closeStream: false);
+        using (new PdfUtilities.InvariantIoCulture())
+            document.Save(limited, closeStream: false);
         cancellationToken.ThrowIfCancellationRequested();
     }
 

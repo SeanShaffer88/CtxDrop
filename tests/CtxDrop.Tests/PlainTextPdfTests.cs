@@ -1,3 +1,4 @@
+using System.Globalization;
 using UglyToad.PdfPig;
 
 namespace CtxDrop.Tests;
@@ -76,5 +77,28 @@ public sealed class PlainTextPdfTests
         var error = Assert.Throws<InvalidDataException>(() => PlainTextPdf.Write(output, source, default));
         Assert.Contains("500 PDF pages", error.Message);
         Assert.Equal(0, output.Length);
+    }
+
+    [Fact]
+    public void UsesGregorianPdfDatesAndRestoresArabicCalendar()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        var defaultCulture = CultureInfo.DefaultThreadCurrentCulture;
+        var caller = CultureInfo.GetCultureInfo("ar-SA");
+        try
+        {
+            CultureInfo.CurrentCulture = caller;
+            Assert.IsType<UmAlQuraCalendar>(CultureInfo.CurrentCulture.Calendar);
+            var before = DateTime.Now.AddDays(-1);
+            using var output = new MemoryStream();
+            PlainTextPdf.Write(output, "Synthetic date metadata", default);
+            Assert.Same(caller, CultureInfo.CurrentCulture);
+            Assert.Same(defaultCulture, CultureInfo.DefaultThreadCurrentCulture);
+
+            output.Position = 0;
+            using var reopened = PdfSharp.Pdf.IO.PdfReader.Open(output, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+            Assert.InRange(reopened.Info.CreationDate, before, DateTime.Now.AddDays(1));
+        }
+        finally { CultureInfo.CurrentCulture = previous; }
     }
 }

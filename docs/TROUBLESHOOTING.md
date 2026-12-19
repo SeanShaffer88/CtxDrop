@@ -16,7 +16,7 @@ Get-FileHash .\CtxDrop.exe -Algorithm SHA256
 - If you dropped the files on a window that runs as administrator (elevated),
   Windows stops drops from a process that is not elevated. Run CtxDrop as
   administrator too, or drop the files on a normal window.
-- Look at the log in `%LOCALAPPDATA%\CtxDrop\ctxdrop.log`.
+- Check [Where are the logs?](#where-are-the-logs).
 
 ## "FFmpeg not found" / "LibreOffice is not installed"
 
@@ -53,8 +53,11 @@ delete those keys.
 
 ## Where are the logs?
 
-The log is `%LOCALAPPDATA%\CtxDrop\ctxdrop.log`. Attach it to bug reports. You can
-remove paths from it first. In portable mode, the log is next to `CtxDrop.exe`.
+- Windows MSI: `%LOCALAPPDATA%\CtxDrop\run.log`.
+- PortableApps: `Data\run.log` under the portable package folder.
+- Standalone portable archive: `run.log` beside the executable you ran.
+
+For a bug report, give the CtxDrop version, action name or ID, and error code if shown. If a log excerpt helps, review it and remove private paths, names, and secrets before posting. Do not upload the full log, run history, or portable `Data` folder.
 
 ## Windows blocked a write, move, rename, or Recycle Bin action
 

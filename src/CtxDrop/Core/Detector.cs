@@ -99,6 +99,7 @@ public static class Detector
         item.IsContextBundle = false;
         item.HasSqliteHeader = false;
         item.HasParquetHeader = false;
+        item.HasShortcutMetadata = false;
         var ext = item.Ext;
         FileAttributes attrs = 0;
         try { attrs = File.GetAttributes(item.Path); } // metadata only; doesn't download anything
@@ -157,6 +158,7 @@ public static class Detector
         }
 
         if (item.Size == 0) item.Note = "Empty file";
+        item.HasShortcutMetadata = item.Readable && ShortcutMetadata.HasEvidence(item.Path, ext);
         if (item.Format == "gif" && item.Readable && item.Size > 0) item.Animated = GifIsAnimated(item.Path);
     }
 

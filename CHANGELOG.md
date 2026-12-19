@@ -7,6 +7,10 @@ The release workflow copies the section matching the tag into the GitHub release
 - Added Inspect Parquet schema and row counts to the menu, CLI and MCP. It exports checked footer counts and column metadata, not row values or statistics.
 
 
+### Added
+
+- Inspect .url and .lnk shortcuts offline. Reports omit targets, paths, credentials, and icons.
+
 ## [1.6.0] - 2026-12-19
 
 ### Added

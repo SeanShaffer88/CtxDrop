@@ -6,6 +6,7 @@ namespace CtxDrop.UI;
 internal static class BatchOutputReview
 {
     internal const int ExampleLimit = 5;
+    internal const int CollisionCheckLimit = 256;
     const int FolderLimit = 3;
 
     // A declared output is positive evidence; a handler that merely has Run may print,
@@ -40,7 +41,8 @@ internal static class BatchOutputReview
 
     internal sealed record Example(string Source, string Output, bool Collision);
     internal sealed record Plan(int Selected, int Skipped, bool Truncated, int FolderCount,
-        IReadOnlyList<string> Folders, IReadOnlyList<Example> Examples);
+        IReadOnlyList<string> Folders, IReadOnlyList<Example> Examples,
+        int Checked, int ConflictCount, IReadOnlyList<Example> Conflicts);
 
     internal static Plan Describe(DropAction action, IReadOnlyList<InputItem> exactTargets, int discovered,
         bool truncated, Settings settings, IReadOnlyDictionary<string, string> supplied, CancellationToken ct)
@@ -50,6 +52,10 @@ internal static class BatchOutputReview
         var picked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var examples = new List<Example>();
         var sampleFolders = new List<string>();
+        var preferredNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var conflicts = new List<Example>();
+        bool supportsSkip = Automation.CanSkipExisting(action);
+        int checkedNames = 0, conflictCount = 0;
 
         // Resolve the same values as Automation.Plan, without its separate ingestion step.
         // Invalid or runtime-dependent options may still be dealt with by the job itself.
@@ -65,11 +71,23 @@ internal static class BatchOutputReview
             {
                 string folder = planner.ConfiguredDir(input.Dir);
                 if (folders.Add(folder) && sampleFolders.Count < FolderLimit) sampleFolders.Add(folder);
-                if (i >= ExampleLimit || resolved is null ||
+                if (i >= (supportsSkip ? CollisionCheckLimit : ExampleLimit) || resolved is null ||
                     (action.Id is "text.filterlines" or "text.lines.filter" &&
                     string.IsNullOrWhiteSpace(resolved.GetValueOrDefault("find"))) ||
                     action.PlannedOutput!(input, resolved) is not { } name || !CanProbe(folder)) continue;
-                string preferred = Path.Combine(folder, OutputPlanner.SafeStem(name.Stem) + name.Ext);
+                string preferred = OutputPlanner.PreferredPath(folder, name);
+                if (supportsSkip)
+                {
+                    bool repeated = !preferredNames.Add(preferred);
+                    checkedNames++;
+                    if (repeated || OutputPlanner.DestinationExists(preferred) || OutputPlanner.IsReserved(preferred))
+                    {
+                        conflictCount++;
+                        if (conflicts.Count < ExampleLimit)
+                            conflicts.Add(new(input.Name, Path.GetFileName(preferred), true));
+                    }
+                }
+                if (i >= ExampleLimit) continue;
                 string? candidate = planner.PreviewPath(folder, name, ct, additionallyTaken: picked.Contains);
                 if (candidate is null) continue;
                 picked.Add(candidate);
@@ -83,7 +101,7 @@ internal static class BatchOutputReview
             }
         }
         return new(exactTargets.Count, Math.Max(0, discovered - exactTargets.Count), truncated,
-            folders.Count, sampleFolders, examples);
+            folders.Count, sampleFolders, examples, checkedNames, conflictCount, conflicts);
     }
 
     // No optimistic existence/share probes on UNC, device, removable or mapped network locations.
@@ -91,7 +109,8 @@ internal static class BatchOutputReview
         !folder.StartsWith(@"\\", StringComparison.Ordinal) && Path.IsPathFullyQualified(folder) &&
         Path.GetPathRoot(folder) is { Length: > 0 } root && new DriveInfo(root).DriveType == DriveType.Fixed;
 
-    internal static TaskDialogPage Page(DropAction action, Plan plan, TaskDialogButton run, TaskDialogButton? choose = null, bool overridden = false)
+    internal static TaskDialogPage Page(DropAction action, Plan plan, TaskDialogButton run, TaskDialogButton? choose = null,
+        bool overridden = false, TaskDialogButton? skip = null)
     {
         var lines = new List<string>
         {
@@ -122,7 +141,18 @@ internal static class BatchOutputReview
             }
         }
         lines.Add("");
-        lines.Add(Loc.T("review.batchRules", "Nothing has run. Existing files stay. CtxDrop picks another name if needed. Final names and folders can differ."));
+        if (skip is null)
+            lines.Add(Loc.T("review.batchRules", "Nothing has run. Existing files stay. CtxDrop picks another name if needed. Final names and folders can differ."));
+        else
+        {
+            lines.Add(Loc.F("review.conflictCount", "Output name conflicts: {0}. Files checked: {1} of {2}.",
+                plan.ConflictCount, plan.Checked, plan.Selected));
+            foreach (var conflict in plan.Conflicts)
+                lines.Add($"{Display(conflict.Source)}  → {Display(conflict.Output)}");
+            if (plan.ConflictCount > plan.Conflicts.Count)
+                lines.Add(Loc.F("review.moreConflicts", "{0} more conflicts not shown.", plan.ConflictCount - plan.Conflicts.Count));
+            lines.Add(Loc.T("review.conflictRules", "Existing files stay. Keep Both uses a new name. Skip Conflicts checks again when each file runs. A Skip run does not use a fallback folder or support Resume."));
+        }
         var cancel = TaskDialogButton.Cancel;
         var page = new TaskDialogPage
         {
@@ -134,7 +164,8 @@ internal static class BatchOutputReview
             DefaultButton = cancel,
             AllowCancel = true,
         };
-        if (choose is not null) page.Buttons.Insert(1, choose);
+        if (skip is not null) page.Buttons.Insert(1, skip);
+        if (choose is not null) page.Buttons.Insert(skip is null ? 1 : 2, choose);
         return page;
     }
 

@@ -13,6 +13,7 @@ The release workflow copies the section matching the tag into the GitHub release
 - Offer a desktop PDF OCR hint when bounded local evidence confirms an image-only layout. The hint never starts OCR or downloads tools.
 - Choose a local folder for an eligible desktop batch without changing the default. A reviewed retry keeps its chosen folder.
 - Save a plain-text transcript from supported local audio or video on Windows. Requires existing whisper.cpp, FFmpeg, and a model; never downloads them or changes the source.
+- Preview output name conflicts in desktop batches for five TXT conversions. Keep Both uses new names; Skip Conflicts leaves occupied names alone. Neither replaces a file.
 
 ### Changed
 

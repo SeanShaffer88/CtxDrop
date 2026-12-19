@@ -68,6 +68,7 @@ internal sealed partial class MenuForm
             return;
         }
         string? outputDirectory = null;
+        bool skipExisting = false;
         if (reviewBatch)
         {
             var review = await ConfirmBatchOutputAsync(a, targets, values);
@@ -77,6 +78,7 @@ internal sealed partial class MenuForm
                 return;
             }
             outputDirectory = review.Directory;
+            skipExisting = review.SkipExisting;
             if (IsDisposed || !ToolsReady()) return;
             if (a.Params.Count > 0) RememberValues();
         }
@@ -95,10 +97,10 @@ internal sealed partial class MenuForm
             await RunSampleAsync(a, targets, values);
             return;
         }
-        await RunJobsAsync(a, targets, values, outputDirectory: outputDirectory);
+        await RunJobsAsync(a, targets, values, outputDirectory: outputDirectory, skipExisting: skipExisting);
     }
 
-    async Task<(bool Accepted, string? Directory)> ConfirmBatchOutputAsync(DropAction action, List<InputItem> targets,
+    async Task<(bool Accepted, string? Directory, bool SkipExisting)> ConfirmBatchOutputAsync(DropAction action, List<InputItem> targets,
         IReadOnlyDictionary<string, string> values)
     {
         _modal = true;
@@ -113,20 +115,23 @@ internal sealed partial class MenuForm
                 var settings = outputDirectory is null ? _settings : _settings.WithOutputDirectory(outputDirectory);
                 var plan = await Task.Run(
                     () => BatchOutputReview.Describe(action, targets, discovered, truncated, settings, values, ct), ct);
-                if (IsDisposed || Disposing || ct.IsCancellationRequested || _phase != Phase.Menu) return (false, null);
-                var run = new TaskDialogButton(Loc.T("review.run", "Run"));
+                if (IsDisposed || Disposing || ct.IsCancellationRequested || _phase != Phase.Menu) return (false, null, false);
+                var skip = Automation.CanSkipExisting(action) && plan.Checked > 0
+                    ? new TaskDialogButton(Loc.T("review.skipConflicts", "Skip Conflicts")) : null;
+                var run = new TaskDialogButton(skip is null ? Loc.T("review.run", "Run") : Loc.T("review.keepBoth", "Keep Both"));
                 var choose = BatchOutputReview.CanChooseFolder(action)
                     ? new TaskDialogButton(Loc.T("review.batchChooseFolder", "Choose output folder…")) : null;
-                var clicked = TaskDialog.ShowDialog(this, BatchOutputReview.Page(action, plan, run, choose, outputDirectory is not null));
-                if (clicked == run) return (true, outputDirectory);
-                if (choose is null || clicked != choose || IsDisposed || Disposing) return (false, null);
+                var clicked = TaskDialog.ShowDialog(this, BatchOutputReview.Page(action, plan, run, choose, outputDirectory is not null, skip));
+                if (clicked == run) return (true, outputDirectory, false);
+                if (skip is not null && clicked == skip) return (true, outputDirectory, true);
+                if (choose is null || clicked != choose || IsDisposed || Disposing) return (false, null, false);
                 using var picker = new BatchOutputFolderDialog(outputDirectory);
                 var selected = picker.ShowDialog(this);
                 if (selected == DialogResult.OK) outputDirectory = picker.SelectedDirectory;
                 else if (selected == DialogResult.Retry) outputDirectory = null;
             }
         }
-        catch (OperationCanceledException) { return (false, null); }
+        catch (OperationCanceledException) { return (false, null, false); }
         finally { _modal = false; }
     }
 
@@ -149,8 +154,10 @@ internal sealed partial class MenuForm
     /// false the caller takes over when the jobs end (the sample step does); with
     /// <paramref name="append"/> the new job rows join the ones already listed
     /// (the sample's row stays for "Run the rest").</summary>
-    async Task RunJobsAsync(DropAction a, List<InputItem> targets, IReadOnlyDictionary<string, string> values, string? resumeId = null, bool finish = true, bool append = false, bool allowOutputFallback = true, string? outputDirectory = null)
+    async Task RunJobsAsync(DropAction a, List<InputItem> targets, IReadOnlyDictionary<string, string> values, string? resumeId = null, bool finish = true, bool append = false, bool allowOutputFallback = true, string? outputDirectory = null, bool skipExisting = false)
     {
+        if (skipExisting && (!Automation.CanSkipExisting(a) || resumeId is not null))
+            throw new InvalidOperationException("Skip Conflicts is only available for a fresh, supported per-file batch.");
         if (outputDirectory is not null &&
             (!BatchOutputReview.CanChooseFolder(a) || BatchOutputReview.ValidateFolder(outputDirectory) is null))
         {
@@ -186,8 +193,11 @@ internal sealed partial class MenuForm
             Parameters = new Dictionary<string, string>(values),
             OutputDirectory = outputDirectory,
         };
-        _pendingRunId = queued.Id;
-        if (!SensitiveParameters.HasSensitiveParameters(a) && !PendingRuns.Save(queued)) Log.Error("The running action could not be added to the persistent queue.");
+        // A Skip run must never resume with the default keep-both policy. It still
+        // produces the normal undo receipt for each output that actually commits.
+        _pendingRunId = skipExisting ? null : queued.Id;
+        if (!skipExisting && !SensitiveParameters.HasSensitiveParameters(a) && !PendingRuns.Save(queued))
+            Log.Error("The running action could not be added to the persistent queue.");
         TopMost = false;
         var groups = a.Mode == ActionMode.Batch
             ? [targets]
@@ -215,7 +225,15 @@ internal sealed partial class MenuForm
 
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
-        await Task.WhenAll(groups.Select((g, i) => RunOneAsync(a, g, values, _jobs[offset + i], ct, allowOutputFallback && outputDirectory is null, runSettings)));
+        if (skipExisting)
+        {
+            // A duplicate in this selection is offered to the first input in selection
+            // order, not to whichever concurrent job first reserves the name.
+            for (int i = 0; i < groups.Count; i++)
+                await RunOneAsync(a, groups[i], values, _jobs[offset + i], ct, false, runSettings, skipExisting: true);
+        }
+        else
+            await Task.WhenAll(groups.Select((g, i) => RunOneAsync(a, g, values, _jobs[offset + i], ct, allowOutputFallback && outputDirectory is null, runSettings)));
         if (_pendingRunId is { } pendingId)
         {
             // A partial resume leaves the saved run holding exactly the files
@@ -226,12 +244,12 @@ internal sealed partial class MenuForm
         }
         // The result notice can use only this exact journal record, not the most
         // recent run (another window or a watcher may finish alongside it).
-        _resultRunId = queued.Id;
+        _resultRunId = skipExisting ? null : queued.Id;
         _pendingRunId = null;
         if (finish) EnterDone();
     }
 
-    async Task RunOneAsync(DropAction a, IReadOnlyList<InputItem> group, IReadOnlyDictionary<string, string> values, JobRow job, CancellationToken ct, bool allowOutputFallback, Settings runSettings)
+    async Task RunOneAsync(DropAction a, IReadOnlyList<InputItem> group, IReadOnlyDictionary<string, string> values, JobRow job, CancellationToken ct, bool allowOutputFallback, Settings runSettings, bool skipExisting = false)
     {
         var progress = new Progress<double>(_ =>
         {
@@ -250,7 +268,7 @@ internal sealed partial class MenuForm
             InvalidateJob(job);
             UpdateRunningSubtitle();
         });
-        var result = await _host.Runner.RunAsync(a, group, values, runSettings, _tools, progress, ct, batchProgress, _pendingRunId, allowOutputFallback);
+        var result = await _host.Runner.RunAsync(a, group, values, runSettings, _tools, progress, ct, batchProgress, _pendingRunId, allowOutputFallback, skipExisting: skipExisting);
         if (IsDisposed) return;
         job.Result = result;
         if (job.Status == JobStatus.Queued && result.Status != JobStatus.Canceled)

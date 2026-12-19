@@ -286,7 +286,7 @@ public static partial class Automation
             s, log, ct).ConfigureAwait(false);
     }
 
-    static bool CanSkipExisting(DropAction action) =>
+    internal static bool CanSkipExisting(DropAction action) =>
         action.Mode == ActionMode.PerFile && action.Chain is null && !action.MayTouchInputs
         && action.PlannedOutput is not null
         && action.Id is "text.txt.md" or "text.txt.rtf" or "text.txt.docx" or "text.txt.html" or "text.txt.pdf";

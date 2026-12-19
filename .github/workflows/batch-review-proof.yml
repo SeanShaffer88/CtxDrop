@@ -36,7 +36,7 @@ jobs:
         env:
           DOTNET_PROCESSOR_COUNT: '2'
         run: dotnet build tests/CtxDrop.Tests/CtxDrop.Tests.csproj -c Release -m:1 -p:UseSharedCompilation=false
-      - name: Require both native batch review cases to pass
+      - name: Require all four native batch review cases to pass
         timeout-minutes: 4
         run: >-
           python scripts/verify_batch_review_ci.py

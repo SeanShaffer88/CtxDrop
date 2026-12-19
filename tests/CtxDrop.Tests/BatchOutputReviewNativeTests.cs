@@ -18,9 +18,11 @@ public sealed class OffscreenBatchTheoryAttribute : TheoryAttribute
 public sealed class BatchOutputReviewNativeTests
 {
     [OffscreenBatchTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Desktop_menu_cancel_does_not_save_options_or_queue_and_confirm_runs_the_exact_subset(bool chooseFolder)
+    [InlineData(false, "normal")]
+    [InlineData(true, "normal")]
+    [InlineData(false, "skip")]
+    [InlineData(false, "keep")]
+    public async Task Desktop_menu_cancel_does_not_save_options_or_queue_and_confirm_runs_the_exact_subset(bool chooseFolder, string policy)
     {
         Assert.True(AppPaths.Portable); // tests run beside the copied test-only marker
         using var data = new TestDir();
@@ -28,14 +30,18 @@ public sealed class BatchOutputReviewNativeTests
         var beta = data.File("beta.txt", "keep beta\nremove beta\n");
         var binary = data.File("other.bin", [0, 1, 2, 3]);
         var savedOutput = Path.Combine(data.Path, "output");
+        bool conflict = policy != "normal", skip = policy == "skip";
+        string actionId = conflict ? "text.txt.html" : "text.filterlines";
         var output = chooseFolder ? Directory.CreateDirectory(Path.Combine(data.Path, "this run")).FullName : savedOutput;
-        string existing = Path.Combine(output, "alpha_filtered.txt");
-        if (chooseFolder) File.WriteAllText(existing, "keep existing output");
-        string outputAlpha = chooseFolder ? "alpha_filtered_2.txt" : "alpha_filtered.txt";
+        if (conflict) Directory.CreateDirectory(output);
+        string existing = Path.Combine(output, conflict ? "alpha.html" : "alpha_filtered.txt");
+        if (chooseFolder || conflict) File.WriteAllText(existing, "keep existing output");
+        string outputAlpha = conflict ? (skip ? "alpha.html" : "alpha_2.html") : chooseFolder ? "alpha_filtered_2.txt" : "alpha_filtered.txt";
+        string outputBeta = conflict ? "beta.html" : "beta_filtered.txt";
         void AssertNoOutputs()
         {
-            Assert.False(Directory.Exists(savedOutput));
-            if (chooseFolder) Assert.Equal([existing], Directory.GetFiles(output));
+            if (!conflict) Assert.False(Directory.Exists(savedOutput));
+            if (chooseFolder || conflict) Assert.Equal([existing], Directory.GetFiles(output));
         }
         var baseline = ReadState();
         var language = Loc.Current;
@@ -88,12 +94,12 @@ public sealed class BatchOutputReviewNativeTests
                 {
                     var strip = Assert.Single(menu.Controls.OfType<MenuStrip>());
                     return Leaves(strip.Items).FirstOrDefault(leaf => leaf.Tag is ActionMenuLeaf
-                        { Action.Id: "text.filterlines" });
+                        { Action.Id: var id } && id == actionId);
                 }
                 Pump(() => FindAction() != null);
                 diagnostic = "leaf located";
 
-                string? stage = null;
+                string? stage = conflict ? "review" : null;
                 Exception? error = null;
                 bool reviewClosed = false;
                 bool execute = false;
@@ -140,7 +146,9 @@ public sealed class BatchOutputReviewNativeTests
                             diagnostic = execute ? "clicked Run" : "clicked Cancel";
                             stage = "dismiss";
                             // Native button click in this dialog only; no global key or pointer input.
-                            Click(dialog, execute);
+                            if (conflict) Assert.NotEqual(0, dialog.Skip);
+                            if (execute && skip) Assert.True(PostMessage(dialog.Skip, 0x00f5, 0, 0));
+                            else Click(dialog, execute);
                         }
                         else if (stage == "dismiss" && FindNativeReview() is null)
                         {
@@ -163,20 +171,24 @@ public sealed class BatchOutputReviewNativeTests
                 Assert.Equal(before, ReadState());
                 Assert.Equal("not-committed", SettingsStore.Load().Settings.LastParams["text.filterlines"]["find"]);
 
-                stage = null;
+                stage = conflict ? "review" : null;
                 reviewClosed = false;
                 execute = true;
                 FindAction()!.PerformClick();
                 Pump(() => error != null ||
                     File.Exists(Path.Combine(output, outputAlpha)) &&
-                    File.Exists(Path.Combine(output, "beta_filtered.txt")) &&
-                    !PendingRuns.Load().Any(r => r.ActionId == "text.filterlines" && r.Paths.Contains(alpha)));
+                    File.Exists(Path.Combine(output, outputBeta)) &&
+                    !PendingRuns.Load().Any(r => r.ActionId == actionId && r.Paths.Contains(alpha)));
                 if (error != null) throw error;
                 Assert.True(reviewClosed || stage == "dismiss");
-                Assert.Equal(chooseFolder ? ["alpha_filtered.txt", "alpha_filtered_2.txt", "beta_filtered.txt"] : new[] { "alpha_filtered.txt", "beta_filtered.txt" },
+                string[] expected = conflict ? (skip ? ["alpha.html", "beta.html"] : ["alpha.html", "alpha_2.html", "beta.html"])
+                    : chooseFolder ? ["alpha_filtered.txt", "alpha_filtered_2.txt", "beta_filtered.txt"] : ["alpha_filtered.txt", "beta_filtered.txt"];
+                Assert.Equal(expected,
                     Directory.GetFiles(output).Select(Path.GetFileName).Order(StringComparer.Ordinal));
-                Assert.Contains("keep alpha", File.ReadAllText(Path.Combine(output, outputAlpha)));
-                Assert.DoesNotContain("remove alpha", File.ReadAllText(Path.Combine(output, outputAlpha)));
+                if (!skip) Assert.Contains("keep alpha", File.ReadAllText(Path.Combine(output, outputAlpha)));
+                if (!conflict) Assert.DoesNotContain("remove alpha", File.ReadAllText(Path.Combine(output, outputAlpha)));
+                if (conflict) Assert.Equal("keep existing output", File.ReadAllText(existing));
+                if (skip) Assert.DoesNotContain(RunHistory.Load(), r => r.Files.Any(f => f.InputPath == alpha));
                 var savedSettings = SettingsStore.Load().Settings;
                 Assert.Equal(savedOutput, savedSettings.OutputFolder);
                 Assert.Equal(savedOutput, settings.OutputFolder);
@@ -206,7 +218,7 @@ public sealed class BatchOutputReviewNativeTests
                     Assert.Contains("keep gamma", File.ReadAllText(resumed));
                     Assert.False(Directory.Exists(savedOutput));
                 }
-                Assert.Equal("keep", SettingsStore.Load().Settings.LastParams["text.filterlines"]["find"]);
+                Assert.Equal(conflict ? "not-committed" : "keep", SettingsStore.Load().Settings.LastParams["text.filterlines"]["find"]);
                 Assert.Equal("keep alpha\nremove alpha\n", File.ReadAllText(alpha));
                 Assert.Equal("keep beta\nremove beta\n", File.ReadAllText(beta));
                 finished.TrySetResult();
@@ -263,7 +275,7 @@ public sealed class BatchOutputReviewNativeTests
         }
     }
 
-    sealed record NativeReview(nint Run, nint Cancel, nint Choose);
+    sealed record NativeReview(nint Run, nint Cancel, nint Choose, nint Skip);
 
     static void Click(NativeReview dialog, bool run) =>
         Assert.True(PostMessage(run ? dialog.Run : dialog.Cancel, 0x00f5, 0, 0)); // BM_CLICK
@@ -275,16 +287,17 @@ public sealed class BatchOutputReviewNativeTests
         {
             if (WinText(dialog) != "CtxDrop") return true;
             nint cancel = 0;
-            nint run = 0, choose = 0;
+            nint run = 0, choose = 0, skip = 0;
             EnumChildWindows(dialog, (child, _) =>
             {
                 var label = WinText(child);
-                if (label == "Run") run = child;
+                if (label is "Run" or "Keep Both") run = child;
                 if (label == "Cancel") cancel = child;
                 if (label == "Choose output folder…") choose = child;
+                if (label == "Skip Conflicts") skip = child;
                 return true;
             }, 0);
-            if (run != 0 && cancel != 0) found = new(run, cancel, choose);
+            if (run != 0 && cancel != 0) found = new(run, cancel, choose, skip);
             return found is null;
         }, 0);
         return found;

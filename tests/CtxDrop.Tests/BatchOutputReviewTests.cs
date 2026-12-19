@@ -141,4 +141,42 @@ public sealed class BatchOutputReviewTests
         Assert.NotSame(run, page.DefaultButton);
         Assert.True(page.AllowCancel);
     }
+
+    [Fact]
+    public void Conflict_scan_shows_existing_and_duplicate_names_beyond_the_output_examples()
+    {
+        using var d = new TestDir();
+        string output = Directory.CreateDirectory(Path.Combine(d.Path, "out")).FullName;
+        string existing = d.File("out/occupied.html", "existing");
+        var inputs = Enumerable.Range(0, BatchOutputReview.CollisionCheckLimit + 1)
+            .Select(i =>
+            {
+                string name = i is 6 or 7 ? "repeated.txt" : i == 8 ? "occupied.txt" : $"unique{i}.txt";
+                string folder = Path.Combine(d.Path, $"input{i}");
+                return new InputItem { Path = Path.Combine(folder, name), BaseDir = folder };
+            }).ToArray();
+        var settings = Make.Settings().WithOutputDirectory(output);
+        var action = Action("text.txt.html", settings);
+        var plan = BatchOutputReview.Describe(action, inputs, inputs.Length, false, settings, Make.NoParams, default);
+        Assert.Equal(BatchOutputReview.ExampleLimit, plan.Examples.Count);
+        Assert.Equal(BatchOutputReview.CollisionCheckLimit, plan.Checked);
+        Assert.Equal(2, plan.ConflictCount);
+        Assert.Equal(["repeated.html", "occupied.html"], plan.Conflicts.Select(x => x.Output));
+        Assert.Equal([Path.GetFullPath(existing)], Directory.GetFiles(output));
+        Assert.Equal("existing", File.ReadAllText(existing));
+        var language = Loc.Current;
+        try
+        {
+            Loc.Apply("en");
+            var keep = new TaskDialogButton("Keep Both");
+            var skip = new TaskDialogButton("Skip Conflicts");
+            var page = BatchOutputReview.Page(action, plan, keep, skip: skip);
+            Assert.Contains("Output name conflicts: 2. Files checked: 256 of 257.", page.Text);
+            Assert.Contains("repeated.html", page.Text);
+            Assert.Contains("occupied.html", page.Text);
+            Assert.Equal([keep, skip, TaskDialogButton.Cancel], page.Buttons.Cast<TaskDialogButton>());
+            Assert.Same(page.Buttons[2], page.DefaultButton);
+        }
+        finally { Loc.Apply(language); }
+    }
 }

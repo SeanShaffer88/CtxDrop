@@ -52,18 +52,20 @@ def contain_this_process():
     # closes this non-inheritable handle at process exit, killing any remainder.
 
 
-def require_both_cases(report):
+def require_all_cases(report):
     root = ET.parse(report).getroot()
     counters = root.find("./{*}ResultSummary/{*}Counters")
     results = root.findall("./{*}Results/{*}UnitTestResult")
-    if counters is None or any(counters.get(key) != "2" for key in ("total", "executed", "passed")):
-        raise RuntimeError("Expected exactly two executed and passed native batch review cases.")
+    if counters is None or any(counters.get(key) != "4" for key in ("total", "executed", "passed")):
+        raise RuntimeError("Expected exactly four executed and passed native batch review cases.")
     if any(counters.get(key) != "0" for key in ("failed", "notExecuted", "error", "timeout")):
         raise RuntimeError("Native batch review had a failure, skip, or timeout.")
     cases = {r.get("testName", "").rsplit("(", 1)[-1] for r in results}
-    if (len(results) != 2 or cases != {"chooseFolder: False)", "chooseFolder: True)"}
+    expected = {'chooseFolder: False, policy: "normal")', 'chooseFolder: True, policy: "normal")',
+                'chooseFolder: False, policy: "skip")', 'chooseFolder: False, policy: "keep")'}
+    if (len(results) != 4 or cases != expected
             or any(r.get("outcome") != "Passed" for r in results)):
-        raise RuntimeError("Both expected native batch review variants must pass.")
+        raise RuntimeError(f"All expected native batch review variants must pass: {cases}")
 
 
 def main():
@@ -109,8 +111,8 @@ def main():
             status = desktop.wait(proc, 95000)
         if status:
             raise RuntimeError(f"Native batch review vstest failed (exit {status}).")
-        require_both_cases(report)
-        print("Native batch review: both desktop cases passed; 0 skipped.")
+        require_all_cases(report)
+        print("Native batch review: all four desktop cases passed; 0 skipped.")
 
 
 if __name__ == "__main__":

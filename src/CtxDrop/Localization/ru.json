@@ -115,6 +115,8 @@
   "action.file.hash.many": "Хеши SHA-256 ({0})",
   "action.file.lnk.metadata": "Проверить ярлык Windows",
   "action.file.lnk.metadata.detail": "Сохраняет данные заголовка без поиска цели ярлыка.",
+  "action.file.msi.summary": "Проверить пакет MSI",
+  "action.file.msi.summary.detail": "Сохраняет коды продукта, версию и язык. Не запускает установщик.",
   "action.file.manifest": "Сохранить файл контрольных сумм (.sha256)",
   "action.file.manifest.detail": "Чтобы проверить файлы позже",
   "action.file.peinfo": "Сведения о программе",

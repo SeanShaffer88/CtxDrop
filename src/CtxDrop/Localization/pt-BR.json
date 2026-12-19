@@ -115,6 +115,8 @@
   "action.file.hash.many": "Hashes SHA-256 ({0})",
   "action.file.lnk.metadata": "Inspecionar atalho do Windows",
   "action.file.lnk.metadata.detail": "Salva dados do cabeçalho. Não procura o destino.",
+  "action.file.msi.summary": "Inspecionar pacote MSI",
+  "action.file.msi.summary.detail": "Salva os códigos do produto, a versão e o idioma. Não executa o instalador.",
   "action.file.manifest": "Salvar arquivo de somas (.sha256)",
   "action.file.manifest.detail": "Para verificar os arquivos depois",
   "action.file.peinfo": "Detalhes do programa",

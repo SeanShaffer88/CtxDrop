@@ -115,6 +115,8 @@
   "action.file.hash.many": "Hash SHA-256 ({0})",
   "action.file.lnk.metadata": "Esamina il collegamento di Windows",
   "action.file.lnk.metadata.detail": "Salva i dati dell’intestazione senza cercare la destinazione.",
+  "action.file.msi.summary": "Esamina il pacchetto MSI",
+  "action.file.msi.summary.detail": "Salva codici prodotto, versione e lingua. Non esegue il programma di installazione.",
   "action.file.manifest": "Salva file di checksum (.sha256)",
   "action.file.manifest.detail": "Per verificare i file in seguito",
   "action.file.peinfo": "Dettagli del programma",

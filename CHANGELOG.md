@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- Inspect Windows MSI product codes, version, and language in a separate JSON report without running the installer.
+
 ## [1.8.0] - 2026-12-19
 
 ### Added

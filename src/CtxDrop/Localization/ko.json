@@ -115,6 +115,8 @@
   "action.file.hash.many": "SHA-256 해시({0}개)",
   "action.file.lnk.metadata": "Windows 바로 가기 검사",
   "action.file.lnk.metadata.detail": "헤더 정보를 저장합니다. 대상을 확인하지 않습니다.",
+  "action.file.msi.summary": "MSI 패키지 검사",
+  "action.file.msi.summary.detail": "제품 코드, 버전 및 언어를 저장합니다. 설치 프로그램은 실행하지 않습니다.",
   "action.file.manifest": "체크섬 파일 저장(.sha256)",
   "action.file.manifest.detail": "나중에 파일을 확인하기 위해",
   "action.file.peinfo": "프로그램 정보",

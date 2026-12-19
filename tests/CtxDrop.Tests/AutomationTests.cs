@@ -30,6 +30,17 @@ public class AutomationTests
         Assert.Equal(isCommand, Cli.IsCommand(args));
 
     [Fact]
+    public void Read_only_settings_load_does_not_initialize_a_config_file()
+    {
+        using var dir = new TestDir();
+        var config = Path.Combine(dir.Path, "fresh-install", "config.json");
+        var (settings, warning) = SettingsStore.LoadReadOnly(config);
+        Assert.Null(warning);
+        Assert.Equal("glass", settings.Theme);
+        Assert.Empty(Directory.GetFileSystemEntries(dir.Path));
+    }
+
+    [Fact]
     public async Task Plan_uses_real_selection_and_keep_both_names_without_touching_disk()
     {
         using var dir = new TestDir();

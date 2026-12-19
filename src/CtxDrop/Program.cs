@@ -48,7 +48,7 @@ internal static class Program
     static int RunCli(string[] args)
     {
         ConsoleIo.Attach(out var stdout, out var stderr);
-        var (settings, _) = SettingsStore.Load();
+        var (settings, _) = Cli.LoadCommandSettings(args);
         Loc.Apply(settings.Language);
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };

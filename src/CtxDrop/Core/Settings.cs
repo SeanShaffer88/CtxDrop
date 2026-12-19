@@ -340,7 +340,13 @@ public static class SettingsStore
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    public static (Settings Settings, string? Warning) Load(string? path = null)
+    public static (Settings Settings, string? Warning) Load(string? path = null) =>
+        LoadCore(path, createIfMissing: true);
+
+    internal static (Settings Settings, string? Warning) LoadReadOnly(string? path = null) =>
+        LoadCore(path, createIfMissing: false);
+
+    static (Settings Settings, string? Warning) LoadCore(string? path, bool createIfMissing)
     {
         path ??= AppPaths.ConfigFile;
         try
@@ -348,7 +354,7 @@ public static class SettingsStore
             if (!File.Exists(path))
             {
                 var fresh = new Settings { Theme = "glass", TileTheme = "glass", FileClick = new() { Enabled = true } };
-                TrySave(fresh, path);
+                if (createIfMissing) TrySave(fresh, path);
                 return (fresh, null);
             }
             var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), Options) ?? new Settings();

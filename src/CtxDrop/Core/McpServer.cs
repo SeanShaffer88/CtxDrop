@@ -215,14 +215,13 @@ public static class McpServer
 
     static async Task<JsonObject> CallToolAsync(string name, JsonObject args, Settings settings, CancellationToken ct)
     {
-        // Each call works on its own copy: run may redirect output for this call only.
-        // A disk-loaded caller settings is re-read, so edits made since the server
-        // started count. A caller settings that never came from disk (LoadFailed —
-        // its in-memory state is the whole story) is used as given.
+        // Re-read disk settings without initializing a config file, so discovery and
+        // planning are non-writing even on first launch. Runs use scoped overrides.
+        // When the caller explicitly marks settings as in-memory only, use them as given.
         var s = settings;
         if (!settings.LoadFailed)
         {
-            var (fresh, _) = SettingsStore.Load();
+            var (fresh, _) = SettingsStore.LoadReadOnly();
             if (!fresh.LoadFailed) s = fresh;
         }
         try

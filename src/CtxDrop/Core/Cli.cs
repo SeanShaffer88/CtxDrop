@@ -29,7 +29,12 @@ public static class Cli
         && args.Any(a => a.Equals("--gui", StringComparison.OrdinalIgnoreCase));
 
     public static Task<int> RunAsync(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr, CancellationToken ct = default) =>
-        RunAsync(args, stdout, stderr, () => SettingsStore.Load(), ct);
+        RunAsync(args, stdout, stderr, () => LoadCommandSettings(args), ct);
+
+    internal static (Settings Settings, string? Warning) LoadCommandSettings(IReadOnlyList<string> args) =>
+        args.Count > 0 && args[0].Trim().ToLowerInvariant() is "plan" or "mcp"
+            ? SettingsStore.LoadReadOnly()
+            : SettingsStore.Load();
 
     internal static async Task<int> RunAsync(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr,
         Func<(Settings, string?)> loadSettings, CancellationToken ct = default)

@@ -1015,6 +1015,8 @@
   "choice.mineru_tier.flash": "Testo nativo Flash (meno dettagli)",
   "param.privateBrowse": "Sfoglia…",
   "param.privateFile": "Scegli il file privato della password",
+  "param.resetOptions": "Ripristina opzioni",
+  "param.resetOptionsHint": "Ripristina i valori predefiniti e dimentica le ultime opzioni usate per questa azione. I preset salvati vengono conservati.",
   "param.privateNotice": "I dati privati si usano solo per questa esecuzione. Non vengono salvati nelle preimpostazioni o nella coda di ripresa.",
   "menu.category.extract": "Estrai",
   "menu.category.pages": "Pagine",

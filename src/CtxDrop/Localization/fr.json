@@ -1187,6 +1187,8 @@
   "move.default.videos": "Vidéos",
   "move.limit": "Au maximum 128 destinations personnalisées sont autorisées.",
   "menu.category.favorites": "Favoris",
+  "privacy.selectionHeading": "Les fichiers sélectionnés peuvent contenir des secrets",
+  "privacy.selectionNotice": "Les fichiers sélectionnés peuvent contenir des clés, des mots de passe ou d’autres secrets. Vérifiez-les avant de partager.",
   "menu.favoriteBadge": "Favori",
   "menu.recentBadge": "Récent {0}",
   "action.doc.pdf.formfields": "Lister les champs de formulaire PDF",

@@ -39,6 +39,12 @@ Do not run this check on a visible desktop.
 
 Windows uses native ToolStrip cascades, keyboard navigation and menu accessibility objects. Surfaces add restrained bevel/highlight details using the current system or saved theme. High contrast uses solid system colors. Native keyboard/mouse, physical display transitions and assistive-technology qualification are separate checks; an object role or screenshot alone does not establish accessibility.
 
+A privacy notice can appear for an explicitly selected key, password database,
+or configuration file. It is a hint from the file name only, not a claim that
+the file contains a secret. It does not read the file, change the available
+actions, or put the name in the notice. Review files before sharing results.
+CLI and MCP dry runs include the same notice when a selected name matches.
+
 ## Example Trees
 
 These selected branches use registered actions for one genuine PDF or PNG. Other contextual branches remain available. Missing dependencies disable their leaves. A narrow screen collects remaining contextual categories under More Categories before the divided File branch.

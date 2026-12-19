@@ -1187,6 +1187,8 @@
   "move.default.videos": "Videos",
   "move.limit": "Höchstens 128 eigene Ziele sind erlaubt.",
   "menu.category.favorites": "Favoriten",
+  "privacy.selectionHeading": "Ausgewählte Dateien können Geheimnisse enthalten",
+  "privacy.selectionNotice": "Ausgewählte Dateien können Schlüssel, Passwörter oder andere Geheimnisse enthalten. Prüfen Sie sie vor dem Teilen.",
   "menu.favoriteBadge": "Favorit",
   "menu.recentBadge": "Kürzlich verwendet {0}",
   "action.doc.pdf.formfields": "PDF-Formularfelder auflisten",

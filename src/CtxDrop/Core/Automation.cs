@@ -434,9 +434,12 @@ public static partial class Automation
     }
 
     sealed record PreparedRun(DropAction Action, Settings Settings, Dictionary<string, string> Values,
-        List<List<InputItem>> Groups, List<string> NotApplicable, List<string> Problems, bool Truncated, Tools Tools);
+        List<List<InputItem>> Groups, List<string> NotApplicable, List<string> Problems, bool Truncated, Tools Tools)
+    {
+        internal bool HasSensitiveSelection { get; init; }
+    }
 
-    static PreparedRun PrepareRun(RunRequest req, Settings s, CancellationToken ct)
+    static PreparedRun PrepareRun(RunRequest req, Settings s, CancellationToken ct, bool checkSensitiveSelection = false)
     {
         if (req.Paths.Count == 0) throw new AutomationException("no_paths", "Give at least one file or folder path.", ExitUsage);
         var all = ActionRegistry.Create(s);
@@ -461,6 +464,7 @@ public static partial class Automation
         ct.ThrowIfCancellationRequested();
         var values = ResolveParams(action, req.Params);
         var (items, problems, truncated) = msiSummary ? MsiPackageSummary.PrepareInputs(req.Paths, ct) : Inspect(req.Paths, s);
+        bool hasSensitiveSelection = checkSensitiveSelection && SensitiveSelectionNotice.Applies(items, req.Paths);
         if (req.Origins is not null)
             items = items.Select(item => req.Origins.TryGetValue(item.Path, out var origin) ? ApplyOrigin(item, origin) : item).ToList();
         var accepted = items.Where(action.Accepts).ToList();
@@ -491,7 +495,10 @@ public static partial class Automation
             throw new AutomationException("libreoffice_missing", string.Format(CultureInfo.InvariantCulture, "'{0}' needs LibreOffice, which is not installed. Install it (free) with: winget install TheDocumentFoundation.LibreOffice, or from https://www.libreoffice.org. Then try again.", action.Id), ExitNeedsOffice);
 
         var groups = action.Mode == ActionMode.Batch ? [accepted] : accepted.Select(i => new List<InputItem> { i }).ToList();
-        return new(action, s, values, groups, notApplicable, problems, truncated, tools);
+        return new(action, s, values, groups, notApplicable, problems, truncated, tools)
+        {
+            HasSensitiveSelection = hasSensitiveSelection,
+        };
     }
 
     static InputItem ApplyOrigin(InputItem item, InputOrigin origin)

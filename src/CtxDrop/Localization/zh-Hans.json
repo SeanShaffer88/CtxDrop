@@ -1162,6 +1162,8 @@
   "move.default.videos": "视频",
   "move.limit": "最多允许128个自定义目标。",
   "menu.category.favorites": "收藏",
+  "privacy.selectionHeading": "所选文件可能包含机密信息",
+  "privacy.selectionNotice": "所选文件可能包含密钥、密码或其他机密信息。请在共享前检查。",
   "menu.favoriteBadge": "收藏",
   "menu.recentBadge": "最近使用 {0}",
   "action.doc.pdf.formfields": "列出 PDF 表单字段",

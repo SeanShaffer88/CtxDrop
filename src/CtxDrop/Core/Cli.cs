@@ -225,6 +225,7 @@ public static class Cli
                     else
                     {
                         stdout.WriteLine($"Dry run: {plan["action"]}. {plan["accepted_count"]} of {plan["discovered_count"]} discovered files accepted.");
+                        if (plan["privacy_notice"] is { } notice) stdout.WriteLine(notice.GetValue<string>());
                         foreach (var group in plan["groups"]!.AsArray().OfType<JsonObject>())
                         {
                             foreach (var input in group["inputs"]!.AsArray()) stdout.WriteLine($"  Input: {input}");

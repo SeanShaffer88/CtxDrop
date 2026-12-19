@@ -26,6 +26,15 @@ public sealed class PortableRuntimeTests
         }
         Assert.Contains(actions,a=>a.Id=="text.lines.length");
     }
+    [Fact]
+    public void Webp_quality_preserves_the_portable_default_and_accepts_zero()
+    {
+        var action = ActionRegistry.Create(new Settings { PluginDirectory = "", JpegQuality = 74 })
+            .Single(a => a.Id == "image.webp");
+        Assert.Equal("74", Automation.ResolveParams(action, new Dictionary<string, string>())["quality"]);
+        Assert.Equal("0", Automation.ResolveParams(action, new Dictionary<string, string> { ["quality"] = "0" })["quality"]);
+        Assert.Equal("74", Assert.Single(action.Params).Default);
+    }
     [Theory]
     [InlineData("#000000",true)]
     [InlineData("#FFFFFF",false)]

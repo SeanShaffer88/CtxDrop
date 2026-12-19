@@ -14,7 +14,7 @@ internal static partial class Handlers
         using var bmp = await ImageOps.LoadAsync(c, ct).ConfigureAwait(false);
         c.Progress.Report(0.5);
         var o = c.NewOutput(ImageOps.ExtFor(fmt), "_converted");
-        int? quality = fmt == "webp" ? Math.Clamp(c.Int("quality", ImageOps.DefaultWebpQuality), 0, 100) : null;
+        int? quality = fmt == "webp" ? ImageOps.WebpConversionQuality(c) : null;
         await ImageOps.SaveAsync(c, bmp, o.TempPath, fmt, ct, quality).ConfigureAwait(false);
     }
 

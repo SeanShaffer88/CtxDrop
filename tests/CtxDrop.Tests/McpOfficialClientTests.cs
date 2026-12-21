@@ -131,6 +131,7 @@ public class McpOfficialClientTests(Xunit.Abstractions.ITestOutputHelper output)
 
     [Theory]
     [InlineData(null)]
+    [InlineData("2026-07-28")]
     [InlineData("2025-11-25")]
     public async Task Official_client_uses_restricted_discovery_reads_and_denials(string? version)
     {

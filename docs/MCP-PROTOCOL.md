@@ -10,7 +10,7 @@ Every modern request carries its version and client capabilities in `params._met
 {"jsonrpc":"2.0","id":"discover-1","method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}
 ```
 
-Discovery advertises the combined supported version list, the actual tools capability, server identity and instructions. Every modern result includes `resultType: "complete"` and `_meta["io.modelcontextprotocol/serverInfo"]`, including tool results whose `isError` is true. JSON-RPC errors remain errors rather than successful results.
+Discovery advertises the combined supported version list, the actual tools capability, server identity and instructions. It sets `ttlMs: 0` and `cacheScope: "private"` so clients do not reuse discovery across connections. Every modern result includes `resultType: "complete"` and `_meta["io.modelcontextprotocol/serverInfo"]`, including tool results whose `isError` is true. JSON-RPC errors remain errors rather than successful results.
 
 Version, identity and capabilities are evaluated independently for each request. CtxDrop does not cache modern client identity or capabilities from discovery or an earlier request. Missing or incorrectly typed required metadata returns `-32602`. An unsupported modern version returns `-32022` with `data.supported` and `data.requested`. The combined version advertisement includes legacy revisions, which use their initialization handshake rather than the modern metadata encoding.
 

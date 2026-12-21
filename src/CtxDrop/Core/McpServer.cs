@@ -194,6 +194,7 @@ public static class McpServer
         {
             case "server/discover":
                 return new JsonObject { ["supportedVersions"] = Versions(), ["capabilities"] = Capabilities(), ["instructions"] = instructions,
+                    ["ttlMs"] = 0, ["cacheScope"] = "private",
                     ["resultType"] = "complete", ["_meta"] = new JsonObject { [ServerInfoKey] = Identity() } };
             case "initialize":
             {

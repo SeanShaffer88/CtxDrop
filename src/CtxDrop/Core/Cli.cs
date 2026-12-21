@@ -49,12 +49,15 @@ public static class Cli
     internal static async Task<int> RunAsync(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr,
         Func<(Settings, string?)> loadSettings, CancellationToken ct = default)
     {
-        bool sortPreview = args.Count > 0 && args[0].Trim().Equals("sort-preview", StringComparison.OrdinalIgnoreCase);
-        bool json = sortPreview ? args.TakeWhile(a => a != "--").Contains("--json") : args.Any(a => a == "--json");
+        string command = args.Count == 0 ? "" : args[0].Trim().ToLowerInvariant();
+        bool json = command == "sort-preview" ? args.TakeWhile(a => a != "--").Contains("--json") : args.Any(a => a == "--json");
         try
         {
-            if (sortPreview)
-                return SortPreview.Run(args, stdout, ct);
+            switch (command)
+            {
+                case "sort-preview":
+                    return SortPreview.Run(args, stdout, ct);
+            }
             var opts = Parse(args);
             if (opts.IncludeOutputManifest && (opts.Command != "run" || !opts.Json))
                 throw new AutomationException("usage", "--output-manifest is available only with run --json.", Automation.ExitUsage);
@@ -425,7 +428,7 @@ public static class Cli
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException)
         {
-            if (!sortPreview) Log.Error("CLI", ex);
+            if (command != "sort-preview") Log.Error("CLI", ex);
             Fail("failed", ex.Message);
             return Automation.ExitFailed;
         }

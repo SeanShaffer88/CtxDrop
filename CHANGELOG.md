@@ -5,6 +5,10 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+### Added
+
+- Preview local file categories with the Windows CLI command `sort-preview`. It explains rule-based suggestions without moving files. Unsupported systems return `unsupported_platform`.
+
 ## [1.9.0] - 2026-12-19
 
 ### Added

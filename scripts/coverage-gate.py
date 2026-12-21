@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fail closed on missing coverage and compare exact repository source lines."""
 import argparse
+import hashlib
 import json
 import re
 import stat
@@ -99,6 +100,7 @@ def load_reports(paths, checkout, inventory):
     if len(paths) != 4:
         raise ValueError("Exactly four validated and distinct reports are required")
     combined = {}
+    digests = set()
     row_count = 0
     for path in paths:
         info = path.lstat()
@@ -107,6 +109,10 @@ def load_reports(paths, checkout, inventory):
         raw = path.read_bytes()
         if len(raw) > MAX_XML:
             raise ValueError("Coverage file exceeded its bound")
+        digest = hashlib.sha256(raw).digest()
+        if digest in digests:
+            raise ValueError("Duplicate coverage report contents")
+        digests.add(digest)
         decoded = raw.decode("utf-8-sig")
         if re.search(r"<!\s*(?:DOCTYPE|ENTITY)\b", decoded, re.IGNORECASE):
             raise ValueError("DTD and entity declarations are not permitted")

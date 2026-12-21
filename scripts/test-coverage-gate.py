@@ -43,7 +43,7 @@ class GateTests(unittest.TestCase):
                 report = checkout / f"{i}.xml"
                 seen = i % 2
                 report.write_text(f'''<?xml version="1.0" encoding="utf-8"?>
-                <coverage lines-valid="2" lines-covered="1">
+                <coverage timestamp="{i}" lines-valid="2" lines-covered="1">
                 <sources><source>{checkout / "src" / "Test"}</source></sources>
                 <packages><package><classes><class filename="Foo.cs"><methods>
                 <method><lines><line number="990" hits="1"/></lines></method>
@@ -56,6 +56,8 @@ class GateTests(unittest.TestCase):
             self.assertEqual(self.FILE, gate.source_name("Foo.cs", ["/_/src/Test"], checkout, inventory))
             with self.assertRaisesRegex(ValueError, "Exactly four"):
                 gate.load_reports(reports[:3], checkout, inventory)
+            with self.assertRaisesRegex(ValueError, "Duplicate"):
+                gate.load_reports([reports[0], reports[0], reports[1], reports[2]], checkout, inventory)
             reports[0].write_text("<!DOCTYPE coverage><coverage />", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "DTD"):
                 gate.load_reports(reports, checkout, inventory)

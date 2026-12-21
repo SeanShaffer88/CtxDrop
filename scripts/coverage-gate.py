@@ -220,6 +220,8 @@ def main():
         old = load_reports(args.base_reports, args.baseline_checkout, files(args.repository, base))
         inventory = files(args.repository, head)
         new = load_reports(args.head_reports, args.repository, inventory)
+        if not all(any(name == "src/CtxDrop/Program.cs" for name, _ in report) for report in (old, new)):
+            raise ValueError("Windows application symbols are missing; build both sides with DebugType=portable")
         missing = {name for name, _ in old}.intersection(inventory.values()) - {name for name, _ in new}
         if missing:
             raise ValueError("Base-measured sources vanished from head coverage: " + ", ".join(sorted(missing)))

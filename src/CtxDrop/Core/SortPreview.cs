@@ -94,18 +94,17 @@ internal static partial class SortPreview
         }
         if (bytes.StartsWith("%PDF-"u8))
             return new(name, "suggested", "Documents", "pdf_signature_content_not_examined");
+        if (truncated)
+        {
+            // Discard the partial line before decoding: the sample can end inside a UTF-8 character.
+            bytes = bytes[..(bytes.LastIndexOf((byte)'\n') + 1)];
+        }
         string sample;
         try { sample = StrictUtf8.GetString(bytes); }
         catch (DecoderFallbackException) { return new(name, "uncertain", null, "unsupported_sample"); }
         if (sample.Any(c => char.IsControl(c) && c is not ('\r' or '\n' or '\t')))
             return new(name, "uncertain", null, "unsupported_sample");
         sample = sample.TrimStart('\uFEFF');
-        if (truncated)
-        {
-            // A partial last line cannot be evidence.
-            int lastNewline = sample.LastIndexOf('\n');
-            sample = lastNewline < 0 ? "" : sample[..lastNewline];
-        }
         bool receipt = ReceiptHeader().IsMatch(sample) && ReceiptAmount().IsMatch(sample);
         bool log = LogLine().EnumerateMatches(sample).AtLeastTwo();
         if (receipt && log) return new(name, "uncertain", null, "conflicting_text_signals");

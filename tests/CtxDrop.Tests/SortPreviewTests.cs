@@ -43,6 +43,25 @@ public sealed class SortPreviewTests
     }
 
     [Fact]
+    public async Task Truncated_utf8_uses_only_complete_lines_but_keeps_strict_validation()
+    {
+        const int limit = 16 * 1024;
+        const string invoice = "Invoice\nTotal: $12.34\n";
+        using var d = new TestDir();
+        var split = d.File("split.txt", invoice + new string(' ', limit - invoice.Length - 1) + "\u20ac\n");
+        Assert.Equal(0xE2, (int)File.ReadAllBytes(split)[limit - 1]);
+        var invalid = d.File("invalid.txt", "");
+        File.WriteAllBytes(invalid, [0xFF, 0x0A, .. System.Text.Encoding.UTF8.GetBytes(invoice + new string(' ', limit))]);
+        var partial = d.File("partial-total.txt", "Invoice\n" + new string('\n', limit - 8 - "Total: $12.34".Length) + "Total: $12.34 extra");
+        using var output = new StringWriter();
+        Assert.Equal(0, await Run(["sort-preview", "--json", "--", split, invalid, partial], output, TextWriter.Null));
+        var items = JsonNode.Parse(output.ToString())!["items"]!.AsArray();
+        Assert.Equal("Receipts", (string?)items[0]!["suggested_folder"]);
+        Assert.Equal("unsupported_sample", (string?)items[1]!["evidence"]);
+        Assert.Null(items[2]!["suggested_folder"]);
+    }
+
+    [Fact]
     public async Task Skips_directory_missing_file_unc_alternate_stream_and_locked_file()
     {
         using var d = new TestDir();

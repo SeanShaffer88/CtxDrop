@@ -68,7 +68,7 @@ committed file with the output of the generator, and fails if they are different
 
 ## Coverage policy
 
-- A PR must not decrease the project coverage by more than 1% (refer to `codecov.yml`).
+- A PR must not decrease project line coverage by more than one percentage point from its exact base. At least 60% of the changed executable lines must be covered.
 - New public types must have unit tests.
 
 ## Appearance themes
@@ -89,4 +89,6 @@ Standard app tests skip two opt-in desktop tests. The private desktop harness mu
 
 ## CI coverage delivery
 
-CI retains every raw XPlat Cobertura attachment as the `cobertura-coverage` artifact immediately after tests, before validation or packaging. The guard accepts at most 16 reports of at most 32 MiB each, rejects links and DTDs, and requires measured source lines in every report. It groups only exact SHA256 content matches and requires four distinct contents, returning one path per group for upload. This does not establish four named assembly identities. The upload uses the pinned Codecov action with GitHub OIDC and job-scoped `id-token: write`; it does not require a stored Codecov token. An authentication or upload error fails CI. Artifact retention and local report validation do not prove external acceptance; check the Codecov upload result separately. `codecov.yml` keeps its existing project and patch thresholds.
+CI retains raw XPlat Cobertura reports for the tested checkout and its exact base in `cobertura-coverage` and `cobertura-coverage-baseline`. The base is the pull request target commit, the previous main commit on push, or the first parent on manual dispatch. CI reruns the base tests in a separate checkout on the same runner and fails if either suite, report gate, or comparison fails. The bounded Windows report guard rejects missing or oversized evidence, links and XML DTDs; it requires four distinct validated reports on each side.
+
+`scripts/coverage-gate.py` maps reports onto versioned production C# files under `src/`. It unions hits by source file and line rather than averaging reports. Patch coverage counts executable head lines in zero-context Git addition ranges; removed lines and files without changed executable lines are not counted, and renamed production files count as additions. A changed source that is entirely missing from instrumentation fails closed, as does a still-versioned source that was reported only in the baseline. No patch percentage is claimed when no applicable lines were changed. The gate runs without a Codecov account or upload. It preserves the previous numeric thresholds; repository source mapping and coverage denominators may differ from Codecov's reporting. It does not measure branch coverage or native UI coverage. Run `python scripts/test-coverage-gate.py` for synthetic regressions.

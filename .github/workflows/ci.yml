@@ -59,7 +59,6 @@ jobs:
       contents: read
       checks: write
       pull-requests: write
-      id-token: write
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -99,21 +98,58 @@ jobs:
         shell: pwsh
         run: ./scripts/Test-CoverageReports.ps1
 
-      - name: Validate generated coverage
-        id: coverage
-        shell: pwsh
-        run: |
-          $reports = @(./scripts/Get-CoverageReports.ps1 -ResultsDirectory TestResults)
-          $paths = @($reports | ForEach-Object { [IO.Path]::GetRelativePath($PWD.Path, $_).Replace('\', '/') })
-          "files=$($paths -join ',')" >> $env:GITHUB_OUTPUT
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: actions/setup-python@v5
         with:
-          files: ${{ steps.coverage.outputs.files }}
-          disable_search: true
-          use_oidc: true
-          fail_ci_if_error: true
+          python-version: '3.12'
+
+      - name: Verify repository coverage comparison
+        shell: pwsh
+        run: python ./scripts/test-coverage-gate.py
+
+      - name: Measure coverage at the exact base commit
+        id: coverage-base
+        shell: pwsh
+        env:
+          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = $env:EVENT_BASE_SHA
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') { $base = git rev-parse 'HEAD^1' }
+          if ($base -cnotmatch '^[0-9a-f]{40}$' -or $base -eq ('0' * 40)) { throw 'No exact coverage base commit supplied' }
+          git merge-base --is-ancestor $base HEAD
+          if ($LASTEXITCODE) { throw 'Coverage base is not an ancestor of the checked-out tree' }
+          $baseline = Join-Path $env:RUNNER_TEMP 'ctxdrop-coverage-base'
+          git worktree add --detach $baseline $base
+          if ($LASTEXITCODE) { throw 'Could not check out the coverage base' }
+          "sha=$base" >> $env:GITHUB_OUTPUT
+          "checkout=$baseline" >> $env:GITHUB_OUTPUT
+          Push-Location $baseline
+          try {
+            dotnet test CtxDrop.slnx -c Release --collect:"XPlat Code Coverage" --results-directory "$env:RUNNER_TEMP/ctxdrop-coverage-baseline-results" --logger trx
+            if ($LASTEXITCODE) { throw 'The baseline test suite failed; coverage is not comparable' }
+          } finally { Pop-Location }
+
+      - name: Retain baseline coverage
+        if: ${{ !cancelled() && steps.coverage-base.outputs.sha != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-coverage-baseline
+          path: ${{ runner.temp }}/ctxdrop-coverage-baseline-results/**/coverage.cobertura.xml
+          if-no-files-found: error
+
+      - name: Enforce repository coverage thresholds
+        shell: pwsh
+        env:
+          COVERAGE_BASE_SHA: ${{ steps.coverage-base.outputs.sha }}
+          COVERAGE_BASE_CHECKOUT: ${{ steps.coverage-base.outputs.checkout }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $baseReports = @(& ./scripts/Get-CoverageReports.ps1 -ResultsDirectory "$env:RUNNER_TEMP/ctxdrop-coverage-baseline-results")
+          $headReports = @(& ./scripts/Get-CoverageReports.ps1 -ResultsDirectory TestResults)
+          $head = git rev-parse HEAD
+          if ($LASTEXITCODE) { throw 'Could not determine the tested commit' }
+          python ./scripts/coverage-gate.py --repository $PWD.Path --baseline-checkout $env:COVERAGE_BASE_CHECKOUT --base $env:COVERAGE_BASE_SHA --head $head --base-reports @baseReports --head-reports @headReports
+          if ($LASTEXITCODE) { throw 'Repository coverage thresholds or evidence validation failed' }
 
       # Proof-build the real .paf.exe on every PR (DevTools portableapps
       # docs/24): the packaging only ran in the release job, so the
@@ -124,8 +160,6 @@ jobs:
       # packaging/portableapps.json. The shared build runs the
       # release-mode preflight before it builds and the read-back check
       # on the built file before it passes.
-      - uses: actions/setup-python@v5
-
       - name: Package (PAF proof build)
         shell: pwsh
         run: |

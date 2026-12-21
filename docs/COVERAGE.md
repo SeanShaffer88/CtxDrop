@@ -171,7 +171,7 @@ selection rules and file content checks determine actual targets.
 | `audio.waveform` | Waveform image | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
 | `audiobook.chapters` | Split into chapters | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
 | `audiobook.merge` | Merge into audiobook | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
-| `image.avif` | Convert to AVIF | media | FFmpeg | .png .jpg .jpeg .bmp .gif .tif .tiff .webp .heic .heif |
+| `image.avif` | Convert to AVIF | media | FFmpeg | .png .jpg .jpeg .bmp .gif .tif .tiff .webp |
 | `media.speech.subtitles` | Transcribe speech to subtitles… | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
 | `media.speech.transcript` | Transcribe speech to text. | media | whisper.cpp (local model required) | .flac .m4a .mkv .mov .mp3 .mp4 .oga .ogg .opus .wav .webm |
 | `sub.convert` | Convert subtitles… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
@@ -203,7 +203,7 @@ selection rules and file content checks determine actual targets.
 | `video.scenes` | List scene changes… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
 | `video.speed` | Change speed… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
 | `video.still` | Save a frame as PNG… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
-| `video.subs.embed` | Add subtitle track… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.subs.embed` | Add subtitle track… | media | FFmpeg | .mp4 .srt .vtt |
 | `video.subs.extract` | Extract subtitles | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
 | `video.subtitles.burn` | Burn subtitles into video… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
 | `video.trim` | Trim… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |

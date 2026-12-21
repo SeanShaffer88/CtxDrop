@@ -55,6 +55,11 @@ public sealed class DropAction
     /// <summary>The files this action would run on, or none when the selection rule fails.</summary>
     public List<InputItem> Targets(IEnumerable<InputItem> items)
     {
+        if (Id == SubtitleEmbedding.ActionId)
+        {
+            var all = items.ToList();
+            return SubtitleEmbedding.CheckSelection(all) is null ? all : [];
+        }
         var accepted = items.Where(Accepts).ToList();
         return accepted.Count > 0 && Selection?.Invoke(accepted) is not null ? [] : accepted;
     }
@@ -293,12 +298,9 @@ public static partial class ActionRegistry
         {
             Id = "video.subs.embed", Title = "Add subtitle track…", Detail = "Writes an MP4 with a selectable subtitle track",
             Section = Sections.Video, Mode = ActionMode.Batch, NeedsFfmpeg = Always, Run = Handlers.EmbedSubtitles,
-            Accepts = i => IsVideo(i) || IsSubtitle(i),
-            Selection = items => items.Count == 2
-                    && items.Count(i => i.Kind == FileKind.Video) == 1
-                    && items.Count(IsSubtitle) == 1
-                ? null : "needs exactly one video file and one subtitle file",
-            SelectionNote = "one video + one subtitle file",
+            Accepts = SubtitleEmbedding.Accepts,
+            Selection = SubtitleEmbedding.CheckSelection,
+            SelectionNote = SubtitleEmbedding.SelectionDescription,
         });
 
         // ── Image ────────────────────────────────────────────────────────────────

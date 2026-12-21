@@ -79,7 +79,8 @@ public static class MenuContentEvidence
 
     /// <summary>Filters evidence before selection/cardinality checks; returned objects are the original inputs.</summary>
     public static IReadOnlyList<InputItem> Targets(DropAction action, IReadOnlyList<InputItem> items, IReadOnlyDictionary<string, MenuEvidence> evidence) =>
-        action.Targets(items.Where(item => evidence.TryGetValue(item.Path, out var facts) && Allows(action, item, facts)));
+        action.Id == SubtitleEmbedding.ActionId && SubtitleEmbedding.CheckSelection(items) is not null ? [] :
+            action.Targets(items.Where(item => evidence.TryGetValue(item.Path, out var facts) && Allows(action, item, facts)));
 
     static MenuEvidence No(string reason) => new(false, reason);
     static MenuEvidence Yes() => new(true, null);

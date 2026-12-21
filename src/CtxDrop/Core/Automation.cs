@@ -469,6 +469,9 @@ public static partial class Automation
         bool hasSensitiveSelection = checkSensitiveSelection && SensitiveSelectionNotice.Applies(items, req.Paths);
         if (req.Origins is not null)
             items = items.Select(item => req.Origins.TryGetValue(item.Path, out var origin) ? ApplyOrigin(item, origin) : item).ToList();
+        if (action.Id == SubtitleEmbedding.ActionId && (req.Paths.Count != 2 || items.Count != 2 || problems.Count != 0 || truncated
+            || SubtitleEmbedding.CheckSelection(items) is not null))
+            throw new AutomationException("not_applicable", "Subtitle embedding needs " + SubtitleEmbedding.SelectionDescription + "; extra or unsupported selections are refused.", ExitUsage);
         var accepted = items.Where(action.Accepts).ToList();
         var acceptedPaths = accepted.Select(i => i.Path).ToHashSet(PathIdentity.Comparer);
         var notApplicable = items.Where(i => !acceptedPaths.Contains(i.Path)).Select(i => i.Path).ToList();

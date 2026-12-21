@@ -104,6 +104,9 @@ public static class ActionChains
                 var label = $"Step {k + 1} of {n} ({action.Title})";
                 ct.ThrowIfCancellationRequested();
 
+                if (action.Id == SubtitleEmbedding.ActionId && SubtitleEmbedding.CheckSelection(current) is { } subtitleRefusal)
+                    throw new ToolException($"{label}: {subtitleRefusal}.");
+
                 var accepted = current.Where(action.Accepts).ToList();
                 if (accepted.Count == 0)
                     throw new ToolException($"{label} cannot use the files that the previous step made.");

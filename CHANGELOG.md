@@ -5,10 +5,17 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
-- The Windows CLI command `sort-preview` suggests categories from local file evidence without moving or renaming files.
+### Fixed
+
+- Protect the selected input during AVIF conversion with a guarded private copy. PNG, JPEG, BMP, TIFF, WebP and GIF use explicit single-frame decoders with a 64 MiB input limit. HEIC and HEIF are temporarily refused. Other FFmpeg actions retain their existing behavior.
+- Protect both originals when adding a subtitle track. This route now requires one local MP4 up to 256 MiB and one valid UTF-8 SRT/VTT up to 2 MiB. It refuses ASS, other containers, aliases and extra selections. Picture and sound remain stream-copied; the output remains a separate `_subbed.mp4` with selectable text.
+
+- Include non-caching discovery metadata required by modern MCP clients.
 
 ### Added
 
+- The Windows CLI command `sort-preview` suggests categories from local file evidence without moving or renaming files.
+- Press F1 for shortcut help in the Drop-Box or action picker.
 - Save a source file’s approximate code structure as a separate JSON report with `text.code.structure` in the desktop menu, CLI, or MCP. Never runs the source.
 - Use `drive-info` to read the filesystem and space totals for one explicitly selected fixed local Windows drive. It does not scan the drive or save a report.
 - Convert ordinary ZIP files and folders directly to uncompressed USTAR. The new TAR retains member names, folder entries, and file bytes, but uses fixed dates and permissions and does not copy other ZIP metadata.

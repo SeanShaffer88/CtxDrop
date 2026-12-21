@@ -143,7 +143,7 @@ internal sealed class WindowsRestoreHandle : IDisposable
     internal bool ContainsDirectory(FileIdentity ancestor) =>
         Identity() == ancestor || parents.Any(p => Identity(p) == ancestor);
 
-    static FileIdentity Identity(SafeFileHandle file)
+    internal static FileIdentity Identity(SafeFileHandle file)
     {
         if (!GetIdentity(file, FileIdInfo, out var id, 24))
             throw Win32Error("Cannot identify the opened file or folder.");

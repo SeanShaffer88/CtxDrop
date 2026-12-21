@@ -167,13 +167,7 @@ internal static partial class Handlers
         return SubtitleProbe.ParseStreams(string.Join("\n", lines), c.Item.Name);
     }
 
-    public static async Task EmbedSubtitles(JobContext c, CancellationToken ct)
-    {
-        var video = c.Items.First(i => i.Kind == FileKind.Video);
-        var subs = c.Items.First(i => i.Ext is ".srt" or ".vtt" or ".ass");
-        var o = c.NewOutputIn(video.Dir, video.Stem + "_subbed", ".mp4");
-        await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.EmbedSubs(video.Path, subs.Path, o.TempPath), c.Progress, ct).ConfigureAwait(false);
-    }
+    public static Task EmbedSubtitles(JobContext c, CancellationToken ct) => SubtitleEmbedding.RunAsync(c, ct);
 
     static (double Start, double? Length) Range(JobContext c)
     {

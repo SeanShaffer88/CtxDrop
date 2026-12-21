@@ -72,6 +72,7 @@ public static class ActionCatalog
         ["text.csv.xlsx"] = [".csv"], ["doc.xlsx.csv.native"] = [".xlsx"],
         ["text.tsv.json"] = [".tsv"], ["text.jsonl.csv"] = [".jsonl"],
         ["sub.retime"] = [".srt", ".vtt"],
+        ["video.subs.embed"] = [".mp4", ".srt", ".vtt"],
         [LocalWhisper.TranscriptActionId] = LocalWhisper.TranscriptInputExtensions(),
         ["text.csv.sqlite"] = [".csv"],
         ["archive.tar.zip"] = [".tar"],

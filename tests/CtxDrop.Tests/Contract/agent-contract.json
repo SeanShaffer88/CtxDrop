@@ -27,6 +27,7 @@
     "unknown_language",
     "unknown_param",
     "unsupported",
+    "unsupported_platform",
     "usage"
   ],
   "cli": [
@@ -68,6 +69,7 @@
     "run-chain",
     "schema",
     "search",
+    "sort-preview",
     "undo",
     "version"
   ],

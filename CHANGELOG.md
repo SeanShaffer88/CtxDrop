@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+- The Windows CLI command `sort-preview` suggests categories from local file evidence without moving or renaming files.
+
 ### Added
 
 - Save a source file’s approximate code structure as a separate JSON report with `text.code.structure` in the desktop menu, CLI, or MCP. Never runs the source.

@@ -8,7 +8,7 @@ namespace CtxDrop.Core;
 /// </summary>
 public static class Cli
 {
-    static readonly string[] Commands = ["help", "version", "actions", "detect", "plan", "run", "chains", "run-chain", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo", "context", "bundle", "search", "schema", "folder-inventory", "drive-info"];
+    static readonly string[] Commands = ["help", "version", "actions", "detect", "plan", "run", "chains", "run-chain", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo", "context", "bundle", "search", "schema", "folder-inventory", "drive-info", "sort-preview"];
 
     /// <summary>
     /// True when argv is a command rather than files to open. Explorer, Send To and drops always pass
@@ -38,7 +38,7 @@ public static class Cli
         UsesRestrictedStartup(args) ? (new Settings { LoadFailed = true }, null) :
         (args.Count == 0 ? "" : args[0].Trim().ToLowerInvariant()) switch
         {
-            "folder-inventory" or "drive-info" => (new Settings(), null),
+            "folder-inventory" or "drive-info" or "sort-preview" => (new Settings(), null),
             "run" when ReadOnlyRunSettings(args) => SettingsStore.LoadReadOnly(),
             "plan" or "mcp" or "actions" => SettingsStore.LoadReadOnly(),
             _ => SettingsStore.Load(),
@@ -53,9 +53,15 @@ public static class Cli
     internal static async Task<int> RunAsync(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr,
         Func<(Settings, string?)> loadSettings, CancellationToken ct = default)
     {
-        bool json = args.Any(a => a == "--json");
+        bool sortPreview = args.Count > 0 && args[0].Trim().Equals("sort-preview", StringComparison.OrdinalIgnoreCase);
+        bool json = sortPreview ? args.TakeWhile(a => a != "--").Contains("--json") : args.Any(a => a == "--json");
         try
         {
+            switch (args.Count == 0 ? "" : args[0].Trim().ToLowerInvariant())
+            {
+                case "sort-preview":
+                    return SortPreview.Run(args, stdout, ct);
+            }
             var opts = Parse(args);
             if (opts.IncludeOutputManifest && (opts.Command != "run" || !opts.Json))
                 throw new AutomationException("usage", "--output-manifest is available only with run --json.", Automation.ExitUsage);
@@ -448,7 +454,7 @@ public static class Cli
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException)
         {
-            Log.Error("CLI", ex);
+            if (!sortPreview) Log.Error("CLI", ex);
             Fail("failed", ex.Message);
             return Automation.ExitFailed;
         }
@@ -571,6 +577,7 @@ public static class Cli
         Scripting and AI agents (plain text, or one JSON object with --json)
           CtxDrop.exe actions [--json] [files…]        list actions (with files, only the actions that can use them)
           CtxDrop.exe detect  [--json] <files…>        file type of each file (from the content, not only the extension)
+          CtxDrop.exe sort-preview [--json] [--] <files...>  suggest categories from bounded local evidence; no moves
           CtxDrop.exe plan <action-id> [--set key=value] [--out-dir DIR] [--skip-existing] [--json] <files>
           CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--skip-existing] [--json [--output-manifest]] <files…>
                                                        run an action and show the files that it made

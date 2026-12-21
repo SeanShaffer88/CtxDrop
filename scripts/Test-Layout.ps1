@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 Proves the real Settings sidebar and contextual action menu in an owned,
 disposable portable application. English and German use 784x500 and 784x430.

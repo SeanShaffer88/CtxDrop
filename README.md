@@ -81,7 +81,7 @@ The separate `CtxDrop-BackgroundRemoval-<version>-win-x64.zip` archive is option
 
 Drop files on CtxDrop. It shows a menu of quick actions for those files: make a GIF from a video, convert or compress images, extract audio, make a hash, make a zip file, and more.
 
-Windows 11 x64 only. See [Known Issues](docs/KNOWN_ISSUES.md) for the current support limits. [Command line and MCP](docs/AI.md) · [Changelog](CHANGELOG.md) · [MIT License](LICENSE).
+Windows 11 x64 only. See [Known Issues](docs/KNOWN_ISSUES.md) for the current support limits. [Command line and MCP](docs/AI.md) · [Read-only sort preview](docs/SORT-PREVIEW.md) · [Changelog](CHANGELOG.md) · [MIT License](LICENSE).
 
 <a href="https://mcprush.com/seanshaffer88/ctxdrop-mcp"><img width="380" height="200" src="https://mcprush.com/badge/ctxdrop-mcp/card.svg" alt="CtxDrop MCP server" /></a>
 

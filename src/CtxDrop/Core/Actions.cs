@@ -255,18 +255,11 @@ public static partial class ActionRegistry
                     ChoiceLabels: ["PNG", "JPG"]),
             ],
             planned: (i, _) => PlannedName.FolderOf(i, "_frames")));
-        a.Add(Video("sub.convert", "Convert subtitles…", "To SRT, WebVTT or ASS · via FFmpeg", Handlers.ConvertSubtitles,
+        a.Add(Video(SubtitleConversionGate.ActionId, "Convert subtitles…", SubtitleConversionGate.Reason, Handlers.ConvertSubtitles,
             [new("subformat", "Target format", ParamKind.Choice, "srt",
                 Choices: ["srt", "vtt", "ass"],
                 ChoiceLabels: ["SubRip (.srt)", "WebVTT (.vtt)", "ASS (.ass)"])],
-            accepts: IsSubtitle,
-            planned: (i, p) =>
-            {
-                var target = "." + PStr(p, "subformat");
-                return string.Equals(target, i.Ext, StringComparison.OrdinalIgnoreCase)
-                    ? null
-                    : PlannedName.FromOutput(i, target, "_converted");
-            }));
+            accepts: _ => false));
         a.Add(new DropAction
         {
             Id = "sub.shift", Title = "Change subtitle times…", Detail = "Move every cue earlier or later · SRT and WebVTT",

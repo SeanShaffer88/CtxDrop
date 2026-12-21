@@ -14,7 +14,7 @@ Source: desktop action audit, 2026-12-19. The action count is not a coverage goa
 | SVG | Optional SVG to PNG through ImageMagick exists. Check dependency visibility on the installed selection and reject unsafe remote/external references before broadening. |
 | Ebooks | Calibre inputs include EPUB/AZW3 for ebook conversion. Verify the installed menu and cover/metadata routes before adding formats. |
 | SQLite outputs | SQLite already is an output of several CSV/TSV/JSON/JSONL/YAML table routes. SQLite source inspection/exports and XLSX to SQLite shipped in 1.5.0. Audit whether a separate .db filename option is useful; it is the same SQLite format. |
-| SRT/VTT convert and shift | Native conversion and shift exist under Subtitles; retiming now corrects drift by scaling times before applying an offset. Test the visible choices on a subtitle drop. |
+| SRT/VTT convert and shift | The separate native SRT/WebVTT text actions, shift and retime remain available. The FFmpeg-backed `sub.convert` is disabled until safe output publication is qualified. Test the visible choices on a subtitle drop. |
 | PDF to DOCX/HTML | Offline HTML and DOCX extraction supports searchable text layers. It does not preserve layout, images, or formatting; scanned PDFs still need explicit OCR. |
 | JSON/YAML to INI; JSON to TOML | Added: INI supports global fields and one level of sections, or CtxDrop's INI import shape. TOML requires an object and rejects null and out-of-range integers. |
 | Markdown to DOCX/HTML/PDF | Optional DOCX and HTML through Pandoc exist. PDF was not verified. Prefer a safe render that blocks external loads; report needed tool when missing. |

@@ -158,6 +158,8 @@ public sealed class JobRunner(int maxParallel)
         IProgress<(int Completed, int Total, string? Current)>? batchProgress, string? runId, bool allowOutputFallback,
         bool skipExisting = false, List<OutputManifest.Evidence>? outputEvidence = null)
     {
+        if (SubtitleConversionGate.IsBlocked(action))
+            return new JobResult(JobStatus.Failed, [], SubtitleConversionGate.Reason, null);
         try { await _gate.WaitAsync(ct).ConfigureAwait(false); }
         catch (OperationCanceledException) { return JobResult.Canceled; }
         using var capacity = new GateLease(_gate);

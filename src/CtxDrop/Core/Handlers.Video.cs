@@ -101,17 +101,8 @@ internal static partial class Handlers
 
     // ── Subtitles ────────────────────────────────────────────────────────────
 
-    public static Task ConvertSubtitles(JobContext c, CancellationToken ct)
-    {
-        var target = "." + c.Str("subformat");
-        if (string.Equals(target, c.Item.Ext, StringComparison.OrdinalIgnoreCase))
-        {
-            c.Skip($"Already a {target} file; nothing to convert.");
-            return Task.CompletedTask;
-        }
-        var o = c.NewOutput(target, "_converted");
-        return Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.SubConvert(c.Item.Path, o.TempPath), c.Progress, ct);
-    }
+    public static Task ConvertSubtitles(JobContext c, CancellationToken ct) =>
+        throw new ToolException(SubtitleConversionGate.Reason);
 
     /// <summary>
     /// Moves every cue by the offset, in pure text: SRT and WebVTT parse exactly, so

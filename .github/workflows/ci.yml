@@ -79,6 +79,10 @@ jobs:
       - name: Build coverage-only binaries with portable symbols
         run: dotnet build CtxDrop.slnx --no-restore -c Release -p:DebugType=portable
 
+      - name: Stage Windows framework metadata for coverage only
+        shell: pwsh
+        run: ./scripts/Prepare-WindowsCoverage.ps1 -ProjectRoot $PWD.Path
+
       - name: Test with coverage
         run: >
           dotnet test CtxDrop.slnx --no-build -c Release
@@ -123,9 +127,13 @@ jobs:
           if ($LASTEXITCODE) { throw 'Could not check out the coverage base' }
           "sha=$base" >> $env:GITHUB_OUTPUT
           "checkout=$baseline" >> $env:GITHUB_OUTPUT
+          $prepareCoverage = Join-Path $PWD.Path scripts/Prepare-WindowsCoverage.ps1
           Push-Location $baseline
           try {
-            dotnet test CtxDrop.slnx -c Release -p:DebugType=portable --collect:"XPlat Code Coverage" --results-directory "$env:RUNNER_TEMP/ctxdrop-coverage-baseline-results" --logger trx
+            dotnet build CtxDrop.slnx -c Release -p:DebugType=portable
+            if ($LASTEXITCODE) { throw 'The baseline coverage build failed' }
+            & $prepareCoverage -ProjectRoot $PWD.Path
+            dotnet test CtxDrop.slnx --no-build -c Release --collect:"XPlat Code Coverage" --results-directory "$env:RUNNER_TEMP/ctxdrop-coverage-baseline-results" --logger trx
             if ($LASTEXITCODE) { throw 'The baseline test suite failed; coverage is not comparable' }
           } finally { Pop-Location }
 

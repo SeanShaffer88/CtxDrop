@@ -40,6 +40,7 @@ internal sealed partial class MenuForm
         switch (_phase)
         {
             case Phase.Menu:
+                if (keyData == Keys.F1 && _treeOpenCount == 0) { ShowTask(KeyboardHelp.Create(), out _); return true; }
                 if ((_filter.Focused||_treeMenu.ContainsFocus||_treeOpenCount>0)&&TreeKey(keyData)) return true;
                 if(keyData==Keys.Escape){if(_filter.TextLength>0)_filter.Clear();else Close();return true;}
                 break;

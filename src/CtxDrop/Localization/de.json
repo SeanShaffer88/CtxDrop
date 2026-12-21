@@ -1375,5 +1375,8 @@
   "param.table": "Tabellenname",
   "param.table.hint": "Exakter Name. Bei einer Datenbank mit nur einer Tabelle leer lassen.",
   "action.text.yaml.toml.via-json": "YAML über JSON in TOML konvertieren",
-  "action.text.yaml.toml.via-json.detail": "Eine YAML-Zuordnung bis 64 KiB. Kommentare und Stil gehen verloren. TOML nutzt übliche Gleitkommagenauigkeit."
+  "action.text.yaml.toml.via-json.detail": "Eine YAML-Zuordnung bis 64 KiB. Kommentare und Stil gehen verloren. TOML nutzt übliche Gleitkommagenauigkeit.",
+  "keyboard.help": "Tastenkombinationen",
+  "keyboard.dropBox": "Drop-Box: Drücken Sie die Eingabetaste, die Menütaste oder Umschalt+F10, um das Menü zu öffnen. Strg+V fügt Inhalte ein.",
+  "keyboard.actions": "Aktionsauswahl: Mit Tab wechseln Sie zwischen den Steuerelementen. Geben Sie Suchtext zum Filtern ein. Mit Pfeil nach oben oder unten wählen Sie eine Kategorie; Eingabe oder Pfeil rechts öffnet sie. Esc geht zurück oder leert die Suche."
 }

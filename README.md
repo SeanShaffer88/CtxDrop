@@ -129,6 +129,8 @@ Only one CtxDrop process runs in each user session. When you start CtxDrop again
 
 ### The menu
 
+Press **F1** when the Drop-Box or the action picker has focus to see keyboard shortcuts. You can also open **Keyboard shortcuts** from the Drop-Box context menu.
+
 The menu shows applicable categories for the inspected file type. Convert, Resize, Rotate and other variants open cascading submenus. Mixed drops retain typed branches and exact eligible file counts. Universal utilities stay in the bottom File branch; file-management shortcuts use the separate icon toolbar.
 
 - Keys: arrows navigate categories and submenus; Enter selects an action. Type to filter while preserving category paths. Escape closes the current submenu before the menu.

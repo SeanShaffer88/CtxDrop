@@ -1375,5 +1375,8 @@
   "param.table": "Nome della tabella",
   "param.table.hint": "Nome esatto. Lascia vuoto se il database contiene una sola tabella.",
   "action.text.yaml.toml.via-json": "Converti YAML in TOML via JSON",
-  "action.text.yaml.toml.via-json.detail": "Una mappa YAML fino a 64 KiB. Commenti e stile non vengono conservati. TOML usa la normale precisione in virgola mobile."
+  "action.text.yaml.toml.via-json.detail": "Una mappa YAML fino a 64 KiB. Commenti e stile non vengono conservati. TOML usa la normale precisione in virgola mobile.",
+  "keyboard.help": "Scorciatoie da tastiera",
+  "keyboard.dropBox": "Area di rilascio: premi Invio, il tasto Menu o Maiusc+F10 per aprire il menu. Premi Ctrl+V per incollare.",
+  "keyboard.actions": "Selettore di azioni: premi Tab per passare tra i controlli. Digita nella ricerca per filtrare. Premi Su o Giù per selezionare una categoria, poi Invio o Destra per aprirla. Premi Esc per tornare indietro o svuotare la ricerca."
 }

@@ -1350,5 +1350,8 @@
   "param.table": "表名",
   "param.table.hint": "请输入准确的表名。如果数据库只有一张表，请留空。",
   "action.text.yaml.toml.via-json": "经 JSON 将 YAML 转换为 TOML",
-  "action.text.yaml.toml.via-json.detail": "仅支持一份不超过 64 KiB 的 YAML 映射。不保留注释和样式。TOML 使用标准浮点精度。"
+  "action.text.yaml.toml.via-json.detail": "仅支持一份不超过 64 KiB 的 YAML 映射。不保留注释和样式。TOML 使用标准浮点精度。",
+  "keyboard.help": "键盘快捷键",
+  "keyboard.dropBox": "拖放框：按 Enter、菜单键或 Shift+F10 打开菜单。按 Ctrl+V 粘贴。",
+  "keyboard.actions": "操作选择器：按 Tab 在控件之间移动。在搜索框中输入文字进行筛选。按上或下箭头选择类别，然后按 Enter 或右箭头打开。按 Esc 返回或清除搜索。"
 }

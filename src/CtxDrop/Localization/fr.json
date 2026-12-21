@@ -1375,5 +1375,8 @@
   "param.table": "Nom de la table",
   "param.table.hint": "Nom exact. Laissez vide si la base contient une seule table.",
   "action.text.yaml.toml.via-json": "Convertir YAML en TOML via JSON",
-  "action.text.yaml.toml.via-json.detail": "Un objet YAML de 64 Kio maximum. Les commentaires et le style ne sont pas conservés. TOML utilise la précision flottante habituelle."
+  "action.text.yaml.toml.via-json.detail": "Un objet YAML de 64 Kio maximum. Les commentaires et le style ne sont pas conservés. TOML utilise la précision flottante habituelle.",
+  "keyboard.help": "Raccourcis clavier",
+  "keyboard.dropBox": "Zone de dépôt : appuyez sur Entrée, la touche Menu ou Maj+F10 pour ouvrir le menu. Appuyez sur Ctrl+V pour coller.",
+  "keyboard.actions": "Sélecteur d’actions : utilisez Tab pour passer d’un contrôle à l’autre. Saisissez du texte dans la recherche pour filtrer. Sélectionnez une catégorie avec Haut ou Bas, puis ouvrez-la avec Entrée ou Droite. Appuyez sur Échap pour revenir ou effacer la recherche."
 }

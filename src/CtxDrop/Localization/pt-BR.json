@@ -1375,5 +1375,8 @@
   "param.table": "Nome da tabela",
   "param.table.hint": "Nome exato. Deixe em branco se o banco de dados tiver apenas uma tabela.",
   "action.text.yaml.toml.via-json": "Converter YAML em TOML via JSON",
-  "action.text.yaml.toml.via-json.detail": "Um mapa YAML de até 64 KiB. Comentários e estilo não são mantidos. TOML usa a precisão normal de ponto flutuante."
+  "action.text.yaml.toml.via-json.detail": "Um mapa YAML de até 64 KiB. Comentários e estilo não são mantidos. TOML usa a precisão normal de ponto flutuante.",
+  "keyboard.help": "Atalhos de teclado",
+  "keyboard.dropBox": "Caixa de arrastar e soltar: pressione Enter, a tecla Menu ou Shift+F10 para abrir o menu. Pressione Ctrl+V para colar.",
+  "keyboard.actions": "Seletor de ações: pressione Tab para alternar entre os controles. Digite na busca para filtrar. Use Seta para cima ou para baixo para selecionar uma categoria, depois Enter ou Seta para a direita para abri-la. Pressione Esc para voltar ou limpar a busca."
 }

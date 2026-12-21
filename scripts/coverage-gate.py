@@ -175,20 +175,27 @@ def compare(old, new, changes):
     oh, nh = sum(old.values()), sum(new.values())
     if not oh or not nh:
         raise ValueError("Missing executed production lines")
-    patch = [hit for (path, number), hit in new.items()
-             if any(start <= number < end for start, end in changes.get(path, ()))]
+    patch_files = {path: [0, 0] for path in changes}
+    for (path, number), hit in new.items():
+        if any(start <= number < end for start, end in changes.get(path, ())):
+            patch_files[path][0] += hit
+            patch_files[path][1] += 1
+    patch_hits = sum(hit for hit, _ in patch_files.values())
+    patch_lines = sum(lines for _, lines in patch_files.values())
     # If an entire touched source file vanishes from reporting, a patch score
     # cannot distinguish excluded code from no executable lines. Require review.
     missed = changes.keys() - {name for name, _ in new}
     if missed:
         raise ValueError("Changed production sources are missing from coverage: " + ", ".join(sorted(missed)))
-    patch_pass = not patch or 100 * sum(patch) >= 60 * len(patch)
+    patch_pass = patch_lines == 0 or 100 * patch_hits >= 60 * patch_lines
     project_pass = 100 * (oh * np - nh * op) <= op * np
     return {
         "base": {"covered": oh, "measured": op},
         "head": {"covered": nh, "measured": np},
         "delta_percentage_points": round(100 * (nh / np - oh / op), 4),
-        "patch": {"covered": sum(patch), "measured": len(patch), "applicable": bool(patch)},
+        "patch": {"covered": patch_hits, "measured": patch_lines, "applicable": patch_lines > 0},
+        "changed_files": {path: {"covered": hit, "measured": lines}
+                          for path, (hit, lines) in sorted(patch_files.items())},
         "project_pass": project_pass,
         "patch_pass": patch_pass,
         "passed": patch_pass and project_pass,

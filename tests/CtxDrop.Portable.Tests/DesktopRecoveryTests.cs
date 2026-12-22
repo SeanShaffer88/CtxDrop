@@ -50,6 +50,16 @@ public sealed class DesktopRecoveryTests
         Assert.Equal([b],DesktopRecovery.Remainder(resumed,result));
     }
     [Fact]
+    public void Missing_history_requires_explicit_uncertain_retry()
+    {
+        using var dir=new Fixture();string a=dir.File("a.txt"),b=dir.File("b.txt");
+        var pending=new PendingRun(){ActionId="text.lines.length",Paths=[a,b]};
+        var preview=DesktopRecovery.Preview(pending,new(){PluginDirectory=""},[]);
+        Assert.False(preview.HasJournal);Assert.Empty(DesktopRecovery.Choose(preview,false));
+        Assert.Equal([a,b],DesktopRecovery.Choose(preview,true));
+        Assert.Equal([a,b],DesktopRecovery.ForResume(preview).Paths);
+    }
+    [Fact]
     public void Completion_removes_only_known_done_files_and_keeps_canceled_and_held_files()
     {
         var pending=new PendingRun(){ActionId="text.lines.length",Paths=["a","b","c"]};

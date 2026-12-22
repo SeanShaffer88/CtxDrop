@@ -670,6 +670,7 @@
   "resume.heading": "Riprendere un'azione interrotta?",
   "resume.later": "Più tardi",
   "resume.resume": "Riprendi",
+  "resume.queueSaveFailed": "CtxDrop non può salvare questa operazione per riprenderla. Controlla la cartella delle impostazioni prima di riprovare.",
   "resume.resumeRetry": "Riprendi e riprova i file incerti",
   "resume.skipped.one": "{0} file è pronto e verrà saltato",
   "resume.skipped.other": "{0} file sono pronti e verranno saltati",

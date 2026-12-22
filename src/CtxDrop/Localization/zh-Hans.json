@@ -650,6 +650,7 @@
   "resume.heading": "要恢复中断的操作吗？",
   "resume.later": "稍后",
   "resume.resume": "恢复",
+  "resume.queueSaveFailed": "CtxDrop 无法保存此操作以供恢复。请先检查设置文件夹，再重试。",
   "resume.resumeRetry": "继续并重试不确定的文件",
   "resume.skipped.other": "{0} 个文件已完成，将跳过",
   "resume.text": "{0} · {1} 个文件\n\n该操作可能会重复在应用关闭前刚完成的工作。",

@@ -650,6 +650,7 @@
   "resume.heading": "중단된 작업을 다시 시작할까요?",
   "resume.later": "나중에",
   "resume.resume": "다시 시작",
+  "resume.queueSaveFailed": "CtxDrop에서 이 작업을 재개할 수 있도록 저장하지 못했습니다. 다시 시도하기 전에 설정 폴더를 확인하십시오.",
   "resume.resumeRetry": "다시 시작하고 불확실한 파일 다시 시도",
   "resume.skipped.other": "{0}개 파일이 완료되어 건너뜁니다",
   "resume.text": "{0} · {1}개 파일\n\n앱이 닫히기 직전에 완료된 작업을 반복할 수 있습니다.",

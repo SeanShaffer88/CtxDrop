@@ -670,6 +670,7 @@
   "resume.heading": "Eine unterbrochene Aktion fortsetzen?",
   "resume.later": "Später",
   "resume.resume": "Fortsetzen",
+  "resume.queueSaveFailed": "CtxDrop kann diesen Vorgang nicht für die Wiederaufnahme speichern. Prüfen Sie den Einstellungsordner, bevor Sie es erneut versuchen.",
   "resume.resumeRetry": "Fortsetzen und unsichere Dateien erneut versuchen",
   "resume.skipped.one": "{0} Datei ist fertig und wird übersprungen",
   "resume.skipped.other": "{0} Dateien sind fertig und werden übersprungen",

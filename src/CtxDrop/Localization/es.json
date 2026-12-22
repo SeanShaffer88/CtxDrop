@@ -670,6 +670,7 @@
   "resume.heading": "¿Reanudar una acción interrumpida?",
   "resume.later": "Más tarde",
   "resume.resume": "Reanudar",
+  "resume.queueSaveFailed": "CtxDrop no puede guardar esta ejecución para reanudarla. Compruebe la carpeta de configuración antes de volver a intentarlo.",
   "resume.resumeRetry": "Reanudar y reintentar los archivos inciertos",
   "resume.skipped.one": "{0} archivo está listo y se omitirá",
   "resume.skipped.other": "{0} archivos están listos y se omitirán",

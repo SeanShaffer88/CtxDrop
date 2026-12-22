@@ -101,10 +101,10 @@ internal sealed partial class MenuForm
         // The journal knows what the interrupted run already proved, when it has a
         // record for this run: files done there are not run again, files that
         // changed are named, and files with no recorded result are retried only
-        // when the user says so. A run with no record (saved before the journal
-        // existed) resumes the way it always has.
+        // when the user says so. Missing evidence is also uncertain, not a
+        // proof that a file never ran.
         var record = RunHistory.Load().FirstOrDefault(r => r.Id == pending.Id);
-        var plan = record is null ? null : ResumePlanner.Plan(targets.Select(t => t.Path), record);
+        var plan = ResumePlanner.Plan(targets.Select(t => t.Path), record);
 
         var discardRun = new TaskDialogButton(Loc.T("resume.discard", "Delete"));
         var later = new TaskDialogButton(Loc.T("resume.later", "Later"));
@@ -119,28 +119,11 @@ internal sealed partial class MenuForm
 
         string routeNote = pending.OutputDirectory is null ? "" : "\n" +
             Loc.F("review.batchSavedFolder", "Output folder saved for this run: {0}", BatchOutputReview.Display(pending.OutputDirectory));
-        if (plan is null)
-        {
-            var resume = new TaskDialogButton(Loc.T("resume.resume", "Continue"));
-            prompt.Text = Loc.F("resume.text", "{0} · {1} files\n\nThe action can do again some work that it completed just before the app closed.", Loc.ActionTitle(action, targets.Count), targets.Count) + routeNote;
-            prompt.Buttons.Insert(0, resume);
-            if (!ShowTask(prompt, out var picked)) return;
-            if (picked == discardRun) PendingRuns.Remove(pending.Id);
-            else if (picked == resume)
-            {
-                // Files the action no longer takes stay in the saved run; only
-                // the files that run leave it. The rewrite lands before the
-                // run starts, so a crash during the run cannot lose them.
-                var remainder = ResumePlanner.Remainder(pending.Paths, null, targets.Select(t => t.Path));
-                if (pending.OutputDirectory is null) PendingRuns.KeepOnly(pending.Id, remainder);
-                RunSeeded(pending, action, targets, remainder);
-            }
-            return;
-        }
-
         var lines = new List<string>
         {
-            Loc.F("resume.textKnown", "{0} · {1} files\n\nThe saved results of the run show the work that remains.", Loc.ActionTitle(action, targets.Count), targets.Count),
+            record is null
+                ? Loc.F("resume.text", "{0} · {1} files\n\nThere is no result record. Some files can already be complete.", Loc.ActionTitle(action, targets.Count), targets.Count)
+                : Loc.F("resume.textKnown", "{0} · {1} files\n\nThe saved results of the run show the work that remains.", Loc.ActionTitle(action, targets.Count), targets.Count),
         };
         if (plan.Skipped.Count > 0)
             lines.Add(Loc.N("resume.skipped", plan.Skipped.Count, "{0} file is complete. CtxDrop will skip it", "{0} files are complete. CtxDrop will skip them"));
@@ -171,12 +154,10 @@ internal sealed partial class MenuForm
         var runTargets = targets.Where(t => chosenSet.Contains(t.Path)).ToList();
         if (runTargets.Count > 0)
         {
-            // The files the user did not choose — the held uncertain files —
-            // stay in the saved run. The rewrite lands before the run starts,
-            // so a crash during the run cannot lose them; the run leaves
-            // exactly this remainder behind when it ends.
+            // Keep the original queue until RunJobsAsync atomically writes
+            // the selected and held files together. A crash before that
+            // replacement cannot lose any chosen work.
             var remainder = ResumePlanner.Remainder(pending.Paths, plan, chosen);
-            if (pending.OutputDirectory is null) PendingRuns.KeepOnly(pending.Id, remainder);
             RunSeeded(pending, action, runTargets, remainder);
         }
     }

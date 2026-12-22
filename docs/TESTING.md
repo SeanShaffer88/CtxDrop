@@ -68,7 +68,7 @@ committed file with the output of the generator, and fails if they are different
 
 ## Coverage policy
 
-- A PR must not decrease the project coverage by more than 1% (refer to `codecov.yml`).
+- A PR must not decrease project line coverage by more than one percentage point from its exact base. At least 60% of the changed executable lines must be covered.
 - New public types must have unit tests.
 
 ## Appearance themes
@@ -77,6 +77,18 @@ The Drop-Box and its Settings preview share `TileFace.Paint`. Put new surface ef
 
 Use `dotnet test CtxDrop.slnx -c Release` for the palette and compatibility tests. They render six distinct surfaces with identical colors at 100%, 150%, and 200% scale, and check the stated label contrast. The hosted Layout proof checks accessible theme names and small-window controls in English and German. It does not test physical monitor changes or run Narrator.
 
+## Restricted MCP qualification
+
+`McpRestrictedTests` covers deny-all startup, misplaced CLI flags, immutable root inputs, bounded canonical text snapshots, existing bundle search/projection, rejected auxiliary options and formats, path traversal and sibling-prefix refusals, hardlinks and linked ancestors, size limits, cancellation and disposal. Protocol tests exercise legacy and modern discovery and denial. The official SDK client exercises allowed reads and denied actions under both protocol families. Wire cancellation uses an owned 4 MiB text fixture and checks that cancellation suppresses its response while ping still succeeds.
+
+These are owned local Windows NTFS fixtures. Actual cloud placeholders, non-NTFS filesystems, hostile concurrent rename and physical-device behavior require separate qualification. No external parser, process, pack or custom action is qualified for restricted mode; dispatch refuses those routes. Run the focused checks with `dotnet test tests/CtxDrop.Tests/CtxDrop.Tests.csproj -c Release --filter "FullyQualifiedName~McpRestrictedTests|FullyQualifiedName~Official_client_uses_restricted|FullyQualifiedName~McpModernTests"`.
+
 ## Native qualification evidence
 
 Standard app tests skip two opt-in desktop tests. The private desktop harness must run those checks separately; a green standard suite does not replace them. Hosted batch-review and Layout proof runs establish only their tested revision and injected UI behavior. Release 1.9.0 retained separate native folder and batch-review evidence at its implementation checkpoint. No exact release-head batch/Layout dispatch is asserted. Narrator speech, physical hold-click gestures, and physical mixed-DPI transitions require separate observed native checks.
+
+## CI coverage delivery
+
+CI retains raw XPlat Cobertura reports for the tested checkout and its exact base in `cobertura-coverage` and `cobertura-coverage-baseline`. The base is the pull request target commit, the previous main commit on push, or the first parent on manual dispatch. CI reruns the base tests in a separate checkout on the same runner and fails if either suite, report gate, or comparison fails. Both coverage builds override `DebugType=portable`. `scripts/Prepare-WindowsCoverage.ps1` copies four .NET 10 Windows Desktop runtime assemblies into the Windows test output so Coverlet can resolve WinForms enum metadata; the PAF proof rebuilds in a separate intermediate directory with the normal release settings. The gate refuses reports that omit the Windows entry point. The bounded Windows report guard rejects missing or oversized evidence, links and XML DTDs; it requires four distinct validated reports on each side.
+
+`scripts/coverage-gate.py` maps reports onto versioned production C# files under `src/`. It unions hits by source file and line rather than averaging reports. Patch coverage counts executable head lines in zero-context Git addition ranges; removed lines and files without changed executable lines are not counted, and renamed production files count as additions. A changed source that is entirely missing from instrumentation fails closed, as does a still-versioned source that was reported only in the baseline. No patch percentage is claimed when no applicable lines were changed. The gate runs without a Codecov account or upload. It preserves the previous numeric thresholds; repository source mapping and coverage denominators may differ from Codecov's reporting. It does not measure branch coverage or native UI coverage. Run `python scripts/test-coverage-gate.py` for synthetic regressions.

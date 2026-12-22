@@ -48,8 +48,11 @@ internal static class Program
     static int RunCli(string[] args)
     {
         ConsoleIo.Attach(out var stdout, out var stderr);
-        var (settings, _) = Cli.LoadCommandSettings(args);
-        Loc.Apply(settings.Language);
+        if (!Cli.UsesRestrictedStartup(args))
+        {
+            var (settings, _) = Cli.LoadCommandSettings(args);
+            Loc.Apply(settings.Language);
+        }
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
         try { return Cli.RunAsync(args, stdout, stderr, cts.Token).GetAwaiter().GetResult(); }

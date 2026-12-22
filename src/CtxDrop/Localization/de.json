@@ -12,6 +12,8 @@
   "action.archive.extracttar": "Hier entpacken",
   "action.archive.extracttar.detail": "In einen neuen Ordner",
   "action.archive.list": "Inhaltsliste kopieren",
+  "action.archive.zip.tar": "ZIP in TAR umwandeln",
+  "action.archive.zip.tar.detail": "Speichert gewöhnliche Dateien und Ordner eines ZIP als unkomprimiertes USTAR. Namen müssen ASCII verwenden. ZIP-Metadaten werden nicht übernommen.",
   "action.archive.tar.zip": "TAR in ZIP umwandeln",
   "action.archive.tar.zip.detail": "Nur unkomprimierte USTAR-Dateien und -Ordner. Zeitstempel, Berechtigungen und Eigentümer werden nicht übernommen.",
   "action.audio.cue.split": "Nach Cue-Sheet aufteilen",
@@ -1038,6 +1040,8 @@
   "action.image.photo.detail": "Nur Kamera, Objektiv und Datum · kein Standort",
   "action.image.code.read": "QR-Code oder Barcode lesen",
   "action.image.code.read.detail": "Schreibt nur Text; öffnet den Inhalt niemals",
+  "action.text.code.structure": "Codestruktur speichern",
+  "action.text.code.structure.detail": "Listet wahrscheinliche Deklarationen, Import- und Routenzeilen als JSON auf. Führt keinen Code aus.",
   "action.text.code.make": "QR-Code oder Barcode erstellen…",
   "action.text.code.make.detail": "Textdatei zu PNG · benötigt FFmpeg",
   "action.doc.pdf.delete": "PDF-Seiten löschen…",
@@ -1371,5 +1375,8 @@
   "param.table": "Tabellenname",
   "param.table.hint": "Exakter Name. Bei einer Datenbank mit nur einer Tabelle leer lassen.",
   "action.text.yaml.toml.via-json": "YAML über JSON in TOML konvertieren",
-  "action.text.yaml.toml.via-json.detail": "Eine YAML-Zuordnung bis 64 KiB. Kommentare und Stil gehen verloren. TOML nutzt übliche Gleitkommagenauigkeit."
+  "action.text.yaml.toml.via-json.detail": "Eine YAML-Zuordnung bis 64 KiB. Kommentare und Stil gehen verloren. TOML nutzt übliche Gleitkommagenauigkeit.",
+  "keyboard.help": "Tastenkombinationen",
+  "keyboard.dropBox": "Drop-Box: Drücken Sie die Eingabetaste, die Menütaste oder Umschalt+F10, um das Menü zu öffnen. Strg+V fügt Inhalte ein.",
+  "keyboard.actions": "Aktionsauswahl: Mit Tab wechseln Sie zwischen den Steuerelementen. Geben Sie Suchtext zum Filtern ein. Mit Pfeil nach oben oder unten wählen Sie eine Kategorie; Eingabe oder Pfeil rechts öffnet sie. Esc geht zurück oder leert die Suche."
 }

@@ -18,7 +18,7 @@ internal sealed partial class DropTargetForm : Form
     readonly AppHost _host;
     readonly ContextMenuStrip _menu = new();
     readonly ToolStripMenuItem _topMostItem, _lockItem;
-    readonly ToolStripMenuItem _chooseItem, _pasteItem, _manageItem, _settingsItem, _exitItem;
+    readonly ToolStripMenuItem _chooseItem, _pasteItem, _manageItem, _settingsItem, _keyboardHelpItem, _exitItem;
     bool _snap = true;
     readonly ToolTip _tip = new() { InitialDelay = 600 };
     readonly bool _elevated = IsElevated();
@@ -72,6 +72,7 @@ internal sealed partial class DropTargetForm : Form
         _pasteItem = new ToolStripMenuItem("", null, (_, _) => PasteFromClipboard()) { ShortcutKeyDisplayString = "Ctrl+V" };
         _manageItem = new ToolStripMenuItem("", null, (_, _) => _host.OpenManage(this, ManagePage.Chains));
         _settingsItem = new ToolStripMenuItem("", null, (_, _) => _host.OpenSettingsWindow(this));
+        _keyboardHelpItem = new ToolStripMenuItem("", null, (_, _) => TaskDialog.ShowDialog(this, KeyboardHelp.Create())) { ShortcutKeyDisplayString = "F1" };
         _exitItem = new ToolStripMenuItem("", null, (_, _) => _host.ExitApp());
         _menu.Items.AddRange([
             _topMostItem,
@@ -81,6 +82,7 @@ internal sealed partial class DropTargetForm : Form
             new ToolStripSeparator(),
             _manageItem,
             _settingsItem,
+            _keyboardHelpItem,
             new ToolStripSeparator(),
             _exitItem,
         ]);
@@ -395,6 +397,7 @@ internal sealed partial class DropTargetForm : Form
         _pasteItem.Text = Loc.T("target.paste", "&Paste from clipboard");
         _manageItem.Text = Loc.T("button.manage", "&Manage…");
         _settingsItem.Text = Loc.T("target.settingsOpen", "&Settings…");
+        _keyboardHelpItem.Text = Loc.T("keyboard.help", "Keyboard shortcuts");
         _exitItem.Text = Loc.T("target.exit", "&Exit");
     }
 
@@ -534,7 +537,8 @@ internal sealed partial class DropTargetForm : Form
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.KeyData == (Keys.Control | Keys.V)) { e.Handled = true; PasteFromClipboard(); }
+        if (e.KeyData == Keys.F1) { e.Handled = true; TaskDialog.ShowDialog(this, KeyboardHelp.Create()); }
+        else if (e.KeyData == (Keys.Control | Keys.V)) { e.Handled = true; PasteFromClipboard(); }
         // Keyboard path to the right-click menu: Enter, the Menu key, or Shift+F10.
         // (Esc needs no code here: the open menu closes itself on Esc, as before.)
         else if (e.KeyCode is Keys.Enter or Keys.Apps || e.KeyData == (Keys.Shift | Keys.F10))

@@ -12,7 +12,7 @@ are on by default**._
 | **2 - LibreOffice** | Install LibreOffice (~350 MB; CtxDrop never downloads it) | Word/Excel/PowerPoint/OpenDocument/RTF conversions and document compare |
 | **3 - Optional tools** | Each tool separately; CtxDrop finds the tools that are installed | One or more actions for each tool, in the Optional tools pack |
 
-## Packs (288 registered IDs with the default settings)
+## Packs (290 registered IDs with the default settings)
 
 | Pack | Id | Actions | Needs |
 |------|----|---------|-------|
@@ -20,8 +20,8 @@ are on by default**._
 | Media (video & audio) | `media` | 62 | FFmpeg, Tesseract OCR, whisper.cpp (local model required) (some actions) |
 | Image | `image` | 41 | FFmpeg (some actions) |
 | Documents | `docs` | 35 | LibreOffice (some actions) |
-| Text & data | `text` | 101 | FFmpeg (some actions) |
-| Archives | `archives` | 5 | - |
+| Text & data | `text` | 102 | FFmpeg (some actions) |
+| Archives | `archives` | 6 | - |
 | Optional tools | `optional` | 16 | ImageMagick, 7-Zip, Pandoc, Tesseract OCR, ExifTool, Poppler (pdftotext/pdftoppm), Calibre (ebook tools), Ghostscript |
 
 External packs from the pack folder, custom actions and saved chains add their own actions to
@@ -41,6 +41,7 @@ selection rules and file content checks determine actual targets.
 | `archive.extracttar` | Extract here | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
 | `archive.list` | Copy list of contents | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
 | `archive.tar.zip` | Convert TAR to ZIP | archives | - | .tar |
+| `archive.zip.tar` | Convert ZIP to TAR | archives | - | .zip |
 | `comic.extract` | Extract comic pages | archives | - | .zip .7z .rar .gz .tgz .tar .bz2 .xz .cbz |
 | `checksum.verify` | Verify checksums | core | - | * |
 | `context.bundle` | Extract a context bundle… | core | - | * |
@@ -170,7 +171,7 @@ selection rules and file content checks determine actual targets.
 | `audio.waveform` | Waveform image | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
 | `audiobook.chapters` | Split into chapters | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
 | `audiobook.merge` | Merge into audiobook | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
-| `image.avif` | Convert to AVIF | media | FFmpeg | .png .jpg .jpeg .bmp .gif .tif .tiff .webp .heic .heif |
+| `image.avif` | Convert to AVIF | media | FFmpeg | .png .jpg .jpeg .bmp .gif .tif .tiff .webp |
 | `media.speech.subtitles` | Transcribe speech to subtitles… | media | FFmpeg | .mp3 .wav .flac .ogg .oga .opus .m4a .m4b .aac .wma .aif .aiff .mka .weba |
 | `media.speech.transcript` | Transcribe speech to text. | media | whisper.cpp (local model required) | .flac .m4a .mkv .mov .mp3 .mp4 .oga .ogg .opus .wav .webm |
 | `sub.convert` | Convert subtitles… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
@@ -202,7 +203,7 @@ selection rules and file content checks determine actual targets.
 | `video.scenes` | List scene changes… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
 | `video.speed` | Change speed… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
 | `video.still` | Save a frame as PNG… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
-| `video.subs.embed` | Add subtitle track… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
+| `video.subs.embed` | Add subtitle track… | media | FFmpeg | .mp4 .srt .vtt |
 | `video.subs.extract` | Extract subtitles | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
 | `video.subtitles.burn` | Burn subtitles into video… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
 | `video.trim` | Trim… | media | FFmpeg | .mp4 .m4v .3gp .3g2 .mov .qt .mkv .webm .avi .wmv .asf .flv .mpg .mpeg .m2v .vob .m2ts .mts .ogv |
@@ -246,6 +247,7 @@ selection rules and file content checks determine actual targets.
 | `playlist.copy` | Copy playlist files | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.case` | Change case… | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.code.make` | Make a QR code or barcode… | text | FFmpeg | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
+| `text.code.structure` | Save code structure | text | - | .cs .js .mjs .ts .jsx .tsx .py .rb .go .rs .java .kt .c .h .cpp .hpp .cc .lua .sh .ps1 |
 | `text.compare` | Compare files… | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.crlf` | Line endings: CRLF (Windows) | text | - | .txt .md .markdown .json .jsonc .jsonl .xml .csv .tsv .log .ini .cfg .conf .yaml .yml .toml .html .htm .srt .vtt |
 | `text.csv.html` | Convert CSV to HTML table | text | - | .csv |

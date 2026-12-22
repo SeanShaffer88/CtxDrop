@@ -29,6 +29,8 @@ public sealed class McpModernTests
         var messages = await Wire(Request(JsonValue.Create("discover")!, "server/discover", Metadata()), Request(JsonValue.Create(17)!, "tools/list", Metadata()));
         var discovery = Find(messages, "\"discover\"")["result"]!;
         Assert.Equal("complete", discovery["resultType"]!.GetValue<string>());
+        Assert.Equal(0, discovery["ttlMs"]!.GetValue<int>());
+        Assert.Equal("private", discovery["cacheScope"]!.GetValue<string>());
         Assert.Equal("ctxdrop", discovery["_meta"]!["io.modelcontextprotocol/serverInfo"]!["name"]!.GetValue<string>());
         Assert.NotNull(discovery["capabilities"]!["tools"]); Assert.Null(discovery["capabilities"]!["resources"]);
         Assert.Equal(McpServer.ModernProtocolVersions.Concat(McpServer.SupportedProtocolVersions), discovery["supportedVersions"]!.AsArray().Select(v => v!.GetValue<string>()));

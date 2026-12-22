@@ -204,7 +204,7 @@ public static class ActionMenuTree
         if (id.StartsWith("archive.", StringComparison.Ordinal) || id.StartsWith("comic.", StringComparison.Ordinal)) return ["extract"];
         if (id.StartsWith("text.", StringComparison.Ordinal)) return id switch
         {
-            "text.code.make" => ["convert", "codes"], "text.toc" or "text.links" or "text.stats" => ["analyze"],
+            "text.code.make" => ["convert", "codes"], "text.toc" or "text.links" or "text.stats" or CodeStructure.ActionId => ["analyze"],
             "text.redact" => ["privacy"], "text.compare" => ["compare"], "text.notepad" => ["open"],
             _ when id.Contains("json", StringComparison.Ordinal) || id.Contains("csv", StringComparison.Ordinal) || id.Contains("yaml", StringComparison.Ordinal) || id.Contains("xml", StringComparison.Ordinal) => ["data"],
             _ when id.Contains("md", StringComparison.Ordinal) || id.Contains("html", StringComparison.Ordinal) || id.Contains("vtt", StringComparison.Ordinal) || id.Contains("srt", StringComparison.Ordinal) => ["convert"],

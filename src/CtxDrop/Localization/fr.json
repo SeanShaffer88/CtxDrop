@@ -12,6 +12,8 @@
   "action.archive.extracttar": "Extraire ici",
   "action.archive.extracttar.detail": "Dans un nouveau dossier",
   "action.archive.list": "Copier la liste du contenu",
+  "action.archive.zip.tar": "Convertir ZIP en TAR",
+  "action.archive.zip.tar.detail": "Enregistre les fichiers et dossiers ordinaires du ZIP dans un USTAR non compressé. Les noms doivent être en ASCII. Les métadonnées ZIP ne sont pas copiées.",
   "action.archive.tar.zip": "Convertir TAR en ZIP",
   "action.archive.tar.zip.detail": "Fichiers et dossiers USTAR non compressés uniquement. Les dates, les permissions et les propriétaires ne sont pas copiés.",
   "action.audio.cue.split": "Diviser par feuille cue",
@@ -1038,6 +1040,8 @@
   "action.image.photo.detail": "Appareil, objectif et date uniquement · sans localisation",
   "action.image.code.read": "Lire un code QR ou code-barres",
   "action.image.code.read.detail": "Écrit du texte uniquement ; n'ouvre jamais le contenu",
+  "action.text.code.structure": "Enregistrer la structure du code",
+  "action.text.code.structure.detail": "Liste les déclarations probables et les lignes d’importation et de routage en JSON. N’exécute pas le code.",
   "action.text.code.make": "Créer un code QR ou code-barres…",
   "action.text.code.make.detail": "Fichier texte vers PNG · nécessite FFmpeg",
   "action.doc.pdf.delete": "Supprimer des pages PDF…",
@@ -1371,5 +1375,8 @@
   "param.table": "Nom de la table",
   "param.table.hint": "Nom exact. Laissez vide si la base contient une seule table.",
   "action.text.yaml.toml.via-json": "Convertir YAML en TOML via JSON",
-  "action.text.yaml.toml.via-json.detail": "Un objet YAML de 64 Kio maximum. Les commentaires et le style ne sont pas conservés. TOML utilise la précision flottante habituelle."
+  "action.text.yaml.toml.via-json.detail": "Un objet YAML de 64 Kio maximum. Les commentaires et le style ne sont pas conservés. TOML utilise la précision flottante habituelle.",
+  "keyboard.help": "Raccourcis clavier",
+  "keyboard.dropBox": "Zone de dépôt : appuyez sur Entrée, la touche Menu ou Maj+F10 pour ouvrir le menu. Appuyez sur Ctrl+V pour coller.",
+  "keyboard.actions": "Sélecteur d’actions : utilisez Tab pour passer d’un contrôle à l’autre. Saisissez du texte dans la recherche pour filtrer. Sélectionnez une catégorie avec Haut ou Bas, puis ouvrez-la avec Entrée ou Droite. Appuyez sur Échap pour revenir ou effacer la recherche."
 }

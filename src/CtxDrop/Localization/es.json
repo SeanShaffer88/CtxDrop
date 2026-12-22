@@ -12,6 +12,8 @@
   "action.archive.extracttar": "Extraer aquí",
   "action.archive.extracttar.detail": "En una carpeta nueva",
   "action.archive.list": "Copiar lista de contenido",
+  "action.archive.zip.tar": "Convertir ZIP a TAR",
+  "action.archive.zip.tar.detail": "Guarda archivos y carpetas normales de un ZIP en un USTAR sin comprimir. Los nombres deben usar ASCII. No se copian los metadatos ZIP.",
   "action.archive.tar.zip": "Convertir TAR a ZIP",
   "action.archive.tar.zip.detail": "Solo archivos y carpetas USTAR sin compresión. No se copian las fechas, los permisos ni los propietarios.",
   "action.audio.cue.split": "Dividir por hoja cue",
@@ -1038,6 +1040,8 @@
   "action.image.photo.detail": "Solo cámara, objetivo y fecha · sin ubicación",
   "action.image.code.read": "Leer un código QR o de barras",
   "action.image.code.read.detail": "Solo escribe texto; nunca abre el contenido",
+  "action.text.code.structure": "Guardar estructura del código",
+  "action.text.code.structure.detail": "Lista posibles declaraciones y líneas de importación y rutas en JSON. No ejecuta código.",
   "action.text.code.make": "Crear un código QR o de barras…",
   "action.text.code.make.detail": "Archivo de texto a PNG · requiere FFmpeg",
   "action.doc.pdf.delete": "Eliminar páginas PDF…",
@@ -1371,5 +1375,8 @@
   "param.table": "Nombre de la tabla",
   "param.table.hint": "Nombre exacto. Déjelo vacío si la base de datos tiene una sola tabla.",
   "action.text.yaml.toml.via-json": "Convertir YAML a TOML mediante JSON",
-  "action.text.yaml.toml.via-json.detail": "Una asignación YAML de hasta 64 KiB. No conserva los comentarios ni el estilo. TOML usa precisión de coma flotante normal."
+  "action.text.yaml.toml.via-json.detail": "Una asignación YAML de hasta 64 KiB. No conserva los comentarios ni el estilo. TOML usa precisión de coma flotante normal.",
+  "keyboard.help": "Atajos de teclado",
+  "keyboard.dropBox": "Buzón: Pulsa Intro, la tecla Menú o Mayús+F10 para abrir el menú. Pulsa Ctrl+V para pegar.",
+  "keyboard.actions": "Selector de acciones: Pulsa Tab para pasar de un control a otro. Escribe en la búsqueda para filtrar. Pulsa Arriba o Abajo para seleccionar una categoría; ábrela con Intro o Derecha. Pulsa Esc para volver o borrar la búsqueda."
 }

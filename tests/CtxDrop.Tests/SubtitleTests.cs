@@ -163,7 +163,7 @@ public class SubtitleTests
     // ── Registry surface ─────────────────────────────────────────────────────
 
     [Fact]
-    public void Subtitle_actions_accept_the_three_subtitle_types_only()
+    public void Shift_accepts_the_subtitle_types_and_standalone_conversion_is_disabled()
     {
         using var d = new TestDir();
         var srt = Make.Item(d.File("a.srt", "x"), d.Path);
@@ -172,15 +172,13 @@ public class SubtitleTests
         var txt = Make.Item(d.File("a.txt", "x"), d.Path);
         var mp4 = Make.Item(d.File("a.mp4", "x"), d.Path);
 
-        foreach (var id in new[] { "sub.convert", "sub.shift" })
-        {
-            var a = A(id);
-            Assert.True(a.Accepts(srt), id);
-            Assert.True(a.Accepts(vtt), id);
-            Assert.True(a.Accepts(ass), id);
-            Assert.False(a.Accepts(txt), id);
-            Assert.False(a.Accepts(mp4), id);
-        }
+        var shift = A("sub.shift");
+        Assert.True(shift.Accepts(srt));
+        Assert.True(shift.Accepts(vtt));
+        Assert.True(shift.Accepts(ass));
+        Assert.False(shift.Accepts(txt));
+        Assert.False(shift.Accepts(mp4));
+        Assert.Empty(A("sub.convert").Targets([srt, vtt, ass, txt, mp4]));
     }
 
     [Fact]

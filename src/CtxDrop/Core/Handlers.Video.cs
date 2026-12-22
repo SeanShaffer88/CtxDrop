@@ -101,17 +101,8 @@ internal static partial class Handlers
 
     // ── Subtitles ────────────────────────────────────────────────────────────
 
-    public static Task ConvertSubtitles(JobContext c, CancellationToken ct)
-    {
-        var target = "." + c.Str("subformat");
-        if (string.Equals(target, c.Item.Ext, StringComparison.OrdinalIgnoreCase))
-        {
-            c.Skip($"Already a {target} file; nothing to convert.");
-            return Task.CompletedTask;
-        }
-        var o = c.NewOutput(target, "_converted");
-        return Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.SubConvert(c.Item.Path, o.TempPath), c.Progress, ct);
-    }
+    public static Task ConvertSubtitles(JobContext c, CancellationToken ct) =>
+        throw new ToolException(SubtitleConversionGate.Reason);
 
     /// <summary>
     /// Moves every cue by the offset, in pure text: SRT and WebVTT parse exactly, so
@@ -167,13 +158,7 @@ internal static partial class Handlers
         return SubtitleProbe.ParseStreams(string.Join("\n", lines), c.Item.Name);
     }
 
-    public static async Task EmbedSubtitles(JobContext c, CancellationToken ct)
-    {
-        var video = c.Items.First(i => i.Kind == FileKind.Video);
-        var subs = c.Items.First(i => i.Ext is ".srt" or ".vtt" or ".ass");
-        var o = c.NewOutputIn(video.Dir, video.Stem + "_subbed", ".mp4");
-        await Ffmpeg.RunAsync(c.FfmpegExe, FfArgs.EmbedSubs(video.Path, subs.Path, o.TempPath), c.Progress, ct).ConfigureAwait(false);
-    }
+    public static Task EmbedSubtitles(JobContext c, CancellationToken ct) => SubtitleEmbedding.RunAsync(c, ct);
 
     static (double Start, double? Length) Range(JobContext c)
     {

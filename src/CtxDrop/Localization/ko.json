@@ -12,6 +12,8 @@
   "action.archive.extracttar": "여기에 압축 풀기",
   "action.archive.extracttar.detail": "새 폴더로",
   "action.archive.list": "내용 목록 복사",
+  "action.archive.zip.tar": "ZIP을 TAR로 변환",
+  "action.archive.zip.tar.detail": "일반 ZIP 파일과 폴더를 비압축 USTAR로 저장합니다. 이름에는 ASCII만 사용할 수 있으며 ZIP 메타데이터는 복사하지 않습니다.",
   "action.archive.tar.zip": "TAR를 ZIP으로 변환",
   "action.archive.tar.zip.detail": "압축되지 않은 USTAR 파일과 폴더만 지원합니다. 날짜, 권한 및 소유자 정보는 복사하지 않습니다.",
   "action.audio.cue.split": "CUE 시트로 분할",
@@ -1013,6 +1015,8 @@
   "action.image.photo.detail": "카메라, 렌즈, 날짜만 · 위치 제외",
   "action.image.code.read": "QR 코드 또는 바코드 읽기",
   "action.image.code.read.detail": "텍스트만 기록하며 내용을 열지 않음",
+  "action.text.code.structure": "코드 구조 저장",
+  "action.text.code.structure.detail": "선언으로 추정되는 항목과 가져오기 및 경로 줄 번호를 JSON에 기록합니다. 코드는 실행하지 않습니다.",
   "action.text.code.make": "QR 코드 또는 바코드 만들기…",
   "action.text.code.make.detail": "텍스트 파일을 PNG로 · FFmpeg 필요",
   "action.doc.pdf.delete": "PDF 페이지 삭제…",
@@ -1346,5 +1350,8 @@
   "param.table": "테이블 이름",
   "param.table.hint": "정확한 이름을 입력하세요. 테이블이 하나뿐이면 비워 두세요.",
   "action.text.yaml.toml.via-json": "JSON을 거쳐 YAML을 TOML로 변환",
-  "action.text.yaml.toml.via-json.detail": "64 KiB 이하의 YAML 매핑 하나만 지원합니다. 주석과 스타일은 보존하지 않습니다. TOML은 일반 부동 소수점 정밀도를 사용합니다."
+  "action.text.yaml.toml.via-json.detail": "64 KiB 이하의 YAML 매핑 하나만 지원합니다. 주석과 스타일은 보존하지 않습니다. TOML은 일반 부동 소수점 정밀도를 사용합니다.",
+  "keyboard.help": "키보드 단축키",
+  "keyboard.dropBox": "드롭 상자: Enter, 메뉴 키 또는 Shift+F10을 눌러 메뉴를 엽니다. Ctrl+V로 붙여넣습니다.",
+  "keyboard.actions": "작업 선택기: Tab으로 컨트롤 사이를 이동합니다. 검색란에 입력하여 필터링합니다. 위쪽 또는 아래쪽 화살표로 범주를 선택하고 Enter 또는 오른쪽 화살표로 엽니다. Esc로 돌아가거나 검색을 지웁니다."
 }

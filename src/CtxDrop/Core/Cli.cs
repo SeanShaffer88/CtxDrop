@@ -8,7 +8,7 @@ namespace CtxDrop.Core;
 /// </summary>
 public static class Cli
 {
-    static readonly string[] Commands = ["help", "version", "actions", "detect", "plan", "run", "chains", "run-chain", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo", "context", "bundle", "search", "schema", "folder-inventory"];
+    static readonly string[] Commands = ["help", "version", "actions", "detect", "plan", "run", "chains", "run-chain", "ffmpeg", "libreoffice", "language", "mcp", "guide", "deps", "backups", "undo", "context", "bundle", "search", "schema", "folder-inventory", "drive-info", "sort-preview"];
 
     /// <summary>
     /// True when argv is a command rather than files to open. Explorer, Send To and drops always pass
@@ -31,10 +31,14 @@ public static class Cli
     public static Task<int> RunAsync(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr, CancellationToken ct = default) =>
         RunAsync(args, stdout, stderr, () => LoadCommandSettings(args), ct);
 
+    internal static bool UsesRestrictedStartup(IReadOnlyList<string> args) =>
+        args.Skip(1).TakeWhile(value => value != "--").Any(value => value is "--restricted" or "--allow-root");
+
     internal static (Settings Settings, string? Warning) LoadCommandSettings(IReadOnlyList<string> args) =>
+        UsesRestrictedStartup(args) ? (new Settings { LoadFailed = true }, null) :
         (args.Count == 0 ? "" : args[0].Trim().ToLowerInvariant()) switch
         {
-            "folder-inventory" => (new Settings(), null),
+            "folder-inventory" or "drive-info" or "sort-preview" => (new Settings(), null),
             "run" when ReadOnlyRunSettings(args) => SettingsStore.LoadReadOnly(),
             "plan" or "mcp" or "actions" => SettingsStore.LoadReadOnly(),
             _ => SettingsStore.Load(),
@@ -49,17 +53,45 @@ public static class Cli
     internal static async Task<int> RunAsync(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr,
         Func<(Settings, string?)> loadSettings, CancellationToken ct = default)
     {
-        bool json = args.Any(a => a == "--json");
+        bool sortPreview = args.Count > 0 && args[0].Trim().Equals("sort-preview", StringComparison.OrdinalIgnoreCase);
+        bool json = sortPreview ? args.TakeWhile(a => a != "--").Contains("--json") : args.Any(a => a == "--json");
         try
         {
+            switch (args.Count == 0 ? "" : args[0].Trim().ToLowerInvariant())
+            {
+                case "sort-preview":
+                    return SortPreview.Run(args, stdout, ct);
+            }
             var opts = Parse(args);
             if (opts.IncludeOutputManifest && (opts.Command != "run" || !opts.Json))
                 throw new AutomationException("usage", "--output-manifest is available only with run --json.", Automation.ExitUsage);
             if (opts.SkipExisting && opts.Command is not ("run" or "plan"))
                 throw new AutomationException("usage", "--skip-existing is only for run or plan.", Automation.ExitUsage);
+            if ((opts.Restricted || opts.AllowedRoots.Count != 0) && (opts.Command != "mcp" || !opts.Restricted))
+                throw new AutomationException("usage", "Use mcp --restricted with optional --allow-root directories.", Automation.ExitUsage);
+            if (opts.Command == "mcp" && opts.Restricted)
+            {
+                if (opts.Rest.Count != 0 || opts.Params.Count != 0 || opts.OutDir is not null || opts.Force || opts.Json)
+                    throw new AutomationException("usage", "Restricted MCP accepts only --restricted and --allow-root directories.", Automation.ExitUsage);
+                using var policy = new McpAccessPolicy(opts.AllowedRoots);
+                await McpServer.RunRestrictedAsync(Console.OpenStandardInput(), Console.OpenStandardOutput(), policy, ct).ConfigureAwait(false);
+                return Automation.ExitOk;
+            }
             // Inventory is independent of registered actions and never loads or repairs settings.
             switch (opts.Command)
             {
+                case "drive-info":
+                    if (opts.Rest.Count != 1 || args.Skip(1).Any(a => a.StartsWith("-", StringComparison.Ordinal) && a != "--json"))
+                        throw new AutomationException("usage",
+                            @"Usage: CtxDrop.exe drive-info C:\ [--json]", Automation.ExitUsage);
+                    var drive = FixedDriveInfo.Read(opts.Rest[0], ct);
+                    if (json)
+                        stdout.WriteLine(System.Text.Json.JsonSerializer.Serialize(drive));
+                    else
+                        stdout.WriteLine(FormattableString.Invariant(
+                            $"{drive.drive} {drive.file_system}: capacity {drive.capacity_bytes} bytes; free {drive.free_bytes} bytes; available {drive.available_bytes} bytes."));
+                    return Automation.ExitOk;
+
                 case "folder-inventory":
                     if (opts.Rest.Count != 1 || opts.Force || opts.Params.Count != 0)
                         throw new AutomationException("usage",
@@ -422,7 +454,7 @@ public static class Cli
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException)
         {
-            Log.Error("CLI", ex);
+            if (!sortPreview) Log.Error("CLI", ex);
             Fail("failed", ex.Message);
             return Automation.ExitFailed;
         }
@@ -463,12 +495,14 @@ public static class Cli
         w.Flush();
     }
 
-    sealed record Options(string Command, List<string> Rest, Dictionary<string, string> Params, string? OutDir, bool Json, bool Force, bool IncludeOutputManifest, bool SkipExisting);
+    sealed record Options(string Command, List<string> Rest, Dictionary<string, string> Params, string? OutDir, bool Json, bool Force, bool IncludeOutputManifest, bool SkipExisting, bool Restricted, List<string> AllowedRoots);
 
     static Options Parse(IReadOnlyList<string> args)
     {
         var rest = new List<string>();
         var ps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var allowedRoots = new List<string>();
+        bool restricted = false;
         string? outDir = null;
         bool json = false, force = false, literal = false, manifest = false, skipExisting = false;
         for (int i = 1; i < args.Count; i++)
@@ -478,6 +512,12 @@ public static class Cli
             switch (a)
             {
                 case "--": literal = true; break;
+                case "--restricted": restricted = true; break;
+                case "--allow-root":
+                    if (i + 1 >= args.Count || args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                        throw new AutomationException("usage", "--allow-root must have an absolute directory path.", Automation.ExitUsage);
+                    allowedRoots.Add(args[++i]);
+                    break;
                 case "--json": json = true; break;
                 case "--skip-existing": skipExisting = true; break;
                 case "--force": force = true; break;
@@ -516,7 +556,7 @@ public static class Cli
                     break;
             }
         }
-        return new Options(args.Count > 0 ? args[0].Trim().ToLowerInvariant() : "help", rest, ps, outDir, json, force, manifest, skipExisting);
+        return new Options(args.Count > 0 ? args[0].Trim().ToLowerInvariant() : "help", rest, ps, outDir, json, force, manifest, skipExisting, restricted, allowedRoots);
     }
 
     public static string Guide()
@@ -537,6 +577,7 @@ public static class Cli
         Scripting and AI agents (plain text, or one JSON object with --json)
           CtxDrop.exe actions [--json] [files…]        list actions (with files, only the actions that can use them)
           CtxDrop.exe detect  [--json] <files…>        file type of each file (from the content, not only the extension)
+          CtxDrop.exe sort-preview [--json] [--] <files...>  suggest categories from bounded local evidence; no moves
           CtxDrop.exe plan <action-id> [--set key=value] [--out-dir DIR] [--skip-existing] [--json] <files>
           CtxDrop.exe run <action-id> [--set key=value]… [--out-dir DIR] [--skip-existing] [--json [--output-manifest]] <files…>
                                                        run an action and show the files that it made
@@ -553,10 +594,12 @@ public static class Cli
           CtxDrop.exe undo [id] [--json]                undo the latest run (or one batch): restores
                                                        the original files and deletes the files that the run made
           CtxDrop.exe mcp                               Model Context Protocol server on stdin/stdout
+          CtxDrop.exe mcp --restricted [--allow-root DIR]  Opt-in bounded local read mode; repeat roots
           CtxDrop.exe guide                             full guide for AI agents (Markdown)
           CtxDrop.exe context [--set key=value] <files> create a cited context bundle (JSON); optional speech and frames are off
           CtxDrop.exe search <absolute-bundle> <query>   search local bundle chunks using literal terms
           CtxDrop.exe schema <name> [absolute-bundle]    get Contacts, Action items, Line items or Risks JSON Schema, or fill literal values
+          CtxDrop.exe drive-info C:\ [--json]          inspect one local fixed Windows drive without scanning its files
           CtxDrop.exe version | help
 
         CtxDrop never writes over a file. If a name is in use, CtxDrop adds _2, _3… A failed job leaves no files.

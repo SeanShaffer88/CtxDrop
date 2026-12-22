@@ -39,6 +39,17 @@ public static class ExternalActions
     {
         if (d.Requires == Capability.Ffmpeg)
         {
+            if (d.Id == "image.avif")
+            {
+                if (c.Items.Count != 1) throw new ToolException("AVIF conversion requires exactly one input per invocation.");
+                using var avifInput = await ExternalActionInput.CreateAsync(d, c.Item.Path, ct).ConfigureAwait(false);
+                var target = c.NewOutput("." + d.OutputExtension, "_converted");
+                var arguments = ActionTemplate.Resolve(d, avifInput.Path, target.TempPath, c.Params, c.Item.Path).ToList();
+                arguments.InsertRange(0, ["-protocol_whitelist", "file", "-f", avifInput.ImageDemuxer!, "-threads", "1"]);
+                arguments.InsertRange(arguments.Count - 1, ["-threads", "1"]);
+                await Ffmpeg.RunAsync(c.FfmpegExe, arguments, c.Progress, ct).ConfigureAwait(false);
+                return;
+            }
             var ffmpegOut = c.NewOutput("." + d.OutputExtension, "_converted");
             var ffmpegArgv = ActionTemplate.Resolve(d, c.Item.Path, ffmpegOut.TempPath, c.Params);
             // Ffmpeg.RunAsync adds its own prefix (-hide_banner -nostdin -y -progress ...).
@@ -148,7 +159,7 @@ public static class ExternalActions
                 Choices: ["0.5", "0.75", "1.5", "2.0"],
                 ChoiceLabels: ["Half volume", "Quieter (75%)", "Louder (150%)", "Double volume"])]),
         new("image.avif", "Convert to AVIF", Sections.Image, "media",
-            [".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".webp", ".heic", ".heif"],
+            [".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".webp"],
             Capability.Ffmpeg, ActionKind.ExternalCli,
             Argv: ["-i", "{in}", "-frames:v", "1", "-c:v", "libaom-av1", "-crf", "{opt.quality:30}",
                    "-b:v", "0", "-cpu-used", "6", "-pix_fmt", "yuv420p", "{out}"],

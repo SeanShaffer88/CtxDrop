@@ -19,7 +19,10 @@ public static class Preflight
     /// <summary>Null when the run may proceed; otherwise the reason it must not start.</summary>
     public static string? Check(DropAction action, IReadOnlyList<InputItem> items, Settings settings, Tools tools, OutputPlanner planner)
     {
+        if (SubtitleConversionGate.IsBlocked(action)) return SubtitleConversionGate.Reason;
         if (items.Count == 0) return "No files to run on.";
+        if (action.Id == SubtitleEmbedding.ActionId && SubtitleEmbedding.CheckSelection(items) is { } subtitleRefusal)
+            return subtitleRefusal;
 
         foreach (var item in items)
         {

@@ -234,7 +234,8 @@ For the full and correct list, run `actions --json`. The list includes the custo
 
 | Kind | Ids |
 |---|---|
-| Video | `video.gif`, `video.gif.small`, `video.gif.custom` (fps, width, start, length), `video.mp4`, `video.compress`, `video.fit` (maxmb), `video.webm`, `video.mkv`, `video.mp3`, `video.wav`, `video.mute`, `video.trim` (start, end, precise), `video.scale` (height), `video.rotate` (rotate: cw, ccw, 180), `video.still` (at), `video.frames` (fps, framesmode, framesformat), `video.subs.extract`, `video.subs.embed`, `sub.convert` (subformat), `sub.shift` (offset) |
+| Subtitle conversion and timing | The FFmpeg action `sub.convert` and chains that use it cannot run. Its ID and `subformat` options are retained. The built-in `text.vtt` (SRT to WebVTT), `text.srt` (WebVTT to SRT), and `sub.shift` actions remain available. For a selectable track in a new MP4, use `video.subs.embed` with one local MP4 up to 256 MiB and one valid UTF-8 SRT or WebVTT file up to 2 MiB. |
+| Video | `video.gif`, `video.gif.small`, `video.gif.custom` (fps, width, start, length), `video.mp4`, `video.compress`, `video.fit` (maxmb), `video.webm`, `video.mkv`, `video.mp3`, `video.wav`, `video.mute`, `video.trim` (start, end, precise), `video.scale` (height), `video.rotate` (rotate: cw, ccw, 180), `video.still` (at), `video.frames` (fps, framesmode, framesformat), `video.subs.extract`, `video.subs.embed`, `sub.shift` (offset) |
 | Image | `image.png`, `image.jpg`, `image.webp`, `image.half`, `image.fit1920`, `image.fit1280`, `image.fit` (maxkb, fitformat), `image.resize` (percent, maxw, maxh), `image.compress`, `image.strip`, `image.rotcw`, `image.rotccw`, `image.rot180`, `image.flip`, `image.flipv`, `image.gray`, `image.invert`, `image.trim`, `image.square`, `image.thumb`, `image.ico`, `image.pdf`, `image.combine` (layout: grid, row, column), `image.compare` (tolerance 0–255), `image.gif2mp4`, `comic.build` |
 | Audio | `audio.mp3`, `audio.m4a`, `audio.wav`, `audio.flac`, `audio.ogg`, `audio.normalize`, `audio.mono`, `audio.waveform`, `audio.trim` (start, end), `audio.tags` (title, artist, album, year, track, genre, clear), `audio.fade` (fadein, fadeout), `audio.silence` (silencemode, threshold), `audio.denoise` (strength), `audio.split` (splitmode, splitminutes), `audio.cue.split`, `audiobook.chapters`, `audiobook.merge` |
 | Document | `doc.pdf`, `doc.docx`, `doc.odt`, `doc.rtf`, `doc.txt`, `doc.html`, `doc.xlsx`, `doc.ods`, `doc.csv`, `doc.pptx`, `doc.odp`, `doc.compare` (format: html, diff; ignorespace), `doc.print` (copies), `doc.pdf.ocr` (lang), `doc.pdf.annotations`, `doc.pdf.formfields`, `ebook.convert` (bookformat: epub, mobi, azw3, pdf, txt), `ebook.cover`, `ebook.meta` (title, author) |
@@ -298,7 +299,9 @@ archive metadata. The original archive and any existing ZIP stay unchanged.
 The route refuses GNU and PAX extension records, sparse or special entries,
 links, ambiguous names, and incomplete archives. Limits are 128 MiB input,
 120 MiB member data, 2,000 entries, and a cooperative 30-second deadline.
-The option is not available for compressed TAR or for ZIP-to-TAR conversion.
+The option is not available for compressed TAR.
+
+For the reverse route, see [Convert ZIP to TAR](ZIP-TO-TAR.md).
 
 ### Correct subtitle timing drift
 
@@ -339,3 +342,37 @@ embedded files, execute package actions, or resolve network sources. The
 10-second deadline is checked between database calls; an individual Windows
 call can take longer. The report only goes to a checked local output folder,
 and existing files are not overwritten.
+
+### Read one Windows drive's space without scanning
+
+Run `CtxDrop.exe drive-info C:\ --json` for a single, explicitly typed fixed local
+drive root. Use the backslash and the drive letter only. This Windows-only CLI
+command is not a drag-and-drop, Explorer or MCP action. It prints values to
+stdout and does not read or change settings or write a file.
+
+The JSON reports the drive letter, filesystem, capacity, total free space, and
+free space available to the current caller, all sizes in bytes. Windows quotas
+can affect the capacity and available numbers; they are not a measurement of
+physical device size. It does not report volume labels, serial numbers, file
+names, or access permissions. It does not list drives, traverse folders, mount
+anything, or query network shares.
+
+The command refuses relative paths, folders, UNC and device paths, SUBST
+letters, removable/optical drives, and volume mappings it cannot confirm.
+Metadata is sampled, not atomic. Disk usage can change while the command runs,
+and an individual Windows metadata call is not interruptible.
+### Optional restricted MCP mode
+
+Existing `CtxDrop.exe mcp` behavior stays unchanged. To select the narrower read mode, configure the client arguments with explicit allowed folders:
+
+```json
+"args": ["mcp", "--restricted", "--allow-root", "C:\\work\\notes"]
+```
+
+Repeat `--allow-root` for up to 16 existing ordinary folders on fixed local Windows NTFS volumes. Drive roots are unsupported. With no roots, file access is denied; named JSON schemas still work. Root identities are pinned at startup. Requests and saved settings cannot change permission. Restart the server to choose different roots.
+
+This mode exposes only `ctxdrop_extract_context`, `ctxdrop_search_context`, and `ctxdrop_context_schema`. Extraction accepts explicitly named `.txt`, `.md`, `.cs`, `.py`, `.js`, `.ts`, `.json`, `.yaml`, and `.yml` files. It does not expand folders. Each input is at most 4 MiB, with at most 16 extraction inputs per call. The parser and SHA-256 use the same guarded byte snapshot. Bundle search and schema projection read a single existing bounded bundle; stored citation paths are data and are never opened.
+
+Other tools and auxiliary extraction options return `operation_not_allowed`. Paths outside startup roots, relative paths, traversal, UNC/device paths, alternate streams, links and offline placeholders are refused without returning the denied path. Hardlinks are refused too. The server loads no settings, external packs, custom actions, chains, optional engines or models in this mode. It starts no downloads or output writes. Two bounded workers keep the protocol reader available for cancellation; excess concurrent work is refused instead of queued.
+
+This is an application access boundary, not an OS sandbox. It does not redact private text. Qualification covers fixed local Windows NTFS and owned fixtures; no broader filesystem, hostile concurrent rename, network-share or cloud-provider guarantee is claimed. The ordinary mode retains its current filesystem permissions and behavior.

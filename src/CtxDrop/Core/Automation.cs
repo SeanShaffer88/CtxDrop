@@ -26,7 +26,7 @@ public static partial class Automation
 
     /// <summary>Actions a script can run: everything with a background handler (UI-only ones like "Show in Explorer" are left out).</summary>
     public static List<DropAction> RunnableActions(Settings s) =>
-        ActionRegistry.Create(s).Where(a => a.Run != null).ToList();
+        ActionRegistry.Create(s).Where(a => a.Run != null && !SubtitleConversionGate.IsBlocked(a)).ToList();
 
     public static (List<InputItem> Items, List<string> Problems, bool Truncated) Inspect(IReadOnlyList<string> paths, Settings s)
     {
@@ -209,6 +209,15 @@ public static partial class Automation
                 o["needs_ffmpeg"] = accepted.Any(a.NeedsFfmpeg) ? "yes" : "no";
             }
             arr.Add(o);
+        }
+        // Keep the stable contract in the unfiltered action catalog, but not in file discovery.
+        if (items is null)
+        {
+            var disabled = ActionRegistry.Create(s).First(a => a.Id == SubtitleConversionGate.ActionId);
+            var row = ActionJson(disabled);
+            row["available"] = false;
+            row["unavailable_reason"] = SubtitleConversionGate.Reason;
+            arr.Add(row);
         }
         result["ffmpeg_found"] = FfmpegLocator.Find(s) != null;
         result["libreoffice_found"] = OfficeLocator.Find(s) != null;
@@ -446,6 +455,8 @@ public static partial class Automation
         var action = all.FirstOrDefault(a => a.Id.Equals(req.ActionId, StringComparison.OrdinalIgnoreCase));
         if (action is null)
             throw new AutomationException("unknown_action", $"There is no action '{req.ActionId}'. To list the actions, run: CtxDrop.exe actions --json", ExitUsage);
+        if (SubtitleConversionGate.IsBlocked(action))
+            throw new AutomationException("not_applicable", SubtitleConversionGate.Reason, ExitUsage);
         if (req.SkipExisting && !CanSkipExisting(action))
             throw new AutomationException("skip_existing_unsupported", "Skip-existing is available for TXT to Markdown, RTF, Word, HTML, and PDF only.", ExitUsage);
         if (action.Run is null)
@@ -469,6 +480,9 @@ public static partial class Automation
         bool hasSensitiveSelection = checkSensitiveSelection && SensitiveSelectionNotice.Applies(items, req.Paths);
         if (req.Origins is not null)
             items = items.Select(item => req.Origins.TryGetValue(item.Path, out var origin) ? ApplyOrigin(item, origin) : item).ToList();
+        if (action.Id == SubtitleEmbedding.ActionId && (req.Paths.Count != 2 || items.Count != 2 || problems.Count != 0 || truncated
+            || SubtitleEmbedding.CheckSelection(items) is not null))
+            throw new AutomationException("not_applicable", "Subtitle embedding needs " + SubtitleEmbedding.SelectionDescription + "; extra or unsupported selections are refused.", ExitUsage);
         var accepted = items.Where(action.Accepts).ToList();
         var acceptedPaths = accepted.Select(i => i.Path).ToHashSet(PathIdentity.Comparer);
         var notApplicable = items.Where(i => !acceptedPaths.Contains(i.Path)).Select(i => i.Path).ToList();
@@ -525,6 +539,7 @@ public static partial class Automation
             HasParquetHeader=item.HasParquetHeader,
             HasShortcutMetadata=item.HasShortcutMetadata,
             HasFontMetadata=item.HasFontMetadata,
+            HasCodeStructure=item.HasCodeStructure,
             HasMsiHeader=item.HasMsiHeader,
         };
     }

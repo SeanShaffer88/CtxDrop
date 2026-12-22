@@ -78,8 +78,11 @@ public static partial class Ffmpeg
     sealed class Box { public double Value; }
 
     /// <summary>Runs ffmpeg, reporting progress from -progress output against the input duration (or knownDuration).</summary>
-    public static async Task RunAsync(string exe, IReadOnlyList<string> args, IProgress<double>? progress,
-        CancellationToken ct, double? knownDuration = null)
+    public static Task RunAsync(string exe, IReadOnlyList<string> args, IProgress<double>? progress,
+        CancellationToken ct, double? knownDuration = null) => RunAsync(exe, args, progress, ct, knownDuration, null);
+
+    internal static async Task RunAsync(string exe, IReadOnlyList<string> args, IProgress<double>? progress,
+        CancellationToken ct, double? knownDuration, ProcessLimits? limits)
     {
         var total = new Box { Value = knownDuration ?? 0 };
         var result = await ProcessRunner.RunAsync(exe, Prefix.Concat(args),
@@ -94,7 +97,7 @@ public static partial class Ffmpeg
                 if (Volatile.Read(ref total.Value) <= 0 && TryParseDuration(line, out var d))
                     Volatile.Write(ref total.Value, d);
             },
-            stallTimeout: TimeSpan.FromMinutes(2), ct, Path.GetDirectoryName(exe)).ConfigureAwait(false);
+            stallTimeout: TimeSpan.FromMinutes(2), ct, Path.GetDirectoryName(exe), limits).ConfigureAwait(false);
 
         if (result.Stalled) throw new ToolException("FFmpeg stopped. It gave no output for 2 minutes.");
         if (result.ExitCode != 0) throw new ToolException(Summarize(result.StderrTail));

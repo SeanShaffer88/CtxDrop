@@ -55,6 +55,10 @@ jobs:
           path: artifacts/installer-tool/bin/
           if-no-files-found: error
   build-test:
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,8 +76,12 @@ jobs:
       - name: Restore
         run: dotnet restore CtxDrop.slnx
 
-      - name: Build
-        run: dotnet build CtxDrop.slnx --no-restore -c Release
+      - name: Build coverage-only binaries with portable symbols
+        run: dotnet build CtxDrop.slnx --no-restore -c Release -p:DebugType=portable
+
+      - name: Stage Windows framework metadata for coverage only
+        shell: pwsh
+        run: ./scripts/Prepare-WindowsCoverage.ps1 -ProjectRoot $PWD.Path
 
       - name: Test with coverage
         run: >
@@ -81,6 +89,75 @@ jobs:
           --collect:"XPlat Code Coverage"
           --results-directory TestResults
           --logger trx
+
+      - name: Retain generated coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-coverage
+          path: TestResults/**/coverage.cobertura.xml
+          if-no-files-found: error
+
+      - name: Verify coverage report guards
+        shell: pwsh
+        run: ./scripts/Test-CoverageReports.ps1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Verify repository coverage comparison
+        shell: pwsh
+        run: python ./scripts/test-coverage-gate.py
+
+      - name: Measure coverage at the exact base commit
+        id: coverage-base
+        shell: pwsh
+        env:
+          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = $env:EVENT_BASE_SHA
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') { $base = git rev-parse 'HEAD^1' }
+          if ($base -cnotmatch '^[0-9a-f]{40}$' -or $base -eq ('0' * 40)) { throw 'No exact coverage base commit supplied' }
+          git merge-base --is-ancestor $base HEAD
+          if ($LASTEXITCODE) { throw 'Coverage base is not an ancestor of the checked-out tree' }
+          $baseline = Join-Path $env:RUNNER_TEMP 'ctxdrop-coverage-base'
+          git worktree add --detach $baseline $base
+          if ($LASTEXITCODE) { throw 'Could not check out the coverage base' }
+          "sha=$base" >> $env:GITHUB_OUTPUT
+          "checkout=$baseline" >> $env:GITHUB_OUTPUT
+          $prepareCoverage = Join-Path $PWD.Path scripts/Prepare-WindowsCoverage.ps1
+          Push-Location $baseline
+          try {
+            dotnet build CtxDrop.slnx -c Release -p:DebugType=portable
+            if ($LASTEXITCODE) { throw 'The baseline coverage build failed' }
+            & $prepareCoverage -ProjectRoot $PWD.Path
+            dotnet test CtxDrop.slnx --no-build -c Release --collect:"XPlat Code Coverage" --results-directory "$env:RUNNER_TEMP/ctxdrop-coverage-baseline-results" --logger trx
+            if ($LASTEXITCODE) { throw 'The baseline test suite failed; coverage is not comparable' }
+          } finally { Pop-Location }
+
+      - name: Retain baseline coverage
+        if: ${{ !cancelled() && steps.coverage-base.outputs.sha != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-coverage-baseline
+          path: ${{ runner.temp }}/ctxdrop-coverage-baseline-results/**/coverage.cobertura.xml
+          if-no-files-found: error
+
+      - name: Enforce repository coverage thresholds
+        shell: pwsh
+        env:
+          COVERAGE_BASE_SHA: ${{ steps.coverage-base.outputs.sha }}
+          COVERAGE_BASE_CHECKOUT: ${{ steps.coverage-base.outputs.checkout }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $baseReports = @(& ./scripts/Get-CoverageReports.ps1 -ResultsDirectory "$env:RUNNER_TEMP/ctxdrop-coverage-baseline-results")
+          $headReports = @(& ./scripts/Get-CoverageReports.ps1 -ResultsDirectory TestResults)
+          $head = git rev-parse HEAD
+          if ($LASTEXITCODE) { throw 'Could not determine the tested commit' }
+          python ./scripts/coverage-gate.py --repository $PWD.Path --baseline-checkout $env:COVERAGE_BASE_CHECKOUT --base $env:COVERAGE_BASE_SHA --head $head --base-reports @baseReports --head-reports @headReports
+          if ($LASTEXITCODE) { throw 'Repository coverage thresholds or evidence validation failed' }
 
       # Proof-build the real .paf.exe on every PR (DevTools portableapps
       # docs/24): the packaging only ran in the release job, so the
@@ -91,20 +168,11 @@ jobs:
       # packaging/portableapps.json. The shared build runs the
       # release-mode preflight before it builds and the read-back check
       # on the built file before it passes.
-      - uses: actions/setup-python@v5
-
       - name: Package (PAF proof build)
         shell: pwsh
         run: |
-          dotnet publish src/CtxDrop/CtxDrop.csproj -c Release -r win-x64 --self-contained true -p:EnableCompressionInSingleFile=true -o artifacts/package -nologo
+          dotnet publish src/CtxDrop/CtxDrop.csproj -c Release -r win-x64 --self-contained true -p:EnableCompressionInSingleFile=true --artifacts-path "$env:RUNNER_TEMP/ctxdrop-paf-production" -o artifacts/package -nologo
           ./packaging/make-portable.ps1 -PayloadDir artifacts/package -OutputDir artifacts/paf-proof
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
-        with:
-          directory: TestResults
-          fail_ci_if_error: false
-          token: ${{ secrets.CODECOV_TOKEN }}
 
       - name: Publish test results
         uses: dorny/test-reporter@v1

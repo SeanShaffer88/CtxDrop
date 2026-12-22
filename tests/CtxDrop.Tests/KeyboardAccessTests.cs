@@ -142,6 +142,19 @@ public class KeyboardAccessTests
     }
 
     [Fact]
+    public void Keyboard_help_is_read_only_and_dismissible()
+    {
+        var page = UI.KeyboardHelp.Create();
+        Assert.Equal(Loc.T("keyboard.help", "Keyboard shortcuts"), page.Heading);
+        Assert.Contains("Ctrl+V", page.Text);
+        Assert.Contains("Tab", page.Text);
+        Assert.Contains(TaskDialogButton.Close, page.Buttons);
+        Assert.Single(page.Buttons);
+        Assert.True(page.AllowCancel);
+        Assert.Same(page.Buttons[0], page.DefaultButton);
+    }
+
+    [Fact]
     public void Theme_buttons_are_in_the_tab_order_with_a_focus_cue()
     {
         var theme = UiSource("Theme.cs");

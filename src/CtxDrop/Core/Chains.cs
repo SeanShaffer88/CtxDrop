@@ -40,6 +40,8 @@ public static class ActionChains
         var live = new List<ChainDef>();
         foreach (var def in settings.Chains)
         {
+            // Do not silently remove a blocked step and run a different chain.
+            if (def.Steps.Any(s => SubtitleConversionGate.IsBlocked(s.ActionId))) continue;
             var steps = def.Steps.Where(s => valid.Contains(s.ActionId)).ToList();
             if (steps.Count >= 2) live.Add(new ChainDef { Name = def.Name, Steps = steps });
         }
@@ -61,20 +63,23 @@ public static class ActionChains
         if (steps.Count < 2) return null;
 
         var first = steps[0].Action;
+        bool blocked = def.Steps.Any(step => SubtitleConversionGate.IsBlocked(step.ActionId));
         return new DropAction
         {
             Id = IdFor(def.Name),
             Title = def.Name,
             Section = Sections.File,
             Detail = string.Join(" → ", steps.Select(s => s.Action.Title)),
-            Accepts = first.Accepts,
+            Accepts = blocked ? _ => false : first.Accepts,
             Selection = first.Selection,
             Mode = ActionMode.Batch,
             NeedsFfmpeg = item => steps.Any(s => s.Action.NeedsFfmpeg(item)),
             NeedsOffice = steps.Any(s => s.Action.NeedsOffice),
             MayTouchInputs = steps.Any(s => s.Action.MayTouchInputs),
             Chain = def,
-            Run = (ctx, ct) => RunChainAsync(steps, ctx, ct),
+            Run = (ctx, ct) => blocked
+                ? throw new ToolException(SubtitleConversionGate.Reason)
+                : RunChainAsync(steps, ctx, ct),
         };
     }
 
@@ -103,6 +108,9 @@ public static class ActionChains
                 var (stepDef, action) = steps[k];
                 var label = $"Step {k + 1} of {n} ({action.Title})";
                 ct.ThrowIfCancellationRequested();
+
+                if (action.Id == SubtitleEmbedding.ActionId && SubtitleEmbedding.CheckSelection(current) is { } subtitleRefusal)
+                    throw new ToolException($"{label}: {subtitleRefusal}.");
 
                 var accepted = current.Where(action.Accepts).ToList();
                 if (accepted.Count == 0)

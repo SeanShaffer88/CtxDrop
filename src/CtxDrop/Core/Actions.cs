@@ -55,6 +55,11 @@ public sealed class DropAction
     /// <summary>The files this action would run on, or none when the selection rule fails.</summary>
     public List<InputItem> Targets(IEnumerable<InputItem> items)
     {
+        if (Id == SubtitleEmbedding.ActionId)
+        {
+            var all = items.ToList();
+            return SubtitleEmbedding.CheckSelection(all) is null ? all : [];
+        }
         var accepted = items.Where(Accepts).ToList();
         return accepted.Count > 0 && Selection?.Invoke(accepted) is not null ? [] : accepted;
     }
@@ -250,18 +255,11 @@ public static partial class ActionRegistry
                     ChoiceLabels: ["PNG", "JPG"]),
             ],
             planned: (i, _) => PlannedName.FolderOf(i, "_frames")));
-        a.Add(Video("sub.convert", "Convert subtitles…", "To SRT, WebVTT or ASS · via FFmpeg", Handlers.ConvertSubtitles,
+        a.Add(Video(SubtitleConversionGate.ActionId, "Convert subtitles…", SubtitleConversionGate.Reason, Handlers.ConvertSubtitles,
             [new("subformat", "Target format", ParamKind.Choice, "srt",
                 Choices: ["srt", "vtt", "ass"],
                 ChoiceLabels: ["SubRip (.srt)", "WebVTT (.vtt)", "ASS (.ass)"])],
-            accepts: IsSubtitle,
-            planned: (i, p) =>
-            {
-                var target = "." + PStr(p, "subformat");
-                return string.Equals(target, i.Ext, StringComparison.OrdinalIgnoreCase)
-                    ? null
-                    : PlannedName.FromOutput(i, target, "_converted");
-            }));
+            accepts: _ => false));
         a.Add(new DropAction
         {
             Id = "sub.shift", Title = "Change subtitle times…", Detail = "Move every cue earlier or later · SRT and WebVTT",
@@ -293,12 +291,9 @@ public static partial class ActionRegistry
         {
             Id = "video.subs.embed", Title = "Add subtitle track…", Detail = "Writes an MP4 with a selectable subtitle track",
             Section = Sections.Video, Mode = ActionMode.Batch, NeedsFfmpeg = Always, Run = Handlers.EmbedSubtitles,
-            Accepts = i => IsVideo(i) || IsSubtitle(i),
-            Selection = items => items.Count == 2
-                    && items.Count(i => i.Kind == FileKind.Video) == 1
-                    && items.Count(IsSubtitle) == 1
-                ? null : "needs exactly one video file and one subtitle file",
-            SelectionNote = "one video + one subtitle file",
+            Accepts = SubtitleEmbedding.Accepts,
+            Selection = SubtitleEmbedding.CheckSelection,
+            SelectionNote = SubtitleEmbedding.SelectionDescription,
         });
 
         // ── Image ────────────────────────────────────────────────────────────────
@@ -711,6 +706,14 @@ public static partial class ActionRegistry
         });
         a.Add(new DropAction
         {
+            Id = "archive.zip.tar", Title = "Convert ZIP to TAR", Section = Sections.Archive,
+            Detail = "Save an uncompressed USTAR from ordinary ZIP files and folders. Names must use ASCII; ZIP metadata is not copied.",
+            Accepts = ZipToUstar.Accepts, Run = ZipToUstar.Run,
+            Selection = items => items.Count == 1 ? null : "accepts one ZIP archive",
+            PlannedOutput = (i, _) => PlannedName.FromOutput(i, ".tar", "_converted"),
+        });
+        a.Add(new DropAction
+        {
             Id = "archive.list", Title = "Copy list of contents", Section = Sections.Archive,
             Accepts = i => Usable(i) && i.Format == "zip", Run = ToolHandlers.ListZip,
         });
@@ -730,6 +733,7 @@ public static partial class ActionRegistry
         // ── Any file ─────────────────────────────────────────────────────────────
         AddShortcutMetadata(a);
         AddFontMetadata(a);
+        AddCodeStructure(a);
         a.Add(new DropAction
         {
             Id = MsiPackageSummary.ActionId, Title = "Inspect MSI package", Section = Sections.File,

@@ -622,6 +622,27 @@ function TestFirstDrop {
         Check (@($win.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
             Where-Object { $_.Current.Name -like '*↑↓*' -or $_.Current.Name -like '*Esc to close*' }).Count -eq 0) 'keyboard hint text is absent from visible and accessible footers'
 
+        $script:step = 'open and close optional keyboard help without disturbing the picker'
+        [LayoutNative]::SetForegroundWindow([IntPtr]$win.Current.NativeWindowHandle) | Out-Null
+        [System.Windows.Forms.SendKeys]::SendWait('{F1}')
+        $findHelp = {
+            $dialogs = @($UI::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) |
+                Where-Object { $_.Current.ProcessId -eq $proc.Id })
+            foreach ($window in $dialogs) {
+                $heading = @(FindByName $window 'Keyboard shortcuts')
+                if ($heading.Count -gt 0) { return $window }
+            }
+        }
+        $help = WaitFor $findHelp 10
+        Check ($null -ne $help) 'F1 opens the native Keyboard shortcuts dialog'
+        [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+        $closed = WaitFor { if (-not (& $findHelp)) { $true } } 10
+        Check ($null -ne $closed) 'Esc closes the Keyboard shortcuts dialog'
+        $actionState = WaitFor { GetActionState $proc.Id } 10
+        Check ($null -ne $actionState) 'The picker is still available after keyboard help closes'
+        $win = $actionState.Window
+        $tree = $actionState.Tree
+
         $script:step = 'tab to Settings and use Enter'
         [LayoutNative]::SetForegroundWindow([IntPtr]$win.Current.NativeWindowHandle) | Out-Null
         for ($t = 0; $t -lt 8 -and -not (FirstDropFocus $proc.Id 'Settings'); $t++) {

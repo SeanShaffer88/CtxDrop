@@ -101,6 +101,7 @@ public static class Detector
         item.HasParquetHeader = false;
         item.HasShortcutMetadata = false;
         item.HasFontMetadata = false;
+        item.HasCodeStructure = false;
         var ext = item.Ext;
         if (FontMetadata.Supports(ext))
         {
@@ -183,6 +184,7 @@ public static class Detector
             item.Format = ext.TrimStart('.');
         }
 
+        item.HasCodeStructure = CodeStructure.IsCandidate(head, item);
         if (item.Size == 0) item.Note = "Empty file";
         item.HasShortcutMetadata = item.Readable && ShortcutMetadata.HasEvidence(item.Path, ext);
         if (item.Format == "gif" && item.Readable && item.Size > 0) item.Animated = GifIsAnimated(item.Path);

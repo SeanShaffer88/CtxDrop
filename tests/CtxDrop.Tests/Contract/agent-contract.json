@@ -12,10 +12,13 @@
     "bad_origin",
     "bad_output_dir",
     "ffmpeg_missing",
+    "input_too_large",
     "libreoffice_missing",
     "no_paths",
     "not_applicable",
     "not_found",
+    "operation_not_allowed",
+    "permission_denied",
     "settings_not_saved",
     "skip_existing_unsupported",
     "ui_only_action",
@@ -23,10 +26,13 @@
     "unknown_chain",
     "unknown_language",
     "unknown_param",
+    "unsupported",
+    "unsupported_platform",
     "usage"
   ],
   "cli": [
     "--",
+    "--allow-root",
     "--deps",
     "--force",
     "--gui",
@@ -34,6 +40,7 @@
     "--json",
     "--out-dir",
     "--output-manifest",
+    "--restricted",
     "--set",
     "--skip-existing",
     "--version",
@@ -49,6 +56,7 @@
     "context",
     "deps",
     "detect",
+    "drive-info",
     "ffmpeg",
     "folder-inventory",
     "guide",
@@ -61,6 +69,7 @@
     "run-chain",
     "schema",
     "search",
+    "sort-preview",
     "undo",
     "version"
   ],
@@ -243,6 +252,10 @@
       "params": {}
     },
     "archive.tar.zip": {
+      "batch": false,
+      "params": {}
+    },
+    "archive.zip.tar": {
       "batch": false,
       "params": {}
     },
@@ -1596,6 +1609,10 @@
           "default": "512"
         }
       }
+    },
+    "text.code.structure": {
+      "batch": false,
+      "params": {}
     },
     "text.compare": {
       "batch": true,

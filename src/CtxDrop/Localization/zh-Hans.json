@@ -12,6 +12,8 @@
   "action.archive.extracttar": "解压到此处",
   "action.archive.extracttar.detail": "到新文件夹",
   "action.archive.list": "复制内容列表",
+  "action.archive.zip.tar": "将 ZIP 转换为 TAR",
+  "action.archive.zip.tar.detail": "将 ZIP 中的普通文件和目录保存为未压缩的 USTAR。名称必须使用 ASCII。不会复制 ZIP 元数据。",
   "action.archive.tar.zip": "将 TAR 转换为 ZIP",
   "action.archive.tar.zip.detail": "仅支持未压缩的 USTAR 文件和文件夹。不复制日期、权限或所有者信息。",
   "action.audio.cue.split": "按 CUE 表分割",
@@ -1013,6 +1015,8 @@
   "action.image.photo.detail": "仅相机、镜头和日期 · 无位置信息",
   "action.image.code.read": "读取二维码或条形码",
   "action.image.code.read.detail": "仅写出文本，绝不打开内容",
+  "action.text.code.structure": "保存代码结构",
+  "action.text.code.structure.detail": "以 JSON 列出可能的声明和导入及路由行号。不执行代码。",
   "action.text.code.make": "生成二维码或条形码…",
   "action.text.code.make.detail": "文本文件转PNG · 需要FFmpeg",
   "action.doc.pdf.delete": "删除PDF页面…",
@@ -1346,5 +1350,8 @@
   "param.table": "表名",
   "param.table.hint": "请输入准确的表名。如果数据库只有一张表，请留空。",
   "action.text.yaml.toml.via-json": "经 JSON 将 YAML 转换为 TOML",
-  "action.text.yaml.toml.via-json.detail": "仅支持一份不超过 64 KiB 的 YAML 映射。不保留注释和样式。TOML 使用标准浮点精度。"
+  "action.text.yaml.toml.via-json.detail": "仅支持一份不超过 64 KiB 的 YAML 映射。不保留注释和样式。TOML 使用标准浮点精度。",
+  "keyboard.help": "键盘快捷键",
+  "keyboard.dropBox": "拖放框：按 Enter、菜单键或 Shift+F10 打开菜单。按 Ctrl+V 粘贴。",
+  "keyboard.actions": "操作选择器：按 Tab 在控件之间移动。在搜索框中输入文字进行筛选。按上或下箭头选择类别，然后按 Enter 或右箭头打开。按 Esc 返回或清除搜索。"
 }

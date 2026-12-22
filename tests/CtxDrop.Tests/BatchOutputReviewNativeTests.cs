@@ -339,6 +339,7 @@ public sealed class BatchOutputReviewNativeTests
                 };
                 timer.Start();
                 host.OpenMenu([source], null, resumeRun: pending, autoResume: false);
+                using var menu = Assert.Single(Application.OpenForms.OfType<MenuForm>());
                 var clock = Stopwatch.StartNew();
                 while (error is null && !(mode switch
                 {

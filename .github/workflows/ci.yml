@@ -90,6 +90,26 @@ jobs:
           --results-directory TestResults
           --logger trx
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check out the pinned public off-screen harness
+        uses: actions/checkout@v4
+        with:
+          repository: SeanShaffer88/aitools
+          ref: 8fda2a4a32e2584d0898f9f40c929d4bf2edb505
+          path: _proof-tools
+          persist-credentials: false
+      - name: Measure actual native batch and recovery coverage
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $packages = (dotnet nuget locals global-packages --list) -replace '^global-packages:\s*', ''
+          $collector = Join-Path $packages 'coverlet.collector/6.0.2/build/netstandard2.0'
+          New-Item -ItemType Directory -Path TestResults/native | Out-Null
+          python scripts/verify_batch_review_ci.py --harness _proof-tools/harnesses/windows --test-dir tests/CtxDrop.Tests/bin/Release/net10.0-windows --collector-dir $collector --coverage-output TestResults/native/coverage.cobertura.xml
+          if ($LASTEXITCODE) { throw 'Native coverage proof failed' }
+
       - name: Retain generated coverage
         if: always()
         uses: actions/upload-artifact@v4
@@ -101,10 +121,6 @@ jobs:
       - name: Verify coverage report guards
         shell: pwsh
         run: ./scripts/Test-CoverageReports.ps1
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
 
       - name: Verify repository coverage comparison
         shell: pwsh
@@ -128,6 +144,10 @@ jobs:
           "sha=$base" >> $env:GITHUB_OUTPUT
           "checkout=$baseline" >> $env:GITHUB_OUTPUT
           $prepareCoverage = Join-Path $PWD.Path scripts/Prepare-WindowsCoverage.ps1
+          $nativeProof = Join-Path $PWD.Path scripts/verify_batch_review_ci.py
+          $nativeHarness = Join-Path $PWD.Path _proof-tools/harnesses/windows
+          $packages = (dotnet nuget locals global-packages --list) -replace '^global-packages:\s*', ''
+          $collector = Join-Path $packages 'coverlet.collector/6.0.2/build/netstandard2.0'
           Push-Location $baseline
           try {
             dotnet build CtxDrop.slnx -c Release -p:DebugType=portable
@@ -135,6 +155,14 @@ jobs:
             & $prepareCoverage -ProjectRoot $PWD.Path
             dotnet test CtxDrop.slnx --no-build -c Release --collect:"XPlat Code Coverage" --results-directory "$env:RUNNER_TEMP/ctxdrop-coverage-baseline-results" --logger trx
             if ($LASTEXITCODE) { throw 'The baseline test suite failed; coverage is not comparable' }
+            $nativeResults = Join-Path $env:RUNNER_TEMP 'ctxdrop-coverage-baseline-results/native'
+            New-Item -ItemType Directory -Path $nativeResults | Out-Null
+            # Historical base versions have only the four original batch cases.
+            # Once the recovery cases are in the base, require all seven there too.
+            $legacy = @()
+            if (!(Select-String -Quiet -SimpleMatch 'Missing_history_requires_explicit_retry_and_failed_queue_save_does_not_run' tests/CtxDrop.Tests/BatchOutputReviewNativeTests.cs)) { $legacy = @('--legacy-four') }
+            python $nativeProof --harness $nativeHarness --test-dir tests/CtxDrop.Tests/bin/Release/net10.0-windows --collector-dir $collector --coverage-output (Join-Path $nativeResults 'coverage.cobertura.xml') @legacy
+            if ($LASTEXITCODE) { throw 'The baseline native proof failed; coverage is not comparable' }
           } finally { Pop-Location }
 
       - name: Retain baseline coverage
@@ -152,8 +180,8 @@ jobs:
           COVERAGE_BASE_CHECKOUT: ${{ steps.coverage-base.outputs.checkout }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $baseReports = @(& ./scripts/Get-CoverageReports.ps1 -ResultsDirectory "$env:RUNNER_TEMP/ctxdrop-coverage-baseline-results")
-          $headReports = @(& ./scripts/Get-CoverageReports.ps1 -ResultsDirectory TestResults)
+          $baseReports = @(& ./scripts/Get-CoverageReports.ps1 -ResultsDirectory "$env:RUNNER_TEMP/ctxdrop-coverage-baseline-results" -ExpectedCount 5)
+          $headReports = @(& ./scripts/Get-CoverageReports.ps1 -ResultsDirectory TestResults -ExpectedCount 5)
           $head = git rev-parse HEAD
           if ($LASTEXITCODE) { throw 'Could not determine the tested commit' }
           python ./scripts/coverage-gate.py --repository $PWD.Path --baseline-checkout $env:COVERAGE_BASE_CHECKOUT --base $env:COVERAGE_BASE_SHA --head $head --base-reports @baseReports --head-reports @headReports

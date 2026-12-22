@@ -9,6 +9,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 - Refuse media outputs when the configured FFmpeg check cannot finish. Bound audio and video metadata probes by time and decoded output; report incomplete verification instead of publishing an unproven file.
 
+- Require explicit retry when an interrupted run has no reliable result record. Retain its complete saved queue until an atomic replacement succeeds.
+
 ## [1.10.0]
 
 ### Fixed

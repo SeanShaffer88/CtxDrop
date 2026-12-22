@@ -13,6 +13,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 - Require explicit retry when an interrupted run has no reliable result record. Retain its complete saved queue until an atomic replacement succeeds.
 
+- Check a completed regular-file output's saved identity and metadata before treating it as finished during recovery. Hold missing, changed or unverified outputs for explicit review; do not retry partial publication as a clean failure.
+
 ## [1.10.0]
 
 ### Fixed

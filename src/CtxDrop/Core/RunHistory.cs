@@ -31,14 +31,18 @@ public readonly record struct InputFingerprint(long Size, DateTime WriteUtc)
     public bool Matches(InputFingerprint other) => Size == other.Size && WriteUtc == other.WriteUtc;
 }
 
-/// <summary>One input file's place in a run: what it looked like when the job
-/// started, what the job produced, and how the job ended for it.</summary>
+/// <summary>Compact metadata from the committed regular-file undo receipt.</summary>
+public sealed record RunOutputStamp(string Path, FileIdentity Identity, FileFingerprint Fingerprint);
+
+/// <summary>One input file's starting fingerprint and final recorded result.</summary>
 public sealed class RunFileRecord
 {
     public string InputPath { get; set; } = "";
     public long InputSize { get; set; }
     public DateTime InputWriteUtc { get; set; }
     public List<string> Outputs { get; set; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<RunOutputStamp>? OutputStamps { get; set; }
     public RunFileState State { get; set; } = RunFileState.Uncertain;
 
     public InputFingerprint Fingerprint => new(InputSize, InputWriteUtc);
@@ -156,6 +160,7 @@ public static class RunHistory
                     entry.InputWriteUtc = fp.WriteUtc;
                     entry.State = RunFileState.Uncertain;
                     entry.Outputs = [];
+                    entry.OutputStamps = null;
                 }
                 Write(runs, path);
             }
@@ -169,10 +174,14 @@ public static class RunHistory
     /// <summary>
     /// A job ends: its inputs take the state its verified result proves. Done and
     /// Skipped are final answers and settle as Done, with the outputs the job
-    /// produced; Failed settles as Failed; anything else (a cancel above all)
+    /// produced; Failed without known publication settles as Failed; a partial publication or cancel
     /// leaves the entries Uncertain — started, with no verified result recorded.
     /// </summary>
-    public static void JobFinished(string runId, IReadOnlyList<InputItem> items, JobResult result, string? path = null)
+    public static void JobFinished(string runId, IReadOnlyList<InputItem> items, JobResult result, string? path = null) =>
+        JobFinished(runId, items, result, null, false, path);
+
+    internal static void JobFinished(string runId, IReadOnlyList<InputItem> items, JobResult result,
+        IReadOnlyList<BackupOutput>? evidence, bool uncertainEffects, string? path = null)
     {
         path ??= AppPaths.HistoryFile;
         lock (Gate)
@@ -185,7 +194,7 @@ public static class RunHistory
                 var state = result.Status switch
                 {
                     JobStatus.Done or JobStatus.Skipped => RunFileState.Done,
-                    JobStatus.Failed => RunFileState.Failed,
+                    JobStatus.Failed when !uncertainEffects => RunFileState.Failed,
                     _ => (RunFileState?)null,
                 };
                 if (state is { } settled)
@@ -197,6 +206,11 @@ public static class RunHistory
                         if (entry is null) continue;
                         entry.State = settled;
                         entry.Outputs = settled == RunFileState.Done ? [.. result.Outputs] : [];
+                        // Capture only bounded regular-file evidence already measured by the commit's undo receipt.
+                        entry.OutputStamps = settled == RunFileState.Done && evidence is { Count: > 0 and <= 32 }
+                            ? evidence.Where(e => !e.IsFolder && e.Identity is not null && e.Fingerprint?.ChangeTime is not null)
+                                .Select(e => new RunOutputStamp(e.Path, e.Identity!, e.Fingerprint!)).ToList()
+                            : null;
                     }
                 }
                 run.FinishedUtc = DateTime.UtcNow;
@@ -241,12 +255,35 @@ public sealed record ResumePlan(
 
 public static class ResumePlanner
 {
+    static bool OutputsStillMatch(RunFileRecord entry, ref int budget)
+    {
+        if (entry.Outputs.Count == 0) return true;
+        if (entry.OutputStamps is not { Count: > 0 and <= 32 } stamps
+            || stamps.Count != entry.Outputs.Count || stamps.Count > budget) return false;
+        budget -= stamps.Count;
+        var expected = new HashSet<string>(entry.Outputs, PathIdentity.Comparer);
+        if (expected.Count != entry.Outputs.Count) return false;
+        foreach (var stamp in stamps)
+        {
+            if (stamp is null || stamp.Identity is null || stamp.Fingerprint?.ChangeTime is null
+                || string.IsNullOrWhiteSpace(stamp.Path) || !expected.Remove(stamp.Path) || !Path.IsPathFullyQualified(stamp.Path)) return false;
+            try
+            {
+                using var file = WindowsRestoreHandle.Open(Path.GetFullPath(stamp.Path), forRemoval: false, requireLocalContent: true);
+                if (file.Identity() != stamp.Identity || file.Fingerprint() != stamp.Fingerprint) return false;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            { return false; }
+        }
+        return expected.Count == 0;
+    }
+
     public static ResumePlan Plan(IEnumerable<string> paths, RunRecord? record) =>
         Plan(paths, record, InputFingerprint.Take);
 
     /// <summary>
     /// Done with the same fingerprint is skipped — never re-run. Done with a
-    /// changed fingerprint runs again, and the change is flagged. Failed runs
+    /// changed fingerprint runs again only if its recorded outputs still match. Legacy, changed, missing, inaccessible or folder outputs require review. Failed runs
     /// again. Uncertain is held back for the user to decide, changed or not:
     /// the job never finished, so a plain resume never re-runs it — the change
     /// is still flagged, so the prompt names both facts. A file with no journal
@@ -258,6 +295,7 @@ public static class ResumePlanner
         var skipped = new List<string>();
         var changed = new List<string>();
         var uncertain = new List<string>();
+        int remainingOutputChecks = 512;
         foreach (var path in paths)
         {
             var entry = record?.Files.FirstOrDefault(
@@ -267,6 +305,9 @@ public static class ResumePlanner
             if (differs) changed.Add(path);
             switch (entry.State)
             {
+                case RunFileState.Done when !OutputsStillMatch(entry, ref remainingOutputChecks):
+                    uncertain.Add(path);
+                    break;
                 case RunFileState.Done when !differs:
                     skipped.Add(path);
                     break;

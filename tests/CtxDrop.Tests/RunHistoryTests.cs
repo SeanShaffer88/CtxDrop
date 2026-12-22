@@ -41,6 +41,143 @@ public class RunHistoryTests
         Assert.Equal(new FileInfo(file).Length, entry.InputSize);
     }
 
+    [Theory]
+    [InlineData("unchanged")]
+    [InlineData("edited")]
+    [InlineData("replaced")]
+    [InlineData("deleted")]
+    [InlineData("legacy")]
+    [InlineData("locked")]
+    [InlineData("changed-both")]
+    [InlineData("changed-input")]
+    [InlineData("mismatched-path")]
+    [InlineData("incomplete-stamp")]
+    [InlineData("duplicate-path")]
+    [InlineData("remote-path")]
+    [InlineData("folder-path")]
+    public async Task Resume_checks_the_committed_output_stamp(string mode)
+    {
+        using var d = new TestDir();
+        var settings = Make.Settings();
+        settings.BackupDirectory = Path.Combine(d.Path, "backups");
+        var item = Make.Item(d.File("a.txt", "hello\nremove\n"), d.Path);
+        var action = ActionRegistry.Create(settings).Single(a => a.Id == "text.filterlines");
+        string id = Guid.NewGuid().ToString("N");
+        var result = await new JobRunner(1).RunAsync(action, [item], new Dictionary<string,string> { ["find"] = "hello" },
+            settings, new Tools(null), new Recorder(), default, runId: id);
+        Assert.Equal(JobStatus.Done, result.Status);
+        string output = Assert.Single(result.Outputs);
+        var record = Assert.Single(RunHistory.Load(), r => r.Id == id);
+        var entry = Entry(record, item.Path);
+        Assert.Single(entry.OutputStamps!);
+        if (mode is "edited" or "changed-both")
+        {
+            var last = File.GetLastWriteTimeUtc(output);
+            string contents = File.ReadAllText(output);
+            File.WriteAllText(output, new string('x', contents.Length));
+            File.SetLastWriteTimeUtc(output, last);
+        }
+        if (mode == "replaced")
+        {
+            string replacement = d.File("replacement.txt", File.ReadAllText(output));
+            File.SetLastWriteTimeUtc(replacement, File.GetLastWriteTimeUtc(output));
+            File.Move(replacement, output, true);
+        }
+        if (mode == "deleted") File.Delete(output);
+        if (mode == "legacy") entry.OutputStamps = null;
+        if (mode is "changed-both" or "changed-input") File.AppendAllText(item.Path, "changed");
+        if (mode == "mismatched-path") entry.OutputStamps![0] = entry.OutputStamps[0] with { Path = Path.Combine(d.Path, "different.txt") };
+        if (mode == "incomplete-stamp") entry.OutputStamps![0] = entry.OutputStamps[0] with { Fingerprint = entry.OutputStamps[0].Fingerprint with { ChangeTime = null } };
+        if (mode == "duplicate-path") { entry.Outputs.Add(output); entry.OutputStamps!.Add(entry.OutputStamps[0]); }
+        if (mode == "remote-path")
+        {
+            entry.Outputs[0] = @"\\synthetic.invalid\share\file.txt";
+            entry.OutputStamps![0] = entry.OutputStamps[0] with { Path = entry.Outputs[0] };
+        }
+        if (mode == "folder-path")
+        {
+            entry.Outputs[0] = Directory.CreateDirectory(Path.Combine(d.Path, "not-a-file")).FullName;
+            entry.OutputStamps![0] = entry.OutputStamps[0] with { Path = entry.Outputs[0] };
+        }
+        using var lockOutput = mode == "locked" ? new FileStream(output, FileMode.Open, FileAccess.ReadWrite, FileShare.None) : null;
+        var plan = ResumePlanner.Plan([item.Path], record);
+        if (mode == "changed-input")
+        {
+            Assert.Equal([item.Path], plan.ToRun);
+            Assert.Empty(plan.Uncertain);
+        }
+        else
+        {
+            Assert.Empty(plan.ToRun);
+            if (mode == "unchanged") Assert.Equal([item.Path], plan.Skipped);
+            else Assert.Equal([item.Path], plan.Uncertain);
+        }
+        Assert.Equal(mode is "changed-both" or "changed-input" ? "hello\nremove\nchanged" : "hello\nremove\n", File.ReadAllText(item.Path));
+    }
+
+    [Fact]
+    public void Resume_stops_at_the_output_evidence_budget()
+    {
+        using var d = new TestDir();
+        string output = d.File("shared-output.txt", "committed");
+        RunOutputStamp stamp;
+        using (var handle = WindowsRestoreHandle.Open(output, forRemoval: false, requireLocalContent: true))
+            stamp = new(output, handle.Identity(), handle.Fingerprint());
+        var fp = new InputFingerprint(4, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        var paths = Enumerable.Range(0, 513).Select(i => Path.Combine(d.Path, $"input-{i}.txt")).ToArray();
+        var record = new RunRecord
+        {
+            Files = paths.Select(path => new RunFileRecord
+            {
+                InputPath = path, InputSize = fp.Size, InputWriteUtc = fp.WriteUtc, State = RunFileState.Done,
+                Outputs = [output], OutputStamps = [stamp],
+            }).ToList(),
+        };
+        // One real NTFS output referenced by 513 distinct completed inputs exercises the bounded planner.
+        var plan = ResumePlanner.Plan(paths, record, _ => fp);
+        Assert.Equal(paths.Take(512), plan.Skipped);
+        Assert.Equal([paths[512]], plan.Uncertain);
+        Assert.Empty(plan.ToRun);
+        // No filesystem probes are needed for a recorded list larger than the per-job cap.
+        record.Files[0].Outputs = Enumerable.Repeat(output, 33).ToList();
+        record.Files[0].OutputStamps = Enumerable.Repeat(stamp, 33).ToList();
+        Assert.Equal([paths[0]], ResumePlanner.Plan([paths[0]], record, _ => fp).Uncertain);
+    }
+
+    [Fact]
+    public async Task A_failed_job_with_a_committed_output_is_not_a_known_retry()
+    {
+        using var d = new TestDir();
+        var settings = Make.Settings();
+        settings.BackupDirectory = Path.Combine(d.Path, "backups");
+        var item = Make.Item(d.File("a.txt", "hello"), d.Path);
+        string id = Guid.NewGuid().ToString("N");
+        var action = new DropAction
+        {
+            Id = "test.partial.commit", Title = "Test partial commit", Section = "Test", Accepts = _ => true,
+            Run = (context, _) =>
+            {
+                var first = context.NewSuffixed("_first", ".txt");
+                File.WriteAllText(first.TempPath, "committed");
+                var second = context.NewSuffixed("_second", ".txt");
+                File.WriteAllText(second.TempPath, "second");
+                File.WriteAllText(second.FinalPath, "collision");
+                return Task.CompletedTask;
+            }
+        };
+        var result = await new JobRunner(1).RunAsync(action, [item], Make.NoParams,
+            settings, new Tools(null), new Recorder(), default, runId: id);
+        Assert.Equal(JobStatus.Failed, result.Status);
+        Assert.Contains("already created", result.Message);
+        Assert.Equal("committed", File.ReadAllText(Path.Combine(d.Path, "a_first.txt")));
+        Assert.Equal("collision", File.ReadAllText(Path.Combine(d.Path, "a_second.txt")));
+        var record = Assert.Single(RunHistory.Load(), r => r.Id == id);
+        Assert.Equal(RunFileState.Uncertain, Entry(record, item.Path).State);
+        Assert.Equal([item.Path], ResumePlanner.Plan([item.Path], record).Uncertain);
+        Assert.Null(FailedRunRetry.Seed(record, action, settings));
+        Assert.Equal("hello", File.ReadAllText(item.Path));
+    }
+
     [Fact]
     public void Results_land_as_each_job_finishes_not_at_the_end()
     {

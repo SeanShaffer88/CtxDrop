@@ -35,7 +35,8 @@ public sealed class SettingsNavigationTests
     {
         // Real font/control preferred sizes feed the same layout partition used
         // by the form; no AppHost, settings, hooks or UI input are started.
-        using var font = new Font(SystemFonts.MessageBoxFont.FontFamily, SystemFonts.MessageBoxFont.Size + 3);
+        var systemFont = SystemFonts.MessageBoxFont ?? SystemFonts.DefaultFont;
+        using var font = new Font(systemFont.FontFamily, systemFont.Size + 3);
         using var label = new Label { AutoSize = true, Font = font, MaximumSize = new Size(320, 0),
             Text = "A longer localized status remains readable and wraps onto additional lines when space is limited." };
         using var action = new Button { AutoSize = true, Font = font, Text = "Copy MCP config (Claude Desktop, Cursor…)" };

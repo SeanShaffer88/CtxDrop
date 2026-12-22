@@ -175,10 +175,10 @@ public sealed class JobRunner(int maxParallel)
         // keep-both policy; committed outputs still receive their normal undo receipts.
         if (!skipExisting)
             RunHistory.JobStarted(journalId, action, parameters, OutputDirFor(settings), items, RunOutputRoute.FromSettings(settings));
-        JobResult Finish(JobResult result)
+        JobResult Finish(JobResult result, IReadOnlyList<BackupOutput>? evidence = null, bool uncertainEffects = false)
         {
             result = SensitiveParameters.SafeResult(result);
-            if (!skipExisting) RunHistory.JobFinished(journalId, items, result);
+            if (!skipExisting) RunHistory.JobFinished(journalId, items, result, evidence, uncertainEffects);
             return result;
         }
 
@@ -253,8 +253,10 @@ public sealed class JobRunner(int maxParallel)
                     BackupStore.RecordInputResults(batch);
                     BackupStore.Save(batch);
                     Log.JobOutputRejected(action.Id);
+                    bool partial = ctx.Targets.Any(target => target.Committed);
+                    var priorOutput = partial ? " Some output files were already created. Review them before trying again." : "";
                     return Finish(new JobResult(JobStatus.Failed, [],
-                        $"The result is not correct: {problem} CtxDrop put the result in the backup folder. Your original file did not change.", null));
+                        $"The result is not correct: {problem} CtxDrop put the result in the backup folder. Your original file did not change.{priorOutput}", null), uncertainEffects: partial);
                 }
             }
 
@@ -279,7 +281,7 @@ public sealed class JobRunner(int maxParallel)
                         output.Path, output.IsFolder, output.Fingerprint?.Size, output.Sha256)));
                 // The saved batch is a completed restore target; its id rides the result
                 // so the done notice can offer to undo this exact run.
-                return Finish(new JobResult(status, outputs, msg, ctx.ClipboardText, BackupBatchId: batch.Id));
+                return Finish(new JobResult(status, outputs, msg, ctx.ClipboardText, BackupBatchId: batch.Id), batch.Outputs);
             }
             return Finish(new JobResult(status, outputs, msg, ctx.ClipboardText));
         }
@@ -298,7 +300,9 @@ public sealed class JobRunner(int maxParallel)
             if (inputsBackedUp) { batch.Status = "failed"; batch.Note = SensitiveParameters.Redact(Friendly(ex)); BackupStore.RecordInputResults(batch); BackupStore.Save(batch); }
             var failure = JobFailure.FromException(ex);
             Log.JobFailed(action.Id, failure.Kind, ex);
-            return Finish(new JobResult(JobStatus.Failed, [], failure.Message, null, failure));
+            bool partial = ctx.Targets.Any(t => t.Committed);
+            var message = partial ? failure.Message + " Some output files were already created. Review them before trying again." : failure.Message;
+            return Finish(new JobResult(JobStatus.Failed, [], message, null, failure), uncertainEffects: partial);
         }
         finally
         {

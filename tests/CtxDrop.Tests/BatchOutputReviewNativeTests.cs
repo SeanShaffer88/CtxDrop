@@ -288,6 +288,7 @@ public sealed class BatchOutputReviewNativeTests
                 string before = Read(AppPaths.QueueFile)!;
                 using var host = new AppHost(settings);
                 int stage = 0;
+                bool staleOutput = false;
                 Exception? error = null;
                 using var timer = new System.Windows.Forms.Timer { Interval = 100 };
                 nint Button(string text)
@@ -316,10 +317,11 @@ public sealed class BatchOutputReviewNativeTests
                         {
                             Assert.Equal(0, Button(Loc.T("resume.resume", "Continue")));
                             Assert.Equal(before, Read(AppPaths.QueueFile));
-                            Assert.False(File.Exists(output));
+                            if (staleOutput) Assert.Equal("externally changed output", File.ReadAllText(output));
+                            else Assert.False(File.Exists(output));
                             if (mode == "locked") queueLock = new FileStream(AppPaths.QueueFile, FileMode.Open, FileAccess.Read, FileShare.Read);
                             stage = 1;
-                            Assert.True(PostMessage(mode == "later" ? Button(laterLabel) : retry, 0x00f5, 0, 0));
+                            Assert.True(PostMessage(mode == "later" || staleOutput ? Button(laterLabel) : retry, 0x00f5, 0, 0));
                         }
                         else if (stage == 1 && mode == "locked" && Button("OK") is var ok && ok != 0)
                         {
@@ -354,7 +356,37 @@ public sealed class BatchOutputReviewNativeTests
                 }
                 if (error is not null) throw error;
                 timer.Stop();
-                if (mode == "retry") Assert.Contains("keep resume", File.ReadAllText(output));
+                if (mode == "retry")
+                {
+                    Assert.Contains("keep resume", File.ReadAllText(output));
+                    var completed = Assert.Single(RunHistory.Load(), entry => entry.Id == pending.Id);
+                    Assert.Single(Assert.Single(completed.Files).OutputStamps!);
+                    // A committed output modified outside the app must not be retried by ordinary resume.
+                    menu.Close();
+                    File.WriteAllText(output, "externally changed output");
+                    Assert.True(PendingRuns.Save(pending));
+                    before = Read(AppPaths.QueueFile)!;
+                    var historyBefore = Read(AppPaths.HistoryFile);
+                    string[] filesBefore = Directory.GetFiles(data.Path).Order(StringComparer.Ordinal).ToArray();
+                    staleOutput = true;
+                    stage = 0;
+                    timer.Start();
+                    host.OpenMenu([source], null, resumeRun: pending, autoResume: false);
+                    using var staleMenu = Assert.Single(Application.OpenForms.OfType<MenuForm>());
+                    clock.Restart();
+                    while (error is null && !(stage == 1 && Button(retryLabel) == 0))
+                    {
+                        stop.Token.ThrowIfCancellationRequested();
+                        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(15), "Modified-output recovery dialog stalled.");
+                        Application.DoEvents(); Thread.Sleep(10);
+                    }
+                    if (error is not null) throw error;
+                    timer.Stop();
+                    Assert.Equal(before, Read(AppPaths.QueueFile));
+                    Assert.Equal(historyBefore, Read(AppPaths.HistoryFile));
+                    Assert.Equal(filesBefore, Directory.GetFiles(data.Path).Order(StringComparer.Ordinal));
+                    Assert.Equal("externally changed output", File.ReadAllText(output));
+                }
                 else
                 {
                     Assert.False(File.Exists(output));

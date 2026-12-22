@@ -154,8 +154,8 @@ internal static partial class Handlers
         if (ffprobe is null) return 0;
         var lines = new List<string>();
         var result = await ProcessRunner.RunAsync(ffprobe,
-            ["-v", "quiet", "-print_format", "json", "-show_format", c.Item.Path],
-            line => { lock (lines) lines.Add(line); }, null, null, ct).ConfigureAwait(false);
+            ["-v", "quiet", "-protocol_whitelist", "file,pipe", "-print_format", "json", "-show_format", c.Item.Path],
+            line => { lock (lines) lines.Add(line); }, null, null, ct, limits: Ffmpeg.MetadataProbeLimits).ConfigureAwait(false);
         if (result.ExitCode != 0) return 0;
         return AudioProbe.ParseDuration(string.Join("\n", lines));
     }
@@ -221,8 +221,8 @@ internal static partial class Handlers
     {
         var lines = new List<string>();
         var result = await ProcessRunner.RunAsync(ffprobe,
-            ["-v", "quiet", "-print_format", "json", "-show_chapters", "-show_format", item.Path],
-            line => { lock (lines) lines.Add(line); }, null, null, ct).ConfigureAwait(false);
+            ["-v", "quiet", "-protocol_whitelist", "file,pipe", "-print_format", "json", "-show_chapters", "-show_format", item.Path],
+            line => { lock (lines) lines.Add(line); }, null, null, ct, limits: Ffmpeg.MetadataProbeLimits).ConfigureAwait(false);
         if (result.ExitCode != 0)
             throw new ToolException($"CtxDrop cannot read '{item.Name}' as an audio file.");
         return string.Join("\n", lines);

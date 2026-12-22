@@ -95,7 +95,7 @@ public static class OutputVerifier
 {
     static readonly HashSet<string> MediaExts = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".mp3", ".mp4", ".m4a", ".m4v", ".mkv", ".mov", ".webm", ".wav", ".flac", ".ogg", ".oga",
+        ".mp3", ".mp4", ".m4a", ".m4b", ".m4v", ".mkv", ".mov", ".webm", ".wav", ".flac", ".ogg", ".oga",
         ".opus", ".aac", ".avi", ".mpg", ".mpeg", ".m2ts", ".mts", ".3gp",
     };
 
@@ -116,14 +116,14 @@ public static class OutputVerifier
             if (ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase)) return VerifyPdf(target.TempPath, fi.Length);
             if (ext.Equals(".zip", StringComparison.OrdinalIgnoreCase)) return VerifyZip(target.TempPath);
             if (ext.Equals(".json", StringComparison.OrdinalIgnoreCase)) return VerifyJson(target.TempPath, fi.Length);
+            if (MediaExts.Contains(ext) && tools.Ffmpeg is { } ffmpeg)
+                return await VerifyMediaAsync(ffmpeg, target.TempPath, fi.Length, ct).ConfigureAwait(false);
 #if CTXDROP_PORTABLE
             if (PortableImages.ImageExtensions.Contains(ext))
                 return await PortableImages.VerifyOutputAsync(target.TempPath, tools, ct).ConfigureAwait(false);
 #else
             if (ImageOps.TryProbeSize(target.TempPath) is not null) return null;
 #endif
-            if (MediaExts.Contains(ext) && tools.Ffmpeg is { } ffmpeg)
-                return await VerifyMediaAsync(ffmpeg, target.TempPath, fi.Length, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
@@ -169,33 +169,40 @@ public static class OutputVerifier
         var sawStream = false;
         try
         {
-            await ProcessRunner.RunAsync(ffmpeg, ["-hide_banner", "-i", path], null,
+            // FFmpeg's inspection form normally exits nonzero because no output was specified.
+            // An observed stream is the evidence, but an interrupted probe is never evidence.
+            var probe = await ProcessRunner.RunAsync(ffmpeg,
+                ["-hide_banner", "-nostdin", "-protocol_whitelist", "file,pipe", "-i", path], null,
                 line => { if (line.Contains("Stream #", StringComparison.Ordinal)) sawStream = true; },
-                TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
+                null, ct, limits: Ffmpeg.MetadataProbeLimits).ConfigureAwait(false);
+            if (probe.Stalled) return "The media header check stopped before it finished.";
         }
-        catch (ToolException) { return null; } // the tool itself won't start: no check is possible, existence stands
+        catch (ToolException ex) { return MediaCheckFailure(ex); }
         if (!sawStream) return "The output is not a readable media file (no stream found).";
         if (length > FullDecodeCapBytes) return null;
 
         var errors = new List<string>();
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(length / (1024 * 1024), 30, 600)));
         ProcessResult result;
         try
         {
-            result = await ProcessRunner.RunAsync(ffmpeg, ["-v", "error", "-i", path, "-f", "null", "-"], null,
+            result = await ProcessRunner.RunAsync(ffmpeg,
+                ["-v", "error", "-nostdin", "-protocol_whitelist", "file,pipe", "-i", path, "-f", "null", "-"], null,
                 line => { lock (errors) { if (errors.Count < 5) errors.Add(line); } },
-                null, timeout.Token).ConfigureAwait(false);
+                null, ct, limits: new(TimeSpan.FromSeconds(Math.Clamp(length / (1024 * 1024), 30, 600)),
+                    2 * 1024 * 1024, 64 * 1024)).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            return "The media check ran out of time, so the result was not proven.";
-        }
-        catch (ToolException) { return null; } // as above: a tool that won't start proves nothing either way
-        if (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
-            return "The media check ran out of time, so the result was not proven.";
+        catch (ToolException ex) { return MediaCheckFailure(ex); }
+        if (result.Stalled) return "The media decode check stopped before it finished.";
         return result.ExitCode != 0 || errors.Count > 0
-            ? $"The media stream is damaged ({(errors.Count > 0 ? errors[0] : "the decoder stopped early")})."
+            ? "The media stream is damaged or the decoder stopped early."
             : null;
     }
+
+    static string MediaCheckFailure(ToolException ex) => ex.Message switch
+    {
+        "The external tool reached its time limit." => "The media check ran out of time, so the result was not proven.",
+        "The external tool exceeded the output limit." or "The external tool exceeded the line length limit."
+            => "The media check exceeded its output limit, so the result was not proven.",
+        _ => "CtxDrop could not run the required media check, so the result was not proven.",
+    };
 }

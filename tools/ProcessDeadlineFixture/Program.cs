@@ -3,6 +3,30 @@ using System.Globalization;
 using System.Text.Json;
 
 // Original owned test fixture. It has no CtxDrop/application dependencies or host-state writes.
+// Simulate the actual verifier call shapes using a synthetic filename only. No input is read.
+if (args.Length > 1 && args[0] is "-hide_banner" or "-v")
+{
+    int input = Array.IndexOf(args, "-i");
+    if (input < 0 || input + 1 >= args.Length) return 2;
+    string name = Path.GetFileName(args[input + 1]);
+    bool header = args[0] == "-hide_banner";
+    if (header)
+    {
+        if (name.StartsWith("no-stream-", StringComparison.Ordinal)) return 1;
+        Console.Error.WriteLine("Stream #0:0: Video: synthetic");
+        if (name.StartsWith("header-limit-", StringComparison.Ordinal))
+            Console.Error.WriteLine(new string('x', 70 * 1024));
+        return 1;
+    }
+    if (name.StartsWith("decode-limit-", StringComparison.Ordinal))
+        Console.Error.WriteLine(new string('x', 70 * 1024));
+    if (name.StartsWith("decode-fail-", StringComparison.Ordinal))
+    {
+        Console.Error.WriteLine("Invalid synthetic stream");
+        return 1;
+    }
+    return 0;
+}
 if (!OperatingSystem.IsWindows() || args.Length != 4 || args[0] is not ("parent" or "parent-hold" or "child")) return 2;
 using var ready = EventWaitHandle.OpenExisting(args[1]);
 using var release = EventWaitHandle.OpenExisting(args[2]);

@@ -96,3 +96,7 @@ CI retains raw XPlat Cobertura reports for the tested checkout and its exact bas
 ## Recovery queue interruption checks
 
 RunHistoryTests and DesktopRecoveryTests hold missing or damaged evidence for explicit retry. The three opt-in native Win32 recovery dialog cases exercise the actual saved-run menu on an off-screen desktop: Later preserves the pending entry, Retry runs the explicitly selected file, and a locked queue refuses to start and preserves the existing queue bytes. These checks do not simulate power loss or establish identity of previously committed outputs.
+
+## Media verification limits
+
+The configured FFmpeg inspection and decode checks refuse a broken tool, excessive output or an expired deadline before publishing the output. Metadata probes use a 30-second wall deadline, 2,097,152 combined decoded characters, and 65,536 characters per line. The 256 MiB full-decode size cap is unchanged; larger files still receive only a stream inspection. These are tool-process budgets, not a sandbox or a full container-format proof. The native synthetic executable in MediaVerificationTests checks the output transaction failure path; real FFmpeg fixture runs are separate.

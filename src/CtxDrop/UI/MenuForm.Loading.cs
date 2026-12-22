@@ -130,7 +130,7 @@ internal sealed partial class MenuForm
         if (plan.Changed.Count > 0)
             lines.Add(Loc.N("resume.changed", plan.Changed.Count, "{0} file changed since the run", "{0} files changed since the run"));
         if (plan.Uncertain.Count > 0)
-            lines.Add(Loc.N("resume.uncertain", plan.Uncertain.Count, "{0} file has no recorded result", "{0} files have no recorded result"));
+            lines.Add(Loc.N("resume.uncertain", plan.Uncertain.Count, "{0} file needs review before retry", "{0} files need review before retry"));
         prompt.Text = string.Join("\n", lines) + routeNote;
 
         TaskDialogButton? resumePlanned = null, resumeRetry = null;

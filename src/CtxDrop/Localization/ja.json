@@ -655,7 +655,7 @@
   "resume.skipped.other": "{0} 件のファイルは完了済みでスキップされます",
   "resume.text": "{0} · {1} ファイル\n\nアプリが閉じる直前に完了した作業を繰り返す場合があります。",
   "resume.textKnown": "{0} · {1} ファイル\n\n保存された実行結果から、残りの作業が分かります。",
-  "resume.uncertain.other": "{0} 件のファイルに保存された結果がありません",
+  "resume.uncertain.other": "{0} 件のファイルは再試行前に確認が必要です",
   "review.batchNext": "ファイルを確認",
   "review.batchChooseFolder": "出力フォルダーを選ぶ…",
   "review.batchFolderOverride": "この実行限りのフォルダーです。代替フォルダーは使いません。",

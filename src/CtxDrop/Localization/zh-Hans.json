@@ -655,7 +655,7 @@
   "resume.skipped.other": "{0} 个文件已完成，将跳过",
   "resume.text": "{0} · {1} 个文件\n\n该操作可能会重复在应用关闭前刚完成的工作。",
   "resume.textKnown": "{0} · {1} 个文件\n\n保存的运行结果会显示还剩哪些工作。",
-  "resume.uncertain.other": "{0} 个文件没有保存的结果",
+  "resume.uncertain.other": "{0} 个文件需要在重试前检查",
   "review.batchNext": "检查文件",
   "review.batchChooseFolder": "选择输出文件夹…",
   "review.batchFolderOverride": "此文件夹仅用于本次运行。CtxDrop 不会使用备用文件夹。",

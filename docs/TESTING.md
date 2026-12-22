@@ -104,3 +104,7 @@ RunHistoryTests and DesktopRecoveryTests hold missing or damaged evidence for ex
 ## Media verification limits
 
 The configured FFmpeg inspection and decode checks refuse a broken tool, excessive output or an expired deadline before publishing the output. Metadata probes use a 30-second wall deadline, 2,097,152 combined decoded characters, and 65,536 characters per line. The 256 MiB full-decode size cap is unchanged; larger files still receive only a stream inspection. These are tool-process budgets, not a sandbox or a full container-format proof. The native synthetic executable in MediaVerificationTests checks the output transaction failure path; real FFmpeg fixture runs are separate.
+
+### Committed output recovery
+
+The result journal reuses regular-file NTFS identity, size, write and change-time metadata from the commit's existing undo receipt. Resume opens only local ordinary files without sharing writes or deletes, rejects aliases, and never rehashes contents on the UI thread. At most 32 outputs per recorded job and 512 probes per resume are checked; legacy, folder, unavailable and over-budget output evidence stays uncertain. This is not a full-content rehash, a folder-manifest comparison, or a guarantee against later concurrent changes. The real job tests verify unchanged, edited, deleted, replaced and legacy evidence and an actual second-output collision after first-output publication. An incomplete publication is not a known clean failure; the user sees a warning. No power-loss claim.

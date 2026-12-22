@@ -48,7 +48,7 @@ public sealed partial class MainWindow
             var preview=DesktopRecovery.Preview(view.Run,_settings,RunHistory.Load());_recoveryPreview=preview;
             if(preview.Refusal is {} reason){_recoveryInfo.Text=reason;return;}
             var plan=preview.Plan!;
-            _recoveryInfo.Text=$"{plan.Skipped.Count} complete files will be skipped.\n{plan.ToRun.Count} files remain.\n{plan.Changed.Count} files changed since the saved run.\n{plan.Uncertain.Count} files have no recorded result."
+            _recoveryInfo.Text=$"{plan.Skipped.Count} complete files will be skipped.\n{plan.ToRun.Count} files remain.\n{plan.Changed.Count} files changed since the saved run.\n{plan.Uncertain.Count} files need review before retry."
                 +(preview.HasJournal?"":"\nThere is no result record. Choose to retry uncertain files only if you want to repeat work that can already be complete.")
                 +(view.Run.OutputDirectory is {} output?"\nOutput: "+output:"\nOutput: beside source files.");
             _retryUncertain.IsEnabled=plan.Uncertain.Count>0&&_runCancel is null;

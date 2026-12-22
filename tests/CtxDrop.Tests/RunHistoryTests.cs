@@ -164,7 +164,7 @@ public class RunHistoryTests
     }
 
     [Fact]
-    public void Resume_runs_failed_files_and_files_with_no_record()
+    public void Resume_runs_failed_files_but_holds_files_with_no_record()
     {
         using var d = new TestDir();
         var failed = Make.Item(d.File("a.txt", "a"), d.Path);
@@ -173,13 +173,14 @@ public class RunHistoryTests
         RunHistory.JobFinished("run-1", [failed], new JobResult(JobStatus.Failed, [], "no", null), Journal(d));
 
         var plan = ResumePlanner.Plan([failed.Path, other.Path], OnlyRun(d));
-        Assert.Equal([failed.Path, other.Path], plan.ToRun);
+        Assert.Equal([failed.Path], plan.ToRun);
         Assert.Empty(plan.Skipped);
-        Assert.Empty(plan.Uncertain);
+        Assert.Equal([other.Path], plan.Uncertain);
 
-        // No record at all (a run saved before the journal existed): all run.
+        // Missing or lost history cannot prove that any file is safe to repeat.
         var bare = ResumePlanner.Plan([failed.Path], null);
-        Assert.Equal([failed.Path], bare.ToRun);
+        Assert.Empty(bare.ToRun);
+        Assert.Equal([failed.Path], bare.Uncertain);
     }
 
     [Fact]
@@ -284,6 +285,18 @@ public class RunHistoryTests
         // A run that is not there is already in the state KeepOnly asks for.
         Assert.True(PendingRuns.KeepOnly("run-1", [@"C:\photos\b.jpg"], file));
         Assert.Empty(PendingRuns.Load(file));
+    }
+
+    [Fact]
+    public void Damaged_journal_with_null_entry_is_not_treated_as_proof()
+    {
+        using var d = new TestDir();
+        var input = d.File("a.txt", "original");
+        File.WriteAllText(Journal(d), """[{"id":"run","actionId":"file.hash","files":[null]}]""");
+        Assert.Empty(RunHistory.Load(Journal(d)));
+        var plan = ResumePlanner.Plan([input], RunHistory.Load(Journal(d)).SingleOrDefault());
+        Assert.Empty(plan.ToRun);
+        Assert.Equal([input], plan.Uncertain);
     }
 
     [Fact]

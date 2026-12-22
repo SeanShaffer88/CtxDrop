@@ -171,13 +171,8 @@ internal sealed partial class MenuForm
         // before anything can start a second run with a stale handover.
         var remainder = _pendingRemainder;
         _pendingRemainder = null;
-        if (!TryEnter(Phase.Running)) return;
-        // With an explicit folder, trim the interrupted run only after the route
-        // has been revalidated. This leaves all files queued if it is unavailable.
-        if (outputDirectory is not null && resumeId is not null && remainder is not null)
-            PendingRuns.KeepOnly(resumeId, remainder);
-        _resultRunId = null;
-        _completedTransfer = [];
+        // Build the replacement before changing the phase. Do not trim the saved
+        // queue before its atomic replacement succeeds.
         var queued = new PendingRun
         {
             Id = resumeId ?? Guid.NewGuid().ToString("N"),
@@ -193,10 +188,22 @@ internal sealed partial class MenuForm
             Parameters = new Dictionary<string, string>(values),
             OutputDirectory = outputDirectory,
         };
+        // A resumed menu may start only after the selected and held paths are
+        // saved as one atomic replacement; on failure the old queue stays intact.
+        bool savedResume = resumeId is not null && _phase == Phase.Menu;
+        if (savedResume && !PendingRuns.Save(queued))
+        {
+            ShowError(Loc.T("error.actionFailed", "That action failed"),
+                Loc.T("resume.queueSaveFailed", "CtxDrop cannot save this run for recovery. Check the settings folder before trying again."));
+            return;
+        }
+        if (!TryEnter(Phase.Running)) return;
+        _resultRunId = null;
+        _completedTransfer = [];
         // A Skip run must never resume with the default keep-both policy. It still
         // produces the normal undo receipt for each output that actually commits.
         _pendingRunId = skipExisting ? null : queued.Id;
-        if (!skipExisting && !SensitiveParameters.HasSensitiveParameters(a) && !PendingRuns.Save(queued))
+        if (!savedResume && !skipExisting && !SensitiveParameters.HasSensitiveParameters(a) && !PendingRuns.Save(queued))
             Log.Error("The running action could not be added to the persistent queue.");
         TopMost = false;
         var groups = a.Mode == ActionMode.Batch

@@ -96,9 +96,9 @@ def integer(s, lower, upper):
     return int(s)
 
 
-def load_reports(paths, checkout, inventory):
-    if len(paths) != 4:
-        raise ValueError("Exactly four validated and distinct reports are required")
+def load_reports(paths, checkout, inventory, *, expected_count=4):
+    if expected_count not in (4, 5) or len(paths) != expected_count:
+        raise ValueError("Exactly four validated and distinct reports are required for ordinary tests; five with native proof")
     combined = {}
     digests = set()
     row_count = 0
@@ -208,8 +208,8 @@ def main():
     parser.add_argument("--baseline-checkout", type=Path, required=True)
     parser.add_argument("--base", required=True)
     parser.add_argument("--head", required=True)
-    parser.add_argument("--base-reports", nargs=4, type=Path, required=True)
-    parser.add_argument("--head-reports", nargs=4, type=Path, required=True)
+    parser.add_argument("--base-reports", nargs=5, type=Path, required=True)
+    parser.add_argument("--head-reports", nargs=5, type=Path, required=True)
     args = parser.parse_args()
     try:
         base = revision(args.repository, args.base)
@@ -217,9 +217,9 @@ def main():
         git(args.repository, "merge-base", "--is-ancestor", base, head)
         if git(args.baseline_checkout, "rev-parse", "HEAD").decode().strip() != base or git(args.repository, "rev-parse", "HEAD").decode().strip() != head:
             raise ValueError("The report checkout HEADs do not match the claimed commits")
-        old = load_reports(args.base_reports, args.baseline_checkout, files(args.repository, base))
+        old = load_reports(args.base_reports, args.baseline_checkout, files(args.repository, base), expected_count=5)
         inventory = files(args.repository, head)
-        new = load_reports(args.head_reports, args.repository, inventory)
+        new = load_reports(args.head_reports, args.repository, inventory, expected_count=5)
         if not all(any(name == "src/CtxDrop/Program.cs" for name, _ in report) for report in (old, new)):
             raise ValueError("Windows application symbols are missing; build both sides with DebugType=portable")
         missing = {name for name, _ in old}.intersection(inventory.values()) - {name for name, _ in new}

@@ -670,6 +670,7 @@
   "resume.heading": "Reprendre une action interrompue ?",
   "resume.later": "Plus tard",
   "resume.resume": "Reprendre",
+  "resume.queueSaveFailed": "CtxDrop ne peut pas enregistrer cette opération pour la reprendre. Vérifiez le dossier des paramètres avant de réessayer.",
   "resume.resumeRetry": "Reprendre et réessayer les fichiers incertains",
   "resume.skipped.one": "{0} fichier est terminé et sera ignoré",
   "resume.skipped.other": "{0} fichiers sont terminés et seront ignorés",

@@ -650,6 +650,7 @@
   "resume.heading": "中断したアクションを再開しますか？",
   "resume.later": "後で",
   "resume.resume": "再開",
+  "resume.queueSaveFailed": "CtxDrop はこの処理を再開用に保存できません。再試行する前に設定フォルダーを確認してください。",
   "resume.resumeRetry": "再開して不明なファイルを再試行",
   "resume.skipped.other": "{0} 件のファイルは完了済みでスキップされます",
   "resume.text": "{0} · {1} ファイル\n\nアプリが閉じる直前に完了した作業を繰り返す場合があります。",

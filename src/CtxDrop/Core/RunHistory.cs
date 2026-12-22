@@ -214,7 +214,9 @@ public static class RunHistory
         if (!File.Exists(path)) return [];
         var runs = JsonSerializer.Deserialize<List<RunRecord>>(File.ReadAllText(path), Json) ?? [];
         return runs.Where(r => r is not null && !string.IsNullOrWhiteSpace(r.Id)
-            && !string.IsNullOrWhiteSpace(r.ActionId) && r.Files is { Count: > 0 }).ToList();
+            && !string.IsNullOrWhiteSpace(r.ActionId) && r.Parameters is not null && r.Files is { Count: > 0 }
+            && r.Files.All(f => f is not null && !string.IsNullOrWhiteSpace(f.InputPath)
+                && f.Outputs is not null && Enum.IsDefined(f.State))).ToList();
     }
 
     static void Write(List<RunRecord> runs, string path)
@@ -248,7 +250,7 @@ public static class ResumePlanner
     /// again. Uncertain is held back for the user to decide, changed or not:
     /// the job never finished, so a plain resume never re-runs it — the change
     /// is still flagged, so the prompt names both facts. A file with no journal
-    /// entry runs, as resumes always have.
+    /// entry is uncertain: a missing or damaged record cannot prove it never ran.
     /// </summary>
     public static ResumePlan Plan(IEnumerable<string> paths, RunRecord? record, Func<string, InputFingerprint> probe)
     {
@@ -260,7 +262,7 @@ public static class ResumePlanner
         {
             var entry = record?.Files.FirstOrDefault(
                 f => PathIdentity.Comparer.Equals(f.InputPath, path));
-            if (entry is null) { toRun.Add(path); continue; }
+            if (entry is null) { uncertain.Add(path); continue; }
             bool differs = !probe(path).Matches(entry.Fingerprint);
             if (differs) changed.Add(path);
             switch (entry.State)

@@ -58,7 +58,15 @@ class GateTests(unittest.TestCase):
                 gate.load_reports(reports[:3], checkout, inventory)
             with self.assertRaisesRegex(ValueError, "Duplicate"):
                 gate.load_reports([reports[0], reports[0], reports[1], reports[2]], checkout, inventory)
+            native = checkout / "native.xml"
+            native.write_text(reports[1].read_text(encoding="utf-8").replace('timestamp="1"', 'timestamp="native"'), encoding="utf-8")
+            self.assertEqual({(self.FILE, 1): True, (self.FILE, 2): True},
+                             gate.load_reports([*reports, native], checkout, inventory, expected_count=5))
+            with self.assertRaisesRegex(ValueError, "Duplicate"):
+                gate.load_reports([*reports, reports[0]], checkout, inventory, expected_count=5)
             reports[0].write_text("<!DOCTYPE coverage><coverage />", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "five"):
+                gate.load_reports(reports, checkout, inventory, expected_count=5)
             with self.assertRaisesRegex(ValueError, "DTD"):
                 gate.load_reports(reports, checkout, inventory)
             reports[0].write_text('<coverage lines-valid="1" lines-covered="1" />', encoding="utf-8")

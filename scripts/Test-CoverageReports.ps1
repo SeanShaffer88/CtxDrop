@@ -24,7 +24,12 @@ try {
     if ($reports.Count -ne 4) { throw 'Byte-identical duplicate changed distinct report count.' }
     [IO.File]::WriteAllText($extra, $valid.Replace('fixture', 'fixture-fifth'))
     Reject 'fifth distinct report'
+    $nativeReports = @(& "$PSScriptRoot/Get-CoverageReports.ps1" -ResultsDirectory $root -ExpectedCount 5)
+    if ($nativeReports.Count -ne 5) { throw 'Expected native report was not accepted.' }
     [IO.File]::Delete($extra)
+    $missingNative = $false
+    try { & "$PSScriptRoot/Get-CoverageReports.ps1" -ResultsDirectory $root -ExpectedCount 5 | Out-Null } catch { $missingNative = $true }
+    if (!$missingNative) { throw 'Missing native report was accepted.' }
     $copies = @(0..12 | ForEach-Object {
         $directory = Join-Path $root "duplicate-$_"
         [void][IO.Directory]::CreateDirectory($directory)

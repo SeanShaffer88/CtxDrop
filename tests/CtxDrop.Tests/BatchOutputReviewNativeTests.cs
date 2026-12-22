@@ -246,6 +246,147 @@ public sealed class BatchOutputReviewNativeTests
         }
     }
 
+    [OffscreenBatchTheory]
+    [InlineData("later")]
+    [InlineData("retry")]
+    [InlineData("locked")]
+    public async Task Missing_history_requires_explicit_retry_and_failed_queue_save_does_not_run(string mode)
+    {
+        Assert.True(AppPaths.Portable);
+        using var data = new TestDir();
+        string source = data.File("resume.txt", "keep resume\nremove resume\n");
+        string output = Path.Combine(data.Path, "resume_filtered.txt");
+        var baseline = ReadState();
+        var language = Loc.Current;
+        using var stop = new CancellationTokenSource();
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sta = new Thread(() =>
+        {
+            FileStream? queueLock = null;
+            try
+            {
+                var desktop = new StringBuilder(256);
+                Assert.True(GetUserObjectInformation(GetThreadDesktop(GetCurrentThreadId()), 2,
+                    desktop, desktop.Capacity * sizeof(char), out _) && desktop.ToString().StartsWith("aitools-test-", StringComparison.Ordinal));
+                Application.EnableVisualStyles();
+                SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+                var settings = new Settings
+                {
+                    Hotkey = "off", FileClick = new() { Enabled = false }, CloseOnFocusLoss = false,
+                    OutputLocation = "beside", PluginDirectory = "",
+                    BackupDirectory = Path.Combine(data.Path, "backups"), MaxParallelJobs = 1,
+                };
+                Assert.True(SettingsStore.TrySave(settings));
+                Loc.Apply("en");
+                var pending = new PendingRun
+                {
+                    ActionId = "text.filterlines", Paths = [source],
+                    Parameters = new() { ["find"] = "keep" },
+                };
+                Assert.True(PendingRuns.Save(pending));
+                Assert.DoesNotContain(RunHistory.Load(), entry => entry.Id == pending.Id);
+                string before = Read(AppPaths.QueueFile)!;
+                using var host = new AppHost(settings);
+                int stage = 0;
+                Exception? error = null;
+                using var timer = new System.Windows.Forms.Timer { Interval = 100 };
+                nint Button(string text)
+                {
+                    nint found = 0;
+                    EnumThreadWindows(GetCurrentThreadId(), (dialog, _) =>
+                    {
+                        if (WinText(dialog) != "CtxDrop") return true;
+                        EnumChildWindows(dialog, (child, _) =>
+                        {
+                            if (WinText(child) == text) found = child;
+                            return found == 0;
+                        }, 0);
+                        return found == 0;
+                    }, 0);
+                    return found;
+                }
+                string retryLabel = Loc.T("resume.resumeRetry", "Continue and try the uncertain files again");
+                string laterLabel = Loc.T("resume.later", "Later");
+                timer.Tick += (_, _) =>
+                {
+                    try
+                    {
+                        stop.Token.ThrowIfCancellationRequested();
+                        if (stage == 0 && Button(retryLabel) is var retry && retry != 0)
+                        {
+                            Assert.Equal(0, Button(Loc.T("resume.resume", "Continue")));
+                            Assert.Equal(before, Read(AppPaths.QueueFile));
+                            Assert.False(File.Exists(output));
+                            if (mode == "locked") queueLock = new FileStream(AppPaths.QueueFile, FileMode.Open, FileAccess.Read, FileShare.Read);
+                            stage = 1;
+                            Assert.True(PostMessage(mode == "later" ? Button(laterLabel) : retry, 0x00f5, 0, 0));
+                        }
+                        else if (stage == 1 && mode == "locked" && Button("OK") is var ok && ok != 0)
+                        {
+                            Assert.False(File.Exists(output));
+                            queueLock!.Dispose(); queueLock = null;
+                            Assert.Equal(before, Read(AppPaths.QueueFile));
+                            stage = 2;
+                            Assert.True(PostMessage(ok, 0x00f5, 0, 0));
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        error = ex;
+                        var close = Button(laterLabel); if (close == 0) close = Button("OK");
+                        if (close != 0) PostMessage(close, 0x00f5, 0, 0);
+                    }
+                };
+                timer.Start();
+                host.OpenMenu([source], null, resumeRun: pending, autoResume: false);
+                using var menu = Assert.Single(Application.OpenForms.OfType<MenuForm>());
+                var clock = Stopwatch.StartNew();
+                while (error is null && !(mode switch
+                {
+                    "later" => stage == 1 && Button(retryLabel) == 0,
+                    "locked" => stage == 2 && Button("OK") == 0,
+                    _ => stage == 1 && File.Exists(output) && !PendingRuns.Load().Any(entry => entry.Id == pending.Id),
+                }))
+                {
+                    stop.Token.ThrowIfCancellationRequested();
+                    Assert.True(clock.Elapsed < TimeSpan.FromSeconds(15), "Recovery dialog or action stalled.");
+                    Application.DoEvents(); Thread.Sleep(10);
+                }
+                if (error is not null) throw error;
+                timer.Stop();
+                if (mode == "retry") Assert.Contains("keep resume", File.ReadAllText(output));
+                else
+                {
+                    Assert.False(File.Exists(output));
+                    Assert.Equal(before, Read(AppPaths.QueueFile));
+                    Assert.DoesNotContain(RunHistory.Load(), entry => entry.Id == pending.Id);
+                }
+                Assert.Equal("keep resume\nremove resume\n", File.ReadAllText(source));
+                finished.TrySetResult();
+            }
+            catch (Exception ex) { finished.TrySetException(ex); }
+            finally { queueLock?.Dispose(); }
+        }) { IsBackground = true };
+        sta.SetApartmentState(ApartmentState.STA);
+        sta.Start();
+        try
+        {
+            await finished.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.True(sta.Join(3000));
+        }
+        finally
+        {
+            stop.Cancel();
+            if (sta.Join(3000))
+            {
+                Loc.Apply(language);
+                Restore(AppPaths.ConfigFile, baseline.Config);
+                Restore(AppPaths.QueueFile, baseline.Queue);
+                Restore(AppPaths.HistoryFile, baseline.History);
+            }
+        }
+    }
+
     static (string? Config, string? Queue, string? History) ReadState() =>
         (Read(AppPaths.ConfigFile), Read(AppPaths.QueueFile), Read(AppPaths.HistoryFile));
 

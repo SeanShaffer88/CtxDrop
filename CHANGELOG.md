@@ -11,6 +11,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 - Keep watch-folder diagnostics free of file names, folder paths and exception messages. Log stable event codes and exception types instead.
 
+- Require explicit retry when an interrupted run has no reliable result record. Retain its complete saved queue until an atomic replacement succeeds.
+
 ## [1.10.0]
 
 ### Fixed

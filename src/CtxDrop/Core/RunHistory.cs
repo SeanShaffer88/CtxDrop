@@ -116,7 +116,7 @@ public static class RunHistory
         string? outputDir, IReadOnlyList<InputItem> items, string? path = null) =>
         JobStarted(runId, action, parameters, outputDir, items, outputRoute: null, path);
 
-    internal static void JobStarted(string runId, DropAction action, IReadOnlyDictionary<string, string> parameters,
+    internal static bool JobStarted(string runId, DropAction action, IReadOnlyDictionary<string, string> parameters,
         string? outputDir, IReadOnlyList<InputItem> items, RunOutputRoute? outputRoute, string? path = null)
     {
         path ??= AppPaths.HistoryFile;
@@ -163,10 +163,12 @@ public static class RunHistory
                     entry.OutputStamps = null;
                 }
                 Write(runs, path);
+                return true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
                 Log.Error("Recording a started job failed", ex);
+                return false;
             }
         }
     }
@@ -240,9 +242,28 @@ public static class RunHistory
         // the journal stays a short history.
         if (runs.Count > MaxRuns) runs = runs.TakeLast(MaxRuns).ToList();
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(runs, Json));
-        File.Move(tmp, path, overwrite: true);
+        var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        bool owned = false;
+        try
+        {
+            using (var stream = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                owned = true;
+                JsonSerializer.Serialize(stream, runs, Json);
+            }
+            File.Move(tmp, path, overwrite: true);
+            owned = false;
+        }
+        finally
+        {
+            // A locked destination must not leave an obsolete second journal.
+            if (owned)
+            {
+                try { File.Delete(tmp); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                { Log.Error("Removing an abandoned run-history stage failed", ex); }
+            }
+        }
     }
 }
 

@@ -602,7 +602,7 @@ public static class Cli
           CtxDrop.exe drive-info C:\ [--json]          inspect one local fixed Windows drive without scanning its files
           CtxDrop.exe version | help
 
-        CtxDrop never writes over a file. If a name is in use, CtxDrop adds _2, _3… A failed job leaves no files.
+        Generated outputs do not replace existing files. If a name is in use, CtxDrop adds _2, _3… If a job fails after publishing some outputs, review them before retrying.
         Exit codes: 0 ok · 1 a job failed · 2 usage error · 3 FFmpeg needed · 4 LibreOffice needed.
         Examples:
           CtxDrop.exe run video.gif --set fps=12 --set width=360 --json "C:\clips\demo.mp4"

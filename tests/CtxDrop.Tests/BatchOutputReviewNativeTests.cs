@@ -289,6 +289,8 @@ public sealed class BatchOutputReviewNativeTests
                 using var host = new AppHost(settings);
                 int stage = 0;
                 bool staleOutput = false;
+                bool lockedHistory = false;
+                string? originalHistory = null;
                 Exception? error = null;
                 using var timer = new System.Windows.Forms.Timer { Interval = 100 };
                 nint Button(string text)
@@ -319,7 +321,8 @@ public sealed class BatchOutputReviewNativeTests
                             Assert.Equal(before, Read(AppPaths.QueueFile));
                             if (staleOutput) Assert.Equal("externally changed output", File.ReadAllText(output));
                             else Assert.False(File.Exists(output));
-                            if (mode == "locked") queueLock = new FileStream(AppPaths.QueueFile, FileMode.Open, FileAccess.Read, FileShare.Read);
+                            if (mode == "locked") queueLock = new FileStream(
+                                lockedHistory ? AppPaths.HistoryFile : AppPaths.QueueFile, FileMode.Open, FileAccess.Read, FileShare.Read);
                             stage = 1;
                             Assert.True(PostMessage(mode == "later" || staleOutput ? Button(laterLabel) : retry, 0x00f5, 0, 0));
                         }
@@ -327,7 +330,13 @@ public sealed class BatchOutputReviewNativeTests
                         {
                             Assert.False(File.Exists(output));
                             queueLock!.Dispose(); queueLock = null;
-                            Assert.Equal(before, Read(AppPaths.QueueFile));
+                            if (lockedHistory)
+                            {
+                                Assert.Equal(originalHistory, Read(AppPaths.HistoryFile));
+                                var queued = Assert.Single(PendingRuns.Load(), row => row.Id == pending.Id);
+                                Assert.Equal([source], queued.Paths);
+                            }
+                            else Assert.Equal(before, Read(AppPaths.QueueFile));
                             stage = 2;
                             Assert.True(PostMessage(ok, 0x00f5, 0, 0));
                         }
@@ -392,6 +401,36 @@ public sealed class BatchOutputReviewNativeTests
                     Assert.False(File.Exists(output));
                     Assert.Equal(before, Read(AppPaths.QueueFile));
                     Assert.DoesNotContain(RunHistory.Load(), entry => entry.Id == pending.Id);
+                    if (mode == "locked")
+                    {
+                        // A second resume with a real prior, uncertain journal record.
+                        // The queue is writable this time, but the history cannot be replaced.
+                        menu.Close();
+                        var action = ActionRegistry.Create(settings).Single(row => row.Id == pending.ActionId);
+                        RunHistory.JobStarted(pending.Id, action, pending.Parameters, null, [Make.Item(source, data.Path)]);
+                        originalHistory = Read(AppPaths.HistoryFile);
+                        Assert.NotNull(originalHistory);
+                        Assert.Equal(RunFileState.Uncertain, Assert.Single(Assert.Single(RunHistory.Load(),
+                            row => row.Id == pending.Id).Files).State);
+                        lockedHistory = true;
+                        stage = 0;
+                        timer.Start();
+                        host.OpenMenu([source], null, resumeRun: pending, autoResume: false);
+                        using var journalMenu = Assert.Single(Application.OpenForms.OfType<MenuForm>());
+                        clock.Restart();
+                        while (error is null && !(stage == 2 && Button("OK") == 0))
+                        {
+                            stop.Token.ThrowIfCancellationRequested();
+                            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(15), "Locked history recovery dialog stalled.");
+                            Application.DoEvents(); Thread.Sleep(10);
+                        }
+                        if (error is not null) throw error;
+                        timer.Stop();
+                        Assert.Equal(originalHistory, Read(AppPaths.HistoryFile));
+                        Assert.Equal([source], Assert.Single(PendingRuns.Load(), row => row.Id == pending.Id).Paths);
+                        Assert.False(File.Exists(output));
+                        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(AppPaths.HistoryFile)!, "runs.json.*.tmp"));
+                    }
                 }
                 Assert.Equal("keep resume\nremove resume\n", File.ReadAllText(source));
                 finished.TrySetResult();

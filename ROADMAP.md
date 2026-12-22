@@ -5,7 +5,7 @@ This file shows the next work for CtxDrop, approximately in sequence of priority
 
 ## Current release work
 
-[CtxDrop 1.9.0](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.9.0) is the current stable Windows 11 x64 release at the December 19, 2026 checkpoint. It adds single-frame MP4 OCR, tray folder inspection, font metadata, appearance transfer, reviewed TXT conflicts and output folders, plain-text transcripts, and sensitive-name notices. The exact published packages passed Windows installer, PortableApps, standalone CLI, and MCP checks. That evidence does not qualify later packages.
+[CtxDrop 1.10.0](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.10.0) is the published Windows 11 x64 release at the December 22, 2026 checkpoint. It adds file sort previews, shortcut help, code structure and drive information, TAR conversion, and restricted MCP mode, and updates the affected YAML dependency. The exact published packages passed Windows installer, PortableApps, standalone CLI, and MCP checks. The 1.10.1 safety candidate adds bounded media verification, watch-log privacy and conservative recovery; the earlier release evidence does not qualify these later packages. Only the staged 1.10.1 artifacts that pass the applicable gates may be promoted.
 
 Use the [action gap checklist](docs/ACTION-GAP-CHECKLIST.md) and [quality gap checklist](docs/QUALITY-GAP-CHECKLIST.md) as the active backlog. The old beta/1.0 handoffs and historical feature tables below are evidence of their checkpoints, not a second to-do list. The [generated coverage](docs/COVERAGE.md) counts registered IDs, not executable routes on a particular computer or end-to-end proofs.
 

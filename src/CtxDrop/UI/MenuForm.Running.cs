@@ -191,8 +191,11 @@ internal sealed partial class MenuForm
         // A resumed menu may start only after the selected and held paths are
         // saved as one atomic replacement; on failure the old queue stays intact.
         bool savedResume = resumeId is not null && _phase == Phase.Menu;
-        if (savedResume && !PendingRuns.Save(queued))
+        if (savedResume && (!PendingRuns.Save(queued) ||
+            !JobRunner.TryPrepareRecoveryHistory(queued.Id, a, values, targets, runSettings)))
         {
+            // The selected and held paths remain in the queue if the journal is
+            // locked. Never start with an earlier Done/Failed verdict still recorded.
             ShowError(Loc.T("error.actionFailed", "That action failed"),
                 Loc.T("resume.queueSaveFailed", "CtxDrop cannot save this run for recovery. Check the settings folder before trying again."));
             return;

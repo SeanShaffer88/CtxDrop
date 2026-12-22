@@ -99,7 +99,7 @@ CI retains raw XPlat Cobertura reports for the tested checkout and its exact bas
 
 ## Recovery queue interruption checks
 
-RunHistoryTests and DesktopRecoveryTests hold missing or damaged evidence for explicit retry. The three opt-in native Win32 recovery dialog cases exercise the actual saved-run menu on an off-screen desktop: Later preserves the pending entry, Retry runs the explicitly selected file, and a locked queue refuses to start and preserves the existing queue bytes. These checks do not simulate power loss or establish identity of previously committed outputs.
+RunHistoryTests and DesktopRecoveryTests hold missing or damaged evidence for explicit retry. The three opt-in native Win32 recovery dialog cases exercise the actual saved-run menu on an off-screen desktop: Later preserves the pending entry, Retry runs the explicitly selected file, and a locked queue refuses to start and preserves the existing queue bytes. The locked case then tests a writable queue with a locked history file, checking no handler ran, all pending inputs remain, the journal bytes match and no obsolete stage remains. A syntactically malformed journal is also preserved and refuses restart rather than replacing unknown prior records; repair of corrupt history is not claimed. These checks do not simulate power loss or establish identity of previously committed outputs.
 
 ## Media verification limits
 

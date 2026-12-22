@@ -116,6 +116,44 @@ public class RunHistoryTests
     }
 
     [Fact]
+    public void A_locked_history_cannot_invalidate_an_old_verdict()
+    {
+        using var d = new TestDir();
+        var selected = Make.Item(d.File("selected.txt", "selected"), d.Path);
+        var held = Make.Item(d.File("held.txt", "held"), d.Path);
+        string path = Journal(d);
+        var settings = Make.Settings();
+        var route = RunOutputRoute.FromSettings(settings);
+        Assert.True(RunHistory.JobStarted("run", Action, Params, null, [selected, held], route, path));
+        RunHistory.JobFinished("run", [selected, held], new JobResult(JobStatus.Done, [], null, null), path);
+        byte[] prior = File.ReadAllBytes(path);
+        using (var locked = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.False(RunHistory.JobStarted("run", Action, Params, null, [selected], route, path));
+            Assert.Equal(prior, File.ReadAllBytes(path));
+            Assert.Empty(Directory.GetFiles(d.Path, "runs.json.*.tmp"));
+        }
+        Assert.True(RunHistory.JobStarted("run", Action, Params, null, [selected], route, path));
+        var restored = OnlyRun(d);
+        Assert.Equal(RunFileState.Uncertain, Entry(restored, selected.Path).State);
+        Assert.Equal(RunFileState.Done, Entry(restored, held.Path).State);
+    }
+
+    [Fact]
+    public void Malformed_history_is_preserved_when_recovery_cannot_record_its_start()
+    {
+        using var d = new TestDir();
+        var item = Make.Item(d.File("input.txt", "original"), d.Path);
+        string path = Journal(d);
+        File.WriteAllText(path, "{");
+        byte[] prior = File.ReadAllBytes(path);
+        Assert.False(RunHistory.JobStarted("run", Action, Params, null, [item], outputRoute: null, path: path));
+        Assert.Equal(prior, File.ReadAllBytes(path));
+        Assert.Empty(Directory.GetFiles(d.Path, "runs.json.*.tmp"));
+        Assert.Equal("original", File.ReadAllText(item.Path));
+    }
+
+    [Fact]
     public void Resume_stops_at_the_output_evidence_budget()
     {
         using var d = new TestDir();

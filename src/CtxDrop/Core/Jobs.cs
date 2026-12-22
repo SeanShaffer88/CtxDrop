@@ -325,6 +325,12 @@ public sealed class JobRunner(int maxParallel)
     /// <summary>The one output folder a run writes to, when it has one: the fixed
     /// folder the settings name (watch runs set it for their output subfolder).
     /// Beside-the-input runs have none; their outputs name their own folders.</summary>
+    // Persist the selected retry set before any handler starts. A per-file
+    // journal write can still fail later; the earlier verdict is already uncertain.
+    internal static bool TryPrepareRecoveryHistory(string runId, DropAction action,
+        IReadOnlyDictionary<string, string> parameters, IReadOnlyList<InputItem> targets, Settings settings) =>
+        RunHistory.JobStarted(runId, action, parameters, OutputDirFor(settings), targets, RunOutputRoute.FromSettings(settings));
+
     static string? OutputDirFor(Settings settings) =>
         settings.OutputLocation == "folder" && !string.IsNullOrWhiteSpace(settings.OutputFolder)
             ? Environment.ExpandEnvironmentVariables(settings.OutputFolder)

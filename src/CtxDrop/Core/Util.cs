@@ -71,6 +71,13 @@ public static class Fmt
     public static string Plural(int n, string one, string? many = null) => n == 1 ? $"1 {one}" : $"{n} {many ?? one + "s"}";
 }
 
+internal enum WatchDiagnostic
+{
+    ListFailed, ResumeFailed, WatcherError, WatcherRestarted, RestartFailed,
+    FolderMissing, FolderReturned, ReturnedFolderRestartFailed, ProcessFailed,
+    CheckFailed, FileSkipped, FileRunning, FileUnavailable, FileUnstable
+}
+
 public static class Log
 {
     static readonly object Gate = new();
@@ -86,6 +93,16 @@ public static class Log
 
     internal static void JobOutputRejected(string actionId) =>
         Write("ERROR", $"job_failure action={SafeJobAction(actionId)} phase=verify code=output_rejected");
+
+    // Watch diagnostics contain only fixed event identifiers and an approved exception class.
+    // The local queue and job history still retain the exact paths needed for processing.
+    internal static void WatchEvent(WatchDiagnostic code, Exception? exception = null)
+    {
+        string level = code is WatchDiagnostic.ListFailed or WatchDiagnostic.ResumeFailed or
+            WatchDiagnostic.WatcherError or WatchDiagnostic.RestartFailed or WatchDiagnostic.ReturnedFolderRestartFailed or
+            WatchDiagnostic.ProcessFailed or WatchDiagnostic.CheckFailed ? "ERROR" : "INFO";
+        Write(level, $"watch_event code={code}" + (exception is null ? "" : $" exception={ExceptionClass(exception)}"));
+    }
 
     static string SafeJobAction(string id)
     {

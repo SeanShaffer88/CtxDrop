@@ -58,7 +58,7 @@ public static class WatchFiles
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.Error($"Listing the watch folder {folder} failed", ex);
+            Log.WatchEvent(WatchDiagnostic.ListFailed, ex);
             return [];
         }
     }
@@ -364,7 +364,7 @@ public sealed class FolderWatchService : IDisposable
                             || before.Size != now.Size || before.LastWriteUtc != now.LastWriteUtc) Enqueue(path);
                     }
                 }
-                catch (Exception ex) { Log.Error("Restarting a resumed watch failed", ex); SetState(WatchState.Stopped); }
+                catch (Exception ex) { Log.WatchEvent(WatchDiagnostic.ResumeFailed, ex); SetState(WatchState.Stopped); }
             }
             else SetState(WatchState.FolderMissing);
         }
@@ -414,7 +414,7 @@ public sealed class FolderWatchService : IDisposable
 
     void OnWatcherError(Exception? ex)
     {
-        Log.Error($"The watch on {_settings?.Folder} hit an error", ex);
+        Log.WatchEvent(WatchDiagnostic.WatcherError, ex);
         if (_disposed || _paused || _settings is null) return;
         if (!_restartedAfterError && Directory.Exists(_settings.Folder))
         {
@@ -422,10 +422,10 @@ public sealed class FolderWatchService : IDisposable
             try
             {
                 StartWatcher();
-                Log.Info("The watch was restarted after the error.");
+                Log.WatchEvent(WatchDiagnostic.WatcherRestarted);
                 return;
             }
-            catch (Exception rex) { Log.Error("Restarting the watch failed", rex); }
+            catch (Exception rex) { Log.WatchEvent(WatchDiagnostic.RestartFailed, rex); }
         }
         StopWatcher();
         SetState(WatchState.Stopped);
@@ -439,7 +439,7 @@ public sealed class FolderWatchService : IDisposable
         if (State == WatchState.Watching && !exists)
         {
             StopWatcher();
-            Log.Info($"The watch folder {_settings.Folder} is gone; the watch is paused.");
+            Log.WatchEvent(WatchDiagnostic.FolderMissing);
             SetState(WatchState.FolderMissing);
         }
         else if (State == WatchState.FolderMissing && exists)
@@ -447,10 +447,10 @@ public sealed class FolderWatchService : IDisposable
             try
             {
                 StartWatcher();
-                Log.Info($"The watch folder {_settings.Folder} is back; the watch runs again.");
+                Log.WatchEvent(WatchDiagnostic.FolderReturned);
                 SetState(WatchState.Watching);
             }
-            catch (Exception ex) { Log.Error("Restarting the watch on the returned folder failed", ex); }
+            catch (Exception ex) { Log.WatchEvent(WatchDiagnostic.ReturnedFolderRestartFailed, ex); }
         }
     }
 
@@ -482,7 +482,7 @@ public sealed class FolderWatchService : IDisposable
             }
             try { await ProcessAsync(path, ct).ConfigureAwait(false); }
             catch (OperationCanceledException) { return; }
-            catch (Exception ex) { Log.Error($"The watch could not process {path}", ex); }
+            catch (Exception ex) { Log.WatchEvent(WatchDiagnostic.ProcessFailed, ex); }
             finally
             {
                 lock (_gate)
@@ -510,15 +510,15 @@ public sealed class FolderWatchService : IDisposable
         await WaitWhilePausedAsync(ct).ConfigureAwait(false);
         bool accepted;
         try { accepted = _accepts(path); }
-        catch (Exception ex) { Log.Error($"The watch could not check {path}", ex); return; }
+        catch (Exception ex) { Log.WatchEvent(WatchDiagnostic.CheckFailed, ex); return; }
         if (!accepted)
         {
-            Log.Info($"Watch: skipped {path} (the action does not take it).");
+            Log.WatchEvent(WatchDiagnostic.FileSkipped);
             return;
         }
 
         await WaitWhilePausedAsync(ct).ConfigureAwait(false);
-        Log.Info($"Watch: running {path}.");
+        Log.WatchEvent(WatchDiagnostic.FileRunning);
         try { await _runFile(path, ct).ConfigureAwait(false); }
         finally
         {
@@ -557,14 +557,14 @@ public sealed class FolderWatchService : IDisposable
             try { size = new FileInfo(path).Length; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Log.Info($"Watch: {path} went away before it could run ({ex.Message}).");
+                Log.WatchEvent(WatchDiagnostic.FileUnavailable, ex);
                 return false;
             }
             switch (stability.Sample(size, DateTime.UtcNow))
             {
                 case FileStability.Verdict.Ready: return true;
                 case FileStability.Verdict.TimedOut:
-                    Log.Info($"Watch: skipped {path} (its size kept changing for 30 seconds).");
+                    Log.WatchEvent(WatchDiagnostic.FileUnstable);
                     return false;
             }
             await Task.Delay(250, ct).ConfigureAwait(false);

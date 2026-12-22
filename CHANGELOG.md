@@ -11,9 +11,9 @@ The release workflow copies the section matching the tag into the GitHub release
 
 - Update YamlDotNet to 18.1.2, the patched version for [CVE-2026-142212](https://github.com/advisories/GHSA-r5w3-c3gf-w53h).
 
-- Temporarily disable standalone subtitle format conversion and any saved chain that uses it. Changing subtitle timing and adding a track to an MP4 are unaffected.
-- Protect the selected input during AVIF conversion with a guarded private copy. PNG, JPEG, BMP, TIFF, WebP and GIF use explicit single-frame decoders with a 64 MiB input limit. HEIC and HEIF are temporarily refused. Other FFmpeg actions retain their existing behavior.
-- Protect both originals when adding a subtitle track. This route now requires one local MP4 up to 256 MiB and one valid UTF-8 SRT/VTT up to 2 MiB. It refuses ASS, other containers, aliases and extra selections. Picture and sound remain stream-copied; the output remains a separate `_subbed.mp4` with selectable text.
+- Pause the FFmpeg subtitle format converter (`sub.convert`) and saved chains that use it. The built-in SubRip (SRT) to WebVTT and WebVTT to SubRip actions and subtitle timing changes still work.
+- Protect the selected input during AVIF conversion with a guarded private copy. PNG, JPEG, BMP, TIFF, WebP and GIF use explicit single-frame decoders with a 64 MiB input limit. AVIF conversion does not currently accept HEIC or HEIF input.
+- Add a selectable subtitle track to a new MP4 without changing either original. Select one local MP4 up to 256 MiB and one valid UTF-8 SRT or WebVTT file up to 2 MiB. It refuses ASS, other containers, aliases and extra selections. Picture and sound remain stream-copied; the output remains a separate `_subbed.mp4` with selectable text.
 
 - Include non-caching discovery metadata required by modern MCP clients.
 

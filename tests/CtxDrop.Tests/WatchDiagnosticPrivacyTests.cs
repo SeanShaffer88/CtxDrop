@@ -48,4 +48,39 @@ public sealed class WatchDiagnosticPrivacyTests
         }
         finally { Log.PathOverrideForTests.Value = previous; }
     }
+
+    [Fact]
+    public async Task Injected_watcher_error_restarts_subscription_without_logging_private_text()
+    {
+        using var test = new TestDir();
+        string folder = Path.Combine(test.Path, "PRIVATE-RESTART-FOLDER");
+        Directory.CreateDirectory(folder);
+        string log = Path.Combine(test.Path, "restart.log");
+        string? previous = Log.PathOverrideForTests.Value;
+        Log.PathOverrideForTests.Value = log;
+        var ran = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            using var watch = new FolderWatchService(_ => true,
+                (path, _) => { ran.TrySetResult(path); return Task.CompletedTask; }, () => true);
+            watch.Start(new WatchSettings { Folder = folder, ActionId = "test" }, scanExisting: false);
+            // Inject the same error callback the native FileSystemWatcher uses. Do not
+            // claim that an actual OS overflow occurred. The new subscription is real.
+            var callback = typeof(FolderWatchService).GetMethod("OnWatcherError",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.NotNull(callback);
+            callback.Invoke(watch, [new IOException("PRIVATE-WATCHER-ERROR " + folder)]);
+            Assert.Equal(WatchState.Watching, watch.State);
+            string file = Path.Combine(folder, "private-result.txt");
+            File.WriteAllText(file, "original");
+            Assert.Equal(file, await ran.Task.WaitAsync(TimeSpan.FromSeconds(15)));
+            string content = File.ReadAllText(log);
+            Assert.Contains("watch_event code=WatcherError exception=IOException", content);
+            Assert.Contains("watch_event code=WatcherRestarted", content);
+            Assert.DoesNotContain(folder, content);
+            Assert.DoesNotContain("private-result.txt", content);
+            Assert.DoesNotContain("PRIVATE-WATCHER-ERROR", content);
+        }
+        finally { Log.PathOverrideForTests.Value = previous; }
+    }
 }

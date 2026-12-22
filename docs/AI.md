@@ -218,7 +218,7 @@ For a separate checksum file for files you select, use `file.manifest`.
 ## Behavior that you can trust
 
 - **CtxDrop never writes over a file.** If `demo.gif` exists, the output is `demo_2.gif`. Read the real names in `outputs`.
-- **Atomic.** CtxDrop writes to a temporary name. It renames the file only when the job is successful. A failed job leaves no files.
+- **Atomic per output.** CtxDrop stages and verifies ordinary generated outputs before publishing each one without replacing an existing file. A later publication can fail after an earlier output was created. Review the partial result before retrying; the job is not an all-or-nothing transaction.
 - **Output location.** By default, the output goes next to each input. The `config.json` file of the user can change this. You can also use `--out-dir` or `output_dir`. If CtxDrop cannot write to the folder, the output goes to `Documents\CtxDrop Output`, and `message` tells you.
 - **Folders.** CtxDrop uses the files in folders and in all their subfolders. It does not use hidden files, system files or links. The maximum is `maxFolderFiles` files (default 2000).
 - **One job for each file, or one job for all files.** Most actions run one time for each file. `file.zip`, `file.targz`, `file.hash`, `file.checksum`, `file.manifest`, `file.report`, `file.dupes`, `image.pdf`, `image.combine`, `comic.build` and the `*.compare` actions run one time for all inputs.

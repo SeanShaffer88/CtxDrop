@@ -13,7 +13,8 @@ if (args.Length > 1 && args[0] is "-hide_banner" or "-v")
     if (header)
     {
         if (name.StartsWith("no-stream-", StringComparison.Ordinal)) return 1;
-        Console.Error.WriteLine("Stream #0:0: Video: synthetic");
+        Console.Error.WriteLine("Duration: 00:00:02.00, start: 0.0");
+        Console.Error.WriteLine("Stream #0:0: Video: h264, yuv420p, 160x96, synthetic");
         if (name.StartsWith("header-limit-", StringComparison.Ordinal))
             Console.Error.WriteLine(new string('x', 70 * 1024));
         return 1;

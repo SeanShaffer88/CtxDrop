@@ -22,6 +22,18 @@ public sealed class MediaVerificationTests
     }
 
     [Fact]
+    public async Task Metadata_probes_preserve_size_duration_and_refuse_excess_output()
+    {
+        using var dir = new TestDir();
+        string normal = dir.File("valid-clip.mp4", [1, 2, 3]);
+        Assert.Equal((160, 96), await Ffmpeg.ProbeSizeAsync(Fixture, normal, default));
+        Assert.Equal(2d, await Ffmpeg.ProbeDurationAsync(Fixture, normal, default));
+        string excessive = dir.File("header-limit-clip.mp4", [1, 2, 3]);
+        await Assert.ThrowsAsync<ToolException>(() => Ffmpeg.ProbeSizeAsync(Fixture, excessive, default));
+        await Assert.ThrowsAsync<ToolException>(() => Ffmpeg.ProbeDurationAsync(Fixture, excessive, default));
+    }
+
+    [Fact]
     public async Task Audiobook_output_also_requires_a_completed_media_check()
     {
         using var dir = new TestDir();

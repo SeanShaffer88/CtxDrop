@@ -9,6 +9,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 - Refuse media outputs when the configured FFmpeg check cannot finish. Bound audio and video metadata probes by time and decoded output; report incomplete verification instead of publishing an unproven file.
 
+- Keep watch-folder diagnostics free of file names, folder paths and exception messages. Log stable event codes and exception types instead.
+
 ## [1.10.0]
 
 ### Fixed

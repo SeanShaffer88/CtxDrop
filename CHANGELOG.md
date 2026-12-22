@@ -5,6 +5,10 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+### Fixed
+
+- Refuse media outputs when the configured FFmpeg check cannot finish. Bound audio and video metadata probes by time and decoded output; report incomplete verification instead of publishing an unproven file.
+
 ## [1.10.0]
 
 ### Fixed

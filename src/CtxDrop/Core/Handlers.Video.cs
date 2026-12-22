@@ -90,8 +90,8 @@ internal static partial class Handlers
         if (ffprobe is null) return 0;
         var lines = new List<string>();
         var result = await ProcessRunner.RunAsync(ffprobe,
-            ["-v", "quiet", "-print_format", "json", "-show_streams", c.Item.Path],
-            line => { lock (lines) lines.Add(line); }, null, null, ct).ConfigureAwait(false);
+            ["-v", "quiet", "-protocol_whitelist", "file,pipe", "-print_format", "json", "-show_streams", c.Item.Path],
+            line => { lock (lines) lines.Add(line); }, null, null, ct, limits: Ffmpeg.MetadataProbeLimits).ConfigureAwait(false);
         if (result.ExitCode != 0) return 0;
         var index = FrameProbe.FirstRealVideoIndex(string.Join("\n", lines));
         if (index < 0)
@@ -151,8 +151,8 @@ internal static partial class Handlers
             throw new ToolException("ffprobe is not available, so CtxDrop cannot read the subtitle tracks.");
         var lines = new List<string>();
         var result = await ProcessRunner.RunAsync(ffprobe,
-            ["-v", "quiet", "-print_format", "json", "-show_streams", c.Item.Path],
-            line => { lock (lines) lines.Add(line); }, null, null, ct).ConfigureAwait(false);
+            ["-v", "quiet", "-protocol_whitelist", "file,pipe", "-print_format", "json", "-show_streams", c.Item.Path],
+            line => { lock (lines) lines.Add(line); }, null, null, ct, limits: Ffmpeg.MetadataProbeLimits).ConfigureAwait(false);
         if (result.ExitCode != 0)
             throw new ToolException($"CtxDrop cannot read '{c.Item.Name}' as a video file.");
         return SubtitleProbe.ParseStreams(string.Join("\n", lines), c.Item.Name);
@@ -217,8 +217,8 @@ internal static partial class Handlers
         // on onStderr it stays empty and ParseProbe gets no data. Named arguments
         // pin the wiring so a positional slip shows in review.
         var result = await ProcessRunner.RunAsync(ffprobe,
-            ["-v", "quiet", "-print_format", "json", "-show_streams", "-show_format", item.Path],
-            onStdout: line => { lock (lines) lines.Add(line); }, onStderr: null, stallTimeout: null, ct).ConfigureAwait(false);
+            ["-v", "quiet", "-protocol_whitelist", "file,pipe", "-print_format", "json", "-show_streams", "-show_format", item.Path],
+            onStdout: line => { lock (lines) lines.Add(line); }, onStderr: null, stallTimeout: null, ct, limits: Ffmpeg.MetadataProbeLimits).ConfigureAwait(false);
         if (result.ExitCode != 0)
             throw new ToolException($"CtxDrop cannot read '{item.Name}' as a video file.");
         return VideoJoin.ParseProbe(string.Join("\n", lines), item.Name);

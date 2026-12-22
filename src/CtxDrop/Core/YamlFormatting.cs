@@ -20,7 +20,7 @@ public static class YamlFormatting
         try
         {
             // Event-only round trip follows the pinned library's Core/Events constructors.
-            // https://github.com/YamlDotNet/YamlDotNet/tree/v18.1.1/YamlDotNet/Core/Events
+            // https://github.com/YamlDotNet/YamlDotNet/tree/v18.1.2/YamlDotNet/Core/Events
             while (parser.MoveNext())
             {
                 ct.ThrowIfCancellationRequested();

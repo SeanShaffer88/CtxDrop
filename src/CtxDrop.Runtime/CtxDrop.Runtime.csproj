@@ -17,7 +17,7 @@
     <PackageReference Include="SharpCompress" Version="0.50.12" />
     <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="Parquet.Net" Version="6.1.0" />
-    <PackageReference Include="YamlDotNet" Version="18.1.1" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <PackageReference Include="ZXing.Net" Version="[0.16.11]" />
     <PackageReference Include="PDFsharp" Version="[6.2.4]" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="[8.0.2]" />

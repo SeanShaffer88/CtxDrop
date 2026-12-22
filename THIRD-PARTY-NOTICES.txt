@@ -1,8 +1,8 @@
 CtxDrop includes the third-party software below. Each part keeps its own license.
 
 ================================================================
-YamlDotNet 18.1.1
-https://github.com/YamlDotNet/YamlDotNet/tree/v18.1.1
+YamlDotNet 18.1.2
+https://github.com/YamlDotNet/YamlDotNet/tree/v18.1.2
 Used for bounded event-based YAML formatting. No object deserialization.
 NuGet package repository commit: 2ed3325a9869c5b7109b7dda0cb17fe4294abbaa
 ================================================================

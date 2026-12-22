@@ -5,6 +5,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [1.10.0]
+
 ### Fixed
 
 - Temporarily disable standalone subtitle format conversion and any saved chain that uses it. Changing subtitle timing and adding a track to an MP4 are unaffected.

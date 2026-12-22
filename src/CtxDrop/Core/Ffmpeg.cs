@@ -75,6 +75,9 @@ public static partial class Ffmpeg
 {
     static readonly string[] Prefix = ["-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats"];
 
+    // Metadata inspection is not a long conversion. Bound wall time and both output pipes.
+    internal static readonly ProcessLimits MetadataProbeLimits = new(TimeSpan.FromSeconds(30), 2 * 1024 * 1024, 64 * 1024);
+
     sealed class Box { public double Value; }
 
     /// <summary>Runs ffmpeg, reporting progress from -progress output against the input duration (or knownDuration).</summary>
@@ -118,13 +121,13 @@ public static partial class Ffmpeg
     {
         int w = 0, h = 0;
         bool quarterTurn = false;
-        await ProcessRunner.RunAsync(exe, ["-hide_banner", "-i", input], null, line =>
+        await ProcessRunner.RunAsync(exe, ["-hide_banner", "-nostdin", "-protocol_whitelist", "file,pipe", "-i", input], null, line =>
         {
             if (h == 0 && TryParseVideoSize(line, out var ww, out var hh)) { w = ww; h = hh; }
             else if (h > 0 && line.Contains("rotation of", StringComparison.Ordinal)
                      && (line.Contains("90.00", StringComparison.Ordinal) || line.Contains("270.00", StringComparison.Ordinal)))
                 quarterTurn = true;
-        }, TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
+        }, null, ct, limits: MetadataProbeLimits).ConfigureAwait(false);
         return h == 0 ? null : quarterTurn ? (h, w) : (w, h);
     }
 
@@ -133,10 +136,10 @@ public static partial class Ffmpeg
     public static async Task<double?> ProbeDurationAsync(string exe, string input, CancellationToken ct)
     {
         double duration = 0;
-        await ProcessRunner.RunAsync(exe, ["-hide_banner", "-i", input], null, line =>
+        await ProcessRunner.RunAsync(exe, ["-hide_banner", "-nostdin", "-protocol_whitelist", "file,pipe", "-i", input], null, line =>
         {
             if (duration <= 0 && TryParseDuration(line, out var d)) duration = d;
-        }, TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
+        }, null, ct, limits: MetadataProbeLimits).ConfigureAwait(false);
         return duration > 0 ? duration : null;
     }
 

@@ -63,16 +63,16 @@ public class VisibleUndoTests
     }
 
     [Fact]
-    public async Task Media_verify_survives_a_broken_ffmpeg_path()
+    public async Task Media_verify_refuses_a_broken_ffmpeg_path()
     {
         using var d = new TestDir();
         var media = d.File("clip.mp4", [0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 1, 2, 3]);
         var target = new OutputTarget { FinalPath = media, TempPath = media };
 
-        // The tool path points at nothing: the check must quietly stand down, not fail the run.
+        // A configured but broken verifier cannot prove an output.
         var problem = await OutputVerifier.VerifyAsync(target, new Tools(Path.Combine(d.Path, "no-ffmpeg.exe")), CancellationToken.None);
 
-        Assert.Null(problem);
+        Assert.Contains("required media check", problem);
     }
 
     [Fact]

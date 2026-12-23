@@ -1,4 +1,8 @@
 {
+  "action.archive.zip.browse": "ZIP を参照してファイルを選択",
+  "action.archive.zip.browse.detail": "ASCII 名を使用する 128 MiB 以下の通常の ZIP を確認し、選択したファイルをローカル NTFS の新規フォルダーに展開します。",
+  "effect.zipSelection": "選択したファイルを新規フォルダーに展開する前に ZIP の内容を確認します。",
+  "param.zip_selection": "非公開の ZIP 選択",
 
   "a11y.actions": "アクション",
   "a11y.preview": "プレビュー",

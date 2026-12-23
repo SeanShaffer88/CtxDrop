@@ -27,7 +27,7 @@ public static class SuggestedActions
         FileKind.Image => ["image.resize", "image.compress", "image.jpg", "image.png", "image.fit1920"],
         FileKind.Video => ["video.mp4", "video.trim", "video.mp3", "video.compress", "video.scale"],
         FileKind.Audio => ["audio.mp3", "audio.trim", "audio.normalize", "audio.wav"],
-        FileKind.Archive => ["archive.extract", "archive.list", "archive.extract7z", "file.zip"],
+        FileKind.Archive => [ZipSelection.ActionId, "archive.extract", "archive.list", "archive.extract7z", "file.zip"],
         FileKind.Document => ["doc.pdf", "doc.pdftotext", "doc.pdf.merge", "doc.docx"],
         _ => [],
     };

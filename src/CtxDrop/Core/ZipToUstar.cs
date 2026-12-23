@@ -61,7 +61,7 @@ internal static class ZipToUstar
 
     // Check the bounded, ordinary central directory before ZipArchive materializes entries.
     // This slice deliberately excludes ZIP64, split archives, and global ZIP comments.
-    internal static int ValidateCentralDirectory(Stream source, long inputLimit, int entryLimit, CancellationToken ct)
+    internal static int ValidateCentralDirectory(Stream source, long inputLimit, int entryLimit, CancellationToken ct, List<int>? compressionMethods = null)
     {
         ct.ThrowIfCancellationRequested();
         if (source.Length < EocdSize || source.Length > inputLimit)
@@ -144,6 +144,7 @@ internal static class ZipToUstar
                     !local[14..26].SequenceEqual(header[16..28])) throw new InvalidDataException();
                 previousEnd = source.Position;
             }
+            compressionMethods?.Add(method);
             source.Position = next;
         }
         if (source.Position != offset + size || previousEnd != offset) throw new InvalidDataException();

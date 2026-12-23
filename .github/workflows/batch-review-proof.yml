@@ -36,9 +36,9 @@ jobs:
         env:
           DOTNET_PROCESSOR_COUNT: '2'
         run: dotnet build tests/CtxDrop.Tests/CtxDrop.Tests.csproj -c Release -m:1 -p:UseSharedCompilation=false
-      - name: Require all seven native batch and recovery cases to pass
+      - name: Require all native batch, recovery and ZIP review cases to pass
         timeout-minutes: 4
         run: >-
           python scripts/verify_batch_review_ci.py
           --harness _proof-tools/harnesses/windows
-          --test-dir tests/CtxDrop.Tests/bin/Release/net10.0-windows
+          --test-dir tests/CtxDrop.Tests/bin/Release/net10.0-windows --zip-selection

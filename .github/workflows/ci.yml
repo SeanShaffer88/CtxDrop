@@ -100,14 +100,14 @@ jobs:
           ref: 8fda2a4a32e2584d0898f9f40c929d4bf2edb505
           path: _proof-tools
           persist-credentials: false
-      - name: Measure actual native batch and recovery coverage
+      - name: Measure actual native batch, recovery and ZIP review coverage
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $packages = (dotnet nuget locals global-packages --list) -replace '^global-packages:\s*', ''
           $collector = Join-Path $packages 'coverlet.collector/6.0.2/build/netstandard2.0'
           New-Item -ItemType Directory -Path TestResults/native | Out-Null
-          python scripts/verify_batch_review_ci.py --harness _proof-tools/harnesses/windows --test-dir tests/CtxDrop.Tests/bin/Release/net10.0-windows --collector-dir $collector --coverage-output TestResults/native/coverage.cobertura.xml
+          python scripts/verify_batch_review_ci.py --harness _proof-tools/harnesses/windows --test-dir tests/CtxDrop.Tests/bin/Release/net10.0-windows --collector-dir $collector --coverage-output TestResults/native/coverage.cobertura.xml --zip-selection
           if ($LASTEXITCODE) { throw 'Native coverage proof failed' }
 
       - name: Retain generated coverage
@@ -161,6 +161,8 @@ jobs:
             # Once the recovery cases are in the base, require all seven there too.
             $legacy = @()
             if (!(Select-String -Quiet -SimpleMatch 'Missing_history_requires_explicit_retry_and_failed_queue_save_does_not_run' tests/CtxDrop.Tests/BatchOutputReviewNativeTests.cs)) { $legacy = @('--legacy-four') }
+            # Future bases with the ZIP review cases must exercise the same coverage path.
+            if (Select-String -Quiet -SimpleMatch 'Zip_selection_members_are_reviewed_without_persistent_retry' tests/CtxDrop.Tests/BatchOutputReviewNativeTests.cs) { $legacy += '--zip-selection' }
             python $nativeProof --harness $nativeHarness --test-dir tests/CtxDrop.Tests/bin/Release/net10.0-windows --collector-dir $collector --coverage-output (Join-Path $nativeResults 'coverage.cobertura.xml') @legacy
             if ($LASTEXITCODE) { throw 'The baseline native proof failed; coverage is not comparable' }
           } finally { Pop-Location }

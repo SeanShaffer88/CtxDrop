@@ -5,6 +5,18 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [1.11.0]
+
+### Added
+
+- **Browse ZIP and select files**: inspect the names, type, packed size and decoded size of members in one ordinary ZIP, search and select individual files or explicit folders, and review the exact new output folder before extraction. Existing output and the original ZIP remain unchanged. The desktop-only action accepts local ordinary unencrypted Store or Deflate ZIPs up to 128 MiB, with ASCII names, 120 MiB total decoded payload, 16 MiB per member, and up to 2,000 entries. Selected output requires an existing local NTFS folder. Unsupported ZIP records, ambiguous names, links, unsafe paths and expansion limits are refused.
+- Bind the reviewed selection to the archive content hash and exact output directory identity; recheck before extraction, check selected lengths and CRCs in private staging, verify the resulting tree, and publish the checked folder without replacing another file. Review again if the archive or destination changes. Cancellation does not publish a completed folder; private selections do not resume automatically.
+- The review window fits the monitor working area at the tested 100%, 125%, and 150% Windows display scales and supports keyboard filtering, selection and confirmation.
+
+### Scope
+
+- The existing whole-archive extraction compatibility route is unchanged. Selective ZIP browsing is not exposed through the CLI, MCP, watched folders or saved chains. ZIP64, encrypted/split archives, non-ASCII paths and unsupported metadata are outside the new action's scope. Selective 7z extraction and parallel compression improvements are deferred. No speed improvement is claimed.
+
 ## [1.10.1]
 
 ### Fixed

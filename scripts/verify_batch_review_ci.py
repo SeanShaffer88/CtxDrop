@@ -52,11 +52,11 @@ def contain_this_process():
     # closes this non-inheritable handle at process exit, killing any remainder.
 
 
-def require_all_cases(report, legacy_four=False):
+def require_all_cases(report, legacy_four=False, zip_selection=False):
     root = ET.parse(report).getroot()
     counters = root.find("./{*}ResultSummary/{*}Counters")
     results = root.findall("./{*}Results/{*}UnitTestResult")
-    count = 4 if legacy_four else 7
+    count = (4 if legacy_four else 7) + (2 if zip_selection else 0)
     if counters is None or any(counters.get(key) != str(count) for key in ("total", "executed", "passed")):
         raise RuntimeError(f"Expected exactly {count} executed and passed native desktop cases.")
     if any(counters.get(key) != "0" for key in ("failed", "notExecuted", "error", "timeout")):
@@ -66,6 +66,8 @@ def require_all_cases(report, legacy_four=False):
                 'chooseFolder: False, policy: "skip")', 'chooseFolder: False, policy: "keep")'}
     if not legacy_four:
         expected.update({'mode: "later")', 'mode: "retry")', 'mode: "locked")'})
+    if zip_selection:
+        expected.update({'execute: False)', 'execute: True)'})
     if (len(results) != count or cases != expected
             or any(r.get("outcome") != "Passed" for r in results)):
         raise RuntimeError(f"All expected native batch review variants must pass: {cases}")
@@ -76,6 +78,7 @@ def main():
     parser.add_argument("--harness", type=Path, required=True)
     parser.add_argument("--test-dir", type=Path, required=True)
     parser.add_argument("--legacy-four", action="store_true", help="Exact historical baseline before recovery cases existed")
+    parser.add_argument("--zip-selection", action="store_true", help="Also require the two real ZIP review cases")
     parser.add_argument("--coverage-output", type=Path, help="Retain actual off-screen Cobertura after all required cases pass")
     parser.add_argument("--collector-dir", type=Path, help="Pinned coverlet.collector build directory")
     args = parser.parse_args()
@@ -112,22 +115,25 @@ def main():
                           DOTNET_PROCESSOR_COUNT="2")
         report = reports / "batch-review.trx"
         coverage = ['/Collect:XPlat Code Coverage', '/TestAdapterPath:' + str(args.collector_dir.resolve())] if args.coverage_output else []
+        test_filter = "FullyQualifiedName~BatchOutputReviewNativeTests"
+        if not args.zip_selection:
+            test_filter += "&FullyQualifiedName!~Zip_selection_members_are_reviewed_without_persistent_retry"
         with TestDesktop() as desktop:
             proc = desktop.start(dotnet, "vstest", app / "CtxDrop.Tests.dll",
-                                 "/TestCaseFilter:FullyQualifiedName~BatchOutputReviewNativeTests",
+                                 "/TestCaseFilter:" + test_filter,
                                  "/Logger:trx;LogFileName=batch-review.trx",
                                  "/ResultsDirectory:" + str(reports), *coverage, cwd=app)
             status = desktop.wait(proc, 95000)
         if status:
             raise RuntimeError(f"Native batch review vstest failed (exit {status}).")
-        require_all_cases(report, args.legacy_four)
+        require_all_cases(report, args.legacy_four, args.zip_selection)
         if args.coverage_output:
             files = list(reports.glob("*/coverage.cobertura.xml"))
             if len(files) != 1 or not files[0].is_file():
                 raise RuntimeError("Expected exactly one native coverage report.")
             with args.coverage_output.open("xb") as output:
                 output.write(files[0].read_bytes())
-        print(f"Native desktop proof: all {4 if args.legacy_four else 7} cases passed; 0 skipped.")
+        print(f"Native desktop proof: all {(4 if args.legacy_four else 7) + (2 if args.zip_selection else 0)} cases passed; 0 skipped.")
 
 
 if __name__ == "__main__":

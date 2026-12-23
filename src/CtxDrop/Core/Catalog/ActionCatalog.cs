@@ -77,6 +77,7 @@ public static class ActionCatalog
         ["text.csv.sqlite"] = [".csv"],
         ["archive.tar.zip"] = [".tar"],
         ["archive.zip.tar"] = [".zip"],
+        [ZipSelection.ActionId] = [".zip"],
     };
 
     /// <summary>Descriptors for every action the registry produces under these settings (pack filter applied).</summary>

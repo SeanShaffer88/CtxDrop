@@ -5,7 +5,7 @@ This file shows the next work for CtxDrop, approximately in sequence of priority
 
 ## Current release work
 
-[CtxDrop 1.10.0](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.10.0) is the published Windows 11 x64 release at the December 22, 2026 checkpoint. It adds file sort previews, shortcut help, code structure and drive information, TAR conversion, and restricted MCP mode, and updates the affected YAML dependency. The exact published packages passed Windows installer, PortableApps, standalone CLI, and MCP checks. The 1.10.1 safety candidate adds bounded media verification, watch-log privacy and conservative recovery; the earlier release evidence does not qualify these later packages. Only the staged 1.10.1 artifacts that pass the applicable gates may be promoted.
+[CtxDrop 1.10.0](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.10.0) is the published Windows 11 x64 release at the December 22, 2026 checkpoint. It adds file sort previews, shortcut help, code structure and drive information, TAR conversion, and restricted MCP mode, and updates the affected YAML dependency. The exact published packages passed Windows installer, PortableApps, standalone CLI, and MCP checks. The 1.10.1 safety candidate adds bounded media verification, watch-log privacy and conservative recovery; the earlier release evidence does not qualify these later packages. The exact 1.10.1 candidate subsequently passed its required gates and is [published stable](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.10.1); all six public artifacts were verified. The older 1.10.0 checkpoint remains historical.
 
 Use the [action gap checklist](docs/ACTION-GAP-CHECKLIST.md) and [quality gap checklist](docs/QUALITY-GAP-CHECKLIST.md) as the active backlog. The old beta/1.0 handoffs and historical feature tables below are evidence of their checkpoints, not a second to-do list. The [generated coverage](docs/COVERAGE.md) counts registered IDs, not executable routes on a particular computer or end-to-end proofs.
 
@@ -19,6 +19,16 @@ Use the [action gap checklist](docs/ACTION-GAP-CHECKLIST.md) and [quality gap ch
 | Native Windows | Test Settings uninstall, applicable upgrade/migration, reinstall and data preservation on Windows 11 x64. Physical mixed-DPI transitions, Narrator speech and physical gestures are separate from injected UI tests. |
 | Language | English supported. The other nine locales remain community previews pending native-speaker review; test RTL separately from culture-run success. |
 | Publication | Promote the exact staged package after the checks required for that release. Verify downloaded bytes and preserve prior releases. |
+
+## Approved next archive batch — December 23, 2026
+
+Reference: [WinRust's native file manager and benchmark](https://github.com/HuhDept/WinRust#benchmark). Its ZIP result is a single cached-data measurement against PowerShell, not an established CtxDrop speedup. These changes are approved but **not implemented**. Resume after the currently prioritized software work; preserve existing action IDs, menus and run contracts.
+
+- **Parallel ZIP:** establish the existing CtxDrop engine baseline first. Compare bounded parallel compression with equivalent output quality, entry names, Unicode, empty files/directories, many small files, one large file, mixed data, warm and cold cache, elapsed time, CPU, memory and archive integrity. Use at least several repeat trials on synthetic fixtures; disclose compression-size differences and cancel/partial/failure behavior. Keep the existing safe engine unless the alternative has a measured worthwhile benefit. Do not spawn one process per file or exhaust memory; remain offline.
+- **Archive browser and selective extraction:** preview bounded entry names, sizes, types and compression method without extraction. Select files/folders, display proposed destination/conflicts/scope, block traversal, device/UNC/ADS paths, absolute paths, reparse/link escapes, duplicate or case-colliding names, special entries, expansion bombs and unsafe overwrites. Validate source identity and selected entries again before writing. Preserve cancellation, atomic outputs, recoverable journal and exact outcome reporting.
+- **7z optional extraction:** review a maintained offline engine and its redistribution license/verification; retain existing ZIP/TAR routes. Do not fetch or run arbitrary code automatically. Protect password handling, limits and destination validation; hide routes until applicable and engine-ready. Test malformed, encrypted, unsupported, nested and oversized archives; no implicit destructive actions or system-shell replacement.
+
+Use a coherent PR, focused tests during development, and one integrated full release/native qualification. Performance experiments receive no speed claim until measured. CtxDrop remains an offline contextual file tool, not an Explorer replacement or drive-wide index.
 
 ## Verified Beta Delivery — December 12, 2026
 

@@ -1,22 +1,54 @@
+<div align="center">
+
 # CtxDrop
 
-![CtxDrop’s Drop Gate logo: Drop a file. Get work done. Contextual File Actions for Windows.](docs/images/ctxdrop-banner.png)
+<img src="docs/images/ctxdrop-banner.png" alt="CtxDrop Drop Gate logo: Drop a file. Get work done. Contextual File Actions for Windows." width="760">
 
-Drop a file to see relevant tools in cascading menus: convert images, edit PDFs, process media, and extract cited context on Windows.
+**Drop a file. Pick an action. Get work done.**
 
-**On this page:** [Start here](#start-here) · [Screenshots](#screenshots) · [Guide](#help-and-reference) · [Changelog](CHANGELOG.md)
+Convert images, work with PDFs, process media, organize files, and extract cited context on Windows 11 x64.
+
+**Documentation:** **English** · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [Deutsch](docs/i18n/README.de.md) · [Italiano](docs/i18n/README.it.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md) · [Polski](docs/i18n/README.pl.md) · [日本語](docs/i18n/README.ja.md) · [简体中文](docs/i18n/README.zh-Hans.md)
+
+[Download](#start-here) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [Guide](#help-and-reference) · [Changelog](CHANGELOG.md)
+
+[![Latest stable release](https://img.shields.io/github/v/release/SeanShaffer88/CtxDrop?label=Stable)](https://github.com/SeanShaffer88/CtxDrop/releases/latest)
+[![CI on main](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml?query=branch%3Amain)
+[![Windows 11 x64](https://img.shields.io/badge/Windows-11%20x64-0078d4)](docs/KNOWN_ISSUES.md)
+[![MIT license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+</div>
 
 ## Start here
 
-Choose a Windows 11 x64 download from [Releases](https://github.com/SeanShaffer88/CtxDrop/releases). Use [the latest stable release](https://github.com/SeanShaffer88/CtxDrop/releases/latest) for everyday use. Do not install a test package over work you depend on.
+**[Latest stable release](https://github.com/SeanShaffer88/CtxDrop/releases/latest) · [All releases](https://github.com/SeanShaffer88/CtxDrop/releases)**
+
+The verified release below is [1.11.0](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.11.0). Use the latest stable release for everyday work and avoid installing a test package over work you depend on.
+
+| Choose a package | Download 1.11.0 | What you get |
+| --- | --- | --- |
+| Windows installer (.msi) | [Download MSI](https://github.com/SeanShaffer88/CtxDrop/releases/download/v1.11.0/CtxDrop-v1.11.0-x64-Setup.msi) | Per-user installation with Start/desktop shortcuts |
+| PortableApps (.paf.exe) | [Download PortableApps](https://github.com/SeanShaffer88/CtxDrop/releases/download/v1.11.0/CtxDropPortable_1.11.0.paf.exe) | PortableApps package with settings and tools retained in Data |
+| Standalone ZIP (.zip) | [Download ZIP](https://github.com/SeanShaffer88/CtxDrop/releases/download/v1.11.0/CtxDrop-1.11.0-win-x64.zip) | Extract and run; includes CLI and the .NET runtime |
+| File integrity | [SHA256SUMS](https://github.com/SeanShaffer88/CtxDrop/releases/download/v1.11.0/SHA256SUMS) | Compare the downloaded file with its published SHA-256 |
+
+**Download safely:** use the official GitHub release page and compare the downloaded file's SHA-256 with the published checksum. On Windows, SmartScreen may warn about an unfamiliar application. Do not bypass warnings automatically: if the source or file cannot be verified, stop. A matching hash checks file integrity; it does not independently authenticate the publisher. See [Troubleshooting](docs/TROUBLESHOOTING.md#windows-protected-your-pc-smartscreen).
 
 **If you use stable 0.22.1:** Do not use Undo or Restore after a rename in that version. Use File Explorer to rename the file back. If the old name is in use, keep both files. See the [0.22.1 release warning](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1#before-you-use-undo-on-a-rename).
 
-Version 1.9.0 passed clean install, upgrade from 1.8.0, and removal through Windows 11 Settings. Its exact packages also passed PortableApps update and relocation, standalone CLI, and MCP checks. See the [1.9.0 release](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.9.0). Physical mixed-DPI transitions and Narrator speech are still separate checks. The [quality checklist](docs/QUALITY-GAP-CHECKLIST.md) tracks these and other limits.
+Version 1.11.0 passed native Windows 11 clean installation, upgrade and removal checks, and PortableApps update and relocation checks. Its published files were hash-verified. The new [selected-file ZIP browser](docs/ZIP-SELECTION.md) is a desktop-only interactive action with bounded ordinary ZIP support; it is not available through CLI, MCP, watches or chains. Physical mixed-DPI transitions and Narrator speech remain separate qualification checks. See the [quality checklist](docs/QUALITY-GAP-CHECKLIST.md), [known issues](docs/KNOWN_ISSUES.md) and [release notes](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.11.0).
 
-English is the supported language. The nine other translations remain available as community previews; native-speaker review of their warnings and recovery prompts is pending. Their layout checks do not establish translation accuracy.
+**Language support:** English is the supported app language. Nine other UI translations remain available as community previews; native-speaker review of warnings and recovery prompts is pending. The localized quick guides linked above are machine-translated new-user overviews awaiting review; the detailed manual below remains canonical English. They are not a claim that every linked language is supported by the app (Polish is documentation only).
 
-Open CtxDrop and drop a file onto the floating box. Choose an action and check where it will save the result. Video and audio actions need FFmpeg. Some document actions need [LibreOffice](#libreoffice).
+## Quick start
+
+1. [Choose the installer or portable package](#start-here) for Windows 11 x64.
+2. Open CtxDrop and drop a file onto its floating box.
+3. Choose a relevant action and check where it will save the result. Video and audio actions need [FFmpeg](#ffmpeg); some document actions need [LibreOffice](#libreoffice).
+
+![CtxDrop cascading actions and file toolbar for a dropped PDF](docs/images/menu-context-pdf.jpg)
+
+*CtxDrop shows actions for the file you dropped instead of a fixed list of tools.*
 
 ## Install
 
@@ -40,15 +72,15 @@ Run `msiexec /i "CtxDrop-v<version>-x64-Setup.msi" /qn /norestart` to install. R
 </details>
 
 
-**Portable**:
+**PortableApps package**:
 
-1. Download `CtxDropPortable_<version>.paf.exe` from [Releases](https://github.com/SeanShaffer88/CtxDrop/releases/latest) and run it. The release notes list the SHA-256 checksums.
+1. Download `CtxDropPortable_<version>.paf.exe` and `SHA256SUMS` from the [official release](https://github.com/SeanShaffer88/CtxDrop/releases/latest). Verify the SHA-256 before running the file.
 2. Choose a folder. CtxDrop extracts a PortableApps package into that folder. Run `CtxDropPortable.exe` in that folder.
 3. The settings, the log and the downloaded tools stay in the `Data` folder of the package. Thus you can move the full package, and an upgrade keeps these files.
 4. Run CtxDrop one time. Right-click the drop target, then select **Add to Send To menu**, **Create desktop shortcut**, or both.
 5. Video, audio, WebP and HEIC actions need FFmpeg. The first time that you choose one of these actions, CtxDrop offers a one-click download. Refer to [FFmpeg](#ffmpeg).
 
-The first time that you run the download, Windows SmartScreen can show a warning. Select **More info → Run anyway**.
+See the [download safety guidance](#start-here) if Windows SmartScreen shows a warning.
 
 **Standalone Windows archive**: extract `CtxDrop-<version>-win-x64.zip` and run `CtxDrop.exe`. The archive includes the CLI, required .NET runtime, notices, and a portable-state marker. Configuration and owned operation scratch stay within the documented portable boundary. External tools and native runtimes can maintain their own caches. Remove the marker before first launch to use normal per-user state instead.
 
@@ -56,7 +88,7 @@ The separate `CtxDrop-BackgroundRemoval-<version>-win-x64.zip` archive is option
 
 ## Screenshots
 
-![CtxDrop cascading actions and file toolbar for a dropped PDF](docs/images/menu-context-pdf.jpg)
+The main action-menu preview is shown above in [Quick start](#quick-start).
 
 <details>
 <summary>More screenshots</summary>
@@ -75,8 +107,6 @@ The separate `CtxDrop-BackgroundRemoval-<version>-win-x64.zip` archive is option
 
 <details>
 <summary>How to use CtxDrop, and how to solve problems</summary>
-
-[![CI](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml/badge.svg)](https://github.com/SeanShaffer88/CtxDrop/actions/workflows/ci.yml)
 
 Drop files on CtxDrop. It shows a menu of quick actions for those files: make a GIF from a video, convert or compress images, extract audio, make a hash, make a zip file, and more.
 
@@ -143,7 +173,7 @@ The menu shows applicable categories for the inspected file type. Convert, Resiz
 
 If a restart stops a run, CtxDrop saves the run on the computer. The next time that CtxDrop starts, it asks if you want to continue or delete each saved run. When a run continues, CtxDrop can do again some work that it completed just before the app closed.
 
-<img src="docs/images/menu-context-pdf.png" width="330" alt="PDF action categories in cascading menus, with universal file utilities separated at the bottom">
+<img src="docs/images/menu-context-pdf.jpg" width="330" alt="PDF action categories in cascading menus, with universal file utilities separated at the bottom">
 
 | Type | Actions |
 |---|---|
@@ -151,7 +181,7 @@ If a restart stops a run, CtxDrop saves the run on the computer. The next time t
 | Image | Convert to PNG/JPG/WebP, resize 50% / fit 1920 / fit 1280 / custom, compress, strip metadata (lossless for JPG/PNG), rotate/flip, black and white, invert, trim borders, pad to square, thumbnail, .ico, to PDF (more images → one PDF), combine (side by side, stacked, contact sheet), compare two images (differences in red); animated GIF to MP4 |
 | Audio | Convert to MP3/M4A/WAV/FLAC/OGG, normalize loudness (EBU R128), convert to mono, waveform image, trim |
 | Document | Word/Excel/PowerPoint/OpenDocument/RTF to PDF; DOCX ⇄ ODT ⇄ RTF, to plain text or HTML; XLSX ⇄ ODS, to CSV; PPTX ⇄ ODP; HTML to PDF/DOCX; CSV to XLSX/ODS; compare two documents, spreadsheets, presentations or PDFs (needs [LibreOffice](#libreoffice)) |
-| Archive | Extract .zip, .tar, .tar.gz/.tgz, .gz (CtxDrop blocks entries that try to write outside the folder; for .zip, it first makes sure that there is sufficient free space), copy the list of contents of a .zip |
+| Archive | Browse and select files from a bounded ordinary ZIP (desktop only); extract .zip, .tar, .tar.gz/.tgz, .gz (CtxDrop blocks entries that try to write outside the folder; for .zip, it first makes sure that there is sufficient free space), copy the list of contents of a .zip |
 | Text | Sort and clean lines (sort, remove duplicates, reverse, shuffle, trim, remove empty lines, number), change case (UPPER, lower, Title, Sentence, camelCase, PascalCase, snake_case, kebab-case), extract emails/links/IPs/numbers, strip HTML, count words, compare two files (side by side or unified diff); SRT ⇄ WebVTT, format/minify JSON, CSV ⇄ JSON, convert to UTF-8, LF/CRLF line endings, open in Notepad |
 | Any | SHA-256 or a different checksum (MD5, SHA-1, SHA-512, CRC-32) to the clipboard, save a `.sha256` checksum file, size report, find duplicates, zip or .tar.gz, Base64/hex/URL encode and decode, program details for .exe/.dll (version, architecture, signature present, ASLR/DEP/CFG), copy path(s) / quoted paths / names, show in Explorer; drop two folders to compare them |
 

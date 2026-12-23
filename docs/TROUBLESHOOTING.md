@@ -2,13 +2,18 @@
 
 ## "Windows protected your PC" (SmartScreen)
 
-SmartScreen can show a warning the first time that you run CtxDrop. Click
-**More info -> Run anyway**. You can also compare the SHA-256 value of the file
-with the checksums on the release page:
+SmartScreen can show a warning the first time you run CtxDrop. Download only from the
+[official GitHub release](https://github.com/SeanShaffer88/CtxDrop/releases/latest) and match the
+downloaded file's SHA-256 against the published `SHA256SUMS` for that release. For example,
+replace the file name below with your downloaded package:
 
 ```powershell
-Get-FileHash .\CtxDrop.exe -Algorithm SHA256
+Get-FileHash -Algorithm SHA256 "CtxDrop-v1.11.0-x64-Setup.msi"
 ```
+
+A matching checksum establishes integrity against the published file, not independent publisher
+authentication. Do not bypass warnings automatically. Stop if the source or downloaded file
+cannot be verified. Review [Microsoft's SmartScreen guidance](https://support.microsoft.com/en-us/windows/security/windows-security/app-browser-control-in-the-windows-security-app).
 
 ## Nothing occurs when I drop files
 

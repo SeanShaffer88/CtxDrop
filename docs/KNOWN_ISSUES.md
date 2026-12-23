@@ -2,7 +2,7 @@
 
 | # | Issue | Workaround | Status |
 |---|-------|-----------|--------|
-| 1 | SmartScreen shows a warning the first time that you run CtxDrop | More info -> Run anyway | Refer to Troubleshooting |
+| 1 | SmartScreen shows a warning the first time that you run CtxDrop | Verify source and SHA-256; stop if unverified | [Troubleshooting](TROUBLESHOOTING.md#windows-protected-your-pc-smartscreen) |
 | 2 | A drop on an elevated window does nothing | Run CtxDrop elevated too, or drop on a window that is not elevated | Windows limit |
 | 3 | A LibreOffice conversion of a document that is open in LibreOffice can fail | CtxDrop uses a temporary profile, so this does not occur frequently. If it occurs, close the document | Behavior of LibreOffice |
 | 4 | External packs can add only external-CLI actions | A pack cannot add native handlers. This is intentional | Refer to docs/PACKS.md for the contract |

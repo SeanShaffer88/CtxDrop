@@ -19,6 +19,7 @@ internal static class BatchOutputReview
     // These ordinary handlers use exactly the standard OutputPlanner destination;
     // do not offer an override for custom or indirect routes on naming hints alone.
     internal static bool CanChooseFolder(DropAction action) =>
+        (action.Id == ZipSelection.ActionId && action.Run is not null) ||
         ShouldOffer(action, 2, EffectLine.ChangesOriginals(action))
         && action.Id is "text.txt.md" or "text.txt.rtf" or "text.txt.docx" or "text.txt.html" or
             "text.txt.pdf" or "text.filterlines" or "text.lines.filter";

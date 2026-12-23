@@ -1,4 +1,8 @@
 {
+  "action.archive.zip.browse": "浏览 ZIP 并选择文件",
+  "action.archive.zip.browse.detail": "检查文件名为 ASCII 且不超过 128 MiB 的普通 ZIP；将选定文件解压到本地 NTFS 新文件夹。",
+  "effect.zipSelection": "在将选定文件解压到新文件夹之前查看 ZIP 内容。",
+  "param.zip_selection": "私有 ZIP 选择",
 
   "a11y.actions": "操作",
   "a11y.preview": "预览",

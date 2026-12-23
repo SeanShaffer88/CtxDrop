@@ -712,6 +712,7 @@ public static partial class ActionRegistry
             Selection = items => items.Count == 1 ? null : "accepts one ZIP archive",
             PlannedOutput = (i, _) => PlannedName.FromOutput(i, ".tar", "_converted"),
         });
+        a.Add(ZipSelection.Action());
         a.Add(new DropAction
         {
             Id = "archive.list", Title = "Copy list of contents", Section = Sections.Archive,

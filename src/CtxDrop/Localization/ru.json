@@ -1,4 +1,8 @@
 {
+  "action.archive.zip.browse": "Просмотреть ZIP и выбрать файлы",
+  "action.archive.zip.browse.detail": "Проверяет обычные ZIP до 128 МиБ с именами ASCII; извлекает выбранные файлы в новую локальную папку NTFS.",
+  "effect.zipSelection": "Проверьте содержимое ZIP перед извлечением выбранных файлов в новую папку.",
+  "param.zip_selection": "Закрытый выбор ZIP",
 
   "a11y.actions": "Действия",
   "a11y.preview": "Предпросмотр",

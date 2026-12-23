@@ -16,6 +16,9 @@ public sealed class OutputTarget
     public bool Fallback { get; init; }
     public bool Committed { get; set; }
     internal bool SkipExisting { get; init; }
+    internal WindowsRestoreHandle? ReviewedParent { get; init; }
+    internal FileIdentity? ReviewedStagingIdentity { get; init; }
+    internal Func<CancellationToken, Task>? ReviewedPreCommit { get; set; }
 }
 
 /// <summary>
@@ -136,11 +139,45 @@ public sealed class OutputPlanner(Settings settings, bool allowFallback)
         catch { Reserved.TryRemove(final, out _); throw; }
     }
 
+    // Selection preview promised a specific existing destination and name. Do not invoke
+    // ResolveDir here (it can create missing ancestors or pick another directory/name).
+    internal OutputTarget ReserveReviewedFolder(string directory, string final, FileIdentity directoryIdentity)
+    {
+        CheckOutputPath(directory); CheckOutputPath(final);
+        if (!Directory.Exists(directory) || !string.Equals(Path.GetDirectoryName(final), directory, StringComparison.OrdinalIgnoreCase) ||
+            DestinationExists(final) || !Reserved.TryAdd(final, 0))
+            throw new ToolException("The reviewed output location changed. Review again.");
+        string temp = Path.Combine(directory, $".ctxdrop-{Guid.NewGuid():N}.partial");
+        WindowsRestoreHandle? pinned = null;
+        try
+        {
+            pinned = WindowsRestoreHandle.Open(directory, directory: true, forRemoval: false, requireLocalContent: true);
+            if (pinned.Identity() != directoryIdentity) throw new ToolException("The reviewed output folder was replaced.");
+            CheckOutputPath(temp);
+            if (!CreateDirectoryLeaf(temp, IntPtr.Zero))
+                throw new IOException("Cannot create the reviewed staging folder.", new System.ComponentModel.Win32Exception(System.Runtime.InteropServices.Marshal.GetLastWin32Error()));
+            using var staged = WindowsRestoreHandle.Open(temp, directory: true, forRemoval: false, requireLocalContent: true);
+            return new OutputTarget { FinalPath = final, TempPath = temp, IsFolder = true, ReviewedParent = pinned, ReviewedStagingIdentity = staged.Identity() };
+        }
+        catch { pinned?.Dispose(); Reserved.TryRemove(final, out _); throw; }
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "CreateDirectoryW", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    static extern bool CreateDirectoryLeaf(string path, IntPtr securityAttributes);
+
     public static void Commit(OutputTarget t)
     {
         CheckOutputPath(t.TempPath);
         CheckOutputPath(t.FinalPath);
-        if (t.IsFolder)
+        if (t.ReviewedStagingIdentity is { } reviewed)
+        {
+            using var stage = WindowsRestoreHandle.Open(t.TempPath, directory: true, requireLocalContent: true);
+            if (stage.Identity() != reviewed || !Directory.EnumerateFileSystemEntries(t.TempPath).Any())
+                throw new IOException("The reviewed staging folder changed or is empty.");
+            stage.Rename(t.FinalPath); // Exact checked object, no-replace rename, pinned destination.
+        }
+        else if (t.IsFolder)
         {
             if (!Directory.Exists(t.TempPath) || !Directory.EnumerateFileSystemEntries(t.TempPath).Any())
                 throw new ToolException("The tool wrote nothing to the output folder.");
@@ -168,16 +205,27 @@ public sealed class OutputPlanner(Settings settings, bool allowFallback)
         try
         {
             MutationPathPolicy.System.Demand(t.TempPath);
+            DemandReviewedStaging(t);
             if (t.IsFolder) { if (Directory.Exists(t.TempPath)) Directory.Delete(t.TempPath, recursive: true); }
             else if (File.Exists(t.TempPath)) File.Delete(t.TempPath);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException || t.ReviewedParent is not null && ex is ToolException)
         {
             Log.Error($"Couldn't remove partial output {t.TempPath}", ex);
         }
     }
 
-    public static void Release(OutputTarget t) => Reserved.TryRemove(t.FinalPath, out _);
+    internal static void DemandReviewedStaging(OutputTarget target)
+    {
+        if (target.ReviewedStagingIdentity is not { } identity) return;
+        using var current = WindowsRestoreHandle.Open(target.TempPath, directory: true, forRemoval: false, requireLocalContent: true);
+        if (current.Identity() != identity) throw new IOException("The reviewed staging folder was replaced. It was left untouched.");
+    }
+
+    public static void Release(OutputTarget t)
+    {
+        t.ReviewedParent?.Dispose(); Reserved.TryRemove(t.FinalPath, out _);
+    }
 
     public static string SafeStem(string stem)
     {

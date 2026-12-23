@@ -64,6 +64,8 @@ public sealed class JobContext
         return Add(Planner.Reserve(Item.Dir, name.Stem, name.Ext, folder: true));
     }
 
+    internal OutputTarget NewReviewedFolder(string directory, string final, FileIdentity identity) => Add(Planner.ReserveReviewedFolder(directory, final, identity));
+
     public OutputTarget NewOutputIn(string dir, string stem, string ext, bool folder = false) => Add(Planner.Reserve(dir, stem, ext, folder));
 
     /// <summary>Abandons a reserved output (e.g. the result turned out larger than the original).</summary>
@@ -243,7 +245,7 @@ public sealed class JobRunner(int maxParallel)
             {
                 // A composite handler (a chain) proves and commits each step's outputs
                 // itself, mid-run; those are already on disk and recorded as they are.
-                if (t.Committed) continue;
+                if (t.Committed || t.ReviewedPreCommit is not null) continue; // Reviewed ZIP has exact private verification before commit.
                 if (t.SkipExisting && OutputPlanner.DestinationExists(t.FinalPath)) throw new ExistingOutputException();
                 if (await OutputVerifier.VerifyAsync(t, tools, ct).ConfigureAwait(false) is { } problem)
                 {
@@ -260,7 +262,16 @@ public sealed class JobRunner(int maxParallel)
                 }
             }
 
-            foreach (var t in ctx.Targets) if (!t.Committed) OutputPlanner.Commit(t);
+            foreach (var t in ctx.Targets)
+                if (!t.Committed)
+                {
+                    if (t.ReviewedPreCommit is { } verify)
+                    {
+                        await verify(ct).ConfigureAwait(false);
+                        ct.ThrowIfCancellationRequested();
+                    }
+                    OutputPlanner.Commit(t);
+                }
             var outputs = ctx.Targets.Select(t => t.FinalPath).ToList();
             var msg = ctx.Message;
             if (ctx.Targets.Any(t => t.Fallback))

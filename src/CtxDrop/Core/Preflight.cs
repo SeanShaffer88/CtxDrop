@@ -60,7 +60,9 @@ public static class Preflight
         // Room for the output: outputs land beside the inputs (or in the configured output
         // folder), and a conversion needs roughly its input's size again. Refuse up front
         // rather than halfway through a batch.
-        if (HasNoOutput(action)) return null;
+        // Interactive ZIP plans perform their stricter existing-folder, hash and measured-space checks
+        // before reserving anything. The generic probe can recreate a vanished directory.
+        if (HasNoOutput(action) || action.Id == ZipSelection.ActionId) return null;
         try
         {
             var (dir, _) = planner.ResolveDir(accepted[0].Dir);

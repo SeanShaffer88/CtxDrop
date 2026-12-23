@@ -1,4 +1,8 @@
 {
+  "action.archive.zip.browse": "Parcourir le ZIP et sélectionner les fichiers",
+  "action.archive.zip.browse.detail": "Inspecte les ZIP ordinaires de 128 Mio maximum avec des noms ASCII ; extrait les fichiers sélectionnés dans un nouveau dossier NTFS local.",
+  "effect.zipSelection": "Vérifie le contenu du ZIP avant de procéder à son extraction sélective dans un nouveau dossier.",
+  "param.zip_selection": "Sélection ZIP privée",
 
   "a11y.actions": "Actions",
   "a11y.preview": "Aperçu",

@@ -23,6 +23,18 @@ internal sealed partial class MenuForm
     {
         var targets = a.Targets(exactTargets ?? _items);
         if (targets.Count == 0) return;
+        if (a.Id == ZipSelection.ActionId)
+        {
+            using var dialog = new ZipSelectionDialog(targets[0], _settings);
+            DialogResult result;
+            _modal = true;
+            try { result = dialog.ShowDialog(this); } finally { _modal = false; }
+            if (result == DialogResult.OK && dialog.ConfirmedPlan is { } plan)
+                await RunJobsAsync(ZipSelection.Action(plan), targets, new Dictionary<string,string>(),
+                    allowOutputFallback: false, outputDirectory: plan.Directory);
+            else if (!IsDisposed) _filter.Focus();
+            return;
+        }
         var changesOriginals = EffectLine.ChangesOriginals(a, RegistryById());
         var reviewBatch = BatchOutputReview.ShouldOffer(a, targets.Count, changesOriginals);
         bool ToolsReady()

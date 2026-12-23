@@ -1,4 +1,8 @@
 {
+  "action.archive.zip.browse": "ZIP durchsuchen und Dateien auswählen",
+  "action.archive.zip.browse.detail": "Gewöhnliche ZIP-Dateien bis 128 MiB mit ASCII-Namen prüfen; ausgewählte Dateien in einen neuen lokalen NTFS-Ordner extrahieren.",
+  "effect.zipSelection": "ZIP-Einträge prüfen, bevor ausgewählte Dateien in einen neuen Ordner extrahiert werden.",
+  "param.zip_selection": "Private ZIP-Auswahl",
 
   "a11y.actions": "Aktionen",
   "a11y.preview": "Vorschau",

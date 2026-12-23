@@ -54,8 +54,10 @@ Version 1.11.0 passed native Windows 11 clean installation, upgrade and removal 
 
 **Standard installer (1.0 or later):** open `CtxDrop-v<version>-x64-Setup.msi`. It installs CtxDrop for your account. It adds Start and desktop shortcuts. Open **CtxDrop (Installed)** from Start after the installer closes. The installer does not download tools. CtxDrop offers to set up FFmpeg when you use an action that needs it.
 
+### Move from the older EXE installer
+
 <details>
-<summary>Move from the older EXE installer</summary>
+<summary>Detailed migration steps</summary>
 
 1. Back up your projects and settings. Check the old install folder for files that you added. Copy those files to a different folder.
 2. If you have 0.22.0, install [0.22.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1) over it first. If you have 0.23.0-beta.1, install [0.23.0-beta.3](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.23.0-beta.3) over it first. The older uninstallers can remove files that you added.

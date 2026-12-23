@@ -38,7 +38,9 @@ Usa l’ultima versione stabile per il lavoro quotidiano. Questa guida riguarda 
 
 **Versione [0.22.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1):** non usare Undo o Restore dopo una rinomina. Rinonima il file tramite Esplora file; se il vecchio nome è in uso, conserva entrambi i file.
 
-Prima di passare dal vecchio programma di installazione EXE, esegui il backup di progetti, impostazioni e file aggiunti. Se hai 0.22.0, installa prima [0.22.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1) sopra di essa; se hai 0.23.0-beta.1, installa prima 0.23.0-beta.3. Chiudi CtxDrop, disinstalla la vecchia versione in Impostazioni > App > App installate e rispondi **No** alla richiesta di cancellazione dati. Installa poi l’MSI. Conserva la vecchia cartella fino a verifica dei backup. L’MSI conserva i dati alla disinstallazione; chiudi CtxDrop prima di aggiornare o rimuovere.
+**Attenzione:** i vecchi programmi di disinstallazione possono rimuovere i file aggiunti personalmente alla cartella di installazione. [Procedura completa di migrazione (inglese)](../../README.md#move-from-the-older-exe-installer).
+
+Prima di passare dal vecchio programma di installazione EXE, esegui il backup di progetti, impostazioni e file aggiunti. Se hai 0.22.0, installa prima [0.22.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1) sopra di essa; se hai 0.23.0-beta.1, installa prima [0.23.0-beta.3](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.23.0-beta.3). Chiudi CtxDrop, disinstalla la vecchia versione in Impostazioni > App > App installate e rispondi **No** alla richiesta di cancellazione dati. Installa poi l’MSI. Conserva la vecchia cartella fino a verifica dei backup. L’MSI conserva i dati alla disinstallazione; chiudi CtxDrop prima di aggiornare o rimuovere.
 
 Installazione e rimozione senza richieste (chiudi prima CtxDrop):
 

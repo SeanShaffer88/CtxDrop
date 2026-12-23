@@ -38,6 +38,8 @@
 
 **[0.22.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1) 版本：** 重命名后请勿使用 Undo 或 Restore。请在文件资源管理器中恢复文件名；若原名称已被占用，请保留两个文件。
 
+**注意：** 旧版卸载程序可能会删除您自行添加到安装目录中的文件。[完整迁移步骤（英语）](../../README.md#move-from-the-older-exe-installer)。
+
 从旧 EXE 安装程序迁移前，请备份项目、设置和自行添加的文件。若为 0.22.0，先覆盖安装 [0.22.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1)；若为 0.23.0-beta.1，先覆盖安装 [0.23.0-beta.3](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.23.0-beta.3)。关闭 CtxDrop，在设置 > 应用 > 已安装的应用中卸载旧版本；询问是否删除数据时选择 **No**。再安装 MSI。确认备份前保留旧目录。MSI 卸载时保留数据；更新或卸载前请关闭 CtxDrop。
 
 无提示安装和删除（先关闭 CtxDrop）：

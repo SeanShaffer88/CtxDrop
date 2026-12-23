@@ -38,7 +38,9 @@ Use a versão estável mais recente para tarefas diárias. Este guia descreve a 
 
 **Versão [0.22.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1):** não use Undo ou Restore depois de renomear. Renomeie pelo Explorador de Arquivos; se o nome antigo estiver em uso, mantenha ambos os arquivos.
 
-Antes de migrar do instalador EXE antigo, faça backup de projetos, configurações e arquivos adicionados. Se tiver 0.22.0, instale primeiro [0.22.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1) por cima; se tiver 0.23.0-beta.1, instale primeiro 0.23.0-beta.3. Feche o CtxDrop, desinstale a versão antiga em Configurações > Aplicativos > Aplicativos instalados e responda **Não** à remoção de dados. Instale então o MSI. Mantenha a pasta antiga até verificar os backups. O MSI preserva dados ao desinstalar; feche o CtxDrop antes de atualizar ou remover.
+**Atenção:** os desinstaladores antigos podem excluir arquivos que você adicionou à pasta de instalação. [Etapas completas de migração (inglês)](../../README.md#move-from-the-older-exe-installer).
+
+Antes de migrar do instalador EXE antigo, faça backup de projetos, configurações e arquivos adicionados. Se tiver 0.22.0, instale primeiro [0.22.1](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1) por cima; se tiver 0.23.0-beta.1, instale primeiro [0.23.0-beta.3](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.23.0-beta.3). Feche o CtxDrop, desinstale a versão antiga em Configurações > Aplicativos > Aplicativos instalados e responda **Não** à remoção de dados. Instale então o MSI. Mantenha a pasta antiga até verificar os backups. O MSI preserva dados ao desinstalar; feche o CtxDrop antes de atualizar ou remover.
 
 Instalação e remoção sem confirmação (feche CtxDrop antes):
 

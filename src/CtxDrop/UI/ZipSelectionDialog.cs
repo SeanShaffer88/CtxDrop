@@ -9,9 +9,10 @@ internal sealed class ZipSelectionDialog : Form
     readonly ListView members = new() { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, HideSelection = false, AccessibleName = "ZIP members" };
     readonly TextBox search = new() { Dock = DockStyle.Fill, AccessibleName = "Filter ZIP members", PlaceholderText = "Filter by name" };
     readonly TextBox destination = new() { Dock = DockStyle.Fill, ReadOnly = true, AccessibleName = "Existing output folder" };
+    readonly Label heading = new() { Text = "Select files. Folders include their contents. Outputs require local NTFS.", Dock = DockStyle.Fill, AutoSize = true };
     readonly Label summary = new() { Dock = DockStyle.Fill, AutoSize = true, AccessibleRole = AccessibleRole.StatusBar };
     readonly Label error = new() { Dock = DockStyle.Fill, AutoSize = true, AccessibleRole = AccessibleRole.Alert };
-    readonly Button all = new() { Text = "Select shown + folder contents", AutoSize = true, Enabled = false };
+    readonly Button all = new() { Text = "Select shown + contents", AutoSize = true, Enabled = false };
     readonly Button clear = new() { Text = "Clear", AutoSize = true, Enabled = false };
     readonly Button choose = new() { Text = "Choose folder…", AutoSize = true, Enabled = false };
     readonly Button extract = new() { Text = "Review extraction…", AutoSize = true, Enabled = false };
@@ -25,32 +26,45 @@ internal sealed class ZipSelectionDialog : Form
         item = input; settings = current;
         Text = "Browse ZIP and select files";
         StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false;
-        AutoScaleMode = AutoScaleMode.Font;
-        MinimumSize = new Size(540, 420); ClientSize = new Size(740, 510);
-        var area = Screen.FromPoint(Cursor.Position).WorkingArea;
-        Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+        // Work in 96-DPI logical design units; fit the actual native window once its
+        // monitor/handle supplies physical DPI and working-area dimensions.
+        AutoScaleDimensions = new SizeF(96, 96);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ClientSize = new Size(740, 535);
         BackColor = Theme.Bg; ForeColor = Theme.Text;
         members.BackColor = search.BackColor = destination.BackColor = Theme.Surface;
         members.ForeColor = search.ForeColor = destination.ForeColor = Theme.Text;
         error.ForeColor = Theme.Warning;
         members.Columns.Add("Member path", 355); members.Columns.Add("Type", 92); members.Columns.Add("Bytes", 95); members.Columns.Add("Packed", 95);
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 7, Padding = new Padding(12) };
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 8, Padding = new Padding(12), AutoScroll = true };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // wrapped instructions
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // full-width search
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // separate selection controls
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        for (int i = 3; i < 7; i++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.Controls.Add(new Label { Text = "Review ZIP contents. Folder selections include descendants. Outputs require local NTFS.", AutoSize = true, Dock = DockStyle.Fill }, 0, 0);
-        var filter = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3 };
-        filter.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100)); filter.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize)); filter.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        filter.Controls.Add(search,0,0); filter.Controls.Add(all,1,0); filter.Controls.Add(clear,2,0);
-        layout.Controls.Add(filter,0,1); layout.Controls.Add(members,0,2); layout.Controls.Add(summary,0,3);
+        for (int i = 4; i < 8; i++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.Controls.Add(heading, 0, 0);
+        var filter = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2 };
+        filter.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize)); filter.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        filter.Controls.Add(new Label { Text = "Search", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
+        filter.Controls.Add(search, 1, 0);
+        layout.Controls.Add(filter,0,1);
+        var choices = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
+        choices.Controls.AddRange([all, clear]); layout.Controls.Add(choices,0,2);
+        layout.Controls.Add(members,0,3); layout.Controls.Add(summary,0,4);
         var output = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2 };
         output.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100)); output.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         output.Controls.Add(destination,0,0); output.Controls.Add(choose,1,0);
-        layout.Controls.Add(output,0,4); layout.Controls.Add(error,0,5);
+        layout.Controls.Add(output,0,5); layout.Controls.Add(error,0,6);
         var close = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
-        var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
-        buttons.Controls.AddRange([close,extract]); layout.Controls.Add(buttons,0,6);
+        var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = true };
+        buttons.Controls.AddRange([close,extract]); layout.Controls.Add(buttons,0,7);
+        filter.TabIndex = 0; choices.TabIndex = 1; members.TabIndex = 2; output.TabIndex = 3; buttons.TabIndex = 4;
+        search.TabIndex = 0; all.TabIndex = 0; clear.TabIndex = 1; destination.TabIndex = 0; choose.TabIndex = 1;
+        extract.TabIndex = 0; close.TabIndex = 1;
         Controls.Add(layout); CancelButton = close;
+        ClientSizeChanged += (_, _) => FitText(layout);
+        DpiChanged += (_, _) => BeginInvoke(() => FitWindow(layout));
         destination.Text = BatchOutputReview.ValidateFolder(new OutputPlanner(settings,false).ConfiguredDir(item.Dir)) ?? item.Dir;
         search.TextChanged += (_,_) => Populate();
         members.ItemChecked += (_,e) => { if (!updating && e.Item.Tag is ZipSelection.Entry entry) { Set(entry, e.Item.Checked); RefreshChecks(); } };
@@ -65,6 +79,7 @@ internal sealed class ZipSelectionDialog : Form
         FormClosing += (_,_) => cancel.Cancel();
         Shown += async (_,_) =>
         {
+            FitWindow(layout);
             summary.Text = "Checking ZIP metadata…";
             try
             {
@@ -76,6 +91,32 @@ internal sealed class ZipSelectionDialog : Form
             catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
             catch (Exception ex) { if (!IsDisposed) { error.Text = ex.Message; summary.Text = "No files extracted."; } }
         };
+    }
+
+    // Return physical-pixel dimensions, leaving the desktop/taskbar a small margin.
+    internal static Size PreferredWindowSize(int dpi, Size workingArea)
+    {
+        int Scale(int n) => (int)Math.Round(n * Math.Max(96, dpi) / 96.0);
+        return new Size(Math.Max(1, Math.Min(Scale(760), workingArea.Width - 12)),
+            Math.Max(1, Math.Min(Scale(565), workingArea.Height - 12)));
+    }
+
+    void FitWindow(TableLayoutPanel layout)
+    {
+        var area = Screen.FromControl(this).WorkingArea;
+        var preferred = PreferredWindowSize(DeviceDpi, area.Size);
+        MinimumSize = Size.Empty;
+        Size = preferred;
+        MinimumSize = new Size(Math.Min(preferred.Width, 520 * DeviceDpi / 96), Math.Min(preferred.Height, 400 * DeviceDpi / 96));
+        Location = new Point(Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - Width)),
+            Math.Clamp(Top, area.Top, Math.Max(area.Top, area.Bottom - Height)));
+        FitText(layout);
+    }
+
+    void FitText(TableLayoutPanel layout)
+    {
+        int width = Math.Max(1, ClientSize.Width - layout.Padding.Horizontal - 24);
+        heading.MaximumSize = summary.MaximumSize = error.MaximumSize = new Size(width,0);
     }
 
     void Set(ZipSelection.Entry entry, bool value)

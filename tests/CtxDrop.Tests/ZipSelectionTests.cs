@@ -165,6 +165,16 @@ public sealed class ZipSelectionTests
         Assert.Empty(Directory.GetFileSystemEntries(d.Path,"*.partial*"));
     }
 
+    [Theory]
+    [InlineData(96, 1024, 720, 760, 565)]
+    [InlineData(120, 1024, 708, 950, 696)]
+    [InlineData(144, 1920, 1008, 1140, 848)]
+    [InlineData(144, 1024, 708, 1012, 696)]
+    public void Dialog_physical_size_scales_and_fits_working_area(int dpi, int workWidth, int workHeight, int width, int height)
+    {
+        Assert.Equal(new Size(width,height), CtxDrop.UI.ZipSelectionDialog.PreferredWindowSize(dpi,new Size(workWidth,workHeight)));
+    }
+
     [Fact]
     public void Selection_is_ui_only_and_private_for_recovery()
     {

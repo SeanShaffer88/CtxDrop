@@ -25,7 +25,7 @@ internal static class ZipSelection
 
     static void DemandLocal(string path)
     {
-        MutationPathPolicy.System.Demand(path);
+        if (MutationPathPolicy.System.Check(path) is { } refusal) throw new ToolException(refusal);
         if (!Path.IsPathFullyQualified(path)) throw new ToolException("Choose an absolute local path.");
         var drive = new DriveInfo(Path.GetPathRoot(path)!);
         if (!drive.IsReady || drive.DriveType != DriveType.Fixed)

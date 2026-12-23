@@ -458,6 +458,186 @@ public sealed class BatchOutputReviewNativeTests
         }
     }
 
+    [OffscreenBatchTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Zip_selection_members_are_reviewed_without_persistent_retry(bool execute)
+    {
+        DemandOwnedZipTestDesktop();
+        using var data = new TestDir();
+        var source = Path.Combine(data.Path, "selected.zip");
+        using (var archive = System.IO.Compression.ZipFile.Open(source, System.IO.Compression.ZipArchiveMode.Create))
+            foreach (var (name, text) in new[] { ("folder/", ""), ("folder/keep.txt", "keep bytes"), ("folder/skip.txt", "skip bytes"), ("alpha.txt", "alpha bytes") })
+            {
+                var entry = archive.CreateEntry(name, System.IO.Compression.CompressionLevel.NoCompression);
+                entry.ExternalAttributes = 0;
+                using var writer = entry.Open(); writer.Write(Encoding.UTF8.GetBytes(text));
+            }
+        byte[] original = File.ReadAllBytes(source);
+        string output = Directory.CreateDirectory(Path.Combine(data.Path, "output")).FullName;
+        string result = Path.Combine(output, "selected_selected");
+        (string? Config, string? Queue, string? History)? baseline = null; string? language = null;
+        using var stop = new CancellationTokenSource();
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        string diagnostic = "starting ZIP review";
+        var sta = new Thread(() =>
+        {
+            try
+            {
+                DemandOwnedZipTestDesktop();
+                baseline = ReadState(); language = Loc.Current;
+                Application.EnableVisualStyles();
+                SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+                Loc.Apply("en");
+                var settings = new Settings { Hotkey = "off", FileClick = new() { Enabled = false }, CloseOnFocusLoss = false,
+                    OutputLocation = "folder", OutputFolder = output, PluginDirectory = "", BackupDirectory = Path.Combine(data.Path, "backups"), MaxParallelJobs = 1 };
+                Assert.True(SettingsStore.TrySave(settings));
+                var before = ReadState();
+                using var host = new AppHost(settings);
+                host.OpenMenu([source], null);
+                using var menu = Assert.Single(Application.OpenForms.OfType<MenuForm>());
+                ToolStripMenuItem? FindAction() => Leaves(Assert.Single(menu.Controls.OfType<MenuStrip>()).Items)
+                    .FirstOrDefault(leaf => leaf.Tag is ActionMenuLeaf { Action.Id: ZipSelection.ActionId });
+                void Pump(Func<bool> condition)
+                {
+                    var clock = Stopwatch.StartNew();
+                    while (!condition())
+                    {
+                        stop.Token.ThrowIfCancellationRequested();
+                        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(15), "ZIP review timeout: " + diagnostic);
+                        Application.DoEvents(); Thread.Sleep(10);
+                    }
+                }
+                Pump(() => FindAction() is not null);
+                Assert.NotNull(FindAction());
+                string stage = "review"; Exception? error = null;
+                using var timer = new System.Windows.Forms.Timer { Interval = 100 };
+                timer.Tick += (_, _) =>
+                {
+                    try
+                    {
+                        stop.Token.ThrowIfCancellationRequested();
+                        var dialog = Application.OpenForms.OfType<ZipSelectionDialog>().SingleOrDefault();
+                        if (stage == "review" && dialog is not null)
+                        {
+                            var list = Assert.Single(Flatten(dialog).OfType<ListView>());
+                            if (list.Items.Count != 4) return; // async read must finish before interacting
+                            diagnostic = "loaded four validated members";
+                            var search = Assert.Single(Flatten(dialog).OfType<TextBox>(), c => c.AccessibleName == "Filter ZIP members");
+                            var destination = Assert.Single(Flatten(dialog).OfType<TextBox>(), c => c.AccessibleName == "Existing output folder");
+                            var review = Assert.Single(Flatten(dialog).OfType<Button>(), b => b.Text.StartsWith("Review extraction", StringComparison.Ordinal));
+                            var cancel = Assert.Single(Flatten(dialog).OfType<Button>(), b => b.Text == "Cancel");
+                            var choose = Assert.Single(Flatten(dialog).OfType<Button>(), b => b.Text.StartsWith("Choose folder", StringComparison.Ordinal));
+                            Assert.Equal("ZIP members", list.AccessibleName);
+                            Assert.Equal(output, destination.Text);
+                            Assert.False(review.Enabled);
+                            foreach (Control c in new Control[] { search, list, destination, review, cancel, choose })
+                            {
+                                Assert.True(c.Visible && c.TabStop);
+                                Assert.True(dialog.ClientRectangle.Contains(dialog.RectangleToClient(c.RectangleToScreen(c.ClientRectangle))), "Control clipped: " + c.AccessibleName);
+                            }
+                            search.Focus(); Assert.True(search.Focused);
+                            search.Text = "folder"; Assert.Equal(3, list.Items.Count);
+                            Assert.Single(list.Items.Cast<ListViewItem>(), row => row.Text == "folder").Checked = true;
+                            Assert.Equal(3, list.CheckedItems.Count); Assert.True(review.Enabled);
+                            search.Text = "skip"; Assert.Single(list.Items.Cast<ListViewItem>()).Checked = false;
+                            search.Text = "alpha"; Assert.Single(list.Items.Cast<ListViewItem>()).Checked = true;
+                            search.Text = "";
+                            Assert.Equal(new[] { "alpha.txt", "folder/keep.txt" }, list.CheckedItems.Cast<ListViewItem>().Select(r => r.Text).Order(StringComparer.Ordinal));
+                            Assert.Equal(before, ReadState()); Assert.Empty(Directory.GetFileSystemEntries(output));
+                            diagnostic = "selected two files and opened review"; stage = "confirm";
+                            review.PerformClick();
+                        }
+                        else if (stage == "confirm" && FindZipConfirmation() is { } confirmation)
+                        {
+                            Assert.Empty(Directory.GetFileSystemEntries(output)); Assert.Equal(before, ReadState());
+                            diagnostic = execute ? "confirming selected files" : "canceling selected files";
+                            stage = "dismiss";
+                            Assert.True(PostMessage(execute ? confirmation.Ok : confirmation.Cancel, 0x00f5, 0, 0));
+                        }
+                        else if (stage == "dismiss" && FindZipConfirmation() is null)
+                        {
+                            if (!execute && dialog is not null)
+                                Assert.Single(Flatten(dialog).OfType<Button>(), b => b.Text == "Cancel").PerformClick();
+                            stage = "done";
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        error = ex;
+                        if (FindZipConfirmation() is { } confirmation) PostMessage(confirmation.Cancel, 0x00f5, 0, 0);
+                        else Application.OpenForms.OfType<ZipSelectionDialog>().SingleOrDefault()?.Close();
+                    }
+                };
+                timer.Start(); FindAction()!.PerformClick();
+                Pump(() => error != null || stage == "done" && (execute ?
+                    File.Exists(Path.Combine(result, "alpha.txt")) && RunHistory.Load().Any(r => r.ActionId == ZipSelection.ActionId && r.Files.Any(f => f.InputPath == source && f.State == RunFileState.Done)) :
+                    !Application.OpenForms.OfType<ZipSelectionDialog>().Any()));
+                if (error != null) throw error;
+                timer.Stop();
+                Assert.Equal(original, File.ReadAllBytes(source));
+                Assert.DoesNotContain(PendingRuns.Load(), r => r.ActionId == ZipSelection.ActionId);
+                if (execute)
+                {
+                    Assert.Equal(new[] { result }, Directory.GetFileSystemEntries(output));
+                    Assert.Equal(new[] { "alpha.txt", "folder\\keep.txt" }, Directory.GetFiles(result, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(result, f)).Order(StringComparer.Ordinal));
+                    Assert.Equal("alpha bytes", File.ReadAllText(Path.Combine(result, "alpha.txt")));
+                    Assert.Equal("keep bytes", File.ReadAllText(Path.Combine(result, "folder", "keep.txt")));
+                    Assert.True(Assert.Single(RunHistory.Load(), r => r.ActionId == ZipSelection.ActionId && r.Files.Any(f => f.InputPath == source)).RequiresPrivateInput);
+                }
+                else { Assert.Empty(Directory.GetFileSystemEntries(output)); Assert.Equal(before, ReadState()); }
+                finished.TrySetResult();
+            }
+            catch (Exception ex) { finished.TrySetException(ex); }
+        }) { IsBackground = true };
+        sta.SetApartmentState(ApartmentState.STA); sta.Start();
+        try { await finished.Task.WaitAsync(TimeSpan.FromSeconds(30)); Assert.True(sta.Join(3000)); }
+        catch (TimeoutException) { throw new Xunit.Sdk.XunitException("Native ZIP dialog stalled: " + diagnostic); }
+        finally
+        {
+            stop.Cancel();
+            if (sta.Join(3000) && baseline is { } saved && language is not null) { DemandOwnedZipTestDesktop(); Loc.Apply(language); Restore(AppPaths.ConfigFile, saved.Config); Restore(AppPaths.QueueFile, saved.Queue); Restore(AppPaths.HistoryFile, saved.History); }
+        }
+    }
+
+
+    static void DemandOwnedZipTestDesktop()
+    {
+        var desktop = new StringBuilder(256);
+        Assert.True(GetUserObjectInformation(GetThreadDesktop(GetCurrentThreadId()), 2,
+            desktop, desktop.Capacity * sizeof(char), out _) && desktop.ToString().StartsWith("aitools-test-", StringComparison.Ordinal),
+            "Use the private off-screen Windows desktop; do not take visible desktop focus.");
+        var temp = new DirectoryInfo(Path.GetFullPath(Path.GetTempPath()));
+        var root = temp.Parent;
+        var app = new DirectoryInfo(Path.GetFullPath(AppPaths.ExeDir));
+        Assert.True(root is not null && root.Name.StartsWith("ctxdrop-native-batch-", StringComparison.Ordinal) &&
+            temp.Name == "temp" && app.Name == "app" && app.Parent?.FullName == root.FullName &&
+            File.Exists(Path.Combine(app.FullName, "CtxDrop.portable")) && AppPaths.PortableAppsDataDir is null &&
+            new DirectoryInfo(AppPaths.ConfigDir).FullName.TrimEnd(Path.DirectorySeparatorChar) == app.FullName.TrimEnd(Path.DirectorySeparatorChar) &&
+            new DirectoryInfo(AppPaths.LocalDir).FullName.TrimEnd(Path.DirectorySeparatorChar) == app.FullName.TrimEnd(Path.DirectorySeparatorChar) &&
+            new[] { root, temp, app }.All(d => (d.Attributes & FileAttributes.ReparsePoint) == 0),
+            "The native ZIP cases must use the harness-owned portable scratch copy.");
+    }
+    static (nint Ok, nint Cancel)? FindZipConfirmation()
+    {
+        (nint Ok, nint Cancel)? found = null;
+        EnumThreadWindows(GetCurrentThreadId(), (dialog, _) =>
+        {
+            if (WinText(dialog) != "Confirm selected ZIP extraction") return true;
+            nint ok = 0, cancel = 0;
+            EnumChildWindows(dialog, (child, _) =>
+            {
+                var text = WinText(child).Replace("&", "");
+                if (text == "OK") ok = child;
+                if (text == "Cancel") cancel = child;
+                return true;
+            }, 0);
+            if (ok != 0 && cancel != 0) found = (ok, cancel);
+            return found is null;
+        }, 0);
+        return found;
+    }
+
     static (string? Config, string? Queue, string? History) ReadState() =>
         (Read(AppPaths.ConfigFile), Read(AppPaths.QueueFile), Read(AppPaths.HistoryFile));
 

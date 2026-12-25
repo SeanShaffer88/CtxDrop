@@ -217,33 +217,36 @@ internal static partial class Handlers
     static DateTimeOffset ZipTime(DateTime t) =>
         t.Year < 1980 ? new DateTimeOffset(1980, 1, 1, 0, 0, 0, TimeSpan.Zero) : t.Year > 2107 ? new DateTimeOffset(2107, 12, 31, 0, 0, 0, TimeSpan.Zero) : t;
 
-    public static Task ExtractZip(JobContext c, CancellationToken ct)
+    public static async Task ExtractZip(JobContext c, CancellationToken ct)
     {
         var o = c.NewFolder("");
         var dest = Path.GetFullPath(o.TempPath) + Path.DirectorySeparatorChar;
         using var zip = ZipFile.OpenRead(c.Item.Path);
 
-        // Sizes come from the zip's directory; .NET also stops an entry that inflates past its stated size.
+        // Reserve space from declared sizes. Check each decoded payload before publication.
         long needed = zip.Entries.Sum(e => e.Length);
         if (needed > OutputPlanner.ExtractBudget(dest)) throw OutputPlanner.NoRoomToExtract(dest);
 
+        byte[] buffer = new byte[LegacyZipPayload.BufferSize];
         int i = 0;
         foreach (var entry in zip.Entries)
         {
             ct.ThrowIfCancellationRequested();
             var full = Path.GetFullPath(Path.Combine(dest, entry.FullName));
             if (!full.StartsWith(dest, StringComparison.OrdinalIgnoreCase))
-                throw new ToolException($"CtxDrop did not extract an unsafe path in the archive: {entry.FullName}");
+                throw new ToolException("CtxDrop did not extract an unsafe path in the archive.");
             if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\'))
+            {
+                if (entry.Length != 0 || entry.Crc32 != 0) throw LegacyZipPayload.IntegrityFailure();
                 Directory.CreateDirectory(full);
+            }
             else
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-                entry.ExtractToFile(full, overwrite: false);
+                await ExtractZipMember(c, entry, full, buffer, i, zip.Entries.Count, ct).ConfigureAwait(false);
             }
             c.Progress.Report(Math.Min(0.99, (double)++i / Math.Max(1, zip.Entries.Count)));
         }
-        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -252,21 +255,22 @@ internal static partial class Handlers
     /// the message counts them. Page names are flattened to bare file names, so an
     /// entry path can never escape the output folder.
     /// </summary>
-    public static Task ExtractComic(JobContext c, CancellationToken ct)
+    public static async Task ExtractComic(JobContext c, CancellationToken ct)
     {
         using var zip = ZipFile.OpenRead(c.Item.Path);
         var byName = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (var e in zip.Entries) byName.TryAdd(e.FullName, e);
         var (pages, skipped) = ComicArchive.Plan(byName.Keys);
-        if (pages.Count == 0) { c.Skip("No page images in this comic file."); return Task.CompletedTask; }
+        if (pages.Count == 0) { c.Skip("No page images in this comic file."); return; }
 
         var o = c.NewFolder("_pages");
         var dest = Path.GetFullPath(o.TempPath) + Path.DirectorySeparatorChar;
-        // Sizes come from the zip's directory; .NET also stops an entry that inflates past its stated size.
+        // Reserve space from declared sizes. Check each decoded payload before publication.
         long needed = pages.Sum(p => byName[p].Length);
         if (needed > OutputPlanner.ExtractBudget(dest)) throw OutputPlanner.NoRoomToExtract(dest);
 
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        byte[] buffer = new byte[LegacyZipPayload.BufferSize];
         for (int i = 0; i < pages.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
@@ -282,12 +286,28 @@ internal static partial class Handlers
                     if (used.Add(candidate)) { name = candidate; break; }
                 }
             }
-            byName[pages[i]].ExtractToFile(Path.Combine(dest, name), overwrite: false);
+            await ExtractZipMember(c, byName[pages[i]], Path.Combine(dest, name), buffer, i, pages.Count, ct).ConfigureAwait(false);
             c.Progress.Report(Math.Min(0.99, (double)(i + 1) / pages.Count));
         }
         c.Message = skipped == 0
             ? $"{Fmt.Plural(pages.Count, "page")} extracted"
             : $"{Fmt.Plural(pages.Count, "page")} extracted · {skipped} left out (not images)";
-        return Task.CompletedTask;
+    }
+
+    static Task ExtractZipMember(JobContext c, ZipArchiveEntry entry, string path, byte[] buffer,
+        int completed, int total, CancellationToken ct)
+    {
+        // Throttle real byte progress within each member; keep the existing
+        // completion report at the end of each member.
+        double reported = (double)completed / total;
+        return LegacyZipPayload.ExtractAsync(entry, path, buffer, bytes =>
+        {
+            double value = Math.Min(0.99, (completed + (double)bytes / entry.Length) / total);
+            if (value - reported >= 0.01)
+            {
+                reported = value;
+                c.Progress.Report(value);
+            }
+        }, ct);
     }
 }

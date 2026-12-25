@@ -9,12 +9,19 @@ public static class SecretRedactor
         @"(?<prefix>\bauthorization\s*[:=]\s*)(?<scheme>bearer|basic)\s+[^\s,;]+",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
+    // Treat escaped characters as part of the quoted value, not its end. An
+    // unterminated recognized credential is redacted through the end of the
+    // diagnostic rather than falling back to a whitespace-delimited value.
+    const string DoubleQuoted = @"""(?:\\[\s\S]|[^""\\])*(?:""|\\?\z)";
+    const string SingleQuoted = @"'(?:\\[\s\S]|[^'\\])*(?:'|\\?\z)";
+
     static readonly Regex JsonAuthorization = new(
-        @"(?<prefix>""authorization""\s*:\s*)""[^""]*""",
+        @"(?<prefix>""authorization""\s*:\s*)" + DoubleQuoted,
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
     static readonly Regex Assignment = new(
-        @"(?<prefix>""?(?:password|passwd|pwd|token|access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|secret|private[_-]?key)""?\s*[:=]\s*)(?<value>""[^""]*""|'[^']*'|[^\s,;&]+)",
+        @"(?<prefix>""?(?:password|passwd|pwd|token|access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|secret|private[_-]?key)""?\s*[:=]\s*)(?<value>" +
+        DoubleQuoted + "|" + SingleQuoted + @"|[^\s,;&""'][^\s,;&]*)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
     static readonly Regex UrlCredentials = new(
@@ -39,8 +46,8 @@ public static class SecretRedactor
     static string RedactAssignment(Match match)
     {
         var raw = match.Groups["value"].Value;
-        if (raw.Length >= 2 && ((raw[0] == '"' && raw[^1] == '"') || (raw[0] == '\'' && raw[^1] == '\'')))
-            return match.Groups["prefix"].Value + raw[0] + "[REDACTED]" + raw[^1];
+        if (raw[0] is '"' or '\'')
+            return match.Groups["prefix"].Value + raw[0] + "[REDACTED]" + raw[0];
         return match.Groups["prefix"].Value + "[REDACTED]";
     }
 }

@@ -7,6 +7,8 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ### Fixed
 
+- Redact backslash-escaped quotes and incomplete quoted credentials in recognized diagnostic fields. A truncated quoted credential now hides the remaining diagnostic text rather than exposing its suffix. This remains best-effort; review log excerpts before sharing.
+
 - Verify the number of decoded bytes and CRC-32 of each extracted ZIP file or selected CBZ page before saving the completed folder. Cancel during a large member. An invalid member does not publish earlier files in the same folder. Existing output and the original archive remain unchanged. The existing archive format and resource limits are unchanged; this is not complete validation of compressed stream metadata.
 
 ## [1.11.0]

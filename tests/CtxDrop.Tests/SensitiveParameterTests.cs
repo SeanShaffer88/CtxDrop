@@ -79,6 +79,24 @@ public sealed class SensitiveParameterTests
         finally {Log.PathOverrideForTests.Value=before;}
     }
     [Fact]
+    public void Diagnostics_log_redacts_escaped_and_incomplete_quoted_credentials()
+    {
+        using var dir = new TestDir();
+        string log = Path.Combine(dir.Path, "quoted-credentials.log");
+        string? previous = Log.PathOverrideForTests.Value;
+        Log.PathOverrideForTests.Value = log;
+        try
+        {
+            Log.Info("password=\"before\\\"SYNTHETIC_LOG_SUFFIX_A\" next=ok");
+            Log.Error("{\"Authorization\":\"Bearer before SYNTHETIC_LOG_SUFFIX_B");
+            string text = File.ReadAllText(log);
+            Assert.Contains("password=\"[REDACTED]\" next=ok", text);
+            Assert.Contains("{\"Authorization\":\"[REDACTED]\"", text);
+            Assert.DoesNotContain("SYNTHETIC_LOG_SUFFIX_", text);
+        }
+        finally { Log.PathOverrideForTests.Value = previous; }
+    }
+    [Fact]
     public void Private_file_is_strict_bounded_and_preserves_spaces()
     {
         using var dir=new TestDir();

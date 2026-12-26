@@ -1,4 +1,4 @@
-"""Run only the native CtxDrop batch-review cases on a private Windows desktop.
+"""Run selected native CtxDrop review cases on a private Windows desktop.
 
 An owned portable test copy supplies all app state. A Windows Job Object bounds
 the full process tree. No fallback to the runner's visible desktop is allowed.
@@ -73,15 +73,36 @@ def require_all_cases(report, legacy_four=False, zip_selection=False):
         raise RuntimeError(f"All expected native batch review variants must pass: {cases}")
 
 
+def require_drive_cases(report):
+    root = ET.parse(report).getroot()
+    counters = root.find("./{*}ResultSummary/{*}Counters")
+    results = root.findall("./{*}Results/{*}UnitTestResult")
+    if counters is None or any(counters.get(key) != "2" for key in ("total", "executed", "passed")):
+        raise RuntimeError("Expected exactly two executed and passed drive-inspection cases.")
+    if any(counters.get(key) != "0" for key in ("failed", "notExecuted", "error", "timeout")):
+        raise RuntimeError("Drive inspection had a failure, skip, or timeout.")
+    expected = {
+        "CtxDrop.Tests.DriveInfoFormTests.Explicit_cancel_restores_controls_and_discards_late_results(escape: False)",
+        "CtxDrop.Tests.DriveInfoFormTests.Explicit_cancel_restores_controls_and_discards_late_results(escape: True)",
+    }
+    if (len(results) != 2 or {r.get("testName") for r in results} != expected
+            or any(r.get("outcome") != "Passed" for r in results)):
+        raise RuntimeError("Both exact drive-inspection cancel variants must pass.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--harness", type=Path, required=True)
     parser.add_argument("--test-dir", type=Path, required=True)
     parser.add_argument("--legacy-four", action="store_true", help="Exact historical baseline before recovery cases existed")
     parser.add_argument("--zip-selection", action="store_true", help="Also require the two real ZIP review cases")
+    parser.add_argument("--drive-inspection", action="store_true",
+                        help="Run only the two synthetic drive-inspection cancel variants")
     parser.add_argument("--coverage-output", type=Path, help="Retain actual off-screen Cobertura after all required cases pass")
     parser.add_argument("--collector-dir", type=Path, help="Pinned coverlet.collector build directory")
     args = parser.parse_args()
+    if args.drive_inspection and (args.legacy_four or args.zip_selection or args.coverage_output):
+        parser.error("drive inspection is a separate synthetic gate")
     if args.coverage_output and (not args.collector_dir or not (args.collector_dir / "coverlet.collector.dll").is_file()):
         parser.error("coverage requires the restored coverlet.collector directory")
     if os.name != "nt":
@@ -115,8 +136,9 @@ def main():
                           DOTNET_PROCESSOR_COUNT="2")
         report = reports / "batch-review.trx"
         coverage = ['/Collect:XPlat Code Coverage', '/TestAdapterPath:' + str(args.collector_dir.resolve())] if args.coverage_output else []
-        test_filter = "FullyQualifiedName~BatchOutputReviewNativeTests"
-        if not args.zip_selection:
+        test_filter = ("FullyQualifiedName~DriveInfoFormTests.Explicit_cancel_restores_controls_and_discards_late_results"
+                       if args.drive_inspection else "FullyQualifiedName~BatchOutputReviewNativeTests")
+        if not args.drive_inspection and not args.zip_selection:
             test_filter += "&FullyQualifiedName!~Zip_selection_members_are_reviewed_without_persistent_retry"
         with TestDesktop() as desktop:
             proc = desktop.start(dotnet, "vstest", app / "CtxDrop.Tests.dll",
@@ -125,7 +147,11 @@ def main():
                                  "/ResultsDirectory:" + str(reports), *coverage, cwd=app)
             status = desktop.wait(proc, 95000)
         if status:
-            raise RuntimeError(f"Native batch review vstest failed (exit {status}).")
+            raise RuntimeError(f"Native review vstest failed (exit {status}).")
+        if args.drive_inspection:
+            require_drive_cases(report)
+            print("Native drive inspection proof: both synthetic cancel variants passed; 0 skipped.")
+            return
         require_all_cases(report, args.legacy_four, args.zip_selection)
         if args.coverage_output:
             files = list(reports.glob("*/coverage.cobertura.xml"))

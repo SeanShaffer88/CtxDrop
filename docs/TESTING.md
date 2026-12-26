@@ -85,7 +85,17 @@ These are owned local Windows NTFS fixtures. Actual cloud placeholders, non-NTFS
 
 ## Native qualification evidence
 
-Standard app tests skip two opt-in desktop tests. The private desktop harness must run those checks separately; a green standard suite does not replace them. Hosted batch-review and Layout proof runs establish only their tested revision and injected UI behavior. Release 1.9.0 retained separate native folder and batch-review evidence at its implementation checkpoint. No exact release-head batch/Layout dispatch is asserted. Narrator speech, physical hold-click gestures, and physical mixed-DPI transitions require separate observed native checks.
+Standard app tests skip opt-in desktop tests. The private desktop harness must run those checks separately; a green standard suite does not replace them. Hosted batch-review and Layout proof runs establish only their tested revision and injected UI behavior. Release 1.9.0 retained separate native folder and batch-review evidence at its implementation checkpoint. No exact release-head batch/Layout dispatch is asserted. Narrator speech, physical hold-click gestures, and physical mixed-DPI transitions require separate observed native checks.
+
+The fixed-drive inspector includes unshown STA tests for blank selection, result clearing and close/cancel lifetime, and two opt-in synthetic desktop tests for Cancel-button and Escape-handler behavior, late-result suppression, busy controls, and restored focus. The hosted native batch review workflow runs these two cases separately with the pinned off-screen desktop helper:
+
+```powershell
+python scripts/verify_batch_review_ci.py --harness _proof-tools/harnesses/windows --test-dir tests/CtxDrop.Tests/bin/Release/net10.0-windows --drive-inspection
+```
+
+This does not read an actual drive, exercise tray activation, measure DPI/layout, or establish physical keyboard or Narrator behavior. Those checks remain native Windows 11 qualification.
+
+A separate opt-in hosted check reads only the disposable runner's literal `SystemDrive` through the production Windows metadata reader and presentation helper, with no Form or settings access. It compares the drive, file system, capacity and free/available space against the standard .NET `DriveInfo` API (free values can move within the before/after sampling envelope plus 32 MiB). The workflow requires one exact passed test and zero skips. This establishes the real metadata path on that hosted Windows runner, not a user's drive, packaged tray activation, or Windows 11 installer lifecycle.
 
 ## Watch diagnostic privacy
 

@@ -1,7 +1,27 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
+using CtxDrop.UI;
 
 namespace CtxDrop.Tests;
 
+[CollectionDefinition("Drive inspection", DisableParallelization = true)]
+public sealed class DriveInspectionCollection { }
+
+public sealed class HostedFixedDriveFactAttribute : FactAttribute
+{
+    internal static bool Approved =>
+        Environment.GetEnvironmentVariable("CTXDROP_HOSTED_FIXED_DRIVE") == "1" &&
+        Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
+        Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") == "github-hosted" &&
+        Environment.GetEnvironmentVariable("GITHUB_REPOSITORY") == "SeanShaffer88/CtxDrop";
+
+    public HostedFixedDriveFactAttribute()
+    {
+        if (!Approved) Skip = "Run only on the opt-in isolated GitHub-hosted CtxDrop Windows runner.";
+    }
+}
+
+[Collection("Drive inspection")]
 public sealed class FixedDriveInfoTests
 {
     const string Device = @"\Device\HarddiskVolume123";
@@ -12,6 +32,7 @@ public sealed class FixedDriveInfoTests
         public string? DeviceName = Device, VolumeDevice = Device, VolumePathValue = Volume;
         public DriveType Type = DriveType.Fixed;
         public string? EndDevice = Device;
+        public Action<Fake>? OnSpace;
         public readonly List<string> Calls = [];
         int _rootReads;
         public string? ResolveDosDevice(string name)
@@ -23,7 +44,119 @@ public sealed class FixedDriveInfoTests
         public DriveType TypeOf(string root) { Calls.Add("type " + root); return Type; }
         public string? VolumePath(string root) { Calls.Add("volume " + root); return VolumePathValue; }
         public string? FileSystem(string volume) { Calls.Add("fs " + volume); return "NTFS"; }
-        public FixedDriveInfo.Space? GetSpace(string volume) { Calls.Add("space " + volume); return new(7, 8, 3); }
+        public FixedDriveInfo.Space? GetSpace(string volume)
+        {
+            Calls.Add("space " + volume);
+            OnSpace?.Invoke(this);
+            return new(7, 8, 3);
+        }
+    }
+
+    [HostedFixedDriveFact]
+    public void Hosted_fixed_system_drive_matches_windows_oracle()
+    {
+        // Defense in depth: discovery-time skip is not the only guard.
+        Assert.True(HostedFixedDriveFactAttribute.Approved);
+        Assert.True(OperatingSystem.IsWindows());
+        string? system = Environment.GetEnvironmentVariable("SystemDrive");
+        Assert.NotNull(system);
+        Assert.True(system.Length == 2 && char.IsAsciiLetter(system[0]) && system[1] == ':');
+        string root = system.ToUpperInvariant() + @"\";
+        var oracle = new DriveInfo(root);
+        Assert.True(oracle.IsReady);
+        Assert.Equal(DriveType.Fixed, oracle.DriveType);
+        ulong total = checked((ulong)oracle.TotalSize);
+        string fileSystem = oracle.DriveFormat;
+        ulong beforeFree = checked((ulong)oracle.TotalFreeSpace);
+        ulong beforeAvailable = checked((ulong)oracle.AvailableFreeSpace);
+
+        // Only the literal runner system drive is read. No disk enumeration, settings, or files.
+        var report = FixedDriveInfo.Read(root, default);
+        ulong afterFree = checked((ulong)oracle.TotalFreeSpace);
+        ulong afterAvailable = checked((ulong)oracle.AvailableFreeSpace);
+        Assert.Equal("ctxdrop.fixed-drive-info/1", report.schema);
+        Assert.Equal(system.ToUpperInvariant(), report.drive);
+        Assert.Equal(fileSystem, report.file_system, ignoreCase: true);
+        Assert.Equal(total, report.capacity_bytes);
+        AssertSampledSpace(report.free_bytes, beforeFree, afterFree);
+        AssertSampledSpace(report.available_bytes, beforeAvailable, afterAvailable);
+
+        // Exercise the real presentation helper without instantiating or showing the Form.
+        string summary = DriveInfoForm.ReadSummary(root, default);
+        Assert.Contains(report.drive, summary);
+        Assert.Contains(report.file_system, summary, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(report.capacity_bytes.ToString("N0", CultureInfo.CurrentCulture), summary);
+    }
+
+    static void AssertSampledSpace(ulong actual, ulong before, ulong after)
+    {
+        const ulong tolerance = 32UL * 1024 * 1024;
+        ulong low = Math.Min(before, after), high = Math.Max(before, after);
+        Assert.InRange(actual, low > tolerance ? low - tolerance : 0, high + tolerance);
+    }
+
+    [Fact]
+    public void Desktop_offers_literal_letters_and_reads_only_the_selected_volume()
+    {
+        var choices = DriveInfoForm.Choices();
+        Assert.Equal("ABCDEFGHIJKLMNOPQRSTUVWXYZ".Select(c => $@"{c}:\"), choices);
+        var api = new Fake();
+        var summary = DriveInfoForm.ReadSummary(choices[^1], default, api);
+        Assert.Equal("File system on Z:  NTFS\nCapacity for user  7 bytes\nFree on volume  8 bytes\nAvailable to user  3 bytes", summary);
+        Assert.Equal(["map Z:", @"type Z:\", @"volume Z:\", "map " + Volume[4..^1],
+            "fs " + Volume, "space " + Volume, "map Z:", "map " + Volume[4..^1]], api.Calls);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(@"\\private.invalid\share")]
+    [InlineData(@"C:\folder")]
+    [InlineData(@"C:\;D:\")]
+    public void Desktop_refuses_invalid_roots_before_metadata_calls(string root)
+    {
+        var api = new Fake();
+        Assert.StartsWith("Cannot read this drive.", DriveInfoForm.ReadSummary(root, default, api));
+        Assert.Empty(api.Calls);
+    }
+
+    [Fact]
+    public void Desktop_hides_errors_and_discards_changed_mappings()
+    {
+        foreach (var api in new[]
+        {
+            new Fake { Type = DriveType.Removable },
+            new Fake { DeviceName = @"\Device\Mup\private" },
+            new Fake { EndDevice = null },
+            new Fake { OnSpace = f => f.VolumeDevice = @"\Device\HarddiskVolume456" },
+            new Fake { OnSpace = _ => throw new IOException("private") },
+        })
+        {
+            var summary = DriveInfoForm.ReadSummary(@"C:\", default, api);
+            Assert.Equal("Cannot read this drive. Choose an available local fixed drive and try again.", summary);
+        }
+    }
+
+    [Fact]
+    public void Desktop_cancellation_discards_the_result_and_stops_metadata_calls()
+    {
+        using var source = new CancellationTokenSource();
+        var api = new Fake { OnSpace = _ => source.Cancel() };
+        Assert.Equal("Inspection cancelled.", DriveInfoForm.ReadSummary(@"C:\", source.Token, api));
+        Assert.Equal("space " + Volume, api.Calls[^1]);
+        api.Calls.Clear();
+        Assert.Equal("Inspection cancelled.", DriveInfoForm.ReadSummary(@"C:\", source.Token, api));
+        Assert.Empty(api.Calls);
+    }
+
+    [Fact]
+    public async Task Desktop_does_not_enable_multiple_drive_roots_in_the_CLI()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var code = await Cli.RunAsync(["drive-info", @"C:\", @"D:\", "--json"], output, error,
+            () => throw new InvalidOperationException("Must not load settings"));
+        Assert.Equal(Automation.ExitUsage, code);
+        Assert.DoesNotContain("capacity_bytes", output.ToString());
     }
 
     [Theory]

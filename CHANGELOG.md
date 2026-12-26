@@ -5,6 +5,12 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [1.12.0]
+
+### Added
+
+- **Inspect drive** in the tray menu: choose one literal local fixed-drive letter, then inspect its file system, capacity, free space and space available to the user. The command will not search drives or files, change a volume, or save a report. Other drive types, aliases and inconsistent mappings are refused. Cancel discards an unfinished result even if Windows returns metadata later.
+
 ### Fixed
 
 - Redact backslash-escaped quotes and incomplete quoted credentials in recognized diagnostic fields. A truncated quoted credential now hides the remaining diagnostic text rather than exposing its suffix. This remains best-effort; review log excerpts before sharing.

@@ -95,6 +95,8 @@ python scripts/verify_batch_review_ci.py --harness _proof-tools/harnesses/window
 
 This does not read an actual drive, exercise tray activation, measure DPI/layout, or establish physical keyboard or Narrator behavior. Those checks remain native Windows 11 qualification.
 
+A separate opt-in hosted check reads only the disposable runner's literal `SystemDrive` through the production Windows metadata reader and presentation helper, with no Form or settings access. It compares the drive, file system, capacity and free/available space against the standard .NET `DriveInfo` API (free values can move within the before/after sampling envelope plus 32 MiB). The workflow requires one exact passed test and zero skips. This establishes the real metadata path on that hosted Windows runner, not a user's drive, packaged tray activation, or Windows 11 installer lifecycle.
+
 ## Watch diagnostic privacy
 
 The real watch worker test runs four synthetic files through skip, inspection failure, action failure and successful dispatch. It checks fixed event codes and exception classes in a separate log while ensuring no selected filename, directory or exception text appears. Watch job history and the queue remain local and intentionally retain exact paths. Other diagnostics and old log files can still contain private data.

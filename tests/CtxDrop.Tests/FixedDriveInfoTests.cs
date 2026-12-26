@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using CtxDrop.UI;
 
@@ -5,6 +6,20 @@ namespace CtxDrop.Tests;
 
 [CollectionDefinition("Drive inspection", DisableParallelization = true)]
 public sealed class DriveInspectionCollection { }
+
+public sealed class HostedFixedDriveFactAttribute : FactAttribute
+{
+    internal static bool Approved =>
+        Environment.GetEnvironmentVariable("CTXDROP_HOSTED_FIXED_DRIVE") == "1" &&
+        Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
+        Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") == "github-hosted" &&
+        Environment.GetEnvironmentVariable("GITHUB_REPOSITORY") == "SeanShaffer88/CtxDrop";
+
+    public HostedFixedDriveFactAttribute()
+    {
+        if (!Approved) Skip = "Run only on the opt-in isolated GitHub-hosted CtxDrop Windows runner.";
+    }
+}
 
 [Collection("Drive inspection")]
 public sealed class FixedDriveInfoTests
@@ -35,6 +50,49 @@ public sealed class FixedDriveInfoTests
             OnSpace?.Invoke(this);
             return new(7, 8, 3);
         }
+    }
+
+    [HostedFixedDriveFact]
+    public void Hosted_fixed_system_drive_matches_windows_oracle()
+    {
+        // Defense in depth: discovery-time skip is not the only guard.
+        Assert.True(HostedFixedDriveFactAttribute.Approved);
+        Assert.True(OperatingSystem.IsWindows());
+        string? system = Environment.GetEnvironmentVariable("SystemDrive");
+        Assert.NotNull(system);
+        Assert.True(system.Length == 2 && char.IsAsciiLetter(system[0]) && system[1] == ':');
+        string root = system.ToUpperInvariant() + @"\";
+        var oracle = new DriveInfo(root);
+        Assert.True(oracle.IsReady);
+        Assert.Equal(DriveType.Fixed, oracle.DriveType);
+        ulong total = checked((ulong)oracle.TotalSize);
+        string fileSystem = oracle.DriveFormat;
+        ulong beforeFree = checked((ulong)oracle.TotalFreeSpace);
+        ulong beforeAvailable = checked((ulong)oracle.AvailableFreeSpace);
+
+        // Only the literal runner system drive is read. No disk enumeration, settings, or files.
+        var report = FixedDriveInfo.Read(root, default);
+        ulong afterFree = checked((ulong)oracle.TotalFreeSpace);
+        ulong afterAvailable = checked((ulong)oracle.AvailableFreeSpace);
+        Assert.Equal("ctxdrop.fixed-drive-info/1", report.schema);
+        Assert.Equal(system.ToUpperInvariant(), report.drive);
+        Assert.Equal(fileSystem, report.file_system, ignoreCase: true);
+        Assert.Equal(total, report.capacity_bytes);
+        AssertSampledSpace(report.free_bytes, beforeFree, afterFree);
+        AssertSampledSpace(report.available_bytes, beforeAvailable, afterAvailable);
+
+        // Exercise the real presentation helper without instantiating or showing the Form.
+        string summary = DriveInfoForm.ReadSummary(root, default);
+        Assert.Contains(report.drive, summary);
+        Assert.Contains(report.file_system, summary, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(report.capacity_bytes.ToString("N0", CultureInfo.CurrentCulture), summary);
+    }
+
+    static void AssertSampledSpace(ulong actual, ulong before, ulong after)
+    {
+        const ulong tolerance = 32UL * 1024 * 1024;
+        ulong low = Math.Min(before, after), high = Math.Max(before, after);
+        Assert.InRange(actual, low > tolerance ? low - tolerance : 0, high + tolerance);
     }
 
     [Fact]

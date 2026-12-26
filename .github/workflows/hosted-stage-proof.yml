@@ -34,3 +34,4 @@ jobs:
           path: |
             ${{ runner.temp }}/ctxdrop-exact-stage-proof/download-proof.json
             ${{ runner.temp }}/ctxdrop-exact-stage-proof/runtime-proof.json
+          ${{ runner.temp }}/ctxdrop-exact-stage-proof/runtime-proof-r4/cli-catalog-raw.bin

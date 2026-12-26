@@ -149,13 +149,23 @@ with zipfile.ZipFile(input_zip,"x",compression=zipfile.ZIP_STORED) as z:
     z.writestr("omega.txt","not chosen")
 selection_hash=digest(input_zip)
 action_id="archive.zip.browse"
-# The standalone CLI uses its Windows console encoding, not JSON-RPC UTF-8.
-# Only this specific catalog proof contains non-ASCII labels. Preserve raw
-# bytes and require the observed/expected native OEM codepage explicitly.
+# The exact standalone Program.cs uses Console.Out. .NET 10 ConsolePal derives
+# it from GetConsoleOutputCP, with Windows ANSI CP for a zero/absent console:
+# https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Console/src/System/ConsolePal.Windows.cs
+# https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/Common/src/System/Text/EncodingHelper.Windows.cs
+# Measure an equivalent detached console-subsystem process using the same
+# CREATE_NO_WINDOW and redirected pipes as the CLI; parent CP is diagnostic only.
 oem=ctypes.windll.kernel32.GetOEMCP()
 console=ctypes.windll.kernel32.GetConsoleOutputCP()
-require(oem in (437,65001) and console in (0,oem),"Unexpected native CLI codepage")
-encoding="utf-8-sig" if oem==65001 else "cp437"
+probe_code="import ctypes,json; k=ctypes.windll.kernel32; print(json.dumps(dict(console=k.GetConsoleOutputCP(),oem=k.GetOEMCP(),ansi=k.GetACP())))"
+probe=response(run(Path(sys.executable),["-c",probe_code],work))
+require(probe["oem"]==oem,"Child OEM codepage differs from parent")
+child_console=probe["console"]
+ansi=probe["ansi"]
+cp=child_console or ansi
+require(cp in (437,1252,65001),f"Unsupported measured catalog codepage: {probe}")
+encoding="utf-8-sig" if cp==65001 else f"cp{cp}"
+print(f"Observed parent console={console}, OEM={oem}; no-window child console={child_console}, ANSI={ansi}; catalog encoding={encoding}")
 catalog_result=run(cli,["actions","--json",input_zip],cli.parent)
 require(catalog_result.returncode==0,"CLI catalog failed")
 (work/"cli-catalog-raw.bin").write_bytes(catalog_result.stdout)
@@ -183,7 +193,7 @@ report={"status":"passed","revision":REV,"version":VERSION,
         "desktop_sha256":digest(source/f"CtxDrop-{VERSION}-win-x64.zip"),
         "exe_sha256":digest(exe),"cli_plan":"passed","hosted_fixed_system_drive":"passed (bounded before-after .NET oracle; no enumeration)",
         "zip_ui_only_cli_mcp_exclusion":"passed (catalog/list and explicit plan/run refusal, no mutations)",
-        "cli_catalog_encoding":encoding,"cli_catalog_raw_sha256":digest(work/"cli-catalog-raw.bin"),
+        "cli_catalog_encoding":encoding,"cli_oem_codepage":oem,"cli_console_codepage":console,"cli_child_console_codepage":child_console,"cli_ansi_codepage":ansi,"cli_catalog_raw_sha256":digest(work/"cli-catalog-raw.bin"),
         "mcp_initialize_list_plan_run":"passed","output_manifest_matches":True,
         "source_and_existing_output_unchanged":True,"native_settings_verified":False,
         "qualification_scope":"Hosted Windows CLI/MCP runtime only; optional module, MSI/PAF lifecycle and packaged tray not exercised"}

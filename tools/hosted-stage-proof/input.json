@@ -1,0 +1,9 @@
+{
+  "expectedSetupSha256": "ebb151e550ca59de4dde26821e70e4e893e917035d0ed9ab4aa2bee1bcad15f0",
+  "revision": "1af0fa294b97183215de584efc8758e8a8da27bc",
+  "expectedExeSha256": "ec872cc6bcf9f116c1cf08cf8f6a0caed8fcc5dab47ff90f823b181cb30bcab0",
+  "version": "1.12.0",
+  "stageRunId": "51946754204",
+  "schema": "ctxdrop.hosted-stage-proof/1",
+  "archiveSha256": "93fb03e0b42f019770a6418c83d9726f5f1ebc6af382c05fcef4299bcfa9e7f3"
+}

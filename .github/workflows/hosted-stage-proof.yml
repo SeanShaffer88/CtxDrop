@@ -1,0 +1,36 @@
+name: Temporary exact CtxDrop stage CLI/MCP proof
+on:
+  push:
+    branches: ['evidence/ctxdrop-stage-*']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  exact-stage-runtime:
+    if: github.repository == 'SeanShaffer88/CtxDrop' && github.event_name == 'push'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read and reverify exact staged bytes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tools/hosted-stage-proof/Receive-HostedStage.ps1 -Manifest ./tools/hosted-stage-proof/input.json
+      - name: Run exact packaged CLI/MCP synthetic proof without token
+        shell: pwsh
+        run: python ./tools/hosted-stage-proof/Verify-HostedPackagedRuntime.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: success()
+        with:
+          name: exact-hosted-stage-runtime-proof
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/ctxdrop-exact-stage-proof/download-proof.json
+            ${{ runner.temp }}/ctxdrop-exact-stage-proof/runtime-proof.json

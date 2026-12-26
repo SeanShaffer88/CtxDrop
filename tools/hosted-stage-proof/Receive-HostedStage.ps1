@@ -35,6 +35,15 @@ foreach($name in @('StagedRelease.ps1','NativeUtf8.ps1','MsiVersion.ps1')){
     if(!$value){throw 'Trusted stage helper missing'}
     [IO.File]::WriteAllText((Join-Path $root $name),$value,[Text.UTF8Encoding]::new($false))
 }
+# Original deterministic test fixture, byte-identical to the previously
+# qualified source; preserve the exact stage blob and run only in tokenless step.
+$fixtureSource='tools/new-background-test-fixture.ps1'
+if((git rev-parse "${rev}:$fixtureSource").Trim() -cne 'a6634a5a218f974f52edbdf47970993dfa842dfc' -or
+   (git rev-parse "${rev}:src/CtxDrop/Core/FfmpegInstaller.cs").Trim() -cne '666e90699cf013d064ad4b6baf75d279067f4ce9'){
+    throw 'Original fixture or FFmpeg pin differs from reviewed source'
+}
+$fixtureText=(git show "${rev}:$fixtureSource")-join "`n"
+[IO.File]::WriteAllText((Join-Path $root 'new-background-test-fixture.ps1'),$fixtureText,[Text.UTF8Encoding]::new($false))
 . (Join-Path $root 'StagedRelease.ps1')
 . (Join-Path $root 'NativeUtf8.ps1')
 . (Join-Path $root 'MsiVersion.ps1')

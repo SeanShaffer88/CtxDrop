@@ -185,7 +185,54 @@ for method in ("ctxdrop_plan_action","ctxdrop_run_action"):
     require(denied["isError"] and error.get("ok") is False and error["error"]["code"]=="ui_only_action","MCP did not explicitly reject UI-only ZIP "+method)
 require(set(x.name for x in selection.iterdir())=={"selection.zip"} and digest(input_zip)==selection_hash,"UI-only refusals mutated the ZIP or output directory")
 
-# Never imply full packaged tray, actual hardware, MSI/PAF lifecycle or optional-module proof.
+# Optional standalone archive: use the exact same original synthetic fixture
+# and digest-pinned FFmpeg installer as the stage's hosted consumer test.
+# No trained model, user data, additional network destination or installer UI.
+module_zip=source/f"CtxDrop-BackgroundRemoval-{VERSION}-win-x64.zip"
+module=safe_extract(module_zip,work/"module","background-removal")/f"CtxDrop-BackgroundRemoval-{VERSION}-win-x64"
+module_exe=module/"CtxDrop.BackgroundRemoval.exe"
+require(module_exe.is_file(),"Optional module entry point missing")
+module_fixture=work/"module-fixture"
+fixture_script=ROOT/"new-background-test-fixture.ps1"
+pwsh=Path(os.environ["ProgramFiles"])/"PowerShell"/"7"/"pwsh.exe"
+require(fixture_script.is_file() and pwsh.is_file(),"Original fixture creator not available")
+generated=run(pwsh,["-NoLogo","-NoProfile","-NonInteractive","-File",fixture_script,"-Destination",module_fixture],work,timeout=60)
+require(generated.returncode==0 and module_fixture.is_dir(),"Original fixture creation failed")
+model=module_fixture/"channel-average.onnx";image=module_fixture/"gradient.ppm"
+model_sha="493658d0e0a736a0d7d0eb548bc4e618a07824b43099e402c6d181dc96497e4b"
+image_sha="20f20aa54a93ea69b946831729f4e2bf52ee1ac37868e2acc7894f79e38c6b37"
+require(digest(model)==model_sha and digest(image)==image_sha,"Original deterministic fixture byte mismatch")
+tools_dir=cli.parent/"tools"
+require(cli.parent.is_relative_to(work) and (cli.parent/"CtxDrop.portable").is_file() and not tools_dir.exists(),"FFmpeg must install only into fresh owned portable scratch")
+ffmpeg_sha="3ab4a9c404504ebff6662d6a48661db952f88ee7fb7d5949a711cad7a763b2cf"
+ffmpeg_archive_sha="b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
+ffmpeg_url="https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip"
+install=response(run(cli,["ffmpeg","install","--force","--json"],cli.parent,timeout=180))
+ffmpeg=tools_dir/"ffmpeg.exe"
+require(install.get("ok") is True and install.get("downloaded") is True and install.get("version")=="9.1" and Path(install["path"]).resolve()==ffmpeg.resolve(),"Pinned FFmpeg did not install into owned scratch")
+require((tools_dir/"ffmpeg.version").read_text(encoding="utf-8-sig").splitlines()==["9.1",ffmpeg_url,ffmpeg_archive_sha],"FFmpeg installer marker pin mismatch")
+ffprobe_sha="ff181a5b52664aae7a9f673c3a718440706b33511e8a3e38064ff4f21f1a7bed"
+require(digest(ffmpeg)==ffmpeg_sha and digest(tools_dir/"ffprobe.exe")==ffprobe_sha,"Pinned FFmpeg/ffprobe executables differ from independently verified binaries")
+out=work/"mask-result.png"
+module_args=["--input",image,"--output",out,"--model",model,"--model-sha256",model_sha,"--ffmpeg",ffmpeg,"--work-dir",work]
+result=run(module_exe,module_args,module,timeout=120)
+module_result=response(result)
+require(module_result=={"ok":True,"schema":"ctxdrop.background-removal/1","width":320,"height":320} and out.exists(),"Exact optional module failed original synthetic fixture or dimensions")
+header=out.read_bytes()[:24]
+require(header[:8]==b"\x89PNG\r\n\x1a\n" and header[12:16]==b"IHDR" and int.from_bytes(header[16:20],"big")==320 and int.from_bytes(header[20:24],"big")==320,"Optional module output not 320x320 PNG")
+alpha=work/"alpha.u8"
+result=run(ffmpeg,["-v","error","-nostdin","-protocol_whitelist","file,pipe","-i",out,"-vf","alphaextract","-frames:v","1","-pix_fmt","gray","-f","rawvideo",alpha],work,timeout=30)
+require(result.returncode==0 and alpha.stat().st_size==320*320,"Synthetic alpha decode geometry differs")
+pixels=alpha.read_bytes()
+require(min(pixels)==0 and max(pixels)==255 and len(set(pixels))>=100,"Degenerate synthetic alpha")
+saved=digest(out)
+repeat=run(module_exe,module_args,module,timeout=120)
+refusal=json.loads(repeat.stdout.decode("utf-8-sig"))
+require(repeat.returncode==2 and refusal.get("ok") is False and refusal.get("code")=="bad_arguments" and digest(out)==saved,"Existing output not preserved")
+require(digest(model)==model_sha and digest(image)==image_sha,"Original synthetic fixture changed")
+require(not list(work.glob("background-*")),"Owned background staging remained")
+print("Exact standalone optional-module synthetic runtime passed; not segmentation quality.")
+# Never imply full packaged tray, actual hardware, MSI/PAF lifecycle or installed application proof.
 report={"status":"passed","revision":REV,"version":VERSION,
         "stage_run_id":proof["stageRun"],"archive_sha256":proof["archiveSha256"],
         "expected_setup_sha256":proof["expectedSetupSha256"],
@@ -196,6 +243,12 @@ report={"status":"passed","revision":REV,"version":VERSION,
         "cli_catalog_encoding":encoding,"cli_oem_codepage":oem,"cli_console_codepage":console,"cli_child_console_codepage":child_console,"cli_ansi_codepage":ansi,"cli_catalog_raw_sha256":digest(work/"cli-catalog-raw.bin"),
         "mcp_initialize_list_plan_run":"passed","output_manifest_matches":True,
         "source_and_existing_output_unchanged":True,"native_settings_verified":False,
-        "qualification_scope":"Hosted Windows CLI/MCP runtime only; optional module, MSI/PAF lifecycle and packaged tray not exercised"}
+        "optional_module":{"status":"passed","zip_sha256":digest(module_zip),"exe_sha256":digest(module_exe),
+            "model_sha256":model_sha,"input_sha256":image_sha,"ffmpeg_archive_sha256":ffmpeg_archive_sha,
+            "ffmpeg_exe_sha256":ffmpeg_sha,"ffprobe_exe_sha256":ffprobe_sha,"output_sha256":saved,"alpha_sha256":digest(alpha),
+            "alpha_bytes":len(pixels),"alpha_min":min(pixels),"alpha_max":max(pixels),
+            "alpha_distinct":len(set(pixels)),"overwrite_refusal":True,"input_unchanged":True,"owned_cleanup":True,
+            "qualification":"Original synthetic tensor contract only, not segmentation quality"},
+        "qualification_scope":"Hosted Windows CLI/MCP and original synthetic standalone optional-module runtime; MSI/PAF lifecycle and packaged tray not exercised"}
 (ROOT/"runtime-proof.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
 print(json.dumps(report,indent=2))

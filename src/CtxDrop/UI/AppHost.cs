@@ -173,7 +173,8 @@ internal sealed partial class AppHost : ApplicationContext
         if (_trayIcon != null) return;
         _trayMenu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer() };
         _trayMenu.Items.Add(Loc.T("tray.choose", "Choose files..."), null, (_, _) => ChooseFiles());
-        _trayMenu.Items.Add(FolderInventoryForm.Caption + "…", null, (_, _) => OpenFolderInventory());
+        _trayMenu.Items.Add(FolderInventoryForm.Caption + "…", null, (_, _) => OpenInspector(() => new FolderInventoryForm()));
+        _trayMenu.Items.Add(DriveInfoForm.Caption + "…", null, (_, _) => OpenInspector(() => new DriveInfoForm()));
         _trayMenu.Items.Add(Loc.T("target.paste", "Paste from clipboard"), null, (_, _) => PasteFromTray());
         _trayMenu.Items.Add(new ToolStripSeparator());
         _trayMenu.Items.Add(Loc.T("button.manage", "Manage..."), null, (_, _) => OpenManage(null, ManagePage.Chains));
@@ -449,15 +450,15 @@ internal sealed partial class AppHost : ApplicationContext
 
     void ChooseFiles() => ChooseFiles(null, null);
 
-    void OpenFolderInventory()
+    void OpenInspector<T>(Func<T> create) where T : Form
     {
-        if (_forms.OfType<FolderInventoryForm>().FirstOrDefault() is { } existing)
+        if (_forms.OfType<T>().FirstOrDefault() is { } existing)
         {
             if (existing.WindowState == FormWindowState.Minimized) existing.WindowState = FormWindowState.Normal;
             existing.Activate();
             return;
         }
-        var form = new FolderInventoryForm();
+        var form = create();
         Track(form);
         form.Show();
     }

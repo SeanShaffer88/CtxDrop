@@ -1,7 +1,12 @@
 using System.Text.Json.Nodes;
+using CtxDrop.UI;
 
 namespace CtxDrop.Tests;
 
+[CollectionDefinition("Drive inspection", DisableParallelization = true)]
+public sealed class DriveInspectionCollection { }
+
+[Collection("Drive inspection")]
 public sealed class FixedDriveInfoTests
 {
     const string Device = @"\Device\HarddiskVolume123";
@@ -12,6 +17,7 @@ public sealed class FixedDriveInfoTests
         public string? DeviceName = Device, VolumeDevice = Device, VolumePathValue = Volume;
         public DriveType Type = DriveType.Fixed;
         public string? EndDevice = Device;
+        public Action<Fake>? OnSpace;
         public readonly List<string> Calls = [];
         int _rootReads;
         public string? ResolveDosDevice(string name)
@@ -23,7 +29,76 @@ public sealed class FixedDriveInfoTests
         public DriveType TypeOf(string root) { Calls.Add("type " + root); return Type; }
         public string? VolumePath(string root) { Calls.Add("volume " + root); return VolumePathValue; }
         public string? FileSystem(string volume) { Calls.Add("fs " + volume); return "NTFS"; }
-        public FixedDriveInfo.Space? GetSpace(string volume) { Calls.Add("space " + volume); return new(7, 8, 3); }
+        public FixedDriveInfo.Space? GetSpace(string volume)
+        {
+            Calls.Add("space " + volume);
+            OnSpace?.Invoke(this);
+            return new(7, 8, 3);
+        }
+    }
+
+    [Fact]
+    public void Desktop_offers_literal_letters_and_reads_only_the_selected_volume()
+    {
+        var choices = DriveInfoForm.Choices();
+        Assert.Equal("ABCDEFGHIJKLMNOPQRSTUVWXYZ".Select(c => $@"{c}:\"), choices);
+        var api = new Fake();
+        var summary = DriveInfoForm.ReadSummary(choices[^1], default, api);
+        Assert.Equal("File system on Z:  NTFS\nCapacity for user  7 bytes\nFree on volume  8 bytes\nAvailable to user  3 bytes", summary);
+        Assert.Equal(["map Z:", @"type Z:\", @"volume Z:\", "map " + Volume[4..^1],
+            "fs " + Volume, "space " + Volume, "map Z:", "map " + Volume[4..^1]], api.Calls);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(@"\\private.invalid\share")]
+    [InlineData(@"C:\folder")]
+    [InlineData(@"C:\;D:\")]
+    public void Desktop_refuses_invalid_roots_before_metadata_calls(string root)
+    {
+        var api = new Fake();
+        Assert.StartsWith("Cannot read this drive.", DriveInfoForm.ReadSummary(root, default, api));
+        Assert.Empty(api.Calls);
+    }
+
+    [Fact]
+    public void Desktop_hides_errors_and_discards_changed_mappings()
+    {
+        foreach (var api in new[]
+        {
+            new Fake { Type = DriveType.Removable },
+            new Fake { DeviceName = @"\Device\Mup\private" },
+            new Fake { EndDevice = null },
+            new Fake { OnSpace = f => f.VolumeDevice = @"\Device\HarddiskVolume456" },
+            new Fake { OnSpace = _ => throw new IOException("private") },
+        })
+        {
+            var summary = DriveInfoForm.ReadSummary(@"C:\", default, api);
+            Assert.Equal("Cannot read this drive. Choose an available local fixed drive and try again.", summary);
+        }
+    }
+
+    [Fact]
+    public void Desktop_cancellation_discards_the_result_and_stops_metadata_calls()
+    {
+        using var source = new CancellationTokenSource();
+        var api = new Fake { OnSpace = _ => source.Cancel() };
+        Assert.Equal("Inspection cancelled.", DriveInfoForm.ReadSummary(@"C:\", source.Token, api));
+        Assert.Equal("space " + Volume, api.Calls[^1]);
+        api.Calls.Clear();
+        Assert.Equal("Inspection cancelled.", DriveInfoForm.ReadSummary(@"C:\", source.Token, api));
+        Assert.Empty(api.Calls);
+    }
+
+    [Fact]
+    public async Task Desktop_does_not_enable_multiple_drive_roots_in_the_CLI()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var code = await Cli.RunAsync(["drive-info", @"C:\", @"D:\", "--json"], output, error,
+            () => throw new InvalidOperationException("Must not load settings"));
+        Assert.Equal(Automation.ExitUsage, code);
+        Assert.DoesNotContain("capacity_bytes", output.ToString());
     }
 
     [Theory]

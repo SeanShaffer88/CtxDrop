@@ -204,15 +204,56 @@ image_sha="20f20aa54a93ea69b946831729f4e2bf52ee1ac37868e2acc7894f79e38c6b37"
 require(digest(model)==model_sha and digest(image)==image_sha,"Original deterministic fixture byte mismatch")
 tools_dir=cli.parent/"tools"
 require(cli.parent.is_relative_to(work) and (cli.parent/"CtxDrop.portable").is_file() and not tools_dir.exists(),"FFmpeg must install only into fresh owned portable scratch")
-ffmpeg_sha="3ab4a9c404504ebff6662d6a48661db952f88ee7fb7d5949a711cad7a763b2cf"
 ffmpeg_archive_sha="b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
 ffmpeg_url="https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip"
 install=response(run(cli,["ffmpeg","install","--force","--json"],cli.parent,timeout=180))
 ffmpeg=tools_dir/"ffmpeg.exe"
 require(install.get("ok") is True and install.get("downloaded") is True and install.get("version")=="9.1" and Path(install["path"]).resolve()==ffmpeg.resolve(),"Pinned FFmpeg did not install into owned scratch")
 require((tools_dir/"ffmpeg.version").read_text(encoding="utf-8-sig").splitlines()==["9.1",ffmpeg_url,ffmpeg_archive_sha],"FFmpeg installer marker pin mismatch")
-ffprobe_sha="ff181a5b52664aae7a9f673c3a718440706b33511e8a3e38064ff4f21f1a7bed"
-require(digest(ffmpeg)==ffmpeg_sha and digest(tools_dir/"ffprobe.exe")==ffprobe_sha,"Pinned FFmpeg/ffprobe executables differ from independently verified binaries")
+# Independently derive the hashes from the same exact official essentials
+# archive that the product installs. The local 9.1 directory was a different
+# binary distribution; no local file/hash is substituted for the reviewed pin.
+import urllib.request, urllib.parse
+archive_size=119_467_219
+allowed_hosts={"github.com","release-assets.githubusercontent.com","objects.githubusercontent.com"}
+def allowed_https(url):
+    parsed=urllib.parse.urlsplit(url)
+    return parsed.scheme=="https" and parsed.hostname in allowed_hosts and parsed.port in (None,443) and parsed.username is None and parsed.password is None
+class GitHubReleaseRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        require(allowed_https(newurl),"Unexpected release archive redirect")
+        return super().redirect_request(req,fp,code,msg,headers,newurl)
+pin_archive=work/"ffmpeg-9.1-pinned-independent.zip"
+require(allowed_https(ffmpeg_url) and not pin_archive.exists(),"Independent pinned archive request invalid")
+opener=urllib.request.build_opener(GitHubReleaseRedirect())
+request_pinned=urllib.request.Request(ffmpeg_url,headers={"User-Agent":"CtxDrop-stage-exact-proof/1"})
+received=0; hasher=hashlib.sha256()
+with opener.open(request_pinned,timeout=30) as stream,pin_archive.open("xb") as output:
+    require(allowed_https(stream.geturl()) and stream.status==200,"Pinned archive response invalid")
+    while chunk:=stream.read(65536):
+        received+=len(chunk)
+        require(received<=archive_size,"Pinned archive exceeds exact byte limit")
+        hasher.update(chunk)
+        output.write(chunk)
+require(received==archive_size and hasher.hexdigest()==ffmpeg_archive_sha and digest(pin_archive)==ffmpeg_archive_sha,"Independent archive provenance mismatch")
+def pinned_member_hash(z,name):
+    path=f"ffmpeg-9.1-essentials_build/bin/{name}"
+    entries=[i for i in z.infolist() if i.filename.casefold()==path.casefold()]
+    require(len(entries)==1,"Missing or duplicate pinned executable member")
+    info=entries[0]
+    require(info.filename==path and not info.is_dir() and 0<info.file_size<=512*1024**2 and not info.external_attr & 0x400 and stat.S_IFMT(info.external_attr>>16) in (0,stat.S_IFREG),"Pinned executable is not an ordinary member")
+    size=0; hasher=hashlib.sha256()
+    with z.open(info) as member:
+        while chunk:=member.read(65536):
+            size+=len(chunk)
+            require(size<=info.file_size,"Pinned executable expanded beyond expected member size")
+            hasher.update(chunk)
+    require(size==info.file_size,"Pinned executable member short read")
+    return hasher.hexdigest()
+with zipfile.ZipFile(pin_archive) as z:
+    ffmpeg_sha=pinned_member_hash(z,"ffmpeg.exe")
+    ffprobe_sha=pinned_member_hash(z,"ffprobe.exe")
+require(digest(ffmpeg)==ffmpeg_sha and digest(tools_dir/"ffprobe.exe")==ffprobe_sha,"Installed FFmpeg/ffprobe differ from independent exact pinned archive members")
 out=work/"mask-result.png"
 module_args=["--input",image,"--output",out,"--model",model,"--model-sha256",model_sha,"--ffmpeg",ffmpeg,"--work-dir",work]
 result=run(module_exe,module_args,module,timeout=120)
@@ -245,7 +286,7 @@ report={"status":"passed","revision":REV,"version":VERSION,
         "source_and_existing_output_unchanged":True,"native_settings_verified":False,
         "optional_module":{"status":"passed","zip_sha256":digest(module_zip),"exe_sha256":digest(module_exe),
             "model_sha256":model_sha,"input_sha256":image_sha,"ffmpeg_archive_sha256":ffmpeg_archive_sha,
-            "ffmpeg_exe_sha256":ffmpeg_sha,"ffprobe_exe_sha256":ffprobe_sha,"output_sha256":saved,"alpha_sha256":digest(alpha),
+            "ffmpeg_archive_url":ffmpeg_url,"ffmpeg_archive_bytes":archive_size,"ffmpeg_archive_independently_verified":True,"ffmpeg_exe_sha256":ffmpeg_sha,"ffprobe_exe_sha256":ffprobe_sha,"output_sha256":saved,"alpha_sha256":digest(alpha),
             "alpha_bytes":len(pixels),"alpha_min":min(pixels),"alpha_max":max(pixels),
             "alpha_distinct":len(set(pixels)),"overwrite_refusal":True,"input_unchanged":True,"owned_cleanup":True,
             "qualification":"Original synthetic tensor contract only, not segmentation quality"},

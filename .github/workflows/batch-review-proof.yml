@@ -42,3 +42,9 @@ jobs:
           python scripts/verify_batch_review_ci.py
           --harness _proof-tools/harnesses/windows
           --test-dir tests/CtxDrop.Tests/bin/Release/net10.0-windows --zip-selection
+      - name: Require both native drive-inspection cancel cases to pass
+        timeout-minutes: 3
+        run: >-
+          python scripts/verify_batch_review_ci.py
+          --harness _proof-tools/harnesses/windows
+          --test-dir tests/CtxDrop.Tests/bin/Release/net10.0-windows --drive-inspection

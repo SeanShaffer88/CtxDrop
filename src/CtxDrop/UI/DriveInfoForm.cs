@@ -65,6 +65,7 @@ internal sealed class DriveInfoForm : Form
         Controls.Add(layout);
         AcceptButton = _inspect;
         ActiveControl = _roots;
+        Shown += (_, _) => _roots.Focus();
     }
 
     internal async Task InspectAsync()

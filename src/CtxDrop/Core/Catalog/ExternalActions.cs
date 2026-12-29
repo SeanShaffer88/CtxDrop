@@ -37,6 +37,9 @@ public static class ExternalActions
 
     private static async Task RunAsync(ActionDescriptor d, JobContext c, CancellationToken ct)
     {
+        // Direct handler callers must also stop before tool resolution or output reservation.
+        if (ArchiveExtractionGate.IsBlocked(d.Id))
+            throw new ToolException(ArchiveExtractionGate.Reason);
         if (d.Requires == Capability.Ffmpeg)
         {
             if (d.Id == "image.avif")
@@ -70,11 +73,15 @@ public static class ExternalActions
         var argv = ActionTemplate.Resolve(d, c.Item.Path, output.TempPath, c.Params);
         var result = await ProcessRunner.RunAsync(exe, argv, null, null, null, ct,
             limits: d.Id == "text.md.epub" ? new ProcessLimits(TimeSpan.FromMinutes(2), 1024 * 1024, 64 * 1024) : null).ConfigureAwait(false);
+        // This receipt check remains mandatory if the archive route is requalified;
+        // a partial folder after a warning or CRC error is never success.
+        if (ArchiveExtractionGate.IsExtraction(d.Id))
+            ArchiveExtractionGate.RequireCompleteProcess(result, ct);
         if (result.ExitCode != 0)
         {
-            // Some tools (7-Zip especially) exit non-zero for warnings while still producing
-            // the output; only a missing/empty output is a real failure.
-            if (d.Id != "text.md.epub" && OutputProduced(output.TempPath, d.OutputIsFolder)) { Log.Info($"{dep?.DisplayName} exited {result.ExitCode} but produced output for {d.Id}"); return; }
+            // Preserve the older warning-output policy for unrelated conversions.
+            // Extraction and EPUB do not accept partial output on a nonzero exit.
+            if (d.Id != "text.md.epub" && !ArchiveExtractionGate.IsExtraction(d.Id) && OutputProduced(output.TempPath, d.OutputIsFolder)) { Log.Info($"{dep?.DisplayName} exited {result.ExitCode} but produced output for {d.Id}"); return; }
             var tail = result.StderrTail.Count > 0 ? string.Join(" ", result.StderrTail.TakeLast(3)) : "no details";
             throw new ToolException($"{dep?.DisplayName} failed (exit {result.ExitCode}): {tail}");
         }

@@ -1,4 +1,5 @@
 {
+  "archive.extractPaused": "アーカイブの内容と完全な出力を検証できるまで、安全のため 7-Zip の展開を停止しています。対応する ZIP または TAR の機能を使用してください。",
   "action.archive.tar.browse": "TAR の内容を表示",
   "action.archive.tar.browse.detail": "非圧縮 USTAR のファイルとフォルダーの名前とサイズを表示します。展開は行いません。",
   "effect.tarBrowse": "TAR 内の項目名とサイズを表示します。展開や書き込みは行いません。",

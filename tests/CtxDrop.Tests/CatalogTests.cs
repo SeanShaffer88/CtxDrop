@@ -161,7 +161,9 @@ public class CatalogTests
         var caps = new CapabilityRegistry(Default);
         Assert.True(caps.IsAvailable(Capability.None));
         var evaluated = caps.Evaluate(ActionCatalog.BuildAll(Default));
-        Assert.All(evaluated.Where(e => e.Descriptor.Requires == Capability.None), e => Assert.True(e.Available));
+        Assert.All(evaluated.Where(e => e.Descriptor.Requires == Capability.None && ActionSafetyGate.Refusal(e.Descriptor.Id) is null),
+            e => Assert.True(e.Available));
+        Assert.All(evaluated.Where(e => ActionSafetyGate.Refusal(e.Descriptor.Id) is not null), e => Assert.False(e.Available));
     }
 
     [Fact]

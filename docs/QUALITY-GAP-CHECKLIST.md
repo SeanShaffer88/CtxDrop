@@ -52,3 +52,7 @@ Source and focused automated checks cover bounded code-structure reports, strict
 ## TAR metadata browser (source successor, not qualified)
 
 The interactive action is read-only and uses the existing USTAR validator through a held local NTFS file/parent guard. It refuses cloud-only, reparse, protected, substituted and hard-linked input paths; does not open payload streams or publish any report; no background action, pending run, clipboard, or optional-tool route. The compact searchable name/type/size list has a cancel/close control and accessible status. Existing ZIP/TAR actions and prior package proofs remain unchanged. Source tests are authored, not executed. Regenerate docs/COVERAGE.md with CoverageGen, then run source and native menu, keyboard, accessibility, DPI and exact-package checks. This is not a full archive explorer or extraction capability.
+
+## External archive extraction hold (source successor)
+
+The existing broad 7-Zip extraction action is unavailable pending independently qualified archive-member, process, destination and output verification. Its stable ID stays registered with an explicit safety reason. The generic partial-output success shortcut no longer applies to this extraction ID; no process is started while the gate is closed. Source tests are authored only; see [reopening gates](ARCHIVE-EXTRACTION-SAFETY-HOLD.md). Native ZIP/TAR and compression routes are unchanged.

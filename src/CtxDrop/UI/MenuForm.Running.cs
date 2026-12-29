@@ -21,6 +21,11 @@ internal sealed partial class MenuForm
 
     async Task RunActionAsync(DropAction a, IReadOnlyList<InputItem>? exactTargets = null)
     {
+        if (ActionSafetyGate.UiRefusal(a) is { } safetyRefusal)
+        {
+            ShowError(Loc.T("error.actionFailed", "That action failed"), safetyRefusal);
+            return;
+        }
         var targets = a.Targets(exactTargets ?? _items);
         if (targets.Count == 0) return;
         if (a.Id == TarBrowse.ActionId)

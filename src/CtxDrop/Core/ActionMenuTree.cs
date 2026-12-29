@@ -25,6 +25,11 @@ public static class ActionMenuTree
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var action in actions)
         {
+            if (ActionSafetyGate.UiRefusal(action) is { } safetyRefusal)
+            {
+                result[action.Id] = safetyRefusal;
+                continue;
+            }
             var missing = new List<string>();
             if (items.Any(i => action.Accepts(i) && action.NeedsFfmpeg(i)) && !capabilities.IsAvailable(Capability.Ffmpeg)) missing.Add("FFmpeg");
             if (action.NeedsOffice && !capabilities.IsAvailable(Capability.LibreOffice)) missing.Add("LibreOffice");
@@ -64,7 +69,7 @@ public static class ActionMenuTree
             if (action.MenuAliasOf is not null || hidden?.Contains(action.Id) == true || !ActionMenuSearch.Matches(action, words)) continue;
             var targets = Targets(action, items, evidence);
             if (targets.Count == 0) continue;
-            var leaf = new ActionMenuLeaf(action, Array.AsReadOnly(targets.ToArray()), unavailableReasons?.GetValueOrDefault(action.Id));
+            var leaf = new ActionMenuLeaf(action, Array.AsReadOnly(targets.ToArray()), ActionSafetyGate.UiRefusal(action) ?? unavailableReasons?.GetValueOrDefault(action.Id));
             if (leaf.Enabled && pinSet.Contains(action.Id))
             {
                 promoted.Add(action.Id, leaf);

@@ -1,4 +1,5 @@
 {
+  "archive.extractPaused": "아카이브 내용과 완전한 결과를 검증할 수 있을 때까지 안전을 위해 7-Zip 추출을 중지했습니다. 지원되는 ZIP 또는 TAR 기능을 사용하세요.",
   "action.archive.tar.browse": "TAR 내용 보기",
   "action.archive.tar.browse.detail": "압축되지 않은 USTAR 파일과 폴더의 이름 및 크기를 표시합니다. 추출하지 않습니다.",
   "effect.tarBrowse": "TAR 항목의 이름과 크기를 표시합니다. 추출하거나 쓰지 않습니다.",

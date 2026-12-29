@@ -81,5 +81,5 @@ public sealed class CapabilityRegistry
 
     /// <summary>Annotates descriptors with availability for menu/coverage display.</summary>
     public IReadOnlyList<(ActionDescriptor Descriptor, bool Available)> Evaluate(IEnumerable<ActionDescriptor> all) =>
-        all.Select(d => (d, IsAvailable(d.Requires))).ToList();
+        all.Select(d => (d, ActionSafetyGate.Refusal(d.Id) is null && IsAvailable(d.Requires))).ToList();
 }

@@ -1,4 +1,5 @@
 {
+  "archive.extractPaused": "La extracción con 7-Zip está en pausa por seguridad hasta poder verificar el contenido y el resultado completo. Use las funciones ZIP o TAR compatibles.",
   "action.archive.tar.browse": "Explorar contenido TAR",
   "action.archive.tar.browse.detail": "Muestra nombres y tamaños de archivos y carpetas USTAR sin comprimir. No se extrae nada.",
   "effect.tarBrowse": "Muestra los nombres y tamaños de entradas TAR. No se extrae ni se escribe nada.",

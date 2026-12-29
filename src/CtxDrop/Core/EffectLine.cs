@@ -50,6 +50,7 @@ public static class EffectLine
     {
         if (action is null)
             return Loc.N("count.items", Math.Max(0, targetCount), "{0} item", "{0} items");
+        if (ActionSafetyGate.UiRefusal(action) is { } safetyRefusal) return safetyRefusal;
         if (action.Id == TarBrowse.ActionId)
             return Loc.T("effect.tarBrowse", "Shows TAR member names and sizes. Nothing is extracted or written.");
         if (action.Id == ZipSelection.ActionId)

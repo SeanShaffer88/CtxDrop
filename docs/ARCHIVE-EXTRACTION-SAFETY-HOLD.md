@@ -64,3 +64,5 @@ Do not re-enable until all of the following are independently qualified:
 This hold does not claim that any other archive format or engine has gained
 support. Broad read-only archive context extraction, selective TAR extraction,
 parallel ZIP acceleration and archive repair remain separate roadmap items.
+
+A source-only follow-up documents the exact official 26.06 lossy listing finding and SDK raw-property/callback candidate, and adds only an unconnected synthetic contract: [7z raw metadata pilot](7Z-RAW-METADATA-PILOT.md). It does not reopen extraction. The serial compression comparison is separately scoped in [parallel ZIP qualification plan](PARALLEL-ZIP-QUALIFICATION-PLAN.md).

@@ -81,7 +81,7 @@ internal sealed partial class MenuForm
         _resumeRun = null;
         var action = _actions.FirstOrDefault(a => a.Id == pending.ActionId);
         var targets = action?.Targets(_items) ?? [];
-        if (action is null || targets.Count == 0 || SensitiveParameters.HasSensitiveParameters(action))
+        if (action is null || action.Run is null || targets.Count == 0 || SensitiveParameters.HasSensitiveParameters(action))
         {
             var discard = new TaskDialogButton(Loc.T("resume.discardRun", "Delete saved run"));
             var page = new TaskDialogPage
@@ -186,7 +186,7 @@ internal sealed partial class MenuForm
             return;
         }
         var targets = action?.Targets(_items) ?? [];
-        if (action is null || targets.Count == 0 || SensitiveParameters.HasSensitiveParameters(action)) { OfferResume(); return; }
+        if (action is null || action.Run is null || targets.Count == 0 || SensitiveParameters.HasSensitiveParameters(action)) { OfferResume(); return; }
         _resumeRun = null;
         RunSeeded(pending, action, targets);
     }

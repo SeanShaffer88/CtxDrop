@@ -48,3 +48,7 @@ Source: user audit of CtxDrop 1.5.0, 2026-12-19. A registered action, an availab
 ## Inspection and archive integration evidence
 
 Source and focused automated checks cover bounded code-structure reports, strict CLI-only fixed-drive metadata, and one-ZIP-to-USTAR conversion. These checks cover malformed inputs, selection limits, cancellation, privacy of code reports, archive names and attributes, and transactional output refusal. Native packaged Windows, real MCP transport, installer lifecycle, Narrator, physical DPI, and hardware checks remain separate and unverified for this integration.
+
+## TAR metadata browser (source successor, not qualified)
+
+The interactive action is read-only and uses the existing USTAR validator through a held local NTFS file/parent guard. It refuses cloud-only, reparse, protected, substituted and hard-linked input paths; does not open payload streams or publish any report; no background action, pending run, clipboard, or optional-tool route. The compact searchable name/type/size list has a cancel/close control and accessible status. Existing ZIP/TAR actions and prior package proofs remain unchanged. Source tests are authored, not executed. Regenerate docs/COVERAGE.md with CoverageGen, then run source and native menu, keyboard, accessibility, DPI and exact-package checks. This is not a full archive explorer or extraction capability.

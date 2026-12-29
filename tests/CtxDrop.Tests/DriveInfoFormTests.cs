@@ -142,7 +142,7 @@ public sealed class DriveInfoFormTests
         .GetMethod("ProcessDialogKey", BindingFlags.Instance | BindingFlags.NonPublic)!
         .Invoke(form, [Keys.Escape])!;
 
-    static void WaitForCompletion(Task pending)
+    internal static void WaitForCompletion(Task pending)
     {
         Assert.True(SpinWait.SpinUntil(() =>
         {
@@ -158,7 +158,7 @@ public sealed class DriveInfoFormTests
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool GetUserObjectInformation(IntPtr obj, int index, StringBuilder data, int bytes, out int needed);
 
-    static async Task OnSta(Action action)
+    internal static async Task OnSta(Action action)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var sta = new Thread(() =>

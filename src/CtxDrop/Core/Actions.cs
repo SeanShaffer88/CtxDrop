@@ -713,6 +713,7 @@ public static partial class ActionRegistry
             PlannedOutput = (i, _) => PlannedName.FromOutput(i, ".tar", "_converted"),
         });
         a.Add(ZipSelection.Action());
+        a.Add(TarBrowse.Action());
         a.Add(new DropAction
         {
             Id = "archive.list", Title = "Copy list of contents", Section = Sections.Archive,

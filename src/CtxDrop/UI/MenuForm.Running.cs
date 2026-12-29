@@ -23,6 +23,28 @@ internal sealed partial class MenuForm
     {
         var targets = a.Targets(exactTargets ?? _items);
         if (targets.Count == 0) return;
+        if (a.Id == TarBrowse.ActionId)
+        {
+            _modal = true;
+            try
+            {
+                using var dialog = new TarBrowseDialog(targets[0]);
+                dialog.ShowDialog(this);
+            }
+            catch (Exception)
+            {
+                // The archive inspection is not a job and its path or raw UI errors
+                // must not be written to action diagnostics.
+                ShowError(Loc.T("error.actionFailed", "That action failed"),
+                    Loc.T("tarBrowse.refused", "Cannot inspect this TAR. Nothing was extracted."));
+            }
+            finally
+            {
+                _modal = false;
+                if (!IsDisposed) _filter.Focus();
+            }
+            return;
+        }
         if (a.Id == ZipSelection.ActionId)
         {
             using var dialog = new ZipSelectionDialog(targets[0], _settings);

@@ -20,8 +20,10 @@ stall or cancelled token regardless of partial output. A zero exit only
 passes that one check; it cannot establish member, content or output safety.
 The synthetic tests cover preflight/direct/job/chain refusal, malformed
 inputs, warning/CRC/error/partial staging, canceled and stalled receipts,
-and preservation of existing route identities. They are authored, not run.
-No 7-Zip child process or actual archive CRC verification occurred.
+and preservation of existing route identities. All 13 focused extraction-gate
+cases passed at preceding source checkpoint f1e1a13. No 7-Zip child process
+or actual archive CRC verification occurred. Final versioned source and native
+package qualification are still pending.
 
 ## Reopening conditions
 

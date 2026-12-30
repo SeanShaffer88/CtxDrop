@@ -156,9 +156,10 @@ Unknown metadata and any name outside the conservative ASCII subset refuse.
 Synthetic tests cover envelope/header CRC, unsupported encoded headers,
 truncation/offset/EOF, raw control/name errors, collision and path safety,
 unknown/special/compression metadata, bound overrun, size and CRC copy,
-cancellation and no writing to an occupied staging stream. They are authored
-only. They are not equivalent to real 7-Zip behavior, and the gate stays
-closed even if they pass.
+cancellation and no writing to an occupied staging stream. All 25 focused
+contract cases passed at preceding source checkpoint f1e1a13. They are not
+equivalent to real 7-Zip behavior, and the gate remains closed. Final
+versioned source and native package qualification are still pending.
 
 Exact next proof: obtain a verified upstream package identity matching a
 pinned executable/DLL, independently qualify raw-name and typed-property

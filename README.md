@@ -23,20 +23,20 @@ Convert images, work with PDFs, process media, organize files, and extract cited
 
 **[Latest stable release](https://github.com/SeanShaffer88/CtxDrop/releases/latest) · [All releases](https://github.com/SeanShaffer88/CtxDrop/releases)**
 
-The verified release below is [1.11.0](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.11.0). Use the latest stable release for everyday work and avoid installing a test package over work you depend on.
+The verified release below is [1.12.0](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.12.0). Use the latest stable release for everyday work and avoid installing a test package over work you depend on.
 
-| Choose a package | Download 1.11.0 | What you get |
+| Choose a package | Download 1.12.0 | What you get |
 | --- | --- | --- |
-| Windows installer (.msi) | [Download MSI](https://github.com/SeanShaffer88/CtxDrop/releases/download/v1.11.0/CtxDrop-v1.11.0-x64-Setup.msi) | Per-user installation with Start/desktop shortcuts |
-| PortableApps (.paf.exe) | [Download PortableApps](https://github.com/SeanShaffer88/CtxDrop/releases/download/v1.11.0/CtxDropPortable_1.11.0.paf.exe) | PortableApps package with settings and tools retained in Data |
-| Standalone ZIP (.zip) | [Download ZIP](https://github.com/SeanShaffer88/CtxDrop/releases/download/v1.11.0/CtxDrop-1.11.0-win-x64.zip) | Extract and run; includes CLI and the .NET runtime |
-| File integrity | [SHA256SUMS](https://github.com/SeanShaffer88/CtxDrop/releases/download/v1.11.0/SHA256SUMS) | Compare the downloaded file with its published SHA-256 |
+| Windows installer (.msi) | [Download MSI](https://github.com/SeanShaffer88/CtxDrop/releases/download/v1.12.0/CtxDrop-v1.12.0-x64-Setup.msi) | Per-user installation with Start/desktop shortcuts |
+| PortableApps (.paf.exe) | [Download PortableApps](https://github.com/SeanShaffer88/CtxDrop/releases/download/v1.12.0/CtxDropPortable_1.12.0.paf.exe) | PortableApps package with settings and tools retained in Data |
+| Standalone ZIP (.zip) | [Download ZIP](https://github.com/SeanShaffer88/CtxDrop/releases/download/v1.12.0/CtxDrop-1.12.0-win-x64.zip) | Extract and run; includes CLI and the .NET runtime |
+| File integrity | [SHA256SUMS](https://github.com/SeanShaffer88/CtxDrop/releases/download/v1.12.0/SHA256SUMS) | Compare the downloaded file with its published SHA-256 |
 
 **Download safely:** use the official GitHub release page and compare the downloaded file's SHA-256 with the published checksum. On Windows, SmartScreen may warn about an unfamiliar application. Do not bypass warnings automatically: if the source or file cannot be verified, stop. A matching hash checks file integrity; it does not independently authenticate the publisher. See [Troubleshooting](docs/TROUBLESHOOTING.md#windows-protected-your-pc-smartscreen).
 
 **If you use stable 0.22.1:** Do not use Undo or Restore after a rename in that version. Use File Explorer to rename the file back. If the old name is in use, keep both files. See the [0.22.1 release warning](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v0.22.1#before-you-use-undo-on-a-rename).
 
-Version 1.11.0 passed native Windows 11 clean installation, upgrade and removal checks, and PortableApps update and relocation checks. Its published files were hash-verified. The new [selected-file ZIP browser](docs/ZIP-SELECTION.md) is a desktop-only interactive action with bounded ordinary ZIP support; it is not available through CLI, MCP, watches or chains. Physical mixed-DPI transitions and Narrator speech remain separate qualification checks. See the [quality checklist](docs/QUALITY-GAP-CHECKLIST.md), [known issues](docs/KNOWN_ISSUES.md) and [release notes](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.11.0).
+Version 1.12.0 passed native Windows 11 clean installation, reinstall, upgrade and removal checks, PortableApps update and relocation checks, and the fixed-drive inspection workflow. All six published files were hash-verified. The [selected-file ZIP browser](docs/ZIP-SELECTION.md), introduced in 1.11.0, remains a desktop-only interactive action with bounded ordinary ZIP support; it is not available through CLI, MCP, watches or chains. Physical mixed-DPI transitions and Narrator speech remain separate qualification checks. See the [quality checklist](docs/QUALITY-GAP-CHECKLIST.md), [known issues](docs/KNOWN_ISSUES.md) and [release notes](https://github.com/SeanShaffer88/CtxDrop/releases/tag/v1.12.0).
 
 **Language support:** English is the supported app language. Nine other UI translations remain available as community previews; native-speaker review of warnings and recovery prompts is pending. The localized quick guides linked above are machine-translated new-user overviews awaiting review; the detailed manual below remains canonical English. They are not a claim that every linked language is supported by the app (Polish is documentation only).
 

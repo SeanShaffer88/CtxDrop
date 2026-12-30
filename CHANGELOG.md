@@ -5,6 +5,20 @@ The release workflow copies the section matching the tag into the GitHub release
 
 ## [Unreleased]
 
+## [1.13.0]
+
+### Added
+
+- **Browse TAR contents**: review the names, file/folder types and sizes in one ordinary local, uncompressed USTAR archive from the desktop menu. Search the list or close it without extracting any file. The reader accepts a bounded archive on local NTFS (128 MiB input, 120 MiB total declared payload and 2,000 entries), refuses unsafe names, unsupported records, links, cloud-only or changed inputs, and has a time limit. It does not verify member payloads, save a report, copy content to the clipboard, or invoke an external engine. This is not a full archive explorer or selective TAR extraction.
+
+### Safety
+
+- **7-Zip extraction is unavailable in this candidate.** The existing broad extraction action previously could treat a nonzero tool exit as success when a partial output folder existed. Keep its stable action ID, archive.extract7z, and explicit safety reason in the unfiltered catalog, but refuse execution in the desktop menu, CLI, MCP, watches, saved chains and resumed runs. Saved chain definitions are retained; the application does not silently skip the blocked step. Existing supported ZIP/TAR routes and 7z compression are unchanged by this hold.
+
+### Scope
+
+- The new TAR browser is desktop-only; it is not an executable CLI/MCP action, saved run or watch/chain operation. The internal raw 7z research contract is not connected to the application or an actual decoder. Broad 7z extraction remains unavailable until its independent archive/output safety checks pass. No new extraction engine, selective TAR extraction, parallel ZIP speedup or archive repair is claimed.
+
 ## [1.12.0]
 
 ### Added

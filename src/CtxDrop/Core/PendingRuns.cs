@@ -48,7 +48,8 @@ public static class PendingRuns
     public static bool Save(PendingRun run, string? path = null)
     {
         // Private inputs are entered for each run. They are never persisted or automatically resumed.
-        if (SensitiveParameters.HasSensitiveParameters(run.ActionId, run.Parameters)) return false;
+        if (ActionSafetyGate.Refusal(run.ActionId) is not null || string.Equals(run.ActionId, TarBrowse.ActionId, StringComparison.OrdinalIgnoreCase) ||
+            SensitiveParameters.HasSensitiveParameters(run.ActionId, run.Parameters)) return false;
         path ??= AppPaths.QueueFile;
         lock (Gate)
         {

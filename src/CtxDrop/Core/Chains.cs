@@ -41,7 +41,7 @@ public static class ActionChains
         foreach (var def in settings.Chains)
         {
             // Do not silently remove a blocked step and run a different chain.
-            if (def.Steps.Any(s => SubtitleConversionGate.IsBlocked(s.ActionId))) continue;
+            if (ActionSafetyGate.Refusal(def) is not null) continue;
             var steps = def.Steps.Where(s => valid.Contains(s.ActionId)).ToList();
             if (steps.Count >= 2) live.Add(new ChainDef { Name = def.Name, Steps = steps });
         }
@@ -63,22 +63,22 @@ public static class ActionChains
         if (steps.Count < 2) return null;
 
         var first = steps[0].Action;
-        bool blocked = def.Steps.Any(step => SubtitleConversionGate.IsBlocked(step.ActionId));
+        string? refusal = ActionSafetyGate.Refusal(def);
         return new DropAction
         {
             Id = IdFor(def.Name),
             Title = def.Name,
             Section = Sections.File,
             Detail = string.Join(" → ", steps.Select(s => s.Action.Title)),
-            Accepts = blocked ? _ => false : first.Accepts,
+            Accepts = refusal is not null ? _ => false : first.Accepts,
             Selection = first.Selection,
             Mode = ActionMode.Batch,
             NeedsFfmpeg = item => steps.Any(s => s.Action.NeedsFfmpeg(item)),
             NeedsOffice = steps.Any(s => s.Action.NeedsOffice),
             MayTouchInputs = steps.Any(s => s.Action.MayTouchInputs),
             Chain = def,
-            Run = (ctx, ct) => blocked
-                ? throw new ToolException(SubtitleConversionGate.Reason)
+            Run = (ctx, ct) => refusal is not null
+                ? throw new ToolException(refusal)
                 : RunChainAsync(steps, ctx, ct),
         };
     }

@@ -27,7 +27,7 @@ public static class SuggestedActions
         FileKind.Image => ["image.resize", "image.compress", "image.jpg", "image.png", "image.fit1920"],
         FileKind.Video => ["video.mp4", "video.trim", "video.mp3", "video.compress", "video.scale"],
         FileKind.Audio => ["audio.mp3", "audio.trim", "audio.normalize", "audio.wav"],
-        FileKind.Archive => [ZipSelection.ActionId, "archive.extract", "archive.list", "archive.extract7z", "file.zip"],
+        FileKind.Archive => [ZipSelection.ActionId, TarBrowse.ActionId, "archive.extract", "archive.list", "archive.extract7z", "file.zip"],
         FileKind.Document => ["doc.pdf", "doc.pdftotext", "doc.pdf.merge", "doc.docx"],
         _ => [],
     };
@@ -51,6 +51,7 @@ public static class SuggestedActions
         {
             if (picked.Count >= MaxShown || seen.Contains(id)) return;
             if (!byId.TryGetValue(id, out var a)) return;
+            if (ActionSafetyGate.Refusal(a) is not null) return;
             if(a.Chain is not null&&isReady is null)return;
             var targets = a.Targets(items);
             if (targets.Count == 0 || isReady is not null && !isReady(a, targets)) return;

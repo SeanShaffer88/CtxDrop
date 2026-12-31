@@ -78,6 +78,7 @@ public static class ActionCatalog
         ["archive.tar.zip"] = [".tar"],
         ["archive.zip.tar"] = [".zip"],
         [ZipSelection.ActionId] = [".zip"],
+        [TarBrowse.ActionId] = [".tar"],
     };
 
     /// <summary>Descriptors for every action the registry produces under these settings (pack filter applied).</summary>

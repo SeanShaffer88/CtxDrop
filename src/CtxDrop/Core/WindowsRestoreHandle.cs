@@ -131,6 +131,15 @@ internal sealed class WindowsRestoreHandle : IDisposable
         }
     }
 
+    /// <summary>Read from the already guarded file; do not reopen its path.
+    /// The caller must retain the guard and must not use the reader concurrently.</summary>
+    internal Task<T> ReadLockedAsync<T>(Func<Stream, CancellationToken, Task<T>> reader, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (stream is null) throw new IOException("A readable file is required.");
+        stream.Position = 0;
+        return reader(stream, ct);
+    }
     internal void ReadAt(long offset, Span<byte> bytes)
     {
         if (stream is null) throw new IOException("A readable file is required.");

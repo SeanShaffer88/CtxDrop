@@ -48,3 +48,11 @@ Source: user audit of CtxDrop 1.5.0, 2026-12-19. A registered action, an availab
 ## Inspection and archive integration evidence
 
 Source and focused automated checks cover bounded code-structure reports, strict CLI-only fixed-drive metadata, and one-ZIP-to-USTAR conversion. These checks cover malformed inputs, selection limits, cancellation, privacy of code reports, archive names and attributes, and transactional output refusal. Native packaged Windows, real MCP transport, installer lifecycle, Narrator, physical DPI, and hardware checks remain separate and unverified for this integration.
+
+## TAR metadata browser (source successor, not qualified)
+
+The interactive action is read-only and uses the existing USTAR validator through a held local NTFS file/parent guard. It refuses cloud-only, reparse, protected, substituted and hard-linked input paths; does not open payload streams or publish any report; no background action, pending run, clipboard, or optional-tool route. The compact searchable name/type/size list has a cancel/close control and accessible status. Existing ZIP/TAR actions and prior package proofs remain unchanged. At preceding source checkpoint f1e1a13, the coverage catalog was regenerated, both source sides compiled and all 12 focused TAR browser/dialog cases passed. Full coverage, final versioned source checks, native menu, keyboard, accessibility, DPI and exact-package checks remain pending. This is not a full archive explorer or extraction capability.
+
+## External archive extraction hold (source successor)
+
+The existing broad 7-Zip extraction action is unavailable pending independently qualified archive-member, process, destination and output verification. Its stable ID stays registered with an explicit safety reason. The generic partial-output success shortcut no longer applies to this extraction ID; no process is started while the gate is closed. At preceding source checkpoint f1e1a13, all 13 focused extraction-gate cases passed. This is not an actual 7-Zip extraction or final native/package test; see [reopening gates](ARCHIVE-EXTRACTION-SAFETY-HOLD.md). Native ZIP/TAR and compression routes are unchanged.
